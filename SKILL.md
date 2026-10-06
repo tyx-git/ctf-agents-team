@@ -75,11 +75,18 @@ SKILL_DIR=".skills/ctf-agents-team"
 ```
 后续命令统一使用 `$SKILL_DIR/scripts/...`、`$SKILL_DIR/exp/...`。
 
-**⚠️ 逐题交付原则**：
-- 每解完一道题，**立即**完成该题的全部交付（WP + exploit.py + flag.found）
-- **不要**等所有题目做完再统一汇总 — 上下文压缩会导致信息丢失
-- Solo 模式子 Agent：交付 = WP + exploit.py + flag.found + exp_candidate.jsonl（不写 flag.log）
-- 单题模式 Lead Agent：交付 = WP + exploit.py + flag.found + 更新 flag.log + 经验库
+**逐题交付原则（严格执行）**：
+- 每解完一道题，立即完成该题的全部交付后才能进入下一题
+- 严禁模式：解题A → 解题B → 解题C → 回头统一写WP（这会导致上下文压缩后信息丢失）
+- 正确模式：[解题A → 交付A] → [解题B → 交付B] → [解题C → 交付C]
+- Solo 模式子 Agent 交付清单：
+  - `题目名称.md`（最终WP）
+  - `exploit.py`（可脚本化的题必须写）
+  - `flag.found`（三行格式）
+  - `exp_candidate.jsonl`（如有可复用经验）
+  - `wp.process`（应已持续更新）
+  - 不写 `flag.log`（由 Lead Agent 汇总）
+- 单题模式 Lead Agent：交付 = 上述清单 + 更新 flag.log + 经验库
 
 ---
 
@@ -411,38 +418,53 @@ strings output.bin | grep -iE '\{.*\}'
 
 ### Phase 6: 写 WP 与交付 (Writeup & Delivery)
 
-**⚠️ 每道题确认 flag 后立即执行交付，不要延迟到后面统一处理。单题模式 Lead Agent 交付时可标 `verified`；Solo 子 Agent 交付时只能标 `solved`。**
+核心原则：每道题确认 flag 后立即执行交付，不要延迟到后面统一处理。
 
-1. 创建最终 WP: `题目名称.md`（如题目叫 overflow → 文件名为 `overflow.md`，**禁止** `wp：` 前缀）
+**交付检查点（阻断）**：
+- Solo 子 Agent：解完一题后，必须先完成以下交付清单才能进入下一题
+- 单题模式 Lead Agent：交付时可标 `verified`
+- Solo 子 Agent：交付时只能标 `solved`
+
+**交付清单**（按顺序执行）：
+
+1. 创建最终 WP: `题目名称.md`（如题目叫 overflow → 文件名为 `overflow.md`，禁止 `wp：` 前缀）
 2. 格式严格遵循 [references/wp-format.md](references/wp-format.md)
-3. **创建 `exploit.py`**（利用脚本）：
-   - **必须写**：Pwn（pwntools 脚本）、Web（requests/urllib 脚本）、Crypto（sage/python 脚本）、有自动化利用逻辑的 Mobile、有自动化利用逻辑的 Misc
-   - **可跳过**：纯手工分析题（如取证分析、纯逆向无需交互、纯 stego 只需一条命令）
+3. 创建 `exploit.py`（利用脚本）：
+   - 必须写：Pwn（pwntools 脚本）、Web（requests/urllib 脚本）、Crypto（sage/python 脚本）、有自动化利用逻辑的 Mobile、有自动化利用逻辑的 Misc
+   - 可跳过：纯手工分析题（如取证分析、纯逆向无需交互、纯 stego 只需一条命令）
    - 判断标准：如果解题过程中你执行了多步交互或构造了 payload，就应该写成脚本
-4. **创建 `flag.found`**（中间文件，三行格式）：
+4. 创建 `flag.found`（中间文件，三行格式）：
    ```
    FLAG: flag{...}
    STATUS: solved
    TIMESTAMP: 2026-05-21T14:30:00Z
    ```
-5. **flag.log 写入规则**：
-   - **单题模式 / Lead Agent 直接解题**：Lead Agent 自行写入 `flag.log`
-   - **Solo 模式子 Agent**：**不写 flag.log**，仅写 `flag.found`，由 Lead Agent 汇总时统一写入
+5. flag.log 写入规则：
+   - 单题模式 / Lead Agent 直接解题：Lead Agent 自行写入 `flag.log`
+   - Solo 模式子 Agent：不写 flag.log，仅写 `flag.found`，由 Lead Agent 汇总时统一写入
 6. 状态语义：子 Agent 仅在题目目录内记录 `solved`；Lead Agent 直接解题时可更新比赛级状态为 `verified`
 7. 比赛级 `task_plan.md` / `progress.md` 只允许 Lead Agent 更新，Solo 子 Agent 不直接读写
-8. **经验库回写**：
-   - **单题模式 / Lead Agent 直接解题**：使用 `AddExp.py --commit` 追加到全部经验库（自动去重 + 同步 `~/.claude` 和 `~/.codex`）：
+8. 经验库回写：
+   - 单题模式 / Lead Agent 直接解题：使用 `AddExp.py --commit` 追加到全部经验库（自动去重 + 同步 `~/.claude` 和 `~/.codex`）：
      ```bash
      python3 "$SKILL_DIR/scripts/AddExp.py" --commit '<json_line>'
      ```
-   - **Solo 模式子 Agent**：写入题目目录下的 `exp_candidate.jsonl`，由 Lead Agent 最终合并（同样通过 `AddExp.py --commit`）
+   - Solo 模式子 Agent：写入题目目录下的 `exp_candidate.jsonl`，由 Lead Agent 最终合并（同样通过 `AddExp.py --commit`）
    - 跳过条件：纯模板题（如直接 ret2win 无任何变体）、签到题、无技术含量的题目
    - 回写条件：有坑点、非常规技巧、试错路径有参考价值、工具链组合值得记录
-9. **工程校验**（单题模式 / Lead Agent 直接解题时执行）：
+9. 工程校验（单题模式 / Lead Agent 直接解题时执行）：
    ```bash
    python3 "$SKILL_DIR/scripts/CheckFiles.py" $COMPETITION_DIR --exp-dir "$SKILL_DIR/exp"
    ```
    校验 flag.log 格式、flag.found 一致性、经验库 schema。有错误时立即修复。
+
+严禁延迟交付：
+```
+错误模式：解题A → 解题B → 解题C → 回头补写 WP A/B/C
+正确模式：[解题A → 交付A] → [解题B → 交付B] → [解题C → 交付C]
+```
+
+延迟交付会导致上下文压缩后解题细节丢失，无法准确补写 WP。
 
 ### 最终输出格式
 

@@ -1,0 +1,14 @@
+# Core package dependency
+pydantic>=2.0
+
+# MCP runtime and vector index
+mcp>=1.0
+lancedb>=0.17
+FlagEmbedding>=1.2
+
+# Test suite
+pytest>=8.0
+
+# Optional standalone solver helpers used by scripts/solvers/
+pwntools
+Pillow
