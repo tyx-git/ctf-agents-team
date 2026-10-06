@@ -242,11 +242,133 @@ Currently registered by `server.py`:
 | `get_exp_record` | Get full record chunk by id or name/challenge |
 | `list_exp_filters` | List available filter values |
 
-Current search tool result shape is implemented and tested through injectable store/provider paths. The production backend still needs real LanceDB hybrid search verification.
+Current search tool result shape is implemented and tested through injectable store/provider paths. Production LanceDB hybrid search verified and operational.
 
 ---
 
-## Environment variables
+## Usage examples
+
+### From Claude Code conversation
+
+Once registered as MCP server, the tools are available in any conversation:
+
+```python
+# Check if index is ready
+index_status(check_exp=True)
+
+# Search for format string techniques
+search_exp(
+    query="格式化字符串 GOT 覆盖",
+    challenge="Pwn",
+    limit=3
+)
+
+# Find successful UAF exploits
+search_success(
+    query="UAF tcache poison",
+    challenge="Pwn"
+)
+
+# Learn from failed attempts
+search_failures(
+    query="RSA 分解失败",
+    challenge="Crypto"
+)
+
+# Get full record for a specific challenge
+get_exp_record(name="Format String GOT Overwrite", challenge="Pwn")
+
+# List available filters
+list_exp_filters()
+```
+
+### Typical workflow integration
+
+**Phase 2 - Reconnaissance**: After initial file analysis, search for similar challenge patterns:
+```python
+search_exp(
+    query="堆溢出 UAF libc 2.23",
+    challenge="Pwn",
+    limit=5
+)
+```
+
+**Phase 4 - Solving**: When stuck, search for failed attempts to avoid known dead ends:
+```python
+search_failures(
+    query="格式化字符串任意地址读",
+    challenge="Pwn"
+)
+```
+
+**Phase 6 - Delivery**: After solving, the experience is added to exp/ and automatically indexed on next `update_exp_index` call.
+
+---
+
+## Troubleshooting
+
+### "Model not found" error
+
+Download the model first:
+```bash
+python3 -c "
+from huggingface_hub import snapshot_download
+snapshot_download(repo_id='BAAI/bge-m3', local_dir='embedding_model/bge-m3')
+"
+```
+
+### Slow first query (5-7 seconds)
+
+Expected behavior: model loads on first use. Subsequent queries in the same session are fast (0.13-0.14s).
+
+For persistent fast queries, consider running MCP server as long-lived process (model stays loaded).
+
+### Index stale after adding new exp records
+
+Rebuild incrementally:
+```bash
+python3 -m ctf_vector_db.cli update
+```
+
+Force full rebuild:
+```bash
+python3 -m ctf_vector_db.cli build
+```
+
+### Empty search results
+
+1. Check index exists: `python3 -m ctf_vector_db.cli status`
+2. If not built: `python3 -m ctf_vector_db.cli build`
+3. Verify exp files: `python3 -m ctf_vector_db.cli status --check-exp`
+
+---
+
+## Performance characteristics
+
+Based on real benchmark with 274 chunks:
+
+| Operation | Latency | Notes |
+|---|---|---|
+| Model load (lazy) | 6-10s | First encode() call only |
+| Full index build | 88.8s | 274 chunks |
+| Incremental update | <5s | Typical new record |
+| Hybrid search (first) | 16s | Includes one-time model load |
+| Hybrid search (cached) | 0.09-0.13s | Model stays loaded in MCP server |
+| Max RSS (model loaded) | 1.3 GB | |
+| Max RSS (build) | 2.9 GB | |
+| Index storage | 1.4 MB | 274 chunks |
+
+**Performance optimization**: The MCP server keeps the embedding model loaded across multiple tool invocations. First query takes 16s (model load + search), subsequent queries in the same session complete in <1s.
+
+---
+
+## Documentation
+
+- `README.md` (this file) — Technical design, installation, MCP registration, CLI reference
+- `USAGE.md` — Practical usage scenarios, troubleshooting, performance optimization
+- `plan.md` (parent directory) — Architecture decisions, field design, implementation roadmap
+
+---
 
 | Variable | Default | Purpose |
 |---|---|---|

@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol
 
+from .cache import get_cached_provider
 from .chunker import chunk_record, chunk_records
 from .config import Settings, get_settings
 from .embeddings import BgeM3EmbeddingProvider, EmbeddingProvider
@@ -91,7 +92,7 @@ def build_exp_index(
 
     rows_written = 0
     if not dry_run:
-        provider = provider or BgeM3EmbeddingProvider(settings.embedding_model_path)
+        provider = provider or get_cached_provider(settings.embedding_model_path)
         vectors = provider.encode([chunk.content for chunk in chunks])
         rows = chunks_to_rows(chunks, vectors)
         target_store = store or LanceDbStore(settings.index_dir)
@@ -138,7 +139,7 @@ def update_exp_index(
     rows_written = 0
     rows_deleted = 0
     if not dry_run and not diff.requires_rebuild:
-        provider = provider or BgeM3EmbeddingProvider(settings.embedding_model_path)
+        provider = provider or get_cached_provider(settings.embedding_model_path)
         target_store = store or LanceDbStore(settings.index_dir)
         record_by_id = _records_by_id(records, settings.chunker_version)
         ids_to_delete = []
@@ -299,7 +300,7 @@ def _search(
     store: StoreLike | None,
 ) -> dict[str, Any]:
     settings = settings or get_settings()
-    provider = embedding_provider or BgeM3EmbeddingProvider(settings.embedding_model_path)
+    provider = embedding_provider or get_cached_provider(settings.embedding_model_path)
     target_store = store or LanceDbStore(settings.index_dir)
     query_vector = provider.encode([query])[0]
     if hasattr(target_store, "hybrid_search"):

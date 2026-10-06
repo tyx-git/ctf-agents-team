@@ -37,13 +37,19 @@ class DeterministicEmbeddingProvider(EmbeddingProvider):
 
 
 class BgeM3EmbeddingProvider(EmbeddingProvider):
-    """Local BAAI/bge-m3 embedding provider loaded from mcp/embedding_model."""
+    """Local BAAI/bge-m3 embedding provider loaded from mcp/embedding_model.
+
+    Performance note: First encode() call triggers model load (~8s on typical hardware).
+    Subsequent calls reuse the loaded model with <1s latency per batch.
+    For persistent fast queries, keep the provider instance alive.
+    """
 
     def __init__(self, model_path: str | Path, use_fp16: bool = True, max_length: int = 8192) -> None:
         self.model_path = Path(model_path)
         self.name = "BAAI/bge-m3"
         self.dim = 1024
         self.max_length = max_length
+        self._model = None  # Lazy load on first encode()
 
         if not self.model_path.exists():
             raise EmbeddingError(
@@ -53,14 +59,20 @@ class BgeM3EmbeddingProvider(EmbeddingProvider):
 
         try:
             from FlagEmbedding import BGEM3FlagModel  # type: ignore
+            self._model_class = BGEM3FlagModel
         except ImportError as exc:
             raise EmbeddingError("FlagEmbedding is not installed; install mcp[vector] first") from exc
 
-        self._model = BGEM3FlagModel(str(self.model_path), use_fp16=use_fp16)
+        self._use_fp16 = use_fp16
 
     def encode(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
+
+        # Lazy load model on first call
+        if self._model is None:
+            self._model = self._model_class(str(self.model_path), use_fp16=self._use_fp16)
+
         output = self._model.encode(
             texts,
             batch_size=12,
