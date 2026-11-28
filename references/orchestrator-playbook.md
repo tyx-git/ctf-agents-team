@@ -59,6 +59,32 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Lattice/LLL/Coppersmith/HNP/格密码 | knowledge/lattice-crypto.md |
 | Docker/container escape/CVE逃逸/Capability | knowledge/docker-escape.md |
 | Kernel pwn/LKM/UAF/tty_struct/BPF JIT | knowledge/kernel-pwn.md |
+| 栈溢出/ROP/ret2*/SROP/栈迁移 | knowledge/pwn-stack-rop.md |
+| glibc 堆/tcache/House of*/FSOP/IO_FILE | knowledge/pwn-heap-glibc.md |
+| 格式化字符串/任意读写/__free_hook 覆写 | knowledge/pwn-format-string.md |
+| shellcode/seccomp/ORW/自修改代码 | knowledge/pwn-shellcode-seccomp.md |
+| AArch64/MIPS/RISC-V/PE/Go/Rust binary | knowledge/pwn-arch-platform.md |
+| SQL 注入/盲注/堆叠/WAF 绕过 | knowledge/web-sqli.md |
+| SSTI 模板注入/Jinja2/Twig/Freemarker | knowledge/web-ssti.md |
+| 反序列化/PHP/Java/Python pickle/ysoserial | knowledge/web-deserialization.md |
+| PHP 特性/弱比较/变量覆盖/伪协议 | knowledge/web-php-tricks.md |
+| JWT/OAuth/SSO/kid/jku 注入 | knowledge/web-auth-jwt.md |
+| SSRF/XXE/请求走私/模板注入 | knowledge/web-server-side-injection.md |
+| RSA/Coppersmith/Wiener/共模/gcd | knowledge/crypto-rsa.md |
+| 分组密码/ECB/CBC/GCM/padding oracle | knowledge/crypto-block-ciphers.md |
+| ECC/ECDSA/椭圆曲线/无效曲线 | knowledge/crypto-ecc.md |
+| PRNG/MT19937/LCG/状态恢复 | knowledge/crypto-prng.md |
+| 古典密码/哈希长度扩展/维吉尼亚 | knowledge/crypto-classic-hash.md |
+| 静态分析/IDA/Ghidra/反编译/花指令 | knowledge/reverse-static-analysis.md |
+| 动态分析/gdb/Frida/Unicorn/追踪 | knowledge/reverse-dynamic-analysis.md |
+| 混淆/控制流平坦化/OLLVM/VM保护/脱壳 | knowledge/reverse-obfuscation-vm.md |
+| 自定义加密/魔改算法/签名校验/文件格式 | knowledge/reverse-crypto-formats.md |
+| Windows 取证/注册表/EVTX/卷影/内存 | knowledge/forensics-windows.md |
+| Linux 内存/LiME/Avmlinux/进程转储 | knowledge/forensics-linux-memory.md |
+| pcap/流量分析/协议还原/TLS 解密 | knowledge/forensics-network.md |
+| 隐写/图片音频文档/元数据/容器取证 | knowledge/misc-stego-media-documents.md |
+| Android APK/iOS IPA/移动端逆向 | knowledge/mobile-android-ios.md |
+| 嵌入式/固件/串口/SPI/I2C/逻辑分析 | knowledge/hardware-embedded.md |
 
 ### 读取策略
 

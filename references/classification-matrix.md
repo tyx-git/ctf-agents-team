@@ -13,6 +13,7 @@ Phase 2 Step 3 使用此矩阵进行题目分类。按优先级从上到下匹�
 | HTTP URL, PHP/JS/Python web source, "XSS/SQL/injection/JWT/SSRF/SSTI" | Web | `web-agent` | 注入、认证绕过、反序列化、SSRF |
 | `.sage`, 大数 `.txt`, "RSA/AES/cipher/encrypt/prime/modulus/lattice/ECC/PRNG" | Crypto | `crypto-agent` | RSA 攻击、AES 模式攻击、格密码、PRNG |
 | image/audio stego, encodings, jail, game, VM, QR, "sandbox/escape/encoding" | Misc | `misc-agent` | 隐写、编码、jail、游戏 |
+| firmware/`.bin/.hex/.elf` 无 remote, UART/SPI/I2C/JTAG, logic analyzer, "embedded/firmware/device" | Misc (Hardware) | `misc-agent` | 固件提取、协议分析、侧信道 |
 | smart contract, `.sol`, Solidity, EVM, "blockchain/contract/deploy/reentrancy" | Misc (Blockchain) | `misc-agent` | 重入、闪电贷、存储碰撞 |
 | ML model file (`.pt/.pkl/.h5/.onnx`), adversarial, "model/classify/AI/neural" | Misc (AI Security) | `misc-agent` | 对抗样本、Pickle RCE、Prompt Injection |
 

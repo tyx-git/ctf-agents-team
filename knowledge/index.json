@@ -410,5 +410,755 @@
       "signal"
     ],
     "load_when": "题目涉及 RF/SDR/IQ 文件、调制解调、频谱或信号处理。"
+  },
+  {
+    "file": "crypto-block-ciphers.md",
+    "title": "CTF Crypto - 分组密码与工作模式攻击",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "AES",
+      "DES / 3DES",
+      "SM4",
+      "block cipher modes",
+      "padding oracle",
+      "nonce reuse"
+    ],
+    "signals": [
+      "AES",
+      "ECB",
+      "CBC",
+      "CTR",
+      "GCM",
+      "PKCS#7",
+      "IV",
+      "nonce"
+    ],
+    "load_when": "遇到 AES/DES/3DES/SM4 密文、ECB/CBC/CTR/GCM 模式参数、IV 或 nonce 复用、或存在解密/填充 oracle 时加载。"
+  },
+  {
+    "file": "crypto-classic-hash.md",
+    "title": "CTF Crypto - 古典密码、编码与哈希缺陷",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "classical cipher",
+      "Caesar",
+      "Vigenere",
+      "Playfair",
+      "Affine",
+      "Enigma",
+      "XOR",
+      "one-time pad",
+      "length extension",
+      "HMAC",
+      "CRC"
+    ],
+    "signals": [
+      "Caesar",
+      "Vigenere",
+      "Playfair",
+      "Affine",
+      "Enigma",
+      "XOR",
+      "OTP reuse",
+      "length extension",
+      "HMAC",
+      "CRC32"
+    ],
+    "load_when": "题目给出纯字母密文、多条等长密文、形如 H(secret||data) 的签名接口、CRC32 校验值或层层编码的字符串，需要识别古典密码、复用密钥流或伪造哈希与校验值。"
+  },
+  {
+    "file": "crypto-ecc.md",
+    "title": "CTF Crypto - 椭圆曲线攻击（ECC / ECDSA）",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "elliptic curve",
+      "invalid curve",
+      "small subgroup",
+      "Smart attack",
+      "anomalous curve",
+      "twist attack",
+      "ECDSA nonce",
+      "Montgomery curve",
+      "Edwards curve"
+    ],
+    "signals": [
+      "EllipticCurve",
+      "ECDSA",
+      "nonce reuse",
+      "anomalous",
+      "trace one",
+      "invalid curve",
+      "small subgroup",
+      "twist",
+      "Curve25519",
+      "Ed25519"
+    ],
+    "load_when": "Crypto 题给出曲线参数、点坐标或 ECDSA 签名，需要按群阶缺陷选择 Smart、invalid curve、small subgroup、twist 或 nonce 格攻击。"
+  },
+  {
+    "file": "crypto-prng.md",
+    "title": "CTF Crypto - PRNG 预测与状态恢复",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "MT19937",
+      "LCG",
+      "Java Random",
+      "Dual_EC_DRBG",
+      "RC4",
+      "时间种子"
+    ],
+    "signals": [
+      "mt19937",
+      "mersenne twister",
+      "untemper",
+      "randcrack",
+      "lcg",
+      "java.util.Random",
+      "dual_ec_drbg",
+      "rc4",
+      "seed",
+      "predictable"
+    ],
+    "load_when": "题目连续给出随机数输出、种子疑似时间戳或固定值，或密钥、token、nonce 由 rand()/Random/RC4 派生，需要恢复内部状态并预测后续值。"
+  },
+  {
+    "file": "crypto-rsa.md",
+    "title": "CTF Crypto - RSA 攻击与参数恢复",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "RSA",
+      "Wiener attack",
+      "Boneh-Durfee",
+      "Coppersmith",
+      "Håstad broadcast",
+      "padding oracle"
+    ],
+    "signals": [
+      "RSA",
+      "small e",
+      "common modulus",
+      "multi-prime",
+      "dp leak",
+      "Wiener"
+    ],
+    "load_when": "题目给出 n/e/c 或 RSA 脚本与公钥，且参数异常（e 过小或极大、n 可分解、泄露 dp/dq、明文部分已知、存在解密 oracle）。"
+  },
+  {
+    "file": "forensics-linux-memory.md",
+    "title": "CTF Forensics - Linux 内存与主机取证",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Linux memory forensics",
+      "Volatility 3 symbols",
+      "LiME",
+      "AVML",
+      "bash history",
+      "journald",
+      "auth.log",
+      "container forensics",
+      "LVM",
+      "LUKS",
+      "rootkit hunting"
+    ],
+    "signals": [
+      ".lime",
+      ".avml",
+      "memory.raw",
+      "auth.log",
+      "system.journal",
+      "overlay2",
+      "docker.sock",
+      "luksHeader",
+      "vmlinux",
+      "memfd"
+    ],
+    "load_when": "题目给出 Linux 内存镜像、syslog/journald 日志、容器层导出或 LUKS/LVM 磁盘镜像时加载。"
+  },
+  {
+    "file": "forensics-network.md",
+    "title": "CTF Forensics - 网络流量与 pcap 分析",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "pcap analysis",
+      "tshark",
+      "flow tracking",
+      "object export",
+      "HTTP reconstruction",
+      "DNS tunneling",
+      "TLS decryption",
+      "FTP",
+      "SMB",
+      "steganography",
+      "USB HID",
+      "wireless"
+    ],
+    "signals": [
+      ".pcap",
+      ".pcapng",
+      ".cap",
+      "http",
+      "dns",
+      "tls",
+      "ftp",
+      "smb",
+      "usb",
+      "802.11"
+    ],
+    "load_when": "题目给出 pcap/pcapng 抓包、要求还原 HTTP/FTP/SMB 内容、分析 DNS 隧道、解密 TLS 或解码 USB/无线流量时加载。"
+  },
+  {
+    "file": "forensics-windows.md",
+    "title": "CTF Forensics - Windows 主机与内存取证",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Windows forensics",
+      "EVTX",
+      "registry hive",
+      "Prefetch",
+      "Amcache",
+      "ShimCache",
+      "NTFS MFT",
+      "USN journal",
+      "memory image",
+      "timeline"
+    ],
+    "signals": [
+      ".evtx",
+      ".pf",
+      "NTUSER.DAT",
+      "SAM",
+      "SYSTEM",
+      "Amcache.hve",
+      "$MFT",
+      "$UsnJrnl",
+      "memory.dmp",
+      "Prefetch"
+    ],
+    "load_when": "题目给出 Windows 事件日志、注册表 hive、Prefetch/Amcache、NTFS 镜像、内存转储，或需要重建主机时间线时加载。"
+  },
+  {
+    "file": "hardware-embedded.md",
+    "title": "CTF Hardware - 嵌入式设备、固件与总线协议",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "UART",
+      "JTAG/SWD",
+      "SPI/I2C",
+      "固件提取",
+      "squashfs/UBIFS",
+      "逻辑分析仪",
+      "侧信道与故障注入"
+    ],
+    "signals": [
+      "uart",
+      "jtag",
+      "swd",
+      "spi",
+      "i2c",
+      "binwalk",
+      "unsquashfs",
+      "ubireader",
+      "flashrom",
+      "openocd",
+      "pulseview",
+      "sigrok",
+      "side-channel",
+      "glitch",
+      "router firmware",
+      "iot"
+    ],
+    "load_when": "题目给出固件镜像（.bin/.img/.trx）、逻辑分析仪抓包（.sal/.sr/.vcd）、板子照片/排针/网口，或要求从 UART/JTAG/SPI/I2C 接口、固件解包、侧信道与故障注入里取 flag。"
+  },
+  {
+    "file": "misc-stego-media-documents.md",
+    "title": "CTF Misc - 隐写、媒体容器与文档取证",
+    "categories": [
+      "misc",
+      "forensics"
+    ],
+    "topics": [
+      "image steganography",
+      "LSB",
+      "PNG chunk",
+      "JPEG EXIF",
+      "audio spectrogram",
+      "DTMF",
+      "video frames",
+      "PDF and OOXML",
+      "zip pseudo encryption",
+      "file carving"
+    ],
+    "signals": [
+      "zsteg",
+      "steghide",
+      "binwalk",
+      "exiftool",
+      "LSB",
+      "spectrogram",
+      "DTMF",
+      "PDF",
+      "docx",
+      "pseudo encryption",
+      "corrupted header",
+      "stego"
+    ],
+    "load_when": "题目给出图片、音频、视频、PDF、Office 或 ZIP 容器，需要在像素、采样点、帧、元数据或压缩包结构中找隐藏数据。"
+  },
+  {
+    "file": "mobile-android-ios.md",
+    "title": "CTF Mobile - Android 与 iOS 逆向",
+    "categories": [
+      "mobile"
+    ],
+    "topics": [
+      "APK structure",
+      "dex and smali",
+      "AndroidManifest",
+      "JNI native library",
+      "Frida",
+      "certificate pinning",
+      "iOS IPA",
+      "Keychain",
+      "jailbreak detection"
+    ],
+    "signals": [
+      "apk",
+      "ipa",
+      "classes.dex",
+      "smali",
+      "jadx",
+      "frida",
+      "adb",
+      "xposed",
+      "root detection",
+      "ssl pinning",
+      "keychain",
+      "Info.plist",
+      "libapp.so"
+    ],
+    "load_when": "题目给出 APK、IPA、解包后的移动工程或 native so，需要静态反编译、动态 hook、抓包或本地存储取证。"
+  },
+  {
+    "file": "pwn-arch-platform.md",
+    "title": "CTF Pwn - 多架构与异构平台（AArch64 / MIPS / RISC-V / PE / Go / Rust）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "aarch64",
+      "mips",
+      "riscv64",
+      "qemu-user",
+      "musl",
+      "windows-pe",
+      "go-binary",
+      "rust-binary",
+      "cross-arch-offset"
+    ],
+    "signals": [
+      "ELF ARM aarch64",
+      "ELF MIPS",
+      "ELF RISC-V",
+      "qemu-user",
+      "statically linked musl",
+      "PE32+ executable",
+      "go build ID",
+      "rustc panic string"
+    ],
+    "load_when": "二进制不是 x86-64 Linux ELF，或为静态 musl、Windows PE、Go/Rust 产物，需要跨架构运行、调试与偏移换算时。"
+  },
+  {
+    "file": "pwn-format-string.md",
+    "title": "CTF Pwn - 格式化字符串漏洞利用（Format String）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "format string",
+      "fmtstr",
+      "arbitrary read",
+      "arbitrary write",
+      "GOT overwrite",
+      "printf"
+    ],
+    "signals": [
+      "printf(buf)",
+      "fprintf",
+      "sprintf",
+      "%p",
+      "%n",
+      "fmtstr",
+      "格式化字符串"
+    ],
+    "load_when": "用户输入被直接当作 printf/fprintf/sprintf/dprintf 的格式串，需要用任意读/任意写原语泄露 canary、PIE、libc 或栈地址，或覆写 GOT、返回地址与 libc 钩子。"
+  },
+  {
+    "file": "pwn-heap-glibc.md",
+    "title": "CTF Pwn - glibc 堆利用与 House 系列技术手册",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ptmalloc2",
+      "tcache",
+      "unsorted bin",
+      "small bin",
+      "large bin",
+      "safe-linking",
+      "house of force",
+      "house of spirit",
+      "house of einherjar",
+      "house of orange",
+      "house of apple 2",
+      "FSOP"
+    ],
+    "signals": [
+      "malloc/free 菜单题",
+      "堆溢出与 off-by-null",
+      "UAF 与 double free",
+      "tcache poisoning",
+      "只能泄露 heap 地址",
+      "libc 版本不确定"
+    ],
+    "load_when": "题目出现 malloc/free/edit/show 菜单、堆溢出或 UAF 时，用来判断 glibc 版本并选择 tcache、unsorted bin、largebin attack 或 FSOP 路线。"
+  },
+  {
+    "file": "pwn-shellcode-seccomp.md",
+    "title": "CTF Pwn - Shellcode 编写与 seccomp 沙箱绕过",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "shellcode",
+      "seccomp",
+      "BPF",
+      "ORW",
+      "openat2",
+      "x32 ABI",
+      "SROP",
+      "mprotect",
+      "JIT"
+    ],
+    "signals": [
+      "seccomp-tools dump 有输出",
+      "execve 被禁用",
+      "只允许 open/read/write",
+      "shellcode 长度受限",
+      "字符集受限（无 null、字母数字）",
+      "NX 开启但可 mprotect/mmap",
+      "自定义 JIT 或 VM"
+    ],
+    "load_when": "题目启用 seccomp、只给一段可执行缓冲区，或要求手写 shellcode 并绕过 null/字符集/长度限制时使用。"
+  },
+  {
+    "file": "pwn-stack-rop.md",
+    "title": "CTF Pwn - Stack ROP 与 Ret2* 利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "stack overflow",
+      "ROP",
+      "ret2libc",
+      "ret2csu",
+      "SROP",
+      "stack pivot"
+    ],
+    "signals": [
+      "ret2libc",
+      "ret2csu",
+      "ret2syscall",
+      "ret2dlresolve",
+      "srop",
+      "brop",
+      "stack pivot",
+      "one_gadget",
+      "canary"
+    ],
+    "load_when": "Pwn 题存在栈溢出、可控返回地址或 canary/NX/PIE/RELRO 限制，需要构造 ROP、ret2* 或栈迁移链。"
+  },
+  {
+    "file": "reverse-crypto-formats.md",
+    "title": "CTF Reverse - 密码算法识别与约束求解",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "crypto identification",
+      "TEA",
+      "RC4",
+      "AES",
+      "z3",
+      "angr",
+      "file format reversing"
+    ],
+    "signals": [
+      "tea",
+      "xtea",
+      "rc4",
+      "aes",
+      "sbox",
+      "crc32",
+      "z3",
+      "angr",
+      "constraint solving",
+      "checksum"
+    ],
+    "load_when": "校验函数由大量位运算、查表和循环组成，或样本自带加密数据与文件格式校验，需要识别算法、恢复密钥或用 Z3/angr 直接求解。"
+  },
+  {
+    "file": "reverse-dynamic-analysis.md",
+    "title": "CTF Reverse - 动态调试与运行时追踪",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "dynamic analysis",
+      "gdb",
+      "x64dbg",
+      "frida",
+      "anti-debugging",
+      "memory dump",
+      "api hook"
+    ],
+    "signals": [
+      "gdb",
+      "pwndbg",
+      "x64dbg",
+      "frida",
+      "strace",
+      "ltrace",
+      "breakpoint",
+      "ptrace",
+      "anti-debug",
+      "memory dump"
+    ],
+    "load_when": "静态分析卡在间接跳转、加解密或反调试上，需要在运行时观察参数、返回值、内存写入与系统调用，或需要 hook 库函数快速定位校验点。"
+  },
+  {
+    "file": "reverse-obfuscation-vm.md",
+    "title": "CTF Reverse - 混淆、虚拟机保护与脱壳",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "obfuscation",
+      "control flow flattening",
+      "virtual machine protection",
+      "self-modifying code",
+      "unpacking",
+      "IDAPython"
+    ],
+    "signals": [
+      "ollvm",
+      "control flow flattening",
+      "junk code",
+      "string encryption",
+      "self-modifying code",
+      "vm handler",
+      "packer",
+      "upx",
+      "opaque predicate"
+    ],
+    "load_when": "样本函数巨大、控制流呈分发器结构、字符串不可见或代码在运行时改写，需要去平坦化、脱壳、还原 VM handler 或编写反混淆脚本。"
+  },
+  {
+    "file": "reverse-static-analysis.md",
+    "title": "CTF Reverse - 静态分析与控制流重建",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "static analysis",
+      "IDA Pro",
+      "Ghidra",
+      "function recovery",
+      "pseudocode",
+      "multi-architecture"
+    ],
+    "signals": [
+      "stripped",
+      "ELF",
+      "PE",
+      "IDA",
+      "Ghidra",
+      "xref",
+      "patch",
+      "ARM",
+      "switch table"
+    ],
+    "load_when": "拿到无符号或仅剩部分符号的二进制，需要在不动运行环境的前提下定位校验函数、重建控制流与数据结构，或推出被优化过的算法。"
+  },
+  {
+    "file": "web-auth-jwt.md",
+    "title": "CTF Web - 认证、JWT 与 OAuth/SSO 攻击",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "JWT forgery",
+      "algorithm confusion",
+      "OAuth 2.0",
+      "SAML",
+      "session forgery",
+      "IDOR"
+    ],
+    "signals": [
+      "Authorization: Bearer",
+      "eyJhbGciOi",
+      "flask-unsign",
+      "redirect_uri",
+      "SAMLResponse",
+      "Set-Cookie",
+      "secret_key"
+    ],
+    "load_when": "题目出现 JWT、OAuth 回调、SAML 断言、Flask/Django session 或越权接口时。"
+  },
+  {
+    "file": "web-deserialization.md",
+    "title": "CTF Web - 反序列化深度利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "insecure deserialization",
+      "PHP unserialize",
+      "POP chain",
+      "Java gadget",
+      "Shiro",
+      "Fastjson",
+      "pickle"
+    ],
+    "signals": [
+      "rO0AB",
+      "aced0005",
+      "O:4:",
+      "rememberMe",
+      "__wakeup",
+      "pickle",
+      "ysoserial"
+    ],
+    "load_when": "题目出现序列化字符串、二进制魔术头、rememberMe/ViewState 类 cookie，或代码里调用 unserialize/readObject/pickle.loads 时。"
+  },
+  {
+    "file": "web-php-tricks.md",
+    "title": "CTF Web - PHP 特性与绕过技巧",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "PHP type juggling",
+      "variable overwrite",
+      "PHP filter chain",
+      "phar deserialization",
+      "disable_functions",
+      "open_basedir",
+      "session"
+    ],
+    "signals": [
+      "preg_replace",
+      "extract(",
+      "php://filter",
+      "phar://",
+      "assert(",
+      "disable_functions",
+      "allow_url_include"
+    ],
+    "load_when": "题目是 PHP 源码审计、涉及弱比较/变量覆盖/文件包含/disable_functions 限制时。"
+  },
+  {
+    "file": "web-server-side-injection.md",
+    "title": "CTF Web - 服务端注入（SSRF/XXE/命令注入/请求走私）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "SSRF",
+      "gopher",
+      "cloud metadata",
+      "XXE",
+      "command injection",
+      "CRLF injection",
+      "HTTP request smuggling"
+    ],
+    "signals": [
+      "url=",
+      "gopher://",
+      "file://",
+      "DOCTYPE",
+      "SYSTEM \"file",
+      "system(",
+      "Transfer-Encoding",
+      "Content-Length"
+    ],
+    "load_when": "题目出现 URL 抓取/预览参数、XML 或 SOAP 解析、命令拼接、反代长连接异常时。"
+  },
+  {
+    "file": "web-sqli.md",
+    "title": "CTF Web - SQL 注入深度利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "SQL injection",
+      "UNION",
+      "error-based",
+      "blind injection",
+      "stacked queries",
+      "second-order injection",
+      "WAF bypass"
+    ],
+    "signals": [
+      "sqli",
+      "UNION SELECT",
+      "information_schema",
+      "SLEEP(",
+      "sqlmap",
+      "id=1",
+      "order by"
+    ],
+    "load_when": "题目出现数据库查询参数、登录/搜索接口、报错回显或布尔与时间差异，怀疑存在 SQL 注入时。"
+  },
+  {
+    "file": "web-ssti.md",
+    "title": "CTF Web - SSTI 模板注入深度利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "SSTI",
+      "Jinja2",
+      "Twig",
+      "Freemarker",
+      "沙箱绕过",
+      "模板引擎指纹"
+    ],
+    "signals": [
+      "{{7*7}}",
+      "render_template_string",
+      "SSTI",
+      "模板注入",
+      "${7*7}",
+      "Twig"
+    ],
+    "load_when": "题目把用户输入渲染进模板、出现 {{ }} 或 ${ } 被求值、或报模板语法错误时。"
   }
 ]

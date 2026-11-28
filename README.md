@@ -116,9 +116,39 @@ ctf-agents-team/
 │   ├── forensics-agent.md      ← PCAP, memory, disk, USB, registry, timeline
 │   ├── orchestrator-playbook.md ← Dispatch rules, auto-solve patterns, CTFd integration
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
+│   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (loaded on demand)
-│   ├── pyjails.md              ← Python jail escapes (671 lines)
+├── knowledge/                  ← Deep technical references (43 files, loaded on demand)
+│   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
+│   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
+│   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
+│   ├── pwn-format-string.md    ← Format string, arbitrary read/write
+│   ├── pwn-shellcode-seccomp.md ← Shellcode, seccomp, ORW, self-modifying code
+│   ├── pwn-arch-platform.md    ← AArch64, MIPS, RISC-V, PE, Go/Rust binaries
+│   ├── kernel-pwn.md           ← LKM, UAF, tty_struct, BPF JIT
+│   ├── web-sqli.md             ← SQL injection, blind, stacked, WAF bypass
+│   ├── web-ssti.md             ← SSTI: Jinja2, Twig, Freemarker, Smarty
+│   ├── web-deserialization.md  ← PHP/Java/Python deserialization gadgets
+│   ├── web-php-tricks.md       ← PHP weak comparison, variable overwrite, wrappers
+│   ├── web-auth-jwt.md         ← JWT/OAuth/SSO, kid/jku injection, key confusion
+│   ├── web-server-side-injection.md ← SSRF, XXE, request smuggling, template injection
+│   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
+│   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
+│   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse
+│   ├── crypto-prng.md          ← MT19937, LCG, PRNG state recovery
+│   ├── crypto-classic-hash.md  ← Classical ciphers, hash length extension
+│   ├── lattice-crypto.md       ← Lattice, LLL, Coppersmith, HNP
+│   ├── reverse-static-analysis.md ← IDA/Ghidra, decompilation, anti-disassembly
+│   ├── reverse-dynamic-analysis.md ← gdb, Frida, Unicorn, tracing
+│   ├── reverse-obfuscation-vm.md ← OLLVM, control-flow flattening, VM protect, unpacking
+│   ├── reverse-crypto-formats.md ← Custom crypto, signature checks, file formats
+│   ├── forensics-windows.md    ← Registry, EVTX, VSS, Windows memory
+│   ├── forensics-linux-memory.md ← LiME, AVML, process dumps
+│   ├── forensics-network.md    ← PCAP, protocol reconstruction, TLS decryption
+│   ├── misc-stego-media-documents.md ← Stego, media/documents, metadata
+│   ├── mobile-android-ios.md   ← APK, smali, Frida, iOS IPA
+│   ├── hardware-embedded.md    ← Firmware, UART/SPI/I2C, logic analysis
+│   ├── pyjails.md              ← Python jail escapes
 │   ├── bashjails.md            ← Bash jail escapes
 │   ├── encodings.md            ← Encodings, QR, esoteric languages
 │   ├── encodings-advanced.md   ← Verilog, Gray code, SMS PDU, MaxiCode
@@ -127,9 +157,12 @@ ctf-agents-team/
 │   ├── games-and-vms-3.md
 │   ├── games-and-vms-4.md
 │   ├── linux-privesc.md        ← sudo, cron, SUID, NFS, kernel exploits
+│   ├── docker-escape.md        ← Container escape, capabilities, CVEs
 │   ├── ctfd-navigation.md      ← CTFd API navigation
 │   ├── rf-sdr.md               ← RF/SDR/IQ signal processing
-│   └── dns.md                  ← DNS exploitation
+│   ├── dns.md                  ← DNS exploitation
+│   ├── blockchain.md           ← Solidity/EVM
+│   └── ai-security.md          ← AI/ML security, prompt injection
 └── scripts/
     ├── bootstrap-linux.sh      ← Tool installation script (pyenv + full baseline)
     ├── AddExp.py               ← Unified exp append — syncs ~/.claude and ~/.codex stores
@@ -179,9 +212,14 @@ The skill searches this library during reconnaissance and appends new entries af
 
 ### Adding new knowledge
 
-Drop `.md` files into `knowledge/`, then update the index in:
-- `SKILL.md` Section 8 (参考文档索引)
-- `references/orchestrator-playbook.md` (知识加载指南)
+1. Drop a `.md` file into `knowledge/` with YAML frontmatter containing `title`, `categories`, `topics`, `signals`, `load_when`.
+2. Append a matching entry to `knowledge/index.json` — the sole catalog the orchestrator reads:
+   ```json
+   {"file": "pwn-stack-rop.md", "title": "CTF Pwn - Stack ROP 与 Ret2* 攻击", "categories": ["pwn"], "topics": ["...", "..."], "signals": ["...", "..."], "load_when": "遇到栈溢出/ROP 时"}
+   ```
+3. Optionally add a row to `references/orchestrator-playbook.md` (知识加载指南) for human navigation.
+
+CI checks that every `knowledge/*.md` is indexed, that all six frontmatter keys exist, and that all relative links resolve.
 
 ### Adding new categories
 

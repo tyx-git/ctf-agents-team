@@ -292,6 +292,7 @@ grep -ri "关键词" $SKILL_DIR/exp/web/web.jsonl $SKILL_DIR/exp/misc/misc.jsonl
 | **Forensics** | `file [challenge_file]`; `strings [file] \| grep -iE "flag\|CTF"`; `binwalk -Me [file]`; pcap: `tcpdump -r [file] -A \| head -50` |
 | **Mobile** | `file [apk/ipa]`; `unzip -l [app.apk]` 查看包内容; `strings [file] \| grep -iE "flag\|http\|api"` |
 | **Misc** | 同通用检查 + `exiftool [file]`; `zsteg [png]`; `steghide info [file]` |
+| **Misc (Hardware)** | `file [firmware]`; `binwalk -Me [firmware]`; `strings [firmware] \| grep -iE "flag\|uart\|http"`; 逻辑分析仪 `.sr/.sal` 用 `sigrok-cli` |
 
 很多 CTF 题有快速解法 — **先花 30 秒做 quick check 再进深度分析**。
 
@@ -306,6 +307,7 @@ grep -ri "关键词" $SKILL_DIR/exp/web/web.jsonl $SKILL_DIR/exp/misc/misc.jsonl
 | HTTP URL, PHP/JS/Python web source, "XSS/SQL/injection/JWT/SSRF/SSTI" | Web | `web-agent` |
 | `.sage`, 大数 `.txt`, "RSA/AES/cipher/encrypt/prime/modulus/lattice/ECC/PRNG" | Crypto | `crypto-agent` |
 | image/audio stego, encodings, jail, game, VM, QR, "sandbox/escape/encoding" | Misc | `misc-agent` |
+| firmware/`.bin/.hex/.elf` 无 remote, UART/SPI/I2C/JTAG, logic analyzer, "embedded/firmware/device" | Misc (Hardware) | `misc-agent` |
 | smart contract, `.sol`, Solidity, EVM, "blockchain/contract/deploy/reentrancy" | Misc (Blockchain) | `misc-agent` |
 | ML model file (`.pt/.pkl/.h5/.onnx`), adversarial, "model/classify/AI/neural" | Misc (AI Security) | `misc-agent` |
 

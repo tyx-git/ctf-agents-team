@@ -297,6 +297,14 @@ id | grep docker                     # docker 组 = root
 | CTFd API | [ctfd-navigation.md](../knowledge/ctfd-navigation.md) |
 | Blockchain/Solidity | [blockchain.md](../knowledge/blockchain.md) |
 | AI/ML Security | [ai-security.md](../knowledge/ai-security.md) |
+| Windows 取证 | [forensics-windows.md](../knowledge/forensics-windows.md) |
+| Linux 内存取证 | [forensics-linux-memory.md](../knowledge/forensics-linux-memory.md) |
+| 网络流量取证 | [forensics-network.md](../knowledge/forensics-network.md) |
+| 隐写/媒体文档 | [misc-stego-media-documents.md](../knowledge/misc-stego-media-documents.md) |
+| Android/iOS 逆向 | [mobile-android-ios.md](../knowledge/mobile-android-ios.md) |
+| 嵌入式/固件 | [hardware-embedded.md](../knowledge/hardware-embedded.md) |
+
+完整目录见 [knowledge/index.json](../knowledge/index.json)。
 
 ---
 
