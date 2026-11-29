@@ -6,7 +6,7 @@ A unified CTF challenge-solving orchestration system for [Claude Code](https://d
 
 - **7-Phase Workflow**: Session Recovery → Competition Intake → Challenge Triage → Environment Check → Solve → Verification → Writeup
 - **7 Specialist Agents**: Pwn, Web, Reverse, Mobile, Crypto, Misc, Forensics — each with technique cheatsheets and copy-paste templates
-- **12 Deep Knowledge Files**: Python/Bash jails, encodings, games/VMs, Linux privesc, CTFd API, RF/SDR, DNS exploitation (~196KB)
+- **72 Deep Knowledge Files**: 栈/堆/内核 pwn、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM 逆向、XSS/LFI/Java/Node/GraphQL、DH/签名/流密码/格/后量子、OSINT/多语言 jail/归档修复/游戏协议 (~1.1MB)
 - **Structured Tracking**: `wp.process` with Stage numbering, `flag.log` index, competition-level planning files
 - **Planning Discipline**: 2-Action Rule, 3-Strike Protocol, 5-Question Reboot Test (from planning-with-files / Manus patterns)
 - **Auto-Solve Quick Check**: robots.txt, .git leak, default credentials, known CVE — fast-path before deep analysis
@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (43 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (72 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -126,22 +126,46 @@ ctf-agents-team/
 │   ├── pwn-shellcode-seccomp.md ← Shellcode, seccomp, ORW, self-modifying code
 │   ├── pwn-arch-platform.md    ← AArch64, MIPS, RISC-V, PE, Go/Rust binaries
 │   ├── kernel-pwn.md           ← LKM, UAF, tty_struct, BPF JIT
+│   ├── pwn-cpp-vtable.md       ← C++ vtable, type confusion, UAF, SSO
+│   ├── pwn-race-condition.md   ← TOCTOU, thread fd reuse, double fetch
+│   ├── pwn-parser-pwn.md       ← File/protocol parsers, integer overflow, heap feng shui
+│   ├── pwn-nonglibc-heap.md    ← musl mallocng, uclibc, jemalloc/tcmalloc, Go heap
+│   ├── pwn-windows-userland.md ← PE, x64 ABI, LFH, SEH, CFG
+│   ├── pwn-vm-jit.md           ← Bytecode VM, JIT, RWX, ISA recovery
 │   ├── web-sqli.md             ← SQL injection, blind, stacked, WAF bypass
 │   ├── web-ssti.md             ← SSTI: Jinja2, Twig, Freemarker, Smarty
 │   ├── web-deserialization.md  ← PHP/Java/Python deserialization gadgets
 │   ├── web-php-tricks.md       ← PHP weak comparison, variable overwrite, wrappers
 │   ├── web-auth-jwt.md         ← JWT/OAuth/SSO, kid/jku injection, key confusion
 │   ├── web-server-side-injection.md ← SSRF, XXE, request smuggling, template injection
+│   ├── web-client-side-xss.md  ← XSS, CSP bypass, DOM clobbering, prototype pollution
+│   ├── web-file-inclusion-rce.md ← LFI/RFI, php://filter chain, log poisoning, phar
+│   ├── web-java-spring.md      ← SpEL/OGNL, log4j2, fastjson, Shiro, Actuator
+│   ├── web-node-python-rce.md  ← Prototype pollution, EJS/Pug, Flask session, pickle
+│   ├── web-race-cache-host.md  ← Race, cache poisoning, Host header, request smuggling
+│   ├── web-api-graphql.md      ← GraphQL introspection, IDOR, mass assignment
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse
 │   ├── crypto-prng.md          ← MT19937, LCG, PRNG state recovery
 │   ├── crypto-classic-hash.md  ← Classical ciphers, hash length extension
 │   ├── lattice-crypto.md       ← Lattice, LLL, Coppersmith, HNP
+│   ├── crypto-dh-dlp.md        ← DH/DLP, Pohlig-Hellman, small subgroup, MOV
+│   ├── crypto-signatures.md    ← RSA/DSA/ECDSA forgery, Bleichenbacher, CRT fault
+│   ├── crypto-stream-ciphers.md ← Keystream reuse, LFSR/BM, RC4 bias, ChaCha20/CTR
+│   ├── crypto-finite-fields.md ← CRT, quadratic residues, GF(2^n), GF(2) linear algebra
+│   ├── crypto-secret-sharing-mpc.md ← Shamir, Paillier, commitments, MPC
+│   ├── crypto-pq-advanced.md   ← LLL/BKZ, NTRU, LWE, Kyber, SIDH
 │   ├── reverse-static-analysis.md ← IDA/Ghidra, decompilation, anti-disassembly
 │   ├── reverse-dynamic-analysis.md ← gdb, Frida, Unicorn, tracing
 │   ├── reverse-obfuscation-vm.md ← OLLVM, control-flow flattening, VM protect, unpacking
 │   ├── reverse-crypto-formats.md ← Custom crypto, signature checks, file formats
+│   ├── reverse-dotnet-unity.md ← CLR/IL, dnSpy, de4dot, ConfuserEx, IL2CPP
+│   ├── reverse-python-bytecode.md ← .pyc/marshal, PyInstaller, Nuitka, pyarmor
+│   ├── reverse-jvm-bytecode.md ← JAR/WAR, javap, CFR/jadx, ProGuard, JNI
+│   ├── reverse-go-rust.md      ← Go pclntab, itab, Rust mangling, panic
+│   ├── reverse-wasm-js.md      ← WASM, wabt, bytenode, obfuscator.io
+│   ├── reverse-patching-keygen.md ← Patching, CRC repair, keygen, angr, z3
 │   ├── forensics-windows.md    ← Registry, EVTX, VSS, Windows memory
 │   ├── forensics-linux-memory.md ← LiME, AVML, process dumps
 │   ├── forensics-network.md    ← PCAP, protocol reconstruction, TLS decryption
@@ -150,6 +174,11 @@ ctf-agents-team/
 │   ├── hardware-embedded.md    ← Firmware, UART/SPI/I2C, logic analysis
 │   ├── pyjails.md              ← Python jail escapes
 │   ├── bashjails.md            ← Bash jail escapes
+│   ├── misc-osint.md           ← EXIF, reverse image, geolocation, Google dorks
+│   ├── misc-jails-multilang.md ← Node/Perl/Ruby/Lua/PHP/awk/jq jails
+│   ├── misc-archives-compression.md ← ZIP/RAR/7z, bkcrack, CRC brute, pseudo-encryption
+│   ├── misc-corrupted-formats.md ← Magic/header/CRC repair, carving, polyglots
+│   ├── misc-game-protocol.md   ← Game protocol reverse, replay, bots, anti-cheat
 │   ├── encodings.md            ← Encodings, QR, esoteric languages
 │   ├── encodings-advanced.md   ← Verilog, Gray code, SMS PDU, MaxiCode
 │   ├── games-and-vms.md        ← WASM, VM, Z3, K8s (4 parts)

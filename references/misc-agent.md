@@ -303,6 +303,11 @@ id | grep docker                     # docker 组 = root
 | 隐写/媒体文档 | [misc-stego-media-documents.md](../knowledge/misc-stego-media-documents.md) |
 | Android/iOS 逆向 | [mobile-android-ios.md](../knowledge/mobile-android-ios.md) |
 | 嵌入式/固件 | [hardware-embedded.md](../knowledge/hardware-embedded.md) |
+| OSINT/EXIF/地理定位 | [misc-osint.md](../knowledge/misc-osint.md) |
+| Node/Perl/Ruby/Lua/PHP/awk/jq jail | [misc-jails-multilang.md](../knowledge/misc-jails-multilang.md) |
+| ZIP/RAR/7z/明文攻击 | [misc-archives-compression.md](../knowledge/misc-archives-compression.md) |
+| 损坏文件/魔数修复 | [misc-corrupted-formats.md](../knowledge/misc-corrupted-formats.md) |
+| 游戏协议/重放/bot | [misc-game-protocol.md](../knowledge/misc-game-protocol.md) |
 
 完整目录见 [knowledge/index.json](../knowledge/index.json)。
 

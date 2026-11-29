@@ -85,6 +85,35 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 隐写/图片音频文档/元数据/容器取证 | knowledge/misc-stego-media-documents.md |
 | Android APK/iOS IPA/移动端逆向 | knowledge/mobile-android-ios.md |
 | 嵌入式/固件/串口/SPI/I2C/逻辑分析 | knowledge/hardware-embedded.md |
+| C++ 对象/vtable/type confusion/UAF/SSO | knowledge/pwn-cpp-vtable.md |
+| 竞态/TOCTOU/多线程/fd 复用 | knowledge/pwn-race-condition.md |
+| 解析器漏洞/文件格式/协议/整数溢出 | knowledge/pwn-parser-pwn.md |
+| musl/mallocng/uclibc/jemalloc/Go heap | knowledge/pwn-nonglibc-heap.md |
+| Windows PE/x64 ABI/LFH/SEH/CFG | knowledge/pwn-windows-userland.md |
+| 自定义 VM/字节码/JIT/RWX | knowledge/pwn-vm-jit.md |
+| .NET/Unity/IL2CPP/dnSpy/ConfuserEx | knowledge/reverse-dotnet-unity.md |
+| .pyc/PyInstaller/Nuitka/pyarmor | knowledge/reverse-python-bytecode.md |
+| JVM/JAR/Spring Boot/ProGuard/JNI | knowledge/reverse-jvm-bytecode.md |
+| Go/Rust 二进制/pclntab/符号 | knowledge/reverse-go-rust.md |
+| WASM/bytenode/JS 混淆 | knowledge/reverse-wasm-js.md |
+| patch/CRC 修复/keygen/angr/z3 | knowledge/reverse-patching-keygen.md |
+| XSS/CSP/DOM clobbering/原型污染 | knowledge/web-client-side-xss.md |
+| LFI/RFI/php://filter/日志注入/phar | knowledge/web-file-inclusion-rce.md |
+| Spring/SpEL/OGNL/log4j2/fastjson/Shiro | knowledge/web-java-spring.md |
+| Node/Flask/Django/EJS/pickle | knowledge/web-node-python-rce.md |
+| 竞态/缓存投毒/Host/CORS/走私 | knowledge/web-race-cache-host.md |
+| GraphQL 内省/IDOR/批量赋值 | knowledge/web-api-graphql.md |
+| DH/DLP/Pohlig-Hellman/小子群 | knowledge/crypto-dh-dlp.md |
+| RSA/DSA/ECDSA 签名伪造/Bleichenbacher | knowledge/crypto-signatures.md |
+| 流密码/密钥流复用/LFSR/RC4/ChaCha20 | knowledge/crypto-stream-ciphers.md |
+| CRT/二次剩余/GF(2^n)/GF(2) 线性 | knowledge/crypto-finite-fields.md |
+| Shamir/秘密共享/Paillier/MPC | knowledge/crypto-secret-sharing-mpc.md |
+| 格/NTRU/LWE/Kyber/SIDH | knowledge/crypto-pq-advanced.md |
+| OSINT/EXIF/反向搜图/地理位置 | knowledge/misc-osint.md |
+| Node/Perl/Ruby/Lua/PHP/awk/jq jail | knowledge/misc-jails-multilang.md |
+| ZIP/RAR/7z/bkcrack/伪加密 | knowledge/misc-archives-compression.md |
+| 损坏文件/魔数/修复/carving | knowledge/misc-corrupted-formats.md |
+| 游戏协议/抓包/重放/bot | knowledge/misc-game-protocol.md |
 
 ### 读取策略
 

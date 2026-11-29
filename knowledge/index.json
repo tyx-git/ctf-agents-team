@@ -1160,5 +1160,810 @@
       "Twig"
     ],
     "load_when": "题目把用户输入渲染进模板、出现 {{ }} 或 ${ } 被求值、或报模板语法错误时。"
+  },
+  {
+    "file": "pwn-cpp-vtable.md",
+    "title": "CTF Pwn - C++ 对象、vtable 与 type confusion",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "cpp pwn",
+      "vtable",
+      "type confusion",
+      "use-after-free",
+      "std::string",
+      "shared_ptr",
+      "exception unwind"
+    ],
+    "signals": [
+      "vtable",
+      "vptr",
+      "virtual",
+      "type confusion",
+      "std::string",
+      "SSO",
+      "shared_ptr",
+      "operator new",
+      "dynamic_cast",
+      "__cxa_throw"
+    ],
+    "load_when": "题目以 C++ 编写（菜单里 new/delete 对象、崩溃栈出现 operator new、虚函数或 std::string），需要通过 vtable 劫持、type confusion 或对象 UAF 获取控制流。"
+  },
+  {
+    "file": "pwn-race-condition.md",
+    "title": "CTF Pwn - 用户态竞态与状态机漏洞",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "race condition",
+      "TOCTOU",
+      "double fetch",
+      "thread safety",
+      "use-after-free",
+      "fd reuse",
+      "userfaultfd"
+    ],
+    "signals": [
+      "pthread_create",
+      "sleep",
+      "race",
+      "TOCTOU",
+      "thread",
+      "double fetch",
+      "userfaultfd",
+      "dup2",
+      "atomic",
+      "lock"
+    ],
+    "load_when": "题目出现多线程、sleep/超时、共享文件描述符、限次菜单或“检查后使用”逻辑，需要把时间窗口放大成 UAF、越权或重复领取。"
+  },
+  {
+    "file": "pwn-parser-pwn.md",
+    "title": "CTF Pwn - 解析器与协议输入面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "parser pwn",
+      "file format",
+      "protocol parsing",
+      "integer overflow",
+      "length field",
+      "heap feng shui",
+      "fuzzing"
+    ],
+    "signals": [
+      "parse",
+      "chunk",
+      "length",
+      "header",
+      "fread",
+      "recv",
+      "memcpy",
+      "protocol",
+      "file format"
+    ],
+    "load_when": "题目接收文件、压缩包、图片或自定义协议报文，解析逻辑由长度/索引字段驱动，需要在解析路径上构造越界读写或控制流劫持。"
+  },
+  {
+    "file": "pwn-nonglibc-heap.md",
+    "title": "CTF Pwn - 非 glibc 堆与语言运行时堆",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "musl mallocng",
+      "uclibc-ng",
+      "jemalloc",
+      "tcmalloc",
+      "Go heap",
+      "allocator internals",
+      "heap exploitation"
+    ],
+    "signals": [
+      "musl",
+      "mallocng",
+      "uclibc",
+      "jemalloc",
+      "tcmalloc",
+      "go binary",
+      "ld-musl",
+      "tcache",
+      "meta",
+      "group"
+    ],
+    "load_when": "题目使用 Alpine/musl、静态 Go/Rust 程序或非 glibc 分配器，常见 tcache 技巧失效，需要按对应分配器的结构与元数据重新构造利用。"
+  },
+  {
+    "file": "pwn-windows-userland.md",
+    "title": "CTF Pwn - Windows 用户态漏洞利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "windows pwn",
+      "PE format",
+      "x64 calling convention",
+      "SEH",
+      "CFG",
+      "LFH",
+      "ROP on Windows"
+    ],
+    "signals": [
+      "\".exe\"",
+      "PE32",
+      "kernel32",
+      "ntdll",
+      "VirtualProtect",
+      "SEH",
+      "stack cookie",
+      "CFG",
+      "x64dbg"
+    ],
+    "load_when": "附件是 Windows PE（.exe/.dll）或 pwn 题运行在 Wine/Windows 环境，需要按 PE 加载、x64 调用约定与 Windows 缓解机制构造利用。"
+  },
+  {
+    "file": "pwn-vm-jit.md",
+    "title": "CTF Pwn - 字节码虚拟机与 JIT",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "bytecode VM",
+      "interpreter",
+      "JIT",
+      "opcode",
+      "dispatch",
+      "RWX",
+      "custom ISA"
+    ],
+    "signals": [
+      "vm",
+      "bytecode",
+      "opcode",
+      "interpreter",
+      "jit",
+      "dispatch",
+      "rwx",
+      "mprotect",
+      "custom isa"
+    ],
+    "load_when": "题目要求输入“程序/字节码”由内置解释器执行，或程序有 JIT/动态代码生成，需要先反汇编自定义 ISA，再利用解释器缺陷或 JIT 内存做控制流劫持。"
+  },
+  {
+    "file": "reverse-dotnet-unity.md",
+    "title": "CTF Reverse - .NET 与 Unity 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      ".NET",
+      "CLR",
+      "CIL",
+      "dnSpy",
+      "ILSpy",
+      "ConfuserEx",
+      "de4dot",
+      "Unity",
+      "IL2CPP"
+    ],
+    "signals": [
+      "\".NET\"",
+      "mscorlib",
+      "Assembly-CSharp.dll",
+      "global-metadata.dat",
+      "IL2CPP",
+      "dnSpy",
+      "ConfuserEx",
+      "mono",
+      "CIL"
+    ],
+    "load_when": "附件是 .NET 程序/Unity 游戏（Assembly-CSharp.dll、global-metadata.dat、il2cpp 二进制），需要还原 IL、反混淆或从 IL2CPP 元数据恢复符号。"
+  },
+  {
+    "file": "reverse-python-bytecode.md",
+    "title": "CTF Reverse - Python 字节码与打包程序",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "pyc",
+      "marshal",
+      "dis",
+      "PyInstaller",
+      "Nuitka",
+      "pyarmor",
+      "py2exe"
+    ],
+    "signals": [
+      "\".pyc\"",
+      "marshal",
+      "PyInstaller",
+      "pyinstxtractor",
+      "\"PYZ\"",
+      "Nuitka",
+      "pyarmor",
+      "py2exe",
+      "Bytecode"
+    ],
+    "load_when": "附件是 .pyc、PyInstaller/Nuitka/py2exe 打包的 exe、pyarmor 加密脚本，需要恢复源码或反汇编 CPython 字节码。"
+  },
+  {
+    "file": "reverse-jvm-bytecode.md",
+    "title": "CTF Reverse - JVM 字节码与 Java 程序",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Java",
+      "class file",
+      "CAFEBABE",
+      "JVM bytecode",
+      "jadx",
+      "CFR",
+      "ProGuard",
+      "Spring Boot",
+      "JNI"
+    ],
+    "signals": [
+      "CAFEBABE",
+      "\".class\"",
+      "\".jar\"",
+      "\".war\"",
+      "BOOT-INF",
+      "jadx",
+      "ProGuard",
+      "javap"
+    ],
+    "load_when": "附件是 .class/.jar/.war、Spring Boot fat jar 或 Android dex，需要反编译 JVM 字节码、去混淆或分析 JNI 调用。"
+  },
+  {
+    "file": "reverse-go-rust.md",
+    "title": "CTF Reverse - Go 与 Rust 二进制",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Go",
+      "Rust",
+      "gopclntab",
+      "moduledata",
+      "GoReSym",
+      "rustc",
+      "mangling",
+      "panic"
+    ],
+    "signals": [
+      "\"Go build ID\"",
+      "gopclntab",
+      "moduledata",
+      "\"go1.\"",
+      "\"rustc\"",
+      "\"cargo\"",
+      "\"panic\"",
+      "\"std::\""
+    ],
+    "load_when": "附件是 Go 或 Rust 编译的二进制，符号被裁剪/混淆，需要恢复函数名、类型信息或定位 main 逻辑。"
+  },
+  {
+    "file": "reverse-wasm-js.md",
+    "title": "CTF Reverse - WebAssembly 与 JavaScript 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "WebAssembly",
+      "wasm",
+      "JavaScript",
+      "obfuscator.io",
+      "bytenode",
+      "Emscripten",
+      "deobfuscation"
+    ],
+    "signals": [
+      "\"\\0asm\"",
+      "\".wasm\"",
+      "wasm2wat",
+      "obfuscator.io",
+      "javascript-obfuscator",
+      "bytenode",
+      "\".jsc\"",
+      "emscripten"
+    ],
+    "load_when": "附件是 .wasm、obfuscator.io 混淆的 JS、bytenode 的 .jsc，或网页题核心逻辑在前端，需要还原 WebAssembly/JavaScript 逻辑。"
+  },
+  {
+    "file": "reverse-patching-keygen.md",
+    "title": "CTF Reverse - Patch、Keygen 与符号执行",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "patching",
+      "keygen",
+      "angr",
+      "z3",
+      "constraint solving",
+      "anti-debug",
+      "integrity check"
+    ],
+    "signals": [
+      "keygen",
+      "patch",
+      "angr",
+      "z3",
+      "checksum",
+      "crc",
+      "anti-debug",
+      "license"
+    ],
+    "load_when": "题目要求绕过校验、生成注册码/key、修复被篡改的二进制，或需要从校验逻辑提取约束求解输入。"
+  },
+  {
+    "file": "web-client-side-xss.md",
+    "title": "CTF Web - 客户端 XSS、CSP 与 DOM 攻击",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "XSS",
+      "CSP",
+      "DOM clobbering",
+      "prototype pollution",
+      "DOMPurify",
+      "Trusted Types",
+      "sandbox escape"
+    ],
+    "signals": [
+      "xss",
+      "csp",
+      "nonce",
+      "dompurify",
+      "innerHTML",
+      "document.cookie",
+      "postMessage",
+      "trusted-types"
+    ],
+    "load_when": "题目有用户输入回显、admin bot 访问、CSP 头或前端 HTML 渲染，需要 XSS/CSP 绕过/DOM clobbering/prototype pollution 拿 flag。"
+  },
+  {
+    "file": "web-file-inclusion-rce.md",
+    "title": "CTF Web - 文件包含与上传 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "LFI",
+      "RFI",
+      "php://filter",
+      "log poisoning",
+      "upload bypass",
+      "phar",
+      "session"
+    ],
+    "signals": [
+      "\"?file=\"",
+      "\"?page=\"",
+      "include",
+      "require",
+      "php://",
+      "phar://",
+      "upload"
+    ],
+    "load_when": "题目有 include/require 参数、文件上传、路径拼接，需要 LFI→RCE、filter chain、日志/session 注入或上传绕过。"
+  },
+  {
+    "file": "web-java-spring.md",
+    "title": "CTF Web - Java/Spring 表达式与反序列化",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Boot",
+      "SpEL",
+      "OGNL",
+      "log4j2",
+      "fastjson",
+      "Jackson",
+      "Shiro",
+      "JNDI",
+      "内存马"
+    ],
+    "signals": [
+      "spring",
+      "actuator",
+      "spel",
+      "ognl",
+      "log4j",
+      "fastjson",
+      "jackson",
+      "shiro",
+      "rememberMe"
+    ],
+    "load_when": "题目是 Spring Boot/Java Web、有 Actuator/SpEL/OGNL 参数、Cookie 有 rememberMe、JSON 反序列化或日志注入，需要 RCE/读文件。"
+  },
+  {
+    "file": "web-node-python-rce.md",
+    "title": "CTF Web - Node 与 Python 服务端 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Node.js",
+      "prototype pollution",
+      "EJS",
+      "Pug",
+      "Flask",
+      "Werkzeug",
+      "Django",
+      "pickle",
+      "PyYAML"
+    ],
+    "signals": [
+      "express",
+      "ejs",
+      "pug",
+      "prototype pollution",
+      "flask",
+      "werkzeug",
+      "django",
+      "pickle",
+      "yaml"
+    ],
+    "load_when": "题目是 Express/Node 或 Flask/Django 服务，存在原型污染、模板渲染、调试控制台、pickle/YAML 反序列化，需要 RCE 或读文件。"
+  },
+  {
+    "file": "web-race-cache-host.md",
+    "title": "CTF Web - 竞态、缓存与 Host 头",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "race condition",
+      "TOCTOU",
+      "cache poisoning",
+      "host header",
+      "CORS",
+      "request smuggling",
+      "session fixation"
+    ],
+    "signals": [
+      "race",
+      "coupon",
+      "balance",
+      "cache",
+      "X-Forwarded-Host",
+      "Host",
+      "CORS",
+      "Transfer-Encoding"
+    ],
+    "load_when": "题目有优惠券/余额/限次、CDN 缓存、密码重置、跨域配置或反向代理，需要竞态、缓存投毒、Host 注入或请求走私。"
+  },
+  {
+    "file": "web-api-graphql.md",
+    "title": "CTF Web - API、GraphQL 与批量赋值",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "GraphQL",
+      "introspection",
+      "batching",
+      "IDOR",
+      "mass assignment",
+      "REST",
+      "Swagger"
+    ],
+    "signals": [
+      "graphql",
+      "introspection",
+      "\"/graphql\"",
+      "swagger",
+      "openapi",
+      "api/v1",
+      "mass assignment",
+      "idor"
+    ],
+    "load_when": "题目是 API 服务（REST/GraphQL），有 schema 暴露、批量查询、隐藏参数或对象引用，需要未授权访问/越权/批量赋值。"
+  },
+  {
+    "file": "crypto-dh-dlp.md",
+    "title": "CTF Crypto - 离散对数、DH 与 ElGamal",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "discrete log",
+      "Diffie-Hellman",
+      "Pohlig-Hellman",
+      "small subgroup",
+      "ElGamal",
+      "discrete log algorithms"
+    ],
+    "signals": [
+      "diffie-hellman",
+      "discrete log",
+      "dlp",
+      "g^x",
+      "prime modulus",
+      "Pohlig-Hellman",
+      "ElGamal",
+      "smooth"
+    ],
+    "load_when": "题目给出 g^x mod p、DH 交换参数、ElGamal 密文或 DSA 公钥，需要求离散对数或利用参数/子群缺陷。"
+  },
+  {
+    "file": "crypto-signatures.md",
+    "title": "CTF Crypto - 数字签名：RSA、DSA 与 ECDSA",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "RSA signature",
+      "PKCS#1 v1.5",
+      "e=3 forgery",
+      "DSA",
+      "ECDSA",
+      "nonce reuse",
+      "Bleichenbacher"
+    ],
+    "signals": [
+      "signature",
+      "sign",
+      "verify",
+      "ecdsa",
+      "dsa",
+      "pkcs1",
+      "nonce",
+      "e=3"
+    ],
+    "load_when": "题目给出签名/验签接口、RSA 签名、DSA/ECDSA 参数或 nonce，需要伪造签名或恢复私钥。"
+  },
+  {
+    "file": "crypto-stream-ciphers.md",
+    "title": "CTF Crypto - 流密码与 LFSR",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "stream cipher",
+      "LFSR",
+      "Berlekamp-Massey",
+      "RC4",
+      "ChaCha20",
+      "keystream reuse",
+      "CTR"
+    ],
+    "signals": [
+      "lfsr",
+      "stream cipher",
+      "rc4",
+      "chacha20",
+      "keystream",
+      "many-time pad",
+      "ctr",
+      "xor"
+    ],
+    "load_when": "题目用异或/流密码加密、给出 LFSR 输出、RC4 密文或 CTR nonce 复用，需要恢复密钥流或密钥。"
+  },
+  {
+    "file": "crypto-finite-fields.md",
+    "title": "CTF Crypto - 有限域与模运算",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "finite field",
+      "GF(2^n)",
+      "CRT",
+      "quadratic residue",
+      "Tonelli-Shanks",
+      "polynomial arithmetic",
+      "linear algebra"
+    ],
+    "signals": [
+      "gf(2^",
+      "finite field",
+      "crt",
+      "legendre",
+      "square root",
+      "polynomial",
+      "mod p",
+      "matrix"
+    ],
+    "load_when": "题目出现 GF(2^n)、多项式、模平方根、CRT 组合或 GF(2) 线性方程组，需要域运算与代数工具。"
+  },
+  {
+    "file": "crypto-secret-sharing-mpc.md",
+    "title": "CTF Crypto - 秘密共享、同态与 MPC",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "Shamir secret sharing",
+      "Lagrange interpolation",
+      "Paillier",
+      "homomorphic encryption",
+      "commitments",
+      "MPC"
+    ],
+    "signals": [
+      "shamir",
+      "secret sharing",
+      "threshold",
+      "shares",
+      "paillier",
+      "homomorphic",
+      "commitment",
+      "lagrange"
+    ],
+    "load_when": "题目给分片/门槛/同态加密或安全多方计算协议，需要插值恢复秘密或利用协议缺陷。"
+  },
+  {
+    "file": "crypto-pq-advanced.md",
+    "title": "CTF Crypto - 后量子与格密码",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "lattice",
+      "LWE",
+      "NTRU",
+      "Kyber",
+      "isogeny",
+      "SIDH",
+      "fpylll"
+    ],
+    "signals": [
+      "ntru",
+      "kyber",
+      "lwe",
+      "lattice",
+      "isogeny",
+      "sike",
+      "knapsack",
+      "fpylll"
+    ],
+    "load_when": "题目给格基/NTRU 密文/LWE 样本/Kyber 实现或同源曲线，需要格约化、小秘密恢复或实现缺陷利用。"
+  },
+  {
+    "file": "misc-osint.md",
+    "title": "CTF Misc - OSINT 与信息搜集",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "OSINT",
+      "EXIF",
+      "geolocation",
+      "reverse image search",
+      "username enumeration",
+      "Google dorks"
+    ],
+    "signals": [
+      "osint",
+      "geolocation",
+      "exif",
+      "reverse image",
+      "username",
+      "social media",
+      "whois",
+      "dork"
+    ],
+    "load_when": "题目给图片/社交账号/地点/人物线索，需要元数据、反向搜图、地理定位或账号关联。"
+  },
+  {
+    "file": "misc-jails-multilang.md",
+    "title": "CTF Misc - 多语言沙箱逃逸",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "sandbox escape",
+      "Node.js jail",
+      "Perl jail",
+      "Ruby jail",
+      "Lua jail",
+      "PHP disable_functions",
+      "awk",
+      "jq"
+    ],
+    "signals": [
+      "jail",
+      "sandbox",
+      "nodejs",
+      "perl",
+      "ruby",
+      "lua",
+      "disable_functions",
+      "awk",
+      "jq"
+    ],
+    "load_when": "题目只允许在受限解释器/表达式里执行代码（Node vm、Perl/Ruby/Lua/awk/jq 过滤、PHP disable_functions），需要绕过限制读文件/执行命令。"
+  },
+  {
+    "file": "misc-archives-compression.md",
+    "title": "CTF Misc - 压缩包与归档格式",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "ZIP",
+      "ZIP64",
+      "RAR",
+      "7z",
+      "tar",
+      "bkcrack",
+      "known plaintext",
+      "CRC32"
+    ],
+    "signals": [
+      "zip",
+      "rar",
+      "7z",
+      "tar",
+      "password",
+      "bkcrack",
+      "crc",
+      "encrypted archive"
+    ],
+    "load_when": "题目给加密/损坏/嵌套压缩包，需要口令恢复、明文攻击、CRC 爆破或结构修复。"
+  },
+  {
+    "file": "misc-corrupted-formats.md",
+    "title": "CTF Misc - 损坏文件与格式修复",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "file carving",
+      "magic bytes",
+      "PNG repair",
+      "JPEG repair",
+      "GIF",
+      "binwalk",
+      "CRC repair",
+      "file signatures"
+    ],
+    "signals": [
+      "corrupted",
+      "损坏",
+      "header",
+      "magic",
+      "repair",
+      "binwalk",
+      "png",
+      "jpeg"
+    ],
+    "load_when": "题目给打不开的图片/文件、魔数错误、截断、CRC 失败或需从二进制中 carve 出文件。"
+  },
+  {
+    "file": "misc-game-protocol.md",
+    "title": "CTF Misc - 游戏协议逆向",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "game protocol",
+      "packet capture",
+      "opcode",
+      "websocket",
+      "bot automation",
+      "anti-cheat",
+      "replay"
+    ],
+    "signals": [
+      "game protocol",
+      "packet",
+      "opcode",
+      "websocket",
+      "pcap",
+      "bot",
+      "replay",
+      "anti-cheat"
+    ],
+    "load_when": "题目给游戏客户端/抓包/服务端，需要还原协议、伪造包、自动化操作或绕过反作弊/时间校验。"
   }
 ]
