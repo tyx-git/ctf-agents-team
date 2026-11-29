@@ -170,6 +170,31 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | macOS/APFS/统一日志/keychain | knowledge/forensics-macos.md |
 | 移动取证/ADB/iTunes/SQLite | knowledge/forensics-mobile.md |
 | 云日志/CloudTrail/S3/VPC Flow | knowledge/forensics-cloud.md |
+| 2.35–2.42 堆/FSOP/无 hook | knowledge/pwn-glibc-242-heap-fsop.md |
+| 内核 SLUB/cross-cache/msg_msg | knowledge/pwn-kernel-heap-cross-cache.md |
+| Windows Segment Heap/VS/LFH | knowledge/pwn-windows-segment-heap.md |
+| IoT 固件/QEMU/MIPS 溢出 | knowledge/pwn-iot-firmware-emulation.md |
+| CET/JOP/COP/BROP | knowledge/pwn-cet-jop-cop.md |
+| WebSocket/CSWSH/socket.io | knowledge/web-websocket.md |
+| CI/CD/GitHub Actions/供应链 | knowledge/web-cicd-supply-chain.md |
+| PHP-FPM/FastCGI/CVE-2019-11043 | knowledge/web-php-fpm-fastcgi.md |
+| Tomcat/Java 内存马/Agent | knowledge/web-java-memory-shell.md |
+| 缓存欺骗/WCD/WCP | knowledge/web-cache-deception.md |
+| 图像加密/混沌/置乱扩散 | knowledge/crypto-image-chaotic-encryption.md |
+| ASN.1/BER/DER/签名歧义 | knowledge/crypto-asn1-der-parsing.md |
+| 自定义分组密码/Feistel/ARX | knowledge/crypto-custom-construction.md |
+| Schnorr/EdDSA/nonce/HNP | knowledge/crypto-schnorr-eddsa.md |
+| Paillier/同态/FHE | knowledge/crypto-fhe-paillier-advanced.md |
+| 安卓加固/脱壳/FART/VMP | knowledge/reverse-android-packer-unpacking.md |
+| 微信小程序/wxapkg/V1MMWX | knowledge/reverse-wechat-miniprogram.md |
+| UEFI/BIOS/固件/Secure Boot | knowledge/reverse-uefi-bios-firmware.md |
+| protobuf/gRPC/接口逆向 | knowledge/reverse-protobuf-grpc.md |
+| Hex-Rays microcode/P-code/反混淆 | knowledge/reverse-decompiler-microcode.md |
+| Git 取证/松散对象/reflog | knowledge/misc-git-forensics.md |
+| esolang/BF/Befunge/Malbolge | knowledge/misc-esolang-deep.md |
+| 数据库取证/SQLite WAL/InnoDB | knowledge/misc-database-forensics.md |
+| 二维码/条码/纠错修复 | knowledge/misc-barcode-qr-deep.md |
+| 音频/视频取证/频谱/SSTV | knowledge/misc-audio-video-forensics.md |
 
 ### 读取策略
 

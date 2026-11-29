@@ -6,7 +6,7 @@ A unified CTF challenge-solving orchestration system for [Claude Code](https://d
 
 - **7-Phase Workflow**: Session Recovery → Competition Intake → Challenge Triage → Environment Check → Solve → Verification → Writeup
 - **7 Specialist Agents**: Pwn, Web, Reverse, Mobile, Crypto, Misc, Forensics — each with technique cheatsheets and copy-paste templates
-- **100 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android/Lua/Mach-O 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js、DH/签名/流密码/格/后量子/ZKP/配对/纠错码、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证 (~1.5MB)
+- **153 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频 (~2.1MB)
 - **Structured Tracking**: `wp.process` with Stage numbering, `flag.log` index, competition-level planning files
 - **Planning Discipline**: 2-Action Rule, 3-Strike Protocol, 5-Question Reboot Test (from planning-with-files / Manus patterns)
 - **Auto-Solve Quick Check**: robots.txt, .git leak, default credentials, known CVE — fast-path before deep analysis
@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (128 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (153 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -143,6 +143,11 @@ ctf-agents-team/
 │   ├── pwn-android-kernel.md   ← Android LKM, Binder UAF, msg_msg, modprobe_path
 │   ├── pwn-browser-jsc.md      ← JSC NaN-boxing, addrof/fakeobj, DFG UAF
 │   ├── pwn-tooling-debug.md    ← checksec, libc matching, pwndbg, qemu, seccomp
+│   ├── pwn-glibc-242-heap-fsop.md ← 2.35–2.42 heap/FSOP, safe-linking, Apple 2, exit chain
+│   ├── pwn-kernel-heap-cross-cache.md ← SLUB, msg_msg, pipe_buffer, cross-cache, Dirty Pagetable
+│   ├── pwn-windows-segment-heap.md ← Segment Heap, VS/LFH, WinDbg, RtlAllocateHeap
+│   ├── pwn-iot-firmware-emulation.md ← firmware extraction, QEMU MIPS/ARM, ret2libc, cmd injection
+│   ├── pwn-cet-jop-cop.md      ← CET/IBT/shadow stack, JOP/COP, BROP, ret2dlresolve
 │   ├── web-sqli.md             ← SQL injection, blind, stacked, WAF bypass
 │   ├── web-ssti.md             ← SSTI: Jinja2, Twig, Freemarker, Smarty
 │   ├── web-deserialization.md  ← PHP/Java/Python deserialization gadgets
@@ -166,6 +171,11 @@ ctf-agents-team/
 │   ├── web-csrf-cors-xsleak.md ← CSRF tokens, CORS misconfig, XS-Leaks
 │   ├── web-http2-desync.md     ← H2→H1 desync, CRLF, CL/TE, h2c smuggling
 │   ├── web-php-frameworks.md   ← ThinkPHP/Laravel RCE, filter chains, pearcmd
+│   ├── web-websocket.md        ← RFC 6455, CSWSH, socket.io, Upgrade smuggling
+│   ├── web-cicd-supply-chain.md ← pull_request_target, pwn request, cache poisoning, OIDC
+│   ├── web-php-fpm-fastcgi.md  ← FastCGI, CVE-2019-11043, session.upload_progress
+│   ├── web-java-memory-shell.md ← Tomcat Filter/Servlet/Listener, Spring, Agent, Behinder
+│   ├── web-cache-deception.md  ← cache key, path normalization, WCD/WCP
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse
@@ -188,6 +198,11 @@ ctf-agents-team/
 │   ├── crypto-hash-collision.md ← MD5/SHA1 collisions, length extension, 0e
 │   ├── crypto-cipher-identification.md ← IOC, Kasiski, classic/encoding identification
 │   ├── crypto-elliptic-curve-advanced.md ← Smart attack, singular curves, MOV, HNP
+│   ├── crypto-image-chaotic-encryption.md ← permutation-diffusion, Arnold/logistic, CPA
+│   ├── crypto-asn1-der-parsing.md ← BER/DER, TLV ambiguity, BERserk, X.509
+│   ├── crypto-custom-construction.md ← Feistel/ARX/SPN, differential/linear, Z3
+│   ├── crypto-schnorr-eddsa.md ← Schnorr, nonce reuse/HNP, Ed25519, rogue key
+│   ├── crypto-fhe-paillier-advanced.md ← Paillier, homomorphic oracles, BFV/CKKS noise
 │   ├── reverse-static-analysis.md ← IDA/Ghidra, decompilation, anti-disassembly
 │   ├── reverse-dynamic-analysis.md ← gdb, Frida, Unicorn, tracing
 │   ├── reverse-obfuscation-vm.md ← OLLVM, control-flow flattening, VM protect, unpacking
@@ -208,6 +223,11 @@ ctf-agents-team/
 │   ├── reverse-ida-ghidra-automation.md ← IDAPython, idalib, Ghidra headless, PyGhidra
 │   ├── reverse-dart-flutter.md ← Dart AOT, libapp.so, blutter, reFlutter
 │   ├── reverse-cpp-templates.md ← Itanium mangling, vtables, std::string SSO
+│   ├── reverse-android-packer-unpacking.md ← packers, FART/youpk/frida-dexdump, VMP
+│   ├── reverse-wechat-miniprogram.md ← wxapkg, V1MMWX, WXML/JS restore, cloud
+│   ├── reverse-uefi-bios-firmware.md ← FV/FFS, Secure Boot, SMM, OVMF
+│   ├── reverse-protobuf-grpc.md ← protobuf wire format, blackboxprotobuf, gRPC
+│   ├── reverse-decompiler-microcode.md ← Hex-Rays microcode, ctree, D810/gooMBA
 │   ├── forensics-windows.md    ← Registry, EVTX, VSS, Windows memory
 │   ├── forensics-linux-memory.md ← LiME, AVML, process dumps
 │   ├── forensics-network.md    ← PCAP, protocol reconstruction, TLS decryption
@@ -235,6 +255,11 @@ ctf-agents-team/
 │   ├── kubernetes-security.md  ← SA tokens, hostPath, kubelet, etcd escapes
 │   ├── misc-password-cracking.md ← hashcat modes, rules, masks, 2john
 │   ├── misc-network-pentest.md ← pivoting, tunnels, AD/network recon, tools
+│   ├── misc-git-forensics.md   ← loose objects, reflog, packfile, deleted commits
+│   ├── misc-esolang-deep.md    ← BF/Befunge/Malbolge/Piet, interpreters, decoders
+│   ├── misc-database-forensics.md ← SQLite WAL, InnoDB/binlog, LevelDB, Redis RDB
+│   ├── misc-barcode-qr-deep.md ← QR RS repair, Aztec/DataMatrix/PDF417
+│   ├── misc-audio-video-forensics.md ← spectrogram, SSTV, DTMF, video frames
 │   ├── encodings.md            ← Encodings, QR, esoteric languages
 │   ├── encodings-advanced.md   ← Verilog, Gray code, SMS PDU, MaxiCode
 │   ├── games-and-vms.md        ← WASM, VM, Z3, K8s (4 parts)

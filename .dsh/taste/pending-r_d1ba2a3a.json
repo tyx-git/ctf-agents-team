@@ -1,0 +1,1 @@
+{"pending":[{"text":"mcp内功能有读取jsonl并向量化，故才有line等参数，不属于冗余，属于jsonl处理逻辑，record保留紧凑，chunk_id保留原样，目录结构我已经改变，不要改回去，用我这版，AddExp的校验为什么要迁移？为什么要校验？","kind":"correction","patterns":["not-use"],"at":"2026-11-29T13:53:34.650Z"}],"seen":["52600730-e8c2-4ede-b9d5-502af9c3bcde"]}

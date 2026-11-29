@@ -313,6 +313,11 @@ id | grep docker                     # docker 组 = root
 | Kubernetes 安全 | [kubernetes-security.md](../knowledge/kubernetes-security.md) |
 | 密码破解 (hashcat) | [misc-password-cracking.md](../knowledge/misc-password-cracking.md) |
 | 内网渗透/隧道 | [misc-network-pentest.md](../knowledge/misc-network-pentest.md) |
+| Git 取证/松散对象/reflog | [misc-git-forensics.md](../knowledge/misc-git-forensics.md) |
+| esolang/BF/Piet/Malbolge | [misc-esolang-deep.md](../knowledge/misc-esolang-deep.md) |
+| 数据库取证/SQLite WAL | [misc-database-forensics.md](../knowledge/misc-database-forensics.md) |
+| 二维码/条码/纠错 | [misc-barcode-qr-deep.md](../knowledge/misc-barcode-qr-deep.md) |
+| 音视频取证/频谱/SSTV | [misc-audio-video-forensics.md](../knowledge/misc-audio-video-forensics.md) |
 
 完整目录见 [knowledge/index.json](../knowledge/index.json)。
 
