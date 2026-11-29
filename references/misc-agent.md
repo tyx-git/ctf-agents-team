@@ -308,6 +308,11 @@ id | grep docker                     # docker 组 = root
 | ZIP/RAR/7z/明文攻击 | [misc-archives-compression.md](../knowledge/misc-archives-compression.md) |
 | 损坏文件/魔数修复 | [misc-corrupted-formats.md](../knowledge/misc-corrupted-formats.md) |
 | 游戏协议/重放/bot | [misc-game-protocol.md](../knowledge/misc-game-protocol.md) |
+| Windows 提权 | [windows-privesc.md](../knowledge/windows-privesc.md) |
+| Active Directory | [active-directory.md](../knowledge/active-directory.md) |
+| Kubernetes 安全 | [kubernetes-security.md](../knowledge/kubernetes-security.md) |
+| 密码破解 (hashcat) | [misc-password-cracking.md](../knowledge/misc-password-cracking.md) |
+| 内网渗透/隧道 | [misc-network-pentest.md](../knowledge/misc-network-pentest.md) |
 
 完整目录见 [knowledge/index.json](../knowledge/index.json)。
 

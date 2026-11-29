@@ -142,6 +142,34 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 恶意样本/PE/脱壳/C2/shellcode | knowledge/misc-malware-analysis.md |
 | qiskit/.qasm/BB84/Shor/Grover | knowledge/misc-quantum.md |
 | dd/E01/NTFS/ext4/carving/RAID | knowledge/misc-disk-forensics.md |
+| FSOP/IO_FILE/House of Apple 2 | knowledge/pwn-io-file-fsop.md |
+| tcache stashing/largebin/unsorted/Botcake | knowledge/pwn-glibc-heap-advanced.md |
+| Android 内核/Binder/msg_msg/LKM | knowledge/pwn-android-kernel.md |
+| JSC/WebKit/DFG/Butterfly/addrof | knowledge/pwn-browser-jsc.md |
+| checksec/libc 匹配/pwndbg/qemu-user | knowledge/pwn-tooling-debug.md |
+| Electron/asar/fuses/--inspect | knowledge/reverse-electron-js.md |
+| Unity/IL2CPP/Unreal pak/Godot/Cocos | knowledge/reverse-game-engines.md |
+| IDAPython/idalib/Ghidra headless/PyGhidra | knowledge/reverse-ida-ghidra-automation.md |
+| Dart/Flutter/libapp.so/blutter | knowledge/reverse-dart-flutter.md |
+| C++ mangling/vtable/SSO/std::string | knowledge/reverse-cpp-templates.md |
+| 文件上传/解析漏洞/.user.ini/PHAR | knowledge/web-file-upload.md |
+| NoSQL/LDAP/XPath 注入 | knowledge/web-nosql-ldap-injection.md |
+| CSRF/CORS/XS-Leak/postMessage | knowledge/web-csrf-cors-xsleak.md |
+| HTTP/2 走私/CL.TE/h2c/HPACK | knowledge/web-http2-desync.md |
+| ThinkPHP/Laravel/PHP filter chain/pearcmd | knowledge/web-php-frameworks.md |
+| SageMath/LLL/small_roots/discrete_log | knowledge/crypto-sage-toolbox.md |
+| 对称密码分析/ECB/CBC/GCM/Square | knowledge/crypto-symmetric-cryptanalysis.md |
+| 哈希碰撞/长度扩展/生日/截断 | knowledge/crypto-hash-collision.md |
+| 密码识别/IOC/Kasiski/古典密码 | knowledge/crypto-cipher-identification.md |
+| 椭圆曲线进阶/Smart/奇异曲线/MOV/HNP | knowledge/crypto-elliptic-curve-advanced.md |
+| Windows 提权/令牌/未加引号服务/UAC | knowledge/windows-privesc.md |
+| Active Directory/Kerberoast/ACL/DCSync/ADCS | knowledge/active-directory.md |
+| Kubernetes/SA token/hostPath/kubelet/etcd | knowledge/kubernetes-security.md |
+| 密码破解/hashcat/规则/掩码/*2john | knowledge/misc-password-cracking.md |
+| 网络渗透/隧道/横向/AD 侦察 | knowledge/misc-network-pentest.md |
+| macOS/APFS/统一日志/keychain | knowledge/forensics-macos.md |
+| 移动取证/ADB/iTunes/SQLite | knowledge/forensics-mobile.md |
+| 云日志/CloudTrail/S3/VPC Flow | knowledge/forensics-cloud.md |
 
 ### 读取策略
 

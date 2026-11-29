@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (100 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (128 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -138,6 +138,11 @@ ctf-agents-team/
 │   ├── pwn-ebpf-verifier.md    ← eBPF verifier, BPF maps, ringbuf, kernel helpers
 │   ├── pwn-side-channel.md     ← Blind pwn, cache/timing, BROP, crash oracle
 │   ├── pwn-fuzzing-harness.md  ← AFL++/libFuzzer harness, corpus, crash triage
+│   ├── pwn-io-file-fsop.md     ← FSOP, _IO_FILE, House of Apple 2, vtables
+│   ├── pwn-glibc-heap-advanced.md ← tcache stashing, largebin, House of Botcake
+│   ├── pwn-android-kernel.md   ← Android LKM, Binder UAF, msg_msg, modprobe_path
+│   ├── pwn-browser-jsc.md      ← JSC NaN-boxing, addrof/fakeobj, DFG UAF
+│   ├── pwn-tooling-debug.md    ← checksec, libc matching, pwndbg, qemu, seccomp
 │   ├── web-sqli.md             ← SQL injection, blind, stacked, WAF bypass
 │   ├── web-ssti.md             ← SSTI: Jinja2, Twig, Freemarker, Smarty
 │   ├── web-deserialization.md  ← PHP/Java/Python deserialization gadgets
@@ -156,6 +161,11 @@ ctf-agents-team/
 │   ├── web-cms.md              ← WordPress/Drupal/Joomla, plugin chains
 │   ├── web-cloud-metadata.md   ← SSRF, IMDSv2, K8s SA token, cloud creds
 │   ├── web-nextjs.md           ← Next.js middleware bypass, RSC, image SSRF
+│   ├── web-file-upload.md      ← Upload bypass, .user.ini, .htaccess, PHAR, polyglot
+│   ├── web-nosql-ldap-injection.md ← NoSQL/LDAP/XPath injection, blind regex
+│   ├── web-csrf-cors-xsleak.md ← CSRF tokens, CORS misconfig, XS-Leaks
+│   ├── web-http2-desync.md     ← H2→H1 desync, CRLF, CL/TE, h2c smuggling
+│   ├── web-php-frameworks.md   ← ThinkPHP/Laravel RCE, filter chains, pearcmd
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse
@@ -173,6 +183,11 @@ ctf-agents-team/
 │   ├── crypto-pairing.md       ← Bilinear maps, BLS, rogue key, BN254
 │   ├── crypto-fault-injection.md ← RSA-CRT Bellcore, AES DFA, timing/cache
 │   ├── crypto-protocol-attacks.md ← TLS/SSH/WPA2/Kerberos, Bleichenbacher
+│   ├── crypto-sage-toolbox.md  ← SageMath, LLL, small_roots, discrete_log
+│   ├── crypto-symmetric-cryptanalysis.md ← ECB/CBC oracles, GCM nonce reuse, Square
+│   ├── crypto-hash-collision.md ← MD5/SHA1 collisions, length extension, 0e
+│   ├── crypto-cipher-identification.md ← IOC, Kasiski, classic/encoding identification
+│   ├── crypto-elliptic-curve-advanced.md ← Smart attack, singular curves, MOV, HNP
 │   ├── reverse-static-analysis.md ← IDA/Ghidra, decompilation, anti-disassembly
 │   ├── reverse-dynamic-analysis.md ← gdb, Frida, Unicorn, tracing
 │   ├── reverse-obfuscation-vm.md ← OLLVM, control-flow flattening, VM protect, unpacking
@@ -188,9 +203,17 @@ ctf-agents-team/
 │   ├── reverse-android-native.md ← JNI, .so, RegisterNatives, unidbg, Frida
 │   ├── reverse-anti-analysis.md ← Anti-debug/VM/DBI, packers, bypasses
 │   ├── reverse-binary-diffing.md ← BinDiff/Diaphora, patch diff, one-day
+│   ├── reverse-electron-js.md  ← asar, Electron fuses, --inspect, V8
+│   ├── reverse-game-engines.md ← Unity/IL2CPP, Unreal pak, Godot, Cocos
+│   ├── reverse-ida-ghidra-automation.md ← IDAPython, idalib, Ghidra headless, PyGhidra
+│   ├── reverse-dart-flutter.md ← Dart AOT, libapp.so, blutter, reFlutter
+│   ├── reverse-cpp-templates.md ← Itanium mangling, vtables, std::string SSO
 │   ├── forensics-windows.md    ← Registry, EVTX, VSS, Windows memory
 │   ├── forensics-linux-memory.md ← LiME, AVML, process dumps
 │   ├── forensics-network.md    ← PCAP, protocol reconstruction, TLS decryption
+│   ├── forensics-macos.md      ← APFS, unified logs, keychain, Quarantine
+│   ├── forensics-mobile.md     ← ADB, iTunes backups, SQLite, iOS artifacts
+│   ├── forensics-cloud.md      ← CloudTrail, S3 logs, VPC flow, jq timelines
 │   ├── misc-stego-media-documents.md ← Stego, media/documents, metadata
 │   ├── mobile-android-ios.md   ← APK, smali, Frida, iOS IPA
 │   ├── hardware-embedded.md    ← Firmware, UART/SPI/I2C, logic analysis
@@ -207,6 +230,11 @@ ctf-agents-team/
 │   ├── misc-malware-analysis.md ← PE/ELF, unpacking, C2 extraction, shellcode
 │   ├── misc-quantum.md         ← Qiskit, OpenQASM, BB84, Shor/Grover, statevector
 │   ├── misc-disk-forensics.md  ← dd/E01, NTFS/ext4, carving, RAID, timeline
+│   ├── windows-privesc.md      ← Windows tokens, unquoted paths, potato, UAC
+│   ├── active-directory.md     ← Kerberoast, ACL abuse, DCSync, ADCS, relay
+│   ├── kubernetes-security.md  ← SA tokens, hostPath, kubelet, etcd escapes
+│   ├── misc-password-cracking.md ← hashcat modes, rules, masks, 2john
+│   ├── misc-network-pentest.md ← pivoting, tunnels, AD/network recon, tools
 │   ├── encodings.md            ← Encodings, QR, esoteric languages
 │   ├── encodings-advanced.md   ← Verilog, Gray code, SMS PDU, MaxiCode
 │   ├── games-and-vms.md        ← WASM, VM, Z3, K8s (4 parts)

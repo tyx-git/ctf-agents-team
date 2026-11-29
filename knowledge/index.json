@@ -2920,5 +2920,661 @@
       "web-console"
     ],
     "load_when": "遇到 X-Runtime/Set-Cookie 带 `--` 的站点、Gemfile 或 .rb 源码泄露，怀疑 Rails cookie 伪造、Marshal 反序列化或 ERB 模板注入时。"
+  },
+  {
+    "file": "active-directory.md",
+    "title": "CTF Misc - Active Directory 攻击路径",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Kerberoasting",
+      "AS-REP",
+      "BloodHound",
+      "DCSync",
+      "委派",
+      "ADCS"
+    ],
+    "signals": [
+      "域环境",
+      "Kerberos",
+      "BloodHound",
+      "域控",
+      "SPN"
+    ],
+    "load_when": "题目给域环境/域凭证，需要从普通域用户打到 Domain Admin 或拿域内 flag。"
+  },
+  {
+    "file": "crypto-cipher-identification.md",
+    "title": "CTF Crypto - 密码识别与经典密码",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "古典密码",
+      "频率分析",
+      "编码识别",
+      "Vigenère",
+      "换位",
+      "CyberChef"
+    ],
+    "signals": [
+      "密文字母",
+      "编码串",
+      "base64",
+      "频率",
+      "无密钥"
+    ],
+    "load_when": "拿到一段可疑字符串/密文，不知道用了什么密码或编码时。"
+  },
+  {
+    "file": "crypto-elliptic-curve-advanced.md",
+    "title": "CTF Crypto - 椭圆曲线进阶攻击",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "异常曲线",
+      "奇异曲线",
+      "无效曲线",
+      "配对",
+      "ECDSA 偏置 nonce",
+      "Ed25519"
+    ],
+    "signals": [
+      "EllipticCurve",
+      "ECDH",
+      "ECDSA",
+      "曲线参数",
+      "小阶点"
+    ],
+    "load_when": "题目给椭圆曲线参数/ECDH/ECDSA，基础离散对数不可行时使用。"
+  },
+  {
+    "file": "crypto-hash-collision.md",
+    "title": "CTF Crypto - 哈希碰撞与长度扩展",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "MD5 碰撞",
+      "SHA-1 碰撞",
+      "长度扩展",
+      "HMAC",
+      "生日攻击",
+      "魔术哈希"
+    ],
+    "signals": [
+      "MD5",
+      "SHA1",
+      "hash",
+      "MAC",
+      "碰撞"
+    ],
+    "load_when": "题目比较哈希/MAC、要求两个不同输入同哈希，或存在 secret-prefix MAC。"
+  },
+  {
+    "file": "crypto-sage-toolbox.md",
+    "title": "CTF Crypto - SageMath 工具箱",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "SageMath",
+      "数论",
+      "多项式",
+      "格",
+      "离散对数",
+      "Coppersmith"
+    ],
+    "signals": [
+      "SageMath",
+      "sage",
+      "格",
+      "LLL",
+      "离散对数"
+    ],
+    "load_when": "需要写数论/格/椭圆曲线脚本，或把数学题快速原型化时。"
+  },
+  {
+    "file": "crypto-symmetric-cryptanalysis.md",
+    "title": "CTF Crypto - 对称密码分析与利用",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "ECB",
+      "CBC",
+      "CTR",
+      "GCM",
+      "padding oracle",
+      "积分攻击"
+    ],
+    "signals": [
+      "AES",
+      "ECB",
+      "CBC",
+      "nonce",
+      "padding",
+      "分组密码"
+    ],
+    "load_when": "题目给分组密码/模式/密文预言机，或需要从加密接口恢复明文/密钥。"
+  },
+  {
+    "file": "forensics-cloud.md",
+    "title": "CTF Forensics - 云日志取证",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "CloudTrail",
+      "S3 访问日志",
+      "CloudFront",
+      "VPC Flow Logs",
+      "Azure/GCP 审计",
+      "jq"
+    ],
+    "signals": [
+      "CloudTrail",
+      "AWS",
+      "S3",
+      "云日志",
+      "access log"
+    ],
+    "load_when": "题目给云服务日志（CloudTrail/S3/CloudFront/Azure/GCP），需要还原攻击者行为或找泄露数据。"
+  },
+  {
+    "file": "forensics-macos.md",
+    "title": "CTF Forensics - macOS 取证",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "APFS",
+      "统一日志",
+      "plist",
+      "TCC",
+      "磁盘镜像",
+      "mac_apt"
+    ],
+    "signals": [
+      "macOS",
+      "APFS",
+      ".dmg",
+      "unified log",
+      "plist"
+    ],
+    "load_when": "题目给 macOS 磁盘镜像/日志/用户目录，需要还原用户行为或找隐藏文件。"
+  },
+  {
+    "file": "forensics-mobile.md",
+    "title": "CTF Forensics - 移动取证（Android / iOS）",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Android",
+      "iOS",
+      "ADB",
+      "iTunes 备份",
+      "SQLite",
+      "Manifest.db"
+    ],
+    "signals": [
+      "Android",
+      "iOS",
+      "APK",
+      "adb backup",
+      "iTunes"
+    ],
+    "load_when": "题目给手机镜像/备份/APK/IPA，需要还原聊天、位置、账号等数据。"
+  },
+  {
+    "file": "kubernetes-security.md",
+    "title": "CTF Misc - Kubernetes 安全与容器逃逸",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Kubernetes",
+      "RBAC",
+      "容器逃逸",
+      "ServiceAccount",
+      "kubelet",
+      "云原生"
+    ],
+    "signals": [
+      "k8s",
+      "serviceaccount",
+      "kubectl",
+      "containerd",
+      "pod"
+    ],
+    "load_when": "题目在 K8s Pod/容器内，需要提权、横向或逃逸到宿主机。"
+  },
+  {
+    "file": "misc-network-pentest.md",
+    "title": "CTF Misc - 网络渗透与隧道",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "nmap",
+      "服务枚举",
+      "反弹 shell",
+      "隧道",
+      "横向移动",
+      "内网"
+    ],
+    "signals": [
+      "内网",
+      "多网卡",
+      "只有 Web 入口",
+      "端口转发"
+    ],
+    "load_when": "题目给一个入口点，需要扫内网、横向到其他主机，或建立隧道访问隔离网段。"
+  },
+  {
+    "file": "misc-password-cracking.md",
+    "title": "CTF Misc - 密码破解实战",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "hashcat",
+      "John",
+      "哈希识别",
+      "字典与规则",
+      "掩码",
+      "文档密码"
+    ],
+    "signals": [
+      "hash",
+      "NTLM",
+      "shadow",
+      "zip",
+      "密码"
+    ],
+    "load_when": "拿到哈希/加密文档/压缩包密码，需要离线破解或爆破时。"
+  },
+  {
+    "file": "pwn-android-kernel.md",
+    "title": "CTF Pwn - Android 内核与 Binder 漏洞利用",
+    "categories": [
+      "pwn",
+      "mobile"
+    ],
+    "topics": [
+      "Android kernel",
+      "binder",
+      "CVE-2019-2215",
+      "msg_msg",
+      "pipe_buffer",
+      "modprobe_path",
+      "SELinux"
+    ],
+    "signals": [
+      "boot.img",
+      "vmlinux",
+      "内核模块 ioctl",
+      "binder",
+      "adb push",
+      "KASAN"
+    ],
+    "load_when": "题目给出 Android boot.img、vmlinux 或内核模块，需要通过 UAF/越界读写拿到 root 或读取 /data 下的 flag。"
+  },
+  {
+    "file": "pwn-browser-jsc.md",
+    "title": "CTF Pwn - JavaScriptCore 浏览器漏洞利用",
+    "categories": [
+      "pwn",
+      "browser"
+    ],
+    "topics": [
+      "JavaScriptCore",
+      "JSC",
+      "addrof",
+      "fakeobj",
+      "butterfly",
+      "DFG",
+      "wasm"
+    ],
+    "signals": [
+      "附件 .js + jsc",
+      "WebKit",
+      "Safari",
+      "%DebugPrint 不可用",
+      "类型混淆",
+      "JIT"
+    ],
+    "load_when": "题目给出 jsc/JavaScriptCore 二进制与 JS 脚本，要求通过引擎漏洞实现任意读写并执行命令。"
+  },
+  {
+    "file": "pwn-glibc-heap-advanced.md",
+    "title": "CTF Pwn - glibc 堆利用进阶：tcache 与 largebin 高级技巧",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "tcache stashing unlink",
+      "largebin attack",
+      "house of botcake",
+      "overlapping chunks",
+      "safe-linking bypass",
+      "glibc 2.42 tcache"
+    ],
+    "signals": [
+      "堆题需要任意地址分配",
+      "只能改 fd/bk 指针",
+      "tcache 已满但 smallbin 有块",
+      "largebin 里有 chunk",
+      "glibc 2.31/2.35/2.42"
+    ],
+    "load_when": "题目需要从堆溢出/UAF 升级为任意地址写或重叠块，而 pwn-heap-glibc.md 的基础手法（tcache dup、unsorted bin）不够时使用。"
+  },
+  {
+    "file": "pwn-io-file-fsop.md",
+    "title": "CTF Pwn - IO_FILE 结构与 FSOP 利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "_IO_FILE",
+      "vtable",
+      "FSOP",
+      "house of apple 2",
+      "house of emma",
+      "stdout leak",
+      "_IO_list_all",
+      "wide data"
+    ],
+    "signals": [
+      "堆题但只有一次任意写",
+      "能改 stdout/stderr 结构体",
+      "程序退出或 fflush 时触发",
+      "glibc 2.35+ 无 __free_hook",
+      "需要 exit 链而非栈迁移"
+    ],
+    "load_when": "题目给出 malloc/free 菜单、能改写 libc 中 stdout/stderr 的字段，或 glibc ≥ 2.34 且常规 hook 已被移除时，用来规划 stdout 泄露与 FSOP 退出链。"
+  },
+  {
+    "file": "pwn-tooling-debug.md",
+    "title": "CTF Pwn - 调试工具链与本地复现环境",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "pwntools",
+      "pwndbg",
+      "gef",
+      "checksec",
+      "libc identification",
+      "patchelf",
+      "qemu-user",
+      "one_gadget"
+    ],
+    "signals": [
+      "远程 libc 与本地不同",
+      "需要精确复现 glibc 版本",
+      "PIE/ASLR 调试",
+      "交叉架构 aarch64",
+      "seccomp 限制"
+    ],
+    "load_when": "题目本地跑不通、远程打不通，或需要搭 glibc 版本匹配、交叉架构、seccomp 调试环境时使用。"
+  },
+  {
+    "file": "reverse-cpp-templates.md",
+    "title": "CTF Reverse - C++ 模板与运行时结构",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Itanium ABI",
+      "name mangling",
+      "vtable",
+      "RTTI",
+      "std::string SSO",
+      "STL 容器布局"
+    ],
+    "signals": [
+      "_Z 开头符号",
+      "vtable",
+      "typeinfo",
+      "std::string",
+      "模板实例化"
+    ],
+    "load_when": "题目是 C++ 二进制，符号被剥离但仍有 RTTI/vtable，或需要恢复类布局与模板实例。"
+  },
+  {
+    "file": "reverse-dart-flutter.md",
+    "title": "CTF Reverse - Dart / Flutter 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Dart AOT",
+      "Flutter engine",
+      "libapp.so",
+      "blutter",
+      "reFlutter",
+      "kernel_blob"
+    ],
+    "signals": [
+      "libapp.so",
+      "libflutter.so",
+      "flutter_assets",
+      "kernel_blob.bin",
+      "Dart snapshot"
+    ],
+    "load_when": "题目是 Flutter/Dart 应用，或需要在 libapp.so 中定位 Dart 函数与字符串。"
+  },
+  {
+    "file": "reverse-electron-js.md",
+    "title": "CTF Reverse - Electron 应用逆向与 JS 解混淆",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Electron",
+      "asar",
+      "electron fuses",
+      "NODE_OPTIONS",
+      "javascript obfuscation",
+      "devtools"
+    ],
+    "signals": [
+      "app.asar",
+      "resources/app",
+      "Electron",
+      "package.json",
+      "nodeIntegration",
+      "桌面应用"
+    ],
+    "load_when": "题目给出 Electron 桌面程序、resources/app.asar 或大量混淆的 JS，需要提取源码、绕过校验或利用渲染进程。"
+  },
+  {
+    "file": "reverse-game-engines.md",
+    "title": "CTF Reverse - 游戏引擎逆向（Unity / Unreal / Godot / Cocos）",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Unity IL2CPP",
+      "global-metadata",
+      "Unreal pak",
+      "FModel",
+      "Godot pck",
+      "Cocos jsc",
+      "Ren'Py"
+    ],
+    "signals": [
+      "Assembly-CSharp.dll",
+      "libil2cpp.so",
+      "global-metadata.dat",
+      ".pak",
+      ".pck",
+      "assets"
+    ],
+    "load_when": "题目是游戏、含 Unity/Unreal/Godot/Cocos 资源包，或需要从 il2cpp/pak/pck 中恢复逻辑与 flag。"
+  },
+  {
+    "file": "reverse-ida-ghidra-automation.md",
+    "title": "CTF Reverse - IDA 与 Ghidra 自动化",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "IDAPython",
+      "idalib",
+      "Ghidra headless",
+      "PyGhidra",
+      "decompiler API",
+      "batch analysis"
+    ],
+    "signals": [
+      "大量函数/样本",
+      "需要批量反编译",
+      "字符串解密",
+      "结构体恢复",
+      "CI 自动化"
+    ],
+    "load_when": "题目样本多、需要批量反编译/重命名/解密字符串，或要把逆向流程脚本化时使用。"
+  },
+  {
+    "file": "web-csrf-cors-xsleak.md",
+    "title": "CTF Web - CSRF / CORS / XS-Leak",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "CSRF",
+      "CORS",
+      "XS-Leak",
+      "SameSite",
+      "postMessage",
+      "跨源侧信道"
+    ],
+    "signals": [
+      "状态变更接口",
+      "Access-Control-Allow-Origin",
+      "跨站请求",
+      "window.length",
+      "缓存探测"
+    ],
+    "load_when": "题目有状态变更接口、CORS 配置、跨源读取，或需要用侧信道泄露跨站信息。"
+  },
+  {
+    "file": "web-file-upload.md",
+    "title": "CTF Web - 文件上传绕过与利用链",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "文件上传",
+      "解析漏洞",
+      "PHAR",
+      ".htaccess",
+      "二次渲染",
+      "条件竞争"
+    ],
+    "signals": [
+      "upload",
+      "multipart",
+      "文件上传",
+      "图片马",
+      ".user.ini"
+    ],
+    "load_when": "题目有上传点、头像/附件功能，或需要把上传文件变成 RCE/任意文件读取。"
+  },
+  {
+    "file": "web-http2-desync.md",
+    "title": "CTF Web - HTTP/2 降级与请求走私",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "HTTP/2",
+      "请求走私",
+      "h2c",
+      "CRLF 注入",
+      "连接合并",
+      "HPACK"
+    ],
+    "signals": [
+      "HTTP/2",
+      "反向代理",
+      "Transfer-Encoding",
+      "走私",
+      "h2c"
+    ],
+    "load_when": "题目是 HTTP/2 前端 + HTTP/1.1 后端，或需要绕过代理访问内部接口/走私请求。"
+  },
+  {
+    "file": "web-nosql-ldap-injection.md",
+    "title": "CTF Web - NoSQL / LDAP / XPath 注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "NoSQL 注入",
+      "MongoDB",
+      "LDAP 注入",
+      "XPath 注入",
+      "盲注"
+    ],
+    "signals": [
+      "MongoDB",
+      "$ne",
+      "LDAP",
+      "XPath",
+      "登录绕过"
+    ],
+    "load_when": "题目使用 MongoDB/LDAP/XPath，或 SQL 注入无效但输入被拼进查询时。"
+  },
+  {
+    "file": "web-php-frameworks.md",
+    "title": "CTF Web - PHP 框架与语言特性利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "ThinkPHP",
+      "Laravel",
+      "PHP filter chain",
+      "pearcmd",
+      "PHP-CGI",
+      "反序列化"
+    ],
+    "signals": [
+      "ThinkPHP",
+      "Laravel",
+      "APP_KEY",
+      "pearcmd.php",
+      "php://filter"
+    ],
+    "load_when": "题目是 PHP 框架/CMS，或已有 LFI 需要升级为 RCE，或需要框架反序列化链。"
+  },
+  {
+    "file": "windows-privesc.md",
+    "title": "CTF Misc - Windows 本地提权",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Windows 提权",
+      "服务配置",
+      "SeImpersonate",
+      "凭据窃取",
+      "UAC",
+      "令牌"
+    ],
+    "signals": [
+      "whoami /priv",
+      "服务",
+      "AlwaysInstallElevated",
+      "SAM",
+      "mimikatz"
+    ],
+    "load_when": "拿到 Windows 低权 shell，需要提权到 Administrator/SYSTEM 或找 flag。"
   }
 ]
