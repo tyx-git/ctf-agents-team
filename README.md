@@ -6,7 +6,7 @@ A unified CTF challenge-solving orchestration system for [Claude Code](https://d
 
 - **7-Phase Workflow**: Session Recovery → Competition Intake → Challenge Triage → Environment Check → Solve → Verification → Writeup
 - **7 Specialist Agents**: Pwn, Web, Reverse, Mobile, Crypto, Misc, Forensics — each with technique cheatsheets and copy-paste templates
-- **72 Deep Knowledge Files**: 栈/堆/内核 pwn、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM 逆向、XSS/LFI/Java/Node/GraphQL、DH/签名/流密码/格/后量子、OSINT/多语言 jail/归档修复/游戏协议 (~1.1MB)
+- **100 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android/Lua/Mach-O 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js、DH/签名/流密码/格/后量子/ZKP/配对/纠错码、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证 (~1.5MB)
 - **Structured Tracking**: `wp.process` with Stage numbering, `flag.log` index, competition-level planning files
 - **Planning Discipline**: 2-Action Rule, 3-Strike Protocol, 5-Question Reboot Test (from planning-with-files / Manus patterns)
 - **Auto-Solve Quick Check**: robots.txt, .git leak, default credentials, known CVE — fast-path before deep analysis
@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (72 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (100 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -132,6 +132,12 @@ ctf-agents-team/
 │   ├── pwn-nonglibc-heap.md    ← musl mallocng, uclibc, jemalloc/tcmalloc, Go heap
 │   ├── pwn-windows-userland.md ← PE, x64 ABI, LFH, SEH, CFG
 │   ├── pwn-vm-jit.md           ← Bytecode VM, JIT, RWX, ISA recovery
+│   ├── pwn-browser-v8.md       ← V8 JIT, type confusion, addrof/fakeobj, sandbox
+│   ├── pwn-hypervisor-qemu.md  ← QEMU devices, MMIO/PCI, virtio, VM escape
+│   ├── pwn-windows-kernel.md   ← Windows pool, IOCTL, token stealing, KASLR
+│   ├── pwn-ebpf-verifier.md    ← eBPF verifier, BPF maps, ringbuf, kernel helpers
+│   ├── pwn-side-channel.md     ← Blind pwn, cache/timing, BROP, crash oracle
+│   ├── pwn-fuzzing-harness.md  ← AFL++/libFuzzer harness, corpus, crash triage
 │   ├── web-sqli.md             ← SQL injection, blind, stacked, WAF bypass
 │   ├── web-ssti.md             ← SSTI: Jinja2, Twig, Freemarker, Smarty
 │   ├── web-deserialization.md  ← PHP/Java/Python deserialization gadgets
@@ -144,6 +150,12 @@ ctf-agents-team/
 │   ├── web-node-python-rce.md  ← Prototype pollution, EJS/Pug, Flask session, pickle
 │   ├── web-race-cache-host.md  ← Race, cache poisoning, Host header, request smuggling
 │   ├── web-api-graphql.md      ← GraphQL introspection, IDOR, mass assignment
+│   ├── web-dotnet.md           ← ASP.NET ViewState, machineKey, ysoserial.net
+│   ├── web-ruby-rails.md       ← Rails secret_key_base, Marshal, ERB/Slim
+│   ├── web-golang.md           ← Gin/Echo, text/template, GORM, gob, pprof
+│   ├── web-cms.md              ← WordPress/Drupal/Joomla, plugin chains
+│   ├── web-cloud-metadata.md   ← SSRF, IMDSv2, K8s SA token, cloud creds
+│   ├── web-nextjs.md           ← Next.js middleware bypass, RSC, image SSRF
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse
@@ -156,6 +168,11 @@ ctf-agents-team/
 │   ├── crypto-finite-fields.md ← CRT, quadratic residues, GF(2^n), GF(2) linear algebra
 │   ├── crypto-secret-sharing-mpc.md ← Shamir, Paillier, commitments, MPC
 │   ├── crypto-pq-advanced.md   ← LLL/BKZ, NTRU, LWE, Kyber, SIDH
+│   ├── crypto-zkp.md           ← Circom/R1CS, Groth16/PLONK, under-constrained
+│   ├── crypto-coding-theory.md ← RS/BCH/LDPC, McEliece, syndrome decoding
+│   ├── crypto-pairing.md       ← Bilinear maps, BLS, rogue key, BN254
+│   ├── crypto-fault-injection.md ← RSA-CRT Bellcore, AES DFA, timing/cache
+│   ├── crypto-protocol-attacks.md ← TLS/SSH/WPA2/Kerberos, Bleichenbacher
 │   ├── reverse-static-analysis.md ← IDA/Ghidra, decompilation, anti-disassembly
 │   ├── reverse-dynamic-analysis.md ← gdb, Frida, Unicorn, tracing
 │   ├── reverse-obfuscation-vm.md ← OLLVM, control-flow flattening, VM protect, unpacking
@@ -166,6 +183,11 @@ ctf-agents-team/
 │   ├── reverse-go-rust.md      ← Go pclntab, itab, Rust mangling, panic
 │   ├── reverse-wasm-js.md      ← WASM, wabt, bytenode, obfuscator.io
 │   ├── reverse-patching-keygen.md ← Patching, CRC repair, keygen, angr, z3
+│   ├── reverse-macos-macho.md  ← Mach-O, dyld, Swift/ObjC runtime, arm64e
+│   ├── reverse-lua-bytecode.md ← Lua/LuaJIT/Luau bytecode, luac, decompiler
+│   ├── reverse-android-native.md ← JNI, .so, RegisterNatives, unidbg, Frida
+│   ├── reverse-anti-analysis.md ← Anti-debug/VM/DBI, packers, bypasses
+│   ├── reverse-binary-diffing.md ← BinDiff/Diaphora, patch diff, one-day
 │   ├── forensics-windows.md    ← Registry, EVTX, VSS, Windows memory
 │   ├── forensics-linux-memory.md ← LiME, AVML, process dumps
 │   ├── forensics-network.md    ← PCAP, protocol reconstruction, TLS decryption
@@ -179,6 +201,12 @@ ctf-agents-team/
 │   ├── misc-archives-compression.md ← ZIP/RAR/7z, bkcrack, CRC brute, pseudo-encryption
 │   ├── misc-corrupted-formats.md ← Magic/header/CRC repair, carving, polyglots
 │   ├── misc-game-protocol.md   ← Game protocol reverse, replay, bots, anti-cheat
+│   ├── misc-side-channel.md    ← Power/EM traces, CPA/DPA, glitching, ChipWhisperer
+│   ├── misc-email.md           ← SMTP/IMAP, SPF/DKIM/DMARC, .eml forensics
+│   ├── misc-browser-forensics.md ← Chrome/Firefox profiles, History, cookies, DPAPI
+│   ├── misc-malware-analysis.md ← PE/ELF, unpacking, C2 extraction, shellcode
+│   ├── misc-quantum.md         ← Qiskit, OpenQASM, BB84, Shor/Grover, statevector
+│   ├── misc-disk-forensics.md  ← dd/E01, NTFS/ext4, carving, RAID, timeline
 │   ├── encodings.md            ← Encodings, QR, esoteric languages
 │   ├── encodings-advanced.md   ← Verilog, Gray code, SMS PDU, MaxiCode
 │   ├── games-and-vms.md        ← WASM, VM, Z3, K8s (4 parts)

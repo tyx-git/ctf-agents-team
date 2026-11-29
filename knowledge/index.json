@@ -1965,5 +1965,960 @@
       "anti-cheat"
     ],
     "load_when": "题目给游戏客户端/抓包/服务端，需要还原协议、伪造包、自动化操作或绕过反作弊/时间校验。"
+  },
+  {
+    "file": "crypto-coding-theory.md",
+    "title": "CTF Crypto - 纠错码与 McEliece",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "Reed-Solomon",
+      "BCH",
+      "Hamming code",
+      "convolutional code",
+      "LDPC",
+      "McEliece",
+      "Niederreiter",
+      "syndrome decoding"
+    ],
+    "signals": [
+      "Reed-Solomon",
+      "Hamming",
+      "BCH",
+      "LDPC",
+      "McEliece",
+      "Berlekamp-Massey",
+      "error correction",
+      "syndrome",
+      "Goppa",
+      "Viterbi",
+      "erasure",
+      "generator matrix"
+    ],
+    "load_when": "题目出现生成矩阵/校验矩阵、伴随式、纠错参数 (n,k,t)、Goppa 或 GRS 结构、密文长度等于码长时加载。"
+  },
+  {
+    "file": "crypto-fault-injection.md",
+    "title": "CTF Crypto - 故障注入与侧信道密码分析",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "fault attack",
+      "RSA-CRT",
+      "differential fault analysis",
+      "timing attack",
+      "cache side channel",
+      "power analysis",
+      "masking",
+      "countermeasure"
+    ],
+    "signals": [
+      "fault attack",
+      "RSA-CRT",
+      "Bellcore",
+      "DFA",
+      "timing attack",
+      "side-channel",
+      "glitch",
+      "power analysis",
+      "CPA",
+      "DPA",
+      "Flush+Reload",
+      "faulty signature"
+    ],
+    "load_when": "题目给出错误签名、同一消息的多次测量时间、功耗/EM 轨迹或缓存访问序列，且实现细节（CRT、末轮、比较函数）暴露时加载。"
+  },
+  {
+    "file": "crypto-pairing.md",
+    "title": "CTF Crypto - 双线性配对与 BLS",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "pairing",
+      "BLS signature",
+      "BN254",
+      "BLS12-381",
+      "Miller loop",
+      "rogue key attack",
+      "subgroup check",
+      "Ethereum precompile"
+    ],
+    "signals": [
+      "pairing",
+      "bilinear",
+      "BLS",
+      "BN254",
+      "BLS12-381",
+      "alt_bn128",
+      "Miller loop",
+      "aggregate signature",
+      "rogue key",
+      "hash_to_curve",
+      "G2 point",
+      "proof of possession"
+    ],
+    "load_when": "题目出现 `e(aP,bQ)=e(P,Q)^{ab}` 形式的验证式、BLS/聚合签名、BN254 或 BLS12-381 常数、Ethereum pairing precompile 时加载。"
+  },
+  {
+    "file": "crypto-protocol-attacks.md",
+    "title": "CTF Crypto - 协议攻击（TLS/SSH/WPA/Kerberos）",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "TLS",
+      "Bleichenbacher",
+      "Padding oracle",
+      "SSH",
+      "WPA2",
+      "Kerberos",
+      "NTLM relay",
+      "downgrade attack"
+    ],
+    "signals": [
+      "TLS",
+      "Bleichenbacher",
+      "ROBOT",
+      "POODLE",
+      "Heartbleed",
+      "WPA2",
+      "PMKID",
+      "EAPOL",
+      "Kerberos",
+      "AS-REP",
+      "Kerberoasting",
+      "NTLM relay"
+    ],
+    "load_when": "题目给出 pcap、握手记录、票据/ticket、EAPOL 帧、证书链或“padding 是否正确”的 oracle 服务时加载。"
+  },
+  {
+    "file": "crypto-zkp.md",
+    "title": "CTF Crypto - 零知识证明与电路审计",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "zero knowledge proof",
+      "circom",
+      "R1CS",
+      "Groth16",
+      "PLONK",
+      "snarkjs",
+      "witness forgery",
+      "circuit audit"
+    ],
+    "signals": [
+      "circom",
+      "snarkjs",
+      "zk",
+      "R1CS",
+      "Groth16",
+      "PLONK",
+      "witness",
+      "circuit",
+      "nullifier",
+      "trusted setup",
+      "verifier.sol",
+      "proof.json"
+    ],
+    "load_when": "题目给出 circom 电路、R1CS/zkey、verifier.sol 或 proof.json，需要在本地复现证明、伪造 witness 或审计欠约束。"
+  },
+  {
+    "file": "misc-browser-forensics.md",
+    "title": "CTF Misc - 浏览器取证",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Chrome forensics",
+      "Firefox forensics",
+      "History database",
+      "Cookies decryption",
+      "DPAPI",
+      "Local Storage",
+      "IndexedDB",
+      "timeline reconstruction",
+      "deleted SQLite recovery",
+      "profile analysis"
+    ],
+    "signals": [
+      "Chrome",
+      "Edge",
+      "Firefox",
+      "History",
+      "Cookies",
+      "Local Storage",
+      "places.sqlite",
+      "profile",
+      "sqlite",
+      "v10",
+      "DPAPI",
+      "sessionstore",
+      "Bookmarks",
+      "User Data"
+    ],
+    "load_when": "拿到浏览器 profile 目录、History/Cookies 数据库或 .sqlite 文件，需要还原访问记录、解密凭据或找隐藏 flag 时。"
+  },
+  {
+    "file": "misc-disk-forensics.md",
+    "title": "CTF Misc - 磁盘与文件系统取证",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "disk image",
+      "partition table",
+      "NTFS",
+      "MFT",
+      "ext4",
+      "deleted file recovery",
+      "file carving",
+      "RAID reassembly",
+      "filesystem timeline",
+      "Sleuth Kit",
+      "AES crypt container"
+    ],
+    "signals": [
+      "dd",
+      "E01",
+      "NTFS",
+      "MFT",
+      "ext4",
+      "RAID",
+      "carving",
+      "deleted files",
+      "Sleuth Kit",
+      "fls",
+      "mmls",
+      "photorec",
+      "$UsnJrnl",
+      "ADS",
+      "timeline"
+    ],
+    "load_when": "拿到 .dd/.E01/.vmdk/.qcow2 镜像或分区/文件系统片段，需要挂载、恢复删除文件、重建时间线或重拼 RAID 时。"
+  },
+  {
+    "file": "misc-email.md",
+    "title": "CTF Misc - 邮件协议、认证与取证",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "SMTP",
+      "IMAP",
+      "POP3",
+      "MIME",
+      "mail header",
+      "SPF",
+      "DKIM",
+      "DMARC",
+      "SMTP smuggling",
+      "email forensics",
+      "phishing analysis"
+    ],
+    "signals": [
+      "SMTP",
+      "IMAP",
+      "SPF",
+      "DKIM",
+      "DMARC",
+      ".eml",
+      "mail header",
+      "MIME",
+      "Received",
+      "base64",
+      "swaks",
+      ".msg"
+    ],
+    "load_when": "题目给 .eml/.msg/pst、邮件服务器或\"伪造发件人\"目标，需要解析 MIME、验证 SPF/DKIM/DMARC 或做邮件取证。"
+  },
+  {
+    "file": "misc-malware-analysis.md",
+    "title": "CTF Misc - 恶意样本分析",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "PE structure",
+      "static analysis",
+      "unpacking",
+      "shellcode emulation",
+      "C2 extraction",
+      "YARA",
+      "capa",
+      "anti-analysis",
+      "memory forensics",
+      ".NET reverse",
+      "sandbox analysis"
+    ],
+    "signals": [
+      "malware",
+      "C2",
+      "beacon",
+      "shellcode",
+      "unpack",
+      "sandbox",
+      "YARA",
+      ".exe",
+      "PE",
+      "scdbg",
+      "speakeasy",
+      "FLOSS",
+      "CAPE",
+      "JA3"
+    ],
+    "load_when": "拿到可疑 exe/elf/dll/脚本样本，需要判断家族、脱壳、提取 C2 配置或模拟 shellcode 时。"
+  },
+  {
+    "file": "misc-quantum.md",
+    "title": "CTF Misc - 量子计算与量子密码",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "qubit",
+      "quantum gate",
+      "Qiskit",
+      "OpenQASM",
+      "BB84",
+      "QKD",
+      "Shor",
+      "Grover",
+      "teleportation",
+      "Bloch sphere",
+      "quantum error correction"
+    ],
+    "signals": [
+      "qiskit",
+      "quantum",
+      "BB84",
+      "Shor",
+      "Grover",
+      ".qasm",
+      "qubit",
+      "circuit",
+      "Bloch sphere",
+      "measurement",
+      "Aer",
+      "transpile",
+      "hadamard",
+      "bell state"
+    ],
+    "load_when": "题目给出 .qasm 电路、qubit 测量统计、BB84 交换记录或\"用量子算法分解/搜索\"的描述时。"
+  },
+  {
+    "file": "misc-side-channel.md",
+    "title": "CTF Misc - 物理侧信道与故障注入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "power analysis",
+      "CPA",
+      "DPA",
+      "SPA",
+      "leakage model",
+      "trace alignment",
+      "EM side channel",
+      "timing attack",
+      "fault injection",
+      "glitch",
+      "ChipWhisperer"
+    ],
+    "signals": [
+      "power trace",
+      "CPA",
+      "DPA",
+      "ChipWhisperer",
+      "oscilloscope",
+      "fault injection",
+      "glitch",
+      "EM",
+      "trace",
+      "Hamming weight",
+      ".trs",
+      "SPA"
+    ],
+    "load_when": "题目给一串功耗/电磁/时序轨迹加目标程序或设备，需要恢复密钥、判定逐字节泄漏或利用毛刺跳过校验。"
+  },
+  {
+    "file": "pwn-browser-v8.md",
+    "title": "CTF Pwn - 浏览器引擎与 V8 漏洞利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "v8",
+      "browser pwn",
+      "addrof",
+      "fakeobj",
+      "arraybuffer",
+      "wasm rwx",
+      "pointer compression",
+      "v8 sandbox",
+      "turbofan",
+      "maglev",
+      "jit type confusion"
+    ],
+    "signals": [
+      "d8",
+      "v8",
+      "*.js",
+      "wasm",
+      "JIT",
+      "addrof",
+      "fakeobj",
+      "natives-syntax",
+      "libc++",
+      "snapshot_blob",
+      "DebugPrint",
+      "WebAssembly.Instance"
+    ],
+    "load_when": "附件是 d8/chrome 构建、.js 解题脚本、wasm 模块或带 patch 的 V8 源码，需要从类型混淆做到 addrof/fakeobj、任意读写再到 wasm 代码页执行。"
+  },
+  {
+    "file": "pwn-ebpf-verifier.md",
+    "title": "CTF Pwn - eBPF 校验器与内核扩展攻击",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ebpf",
+      "bpf verifier",
+      "bpf map",
+      "bpf syscall",
+      "ringbuf",
+      "btf",
+      "jit",
+      "kernel exploit"
+    ],
+    "signals": [
+      "bpf",
+      "ebpf",
+      "BPF_PROG_LOAD",
+      "verifier",
+      "bpf map",
+      "ringbuf",
+      "bpftool",
+      "CAP_BPF",
+      "unprivileged_bpf_disabled",
+      "bpf_attr",
+      "vmlinux BTF"
+    ],
+    "load_when": "题目让你加载 eBPF 程序、给的是自定义内核或放宽的 verifier，需要通过校验器缺陷拿到 map 越界读写并提权读 flag。"
+  },
+  {
+    "file": "pwn-fuzzing-harness.md",
+    "title": "CTF Pwn - 模糊测试与漏洞挖掘",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "fuzzing",
+      "afl++",
+      "libfuzzer",
+      "honggfuzz",
+      "sanitizer",
+      "harness",
+      "coverage",
+      "crash triage"
+    ],
+    "signals": [
+      "fuzz",
+      "AFL",
+      "libFuzzer",
+      "sanitizer",
+      "crash",
+      "corpus",
+      "harness",
+      "oss-fuzz",
+      "ASAN",
+      "afl-tmin",
+      "persistent mode"
+    ],
+    "load_when": "题目给了源码或一个大型解析器/协议实现、要求提交能触发崩溃的输入，或需要快速定位预期漏洞点时加载本文。"
+  },
+  {
+    "file": "pwn-hypervisor-qemu.md",
+    "title": "CTF Pwn - QEMU 与虚拟化逃逸",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "qemu escape",
+      "vm escape",
+      "pci device",
+      "mmio",
+      "pio",
+      "qdev",
+      "virtio",
+      "dma",
+      "memoryregionops"
+    ],
+    "signals": [
+      "qemu",
+      "bzImage",
+      "initramfs",
+      "virtio",
+      "PCI",
+      "MMIO",
+      "/dev/mem",
+      "vm escape",
+      "resource0",
+      "run.sh",
+      "-device",
+      "iopl"
+    ],
+    "load_when": "题目给 run.sh 启动 qemu-system、自带 bzImage/initramfs 和一个自定义 -device，需要从 guest 内驱动接口打到 QEMU 宿主进程执行命令。"
+  },
+  {
+    "file": "pwn-side-channel.md",
+    "title": "CTF Pwn - 侧信道与盲利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "cache side channel",
+      "timing attack",
+      "flush reload",
+      "prime probe",
+      "spectre",
+      "meltdown",
+      "blind rop",
+      "crash oracle",
+      "page fault oracle"
+    ],
+    "signals": [
+      "timing",
+      "cache",
+      "flush+reload",
+      "page fault",
+      "spectre",
+      "oracle",
+      "blind",
+      "BROP",
+      "clflush",
+      "rdtsc",
+      "prime+probe",
+      "crash"
+    ],
+    "load_when": "题目没有回显、只给成功/失败或崩溃信号，或需要靠共享缓存页逐字节泄露敏感数据时加载本文。"
+  },
+  {
+    "file": "pwn-windows-kernel.md",
+    "title": "CTF Pwn - Windows 内核漏洞利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "windows kernel",
+      "kmdf driver",
+      "ioctl",
+      "pool spray",
+      "token stealing",
+      "eprocess",
+      "kaslr",
+      "windbg"
+    ],
+    "signals": [
+      ".sys",
+      "IOCTL",
+      "DeviceIoControl",
+      "Windows kernel",
+      "pool",
+      "token",
+      "HEVD",
+      "WinDbg",
+      "_EPROCESS",
+      "SeDebugPrivilege",
+      "testsigning"
+    ],
+    "load_when": "附件是 Windows 驱动 .sys 加测试 exe，题目要求提权到 NT AUTHORITY\\SYSTEM 读 flag，需要分析 IOCTL 接口并做池风水/令牌窃取。"
+  },
+  {
+    "file": "reverse-android-native.md",
+    "title": "CTF Reverse - Android Native (.so/JNI) 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Android native",
+      "JNI",
+      "JNI_OnLoad",
+      "RegisterNatives",
+      "arm64 calling convention",
+      "Frida",
+      "unidbg",
+      "OLLVM",
+      "string encryption",
+      "anti-debug"
+    ],
+    "signals": [
+      ".so",
+      "libnative.so",
+      "JNI",
+      "JNI_OnLoad",
+      "Java_",
+      "RegisterNatives",
+      "arm64-v8a",
+      "armeabi-v7a",
+      "JNIEnv",
+      "unidbg",
+      "Frida",
+      "System.loadLibrary"
+    ],
+    "load_when": "题目以 APK 或 lib/<abi>/*.so 形式给出，Java 层只是壳，校验逻辑在 JNI 里，需要恢复 native 入口、跨层追踪参数或模拟执行 so。"
+  },
+  {
+    "file": "reverse-anti-analysis.md",
+    "title": "CTF Reverse - 反调试、反虚拟机与反 DBI",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "anti-debug",
+      "anti-VM",
+      "anti-DBI",
+      "packer",
+      "TLS callback",
+      "PEB",
+      "ptrace",
+      "VMProtect",
+      "unpacking",
+      "control flow obfuscation"
+    ],
+    "signals": [
+      "ptrace",
+      "TracerPid",
+      "IsDebuggerPresent",
+      "PEB.BeingDebugged",
+      "NtQueryInformationProcess",
+      "TLS callback",
+      "anti-VM",
+      "CPUID",
+      "Frida detection",
+      "UPX",
+      "VMProtect",
+      "ScyllaHide"
+    ],
+    "load_when": "程序一附加调试器就退出/输出错误，或题目里出现 ptrace、PEB、CPUID、壳段名、Frida 检测字符串，需要识别检测点并稳定绕过。"
+  },
+  {
+    "file": "reverse-binary-diffing.md",
+    "title": "CTF Reverse - 二进制差分与补丁分析",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "binary diff",
+      "BinDiff",
+      "Diaphora",
+      "radiff2",
+      "patch analysis",
+      "CVE diff",
+      "version tracking",
+      "keygen"
+    ],
+    "signals": [
+      "binary diff",
+      "BinDiff",
+      "Diaphora",
+      "radiff2",
+      "patch analysis",
+      "CVE diff",
+      "version tracking",
+      "vbindiff",
+      "one-day",
+      "fixed/vulnerable"
+    ],
+    "load_when": "题目给出两个版本（v1/v2、fixed/vulnerable、one-day 复现）或一个官方补丁，需要从差异定位校验逻辑、漏洞点或密钥生成路径。"
+  },
+  {
+    "file": "reverse-lua-bytecode.md",
+    "title": "CTF Reverse - Lua / LuaJIT / Luau 字节码",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Lua bytecode",
+      "LuaJIT",
+      "Luau",
+      "luac",
+      "string.dump",
+      "opcode decoding",
+      "Roblox",
+      "embedded bytecode",
+      "decompiler",
+      "debug info"
+    ],
+    "signals": [
+      ".luac",
+      "1B 4C 75 61",
+      "\u001bLua",
+      "1B 4C 4A",
+      "LuaJIT",
+      "luac -l",
+      "Luau",
+      "Roblox",
+      "string.dump",
+      "unluac",
+      "lua_State",
+      "loadstring"
+    ],
+    "load_when": "附件或游戏资源里出现 .luac、\\x1bLua/\\x1bLJ 魔数或 Roblox 的 Luau 脚本，需要解析版本头、还原常量与指令、或在没有源码时反编译校验逻辑。"
+  },
+  {
+    "file": "reverse-macos-macho.md",
+    "title": "CTF Reverse - macOS Mach-O 与 Swift/ObjC 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Mach-O",
+      "dyld",
+      "Objective-C runtime",
+      "Swift",
+      "arm64e",
+      "code signing",
+      "class-dump",
+      "fat binary"
+    ],
+    "signals": [
+      "Mach-O",
+      "0xfeedfacf",
+      "0xcafebabe",
+      "LC_SEGMENT_64",
+      "LC_MAIN",
+      "dyld",
+      "Objective-C",
+      "Swift",
+      "swift-demangle",
+      "codesign",
+      "fat binary",
+      "arm64e",
+      "__objc_classlist"
+    ],
+    "load_when": "附件是 Mach-O/universal binary 或 IPA 内的可执行文件，需要切 fat 架构、恢复 ObjC/Swift 符号、处理签名与 arm64e PAC，或在 Linux 上完成静态分析。"
+  },
+  {
+    "file": "web-cloud-metadata.md",
+    "title": "CTF Web - 云元数据与 SSRF 横向移动",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "SSRF 回顾",
+      "AWS IMDSv1/v2",
+      "IAM 临时凭证",
+      "GCP 元数据",
+      "Azure Managed Identity",
+      "阿里云元数据",
+      "Kubernetes SA token",
+      "SSRF 绕过",
+      "gopher 协议",
+      "内网横向"
+    ],
+    "signals": [
+      "169.254.169.254",
+      "metadata",
+      "IMDS",
+      "AWS",
+      "GCP",
+      "Azure",
+      "SA token",
+      "SSRF",
+      "100.100.100.200",
+      "security-credentials",
+      "Metadata-Flavor",
+      "kubernetes",
+      "gopher",
+      "IAM"
+    ],
+    "load_when": "有 SSRF/URL 抓取/图片代理类入口，需要判断是否在云上并读元数据拿临时凭证、或从容器跳到 K8s API 时。"
+  },
+  {
+    "file": "web-cms.md",
+    "title": "CTF Web - CMS 与插件漏洞链",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "WordPress 枚举",
+      "wp-config.php",
+      "插件漏洞",
+      "nonce 与 admin-ajax",
+      "Drupal",
+      "Joomla",
+      "TYPO3/OctoberCMS/Grav",
+      "后台 getshell",
+      "PHP filter chain",
+      "WAF 绕过"
+    ],
+    "signals": [
+      "WordPress",
+      "wp-admin",
+      "wp-json",
+      "wp-content",
+      "Drupal",
+      "Joomla",
+      "plugin",
+      "theme",
+      "CMS",
+      "xmlrpc.php",
+      "admin-ajax",
+      "Drupalgeddon",
+      "configuration.php~",
+      "TYPO3"
+    ],
+    "load_when": "页面带 wp-content/generator=WordPress、/CHANGELOG.txt 或 /administrator/ 等 CMS 特征，需要按「枚举版本 → 对插件 CVE → 后台 getshell」推进时。"
+  },
+  {
+    "file": "web-dotnet.md",
+    "title": "CTF Web - ASP.NET / .NET 反序列化与 ViewState",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "ViewState",
+      "machineKey",
+      "ysoserial.net",
+      "BinaryFormatter",
+      "ObjectDataProvider",
+      "TypeConfuseDelegate",
+      "LosFormatter",
+      "ASP.NET Core",
+      "Razor SSTI",
+      "IIS"
+    ],
+    "signals": [
+      ".aspx",
+      "__VIEWSTATE",
+      "machineKey",
+      "ysoserial.net",
+      "ASP.NET",
+      "IIS",
+      ".NET",
+      "Razor",
+      "__VIEWSTATEGENERATOR",
+      "ViewStateUserKey",
+      "LosFormatter",
+      "BinaryFormatter",
+      "web.config",
+      "trace.axd",
+      "X-Powered-By"
+    ],
+    "load_when": "题目出现 .aspx 页面、__VIEWSTATE 隐藏域或 ASP.NET_SessionId，怀疑 machineKey 泄露需要伪造 ViewState，或要打 .NET BinaryFormatter/Razor 链时。"
+  },
+  {
+    "file": "web-golang.md",
+    "title": "CTF Web - Go Web 框架与模板/ORM 漏洞",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Go 指纹",
+      "text/template 注入",
+      "html/template 差异",
+      "Gin/Echo 中间件绕过",
+      "GORM 注入",
+      "database/sql 拼接",
+      "gob 反序列化",
+      "yaml.v2/v3",
+      "路径穿越",
+      "pprof 泄露"
+    ],
+    "signals": [
+      "Golang",
+      "Gin",
+      "Echo",
+      "GORM",
+      "gob",
+      "text/template",
+      "html/template",
+      "pprof",
+      ".go",
+      "Fiber",
+      "yaml.v3",
+      "/debug/pprof",
+      "net/http",
+      "go-http-client"
+    ],
+    "load_when": "目标是 Go 服务（无 Server 头、Gin/Echo JSON 404、/debug/pprof 可访问），怀疑模板注入、ORM 拼接、gob/yaml 反序列化或路径穿越时。"
+  },
+  {
+    "file": "web-nextjs.md",
+    "title": "CTF Web - Next.js / React 服务端漏洞",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Next.js 指纹",
+      "CVE-2025-29927",
+      "middleware 鉴权绕过",
+      "Server Actions",
+      "RSC 反序列化",
+      "图片优化器 SSRF",
+      "rewrites 滥用",
+      "NEXT_PUBLIC_ 泄露",
+      "缓存投毒",
+      "源码泄露"
+    ],
+    "signals": [
+      "Next.js",
+      "__NEXT_DATA__",
+      "middleware",
+      "x-middleware-subrequest",
+      "RSC",
+      "server action",
+      "/_next/image",
+      "CVE-2025-29927",
+      "NEXT_PUBLIC_",
+      "_next/static",
+      "pages/_middleware",
+      "buildId",
+      "app router",
+      "source map"
+    ],
+    "load_when": "页面含 __NEXT_DATA__ 或 /_next/static，需要判 Next.js 版本、试 CVE-2025-29927 越权、打图片优化器 SSRF 或 Server Action 时。"
+  },
+  {
+    "file": "web-ruby-rails.md",
+    "title": "CTF Web - Ruby on Rails 与 Marshal 反序列化",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Rails 指纹",
+      "secret_key_base",
+      "session cookie 伪造",
+      "MessageVerifier",
+      "MessageEncryptor",
+      "Marshal 反序列化",
+      "ERB/Slim/Haml 模板注入",
+      "strong parameters",
+      "路径穿越与 render file",
+      "web-console RCE"
+    ],
+    "signals": [
+      "Rails",
+      "Ruby",
+      "ERB",
+      "Slim",
+      "Haml",
+      "Marshal",
+      "secret_key_base",
+      "Gemfile",
+      ".rb",
+      "X-Runtime",
+      "_session_id",
+      "MessageVerifier",
+      "credentials.yml.enc",
+      "better_errors",
+      "web-console"
+    ],
+    "load_when": "遇到 X-Runtime/Set-Cookie 带 `--` 的站点、Gemfile 或 .rb 源码泄露，怀疑 Rails cookie 伪造、Marshal 反序列化或 ERB 模板注入时。"
   }
 ]

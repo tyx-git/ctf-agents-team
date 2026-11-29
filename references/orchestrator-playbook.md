@@ -114,6 +114,34 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | ZIP/RAR/7z/bkcrack/伪加密 | knowledge/misc-archives-compression.md |
 | 损坏文件/魔数/修复/carving | knowledge/misc-corrupted-formats.md |
 | 游戏协议/抓包/重放/bot | knowledge/misc-game-protocol.md |
+| V8/Chrome/d8/JIT/类型混淆/addrof/fakeobj | knowledge/pwn-browser-v8.md |
+| QEMU/PCI/MMIO/virtio/VM escape | knowledge/pwn-hypervisor-qemu.md |
+| Windows 驱动/.sys/IOCTL/池风水/令牌窃取 | knowledge/pwn-windows-kernel.md |
+| eBPF/verifier/BPF map/ringbuf | knowledge/pwn-ebpf-verifier.md |
+| 无回显/缓存/时序/BROP/崩溃 oracle | knowledge/pwn-side-channel.md |
+| AFL++/libFuzzer/harness/崩溃复现 | knowledge/pwn-fuzzing-harness.md |
+| .aspx/__VIEWSTATE/machineKey/ysoserial.net | knowledge/web-dotnet.md |
+| Rails/secret_key_base/Marshal/ERB | knowledge/web-ruby-rails.md |
+| Go/Gin/Echo/GORM/gob/pprof | knowledge/web-golang.md |
+| WordPress/Drupal/Joomla/插件链 | knowledge/web-cms.md |
+| 169.254.169.254/IMDS/SA token/云凭证 | knowledge/web-cloud-metadata.md |
+| Next.js/middleware/CVE-2025-29927/RSC | knowledge/web-nextjs.md |
+| 纠错码/RS/BCH/LDPC/McEliece | knowledge/crypto-coding-theory.md |
+| 配对/BLS/BN254/BLS12-381/rogue key | knowledge/crypto-pairing.md |
+| RSA-CRT/Bellcore/DFA/时序/功耗 | knowledge/crypto-fault-injection.md |
+| TLS/SSH/WPA2/Kerberos/NTLM relay | knowledge/crypto-protocol-attacks.md |
+| Circom/R1CS/Groth16/PLONK/欠约束 | knowledge/crypto-zkp.md |
+| Mach-O/dyld/Swift/ObjC/arm64e | knowledge/reverse-macos-macho.md |
+| Lua/LuaJIT/Luau/.luac 字节码 | knowledge/reverse-lua-bytecode.md |
+| Android .so/JNI/RegisterNatives/unidbg | knowledge/reverse-android-native.md |
+| 反调试/反 VM/反 DBI/壳/绕过 | knowledge/reverse-anti-analysis.md |
+| BinDiff/Diaphora/补丁 diff/one-day | knowledge/reverse-binary-diffing.md |
+| 功耗/EM 轨迹/CPA/DPA/毛刺注入 | knowledge/misc-side-channel.md |
+| .eml/SMTP/SPF/DKIM/DMARC/邮件取证 | knowledge/misc-email.md |
+| Chrome/Firefox profile/History/Cookies | knowledge/misc-browser-forensics.md |
+| 恶意样本/PE/脱壳/C2/shellcode | knowledge/misc-malware-analysis.md |
+| qiskit/.qasm/BB84/Shor/Grover | knowledge/misc-quantum.md |
+| dd/E01/NTFS/ext4/carving/RAID | knowledge/misc-disk-forensics.md |
 
 ### 读取策略
 
