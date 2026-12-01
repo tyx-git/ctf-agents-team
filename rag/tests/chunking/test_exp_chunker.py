@@ -8,9 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from chunking.exp import chunk_record, chunk_records, embed_text, technique_tags
+from chunking.exp import chunk_exp_records, chunk_record, embed_text
 from contracts import Chunk, ExpRecord
 from sources.exp import load_exp_records
+from tagging import TAG_TAXONOMY_VERSION, technique_tags
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 EXP_DIR = REPO_ROOT / "exp"
@@ -25,7 +26,7 @@ def records() -> list[ExpRecord]:
 
 @pytest.fixture(scope="module")
 def chunks(records: list[ExpRecord]) -> list[Chunk]:
-    return chunk_records(records)
+    return chunk_exp_records(records)
 
 
 def _chunks_by_record(chunks: list[Chunk]) -> dict[str, list[Chunk]]:
@@ -76,6 +77,7 @@ def test_record_chunk_is_compact(records: list[ExpRecord], chunks: list[Chunk]):
 
     assert f"成功经验: {len(record.experience)} 条" in chunk.content
     assert f"失败方向: {len(record.failed_attempts)} 条" in chunk.content
+    assert "标签:" not in chunk.content
     for experience in record.experience:
         assert experience not in chunk.content
     assert chunk.content != embed_text(chunk)
@@ -159,8 +161,8 @@ def test_ids_keep_existing_format(chunks: list[Chunk]):
 
 
 def test_hashes_are_deterministic_and_bound_to_content(records: list[ExpRecord]):
-    first = chunk_records(records)
-    second = chunk_records(records)
+    first = chunk_exp_records(records)
+    second = chunk_exp_records(records)
 
     assert [(c.chunk_id, c.content_hash, c.chunk_hash) for c in first] == [
         (c.chunk_id, c.content_hash, c.chunk_hash) for c in second
@@ -174,7 +176,8 @@ def test_hashes_are_deterministic_and_bound_to_content(records: list[ExpRecord])
             (
                 f"{embed_text(chunk)}\n"
                 f"{chunk.kind}:{chunk.item_index}:{chunk.part_index}:"
-                f"{chunk.chunker_version}"
+                f"{chunk.chunker_version}:{TAG_TAXONOMY_VERSION}:"
+                f"{','.join(chunk.tags)}"
             ).encode("utf-8")
         ).hexdigest()
         assert chunk.chunk_hash == expected
@@ -189,7 +192,8 @@ def test_chunk_hash_changes_when_header_changes(records: list[ExpRecord]):
         (
             f"{embed_text(changed)}\n"
             f"{changed.kind}:{changed.item_index}:{changed.part_index}:"
-            f"{changed.chunker_version}"
+            f"{changed.chunker_version}:{TAG_TAXONOMY_VERSION}:"
+            f"{','.join(changed.tags)}"
         ).encode("utf-8")
     ).hexdigest()
 
@@ -197,15 +201,15 @@ def test_chunk_hash_changes_when_header_changes(records: list[ExpRecord]):
     assert changed_hash != chunk.chunk_hash
 
 
-def test_technique_tags_split_and_normalize():
+def test_technique_tags_use_controlled_ids():
     assert technique_tags("Ret2libc + Stack Pivot +  ROP  ") == [
-        "ret2libc",
-        "stack pivot",
-        "rop",
+        "tech.ret2libc",
+        "tech.stack_pivot",
+        "tech.rop",
     ]
 
 
 def test_schema_versions_are_recorded(chunks: list[Chunk]):
     for chunk in chunks:
-        assert chunk.chunker_version == "2.0.0"
+        assert chunk.chunker_version == "3.0.0"
         assert chunk.schema_version == 1

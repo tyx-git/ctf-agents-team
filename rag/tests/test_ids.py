@@ -1,4 +1,10 @@
-from ids import exp_chunk_id, exp_record_id, slugify
+from ids import (
+    exp_chunk_id,
+    exp_record_id,
+    knowledge_chunk_id,
+    knowledge_record_id,
+    slugify,
+)
 
 
 def test_slugify_preserves_cjk_and_normalizes_separators():
@@ -22,3 +28,25 @@ def test_exp_chunk_id_keeps_record_id_and_suffixes():
     assert exp_chunk_id("exp:pwn:x", "record", -1) == "exp:pwn:x"
     assert exp_chunk_id("exp:pwn:x", "access", 0) == "exp:pwn:x:access-0"
     assert exp_chunk_id("exp:pwn:x", "fail", 2) == "exp:pwn:x:fail-2"
+
+
+def test_knowledge_record_id_uses_file_stem():
+    assert (
+        knowledge_record_id("knowledge/pwn-stack-rop.md")
+        == "knowledge:pwn-stack-rop"
+    )
+    assert (
+        knowledge_record_id("knowledge/加密卷取证.md")
+        == "knowledge:加密卷取证"
+    )
+
+
+def test_knowledge_chunk_id_adds_section_and_part():
+    assert (
+        knowledge_chunk_id("knowledge:pwn-stack-rop", "Stack ROP")
+        == "knowledge:pwn-stack-rop:section-stack-rop"
+    )
+    assert (
+        knowledge_chunk_id("knowledge:pwn-stack-rop", "Stack ROP", 2)
+        == "knowledge:pwn-stack-rop:section-stack-rop:part-2"
+    )

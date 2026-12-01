@@ -5,6 +5,7 @@ Thumbs.db
 # Editor
 *.swp
 *.swo
+.dsh/
 *~
 .vscode/
 .idea/

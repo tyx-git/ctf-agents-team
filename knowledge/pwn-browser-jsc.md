@@ -15,7 +15,7 @@ signals:
   - 附件 .js + jsc
   - WebKit
   - Safari
-  - %DebugPrint 不可用
+  - "%DebugPrint 不可用"
   - 类型混淆
   - JIT
 load_when: 题目给出 jsc/JavaScriptCore 二进制与 JS 脚本，要求通过引擎漏洞实现任意读写并执行命令。
