@@ -91,6 +91,23 @@ def test_long_h2_splits_into_unique_parts():
     assert all(chunk.chunk_id.endswith(f":part-{chunk.part_index}") for chunk in parts)
 
 
+def test_long_h2_parts_do_not_overlap():
+    paragraphs = [f"[M{i}] " + "filler " * 20 for i in range(50)]
+    body = (
+        "# Doc\n\n## Big\n\n"
+        + "\n\n".join(paragraphs)
+        + "\n\n## Tail\n\ntail\n"
+    )
+    chunks = chunk_knowledge_doc(_doc(body))
+    parts = [chunk for chunk in chunks if "section-big" in chunk.chunk_id]
+
+    assert len(parts) > 1
+    all_text = "\n".join(chunk.content for chunk in parts)
+    for index in range(50):
+        marker = f"[M{index}]"
+        assert all_text.count(marker) == 1
+
+
 def test_code_fence_is_kept_in_one_chunk():
     body = "\n".join(
         [
@@ -125,3 +142,49 @@ def test_duplicate_h2_keys_get_unique_ids():
 
 def test_empty_body_returns_no_chunks():
     assert chunk_knowledge_doc(_doc("")) == []
+
+
+def test_split_parts_anchor_at_first_content_line():
+    paragraphs = [f"[P{i}] " + "filler " * 40 for i in range(30)]
+    body = "# Doc\n\n## Big\n\n" + "\n\n".join(paragraphs) + "\n"
+    body_lines = body.splitlines()
+    chunks = chunk_knowledge_doc(_doc(body))
+    parts = [chunk for chunk in chunks if ":part-" in chunk.chunk_id]
+
+    assert len(parts) > 1
+    for chunk in parts:
+        anchored = body_lines[chunk.source_line - 1].strip()
+        first_content_line = chunk.content.splitlines()[0].strip()
+        assert anchored == first_content_line
+
+
+def test_section_chunk_anchors_at_heading_line():
+    body = "# Doc\n\n## Short\n\nshort body\n"
+    body_lines = body.splitlines()
+    chunks = chunk_knowledge_doc(_doc(body))
+
+    assert len(chunks) == 1
+    assert chunks[0].source_line == 3
+    assert body_lines[chunks[0].source_line - 1].startswith("## Short")
+
+
+def test_repo_chunks_anchor_at_heading_or_own_first_line():
+    docs, _ = load_knowledge_docs(KNOWLEDGE_DIR)
+    texts = {
+        doc.source_path: (KNOWLEDGE_DIR.parent / doc.source_path)
+        .read_text(encoding="utf-8")
+        .splitlines()
+        for doc in docs
+    }
+
+    misaligned = []
+    for doc in docs:
+        lines = texts[doc.source_path]
+        for chunk in chunk_knowledge_doc(doc):
+            anchored = lines[chunk.source_line - 1].strip()
+            first_content_line = chunk.content.splitlines()[0].strip()
+            if anchored.startswith("#") or anchored == first_content_line:
+                continue
+            misaligned.append((chunk.chunk_id, chunk.source_line))
+
+    assert misaligned == []

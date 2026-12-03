@@ -14,8 +14,7 @@ from contracts import Chunk, KnowledgeDoc
 from ids import knowledge_chunk_id, slugify
 
 MAX_TOKENS = 800
-MIN_TOKENS = 120
-OVERLAP_TOKENS = 60
+TAIL_MERGE_TOKENS = 120
 
 _FENCE_RE = re.compile(r"^(```+|~~~+)")
 _HEADING_RE = re.compile(r"^(#{1,3})\s+(.*?)\s*$")
@@ -101,7 +100,8 @@ def chunk_knowledge_doc(doc: KnowledgeDoc) -> list[Chunk]:
                     part_index += 1
                 continue
 
-            for content, paragraph_line in _split_paragraphs(part_body, start_line):
+            # part_body 从标题的下一行开始，行号基准要跟着 +1，否则会落到标题与正文之间的空行。
+            for content, paragraph_line in _split_paragraphs(part_body, start_line + 1):
                 chunks.append(
                     _make_chunk(
                         doc, content, paragraph_line, path, key, part_index
@@ -148,7 +148,7 @@ def _scan_headings(lines: list[str], body_start_line: int) -> list[_Heading]:
 
 
 def _split_paragraphs(text: str, start_line: int) -> list[tuple[str, int]]:
-    """按空行段落贪心装箱；代码块/表格保持完整，保留少量重叠。"""
+    """按空行段落贪心装箱；代码块/表格保持完整，不做重叠。"""
 
     units = _unitize(text, start_line)
     if not units:
@@ -161,18 +161,9 @@ def _split_paragraphs(text: str, start_line: int) -> list[tuple[str, int]]:
     for unit, unit_line, unit_tokens in units:
         if current and current_tokens + unit_tokens > MAX_TOKENS:
             chunks.append(_join_units(current))
-            previous = current[-1]
-            # 只把足够小的上一段作为下一段的重叠，避免整段重复。
-            if previous[2] <= OVERLAP_TOKENS and previous[2] + unit_tokens <= MAX_TOKENS:
-                current = [previous]
-                current_tokens = previous[2]
-            else:
-                current = []
-                current_tokens = 0
-
-        if not current:
             current = []
             current_tokens = 0
+
         current.append((unit, unit_line, unit_tokens))
         current_tokens += unit_tokens
 
@@ -182,7 +173,7 @@ def _split_paragraphs(text: str, start_line: int) -> list[tuple[str, int]]:
     if len(chunks) > 1:
         last_content, last_line, last_tokens = chunks[-1]
         prev_content, prev_line, prev_tokens = chunks[-2]
-        if last_tokens < MIN_TOKENS and prev_tokens + last_tokens <= MAX_TOKENS:
+        if last_tokens < TAIL_MERGE_TOKENS and prev_tokens + last_tokens <= MAX_TOKENS:
             chunks[-2] = (
                 f"{prev_content}\n\n{last_content}",
                 prev_line,

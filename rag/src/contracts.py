@@ -84,7 +84,7 @@ class Chunk:
     record_id: str  # 父记录/文档 ID，同一 record 的所有块共享
     source_type: SourceType  # 来源类型；exp 或 knowledge
     source_path: str  # 原始文件的 POSIX 相对路径
-    source_line: int  # 原始文件中的起始行号（1-based）；exp 记录行，knowledge 标题行
+    source_line: int  # 原始文件中的起始行号（1-based）；exp 记录行；knowledge 章节块锚定标题行，再拆分的块锚定各自正文首行
 
     # 检索期用于过滤或加权的元数据。
     challenge: str  # exp 分类；knowledge 取 categories[0]
