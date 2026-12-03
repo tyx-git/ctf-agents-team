@@ -505,6 +505,31 @@
     "load_when": "题目出现 `e(aP,bQ)=e(P,Q)^{ab}` 形式的验证式、BLS/聚合签名、BN254 或 BLS12-381 常数、Ethereum pairing precompile 时加载。"
   },
   {
+    "file": "crypto-pake-oprf.md",
+    "title": "CTF Crypto - PAKE 与 OPRF：口令认证、盲化求值与离线字典",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "balanced PAKE（SPEKE/EKE/SPAKE2）",
+      "augmented PAKE 与 OPAQUE",
+      "OPRF / VOPRF / POPRF 构造",
+      "RSA 盲签名与去盲",
+      "离线字典与预计算攻击",
+      "DLEQ 缺失与恶意服务器",
+      "静态 DH oracle 与 Cheon 攻击"
+    ],
+    "signals": [
+      "PAKE / OPAQUE / SPAKE2 / SPEKE / EKE / SRP",
+      "OPRF / BlindEvaluate / unblind",
+      "注册与登录两阶段协议",
+      "服务器只存 verifier / envelope",
+      "盲化因子 r 与 r^{-1}",
+      "口令字典 / 在线限流"
+    ],
+    "load_when": "题目出现注册/登录两阶段口令协议、OPRF 求值接口或盲签名，需要离线枚举口令、伪造凭证或恢复 OPRF 私钥。"
+  },
+  {
     "file": "crypto-pq-advanced.md",
     "title": "CTF Crypto - 后量子与格密码",
     "categories": [
@@ -530,6 +555,31 @@
       "fpylll"
     ],
     "load_when": "题目给格基/NTRU 密文/LWE 样本/Kyber 实现或同源曲线，需要格约化、小秘密恢复或实现缺陷利用。"
+  },
+  {
+    "file": "crypto-pq-signatures.md",
+    "title": "CTF Crypto - 后量子签名：ML-DSA/Dilithium、Falcon、SLH-DSA 与 NTRU 签名",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "ML-DSA/Dilithium 构造与参数",
+      "Falcon 与 NTRU 格陷门",
+      "SPHINCS+/SLH-DSA 哈希签名",
+      "拒绝采样与 nonce 复用",
+      "签名编码、hint 与验证边界",
+      "缩小参数下的格攻击"
+    ],
+    "signals": [
+      "dilithium",
+      "ML-DSA / FIPS 204",
+      "falcon / NTRU lattice",
+      "SPHINCS+ / SLH-DSA",
+      "8380417 / gamma1",
+      "hint / omega",
+      "WOTS+ / FORS"
+    ],
+    "load_when": "题目出现后量子签名的公钥/签名数据、缩小的格参数、签名 oracle 或参考实现代码，需要恢复私钥、伪造签名或绕过验证。"
   },
   {
     "file": "crypto-prng.md",
@@ -691,6 +741,31 @@
     "load_when": "题目给分片/门槛/同态加密或安全多方计算协议，需要插值恢复秘密或利用协议缺陷。"
   },
   {
+    "file": "crypto-signal-x3dh.md",
+    "title": "CTF Crypto - X3DH 与 Double Ratchet：prekey、棘轮与密钥泄露",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "X3DH 四重 DH 与 KDF",
+      "prekey bundle 与 SPK 签名",
+      "Double Ratchet 的 DH/对称棘轮",
+      "header、AD 与乱序消息键",
+      "身份密钥与 KCI/MITM",
+      "OPK 缺失与重放",
+      "PQXDH 与群组扩展"
+    ],
+    "signals": [
+      "X3DH / prekey bundle / signed prekey / one-time prekey",
+      "Double Ratchet / root key / chain key / message key",
+      "KDF_RK / KDF_CK",
+      "0xFF 前缀 / HKDF salt",
+      "header(dh, pn, n)",
+      "乱序解密 / skipped message keys"
+    ],
+    "load_when": "题目给出 Signal 式会话初始消息、prekey bundle、棘轮状态或消息日志，需要恢复会话密钥、解密历史消息或利用密钥泄露。"
+  },
+  {
     "file": "crypto-signatures.md",
     "title": "CTF Crypto - 数字签名：RSA、DSA 与 ECDSA",
     "categories": [
@@ -716,6 +791,31 @@
       "e=3"
     ],
     "load_when": "题目给出签名/验签接口、RSA 签名、DSA/ECDSA 参数或 nonce，需要伪造签名或恢复私钥。"
+  },
+  {
+    "file": "crypto-sm9-zuc.md",
+    "title": "CTF Crypto - 国密实战：SM9 标识密码、ZUC 流密码与 SM2/SM3/SM4 互操作",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "SM9 IBE 与签名结构",
+      "SM9 主密钥与用户私钥",
+      "双线性对与 BN 曲线",
+      "ZUC 结构与初始化",
+      "EIA3/EEA3 完整性算法",
+      "SM2/SM3/SM4 参数与互操作"
+    ],
+    "signals": [
+      "SM9 / hid / Ppub",
+      "标识密码 IBE",
+      "ZUC / EEA3 / EIA3",
+      "31 位 LFSR",
+      "SM3 IV 7380166f",
+      "SM4 FK CK",
+      "双线性对 BN 曲线"
+    ],
+    "load_when": "题目出现 SM9 主密钥/用户私钥/签名对、ZUC 密钥流或 EEA3/EIA3、SM2/SM3/SM4 常量，需要恢复密钥、伪造签名或复现国密算法。"
   },
   {
     "file": "crypto-stream-ciphers.md",
@@ -767,6 +867,30 @@
       "分组密码"
     ],
     "load_when": "题目给分组密码/模式/密文预言机，或需要从加密接口恢复明文/密钥。"
+  },
+  {
+    "file": "crypto-whitebox.md",
+    "title": "CTF Crypto - 白盒 AES：Chow 构造、BGE 攻击与 DCA 密钥提取",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "白盒密码模型与安全目标",
+      "Chow 白盒 AES 构造",
+      "T-box 与混合双射 MB",
+      "BGE 攻击四阶段",
+      "仿射等价与 Xiao-Lai 构造",
+      "DCA/DFA 侧信道提取"
+    ],
+    "signals": [
+      "whitebox / wbaes",
+      "256 项 T-box 表",
+      "MixColumns 查表",
+      "BGE / 仿射等价",
+      "DCA / 差分计算分析",
+      "外部编码"
+    ],
+    "load_when": "题目给出大量查表实现、找不到密钥常量、或明确标注 white-box/白盒 AES，需要从表结构中恢复密钥或直接解密。"
   },
   {
     "file": "crypto-zkp.md",
@@ -1367,6 +1491,31 @@
     "load_when": "附件是音频/视频或频谱图，需要从声音解出图像、从多帧拼出数据、检查容器元数据与隐藏流。"
   },
   {
+    "file": "misc-automotive-can.md",
+    "title": "CTF Misc - 汽车 CAN 总线、UDS 诊断与 ECU 交互",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "CAN 帧与仲裁",
+      "SocketCAN 与 can-utils",
+      "ISO-TP 分片",
+      "UDS 服务与 NRC",
+      "OBD-II PID",
+      "重放与模糊测试"
+    ],
+    "signals": [
+      "can",
+      "can0",
+      "candump",
+      "obd",
+      "uds",
+      "isotp",
+      "ecu"
+    ],
+    "load_when": "题目给出 candump/asc/blf 日志、CAN 接口或车载诊断交互，需要重放、解包 ISO-TP、走 UDS/OBD 读数据取 flag。"
+  },
+  {
     "file": "misc-barcode-qr-deep.md",
     "title": "CTF Misc - 二维码与条码深度修复",
     "categories": [
@@ -1391,6 +1540,30 @@
       "图片边缘被裁掉或反色"
     ],
     "load_when": "附件是二维码或条形码图片、扫描器报找不到码、需要手工重建损坏模块或从多张图中拼出完整编码。"
+  },
+  {
+    "file": "misc-bluetooth-ble.md",
+    "title": "CTF Misc - BLE 低功耗蓝牙：广播、GATT 与配对",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "BLE 广播信道与空口包",
+      "AD 结构与厂商数据",
+      "GATT 服务与 ATT 操作码",
+      "SMP 配对与密钥",
+      "抓包与解码链路"
+    ],
+    "signals": [
+      "ble",
+      "bluetooth",
+      "gatt",
+      "advertisement",
+      "ubertooth",
+      "nrf",
+      "hci"
+    ],
+    "load_when": "题目给出 BLE 抓包（pcap/btsnoop）、蓝牙 MAC/UUID 线索或需要连设备读写特征值取 flag。"
   },
   {
     "file": "misc-browser-forensics.md",
@@ -1521,6 +1694,31 @@
       "timeline"
     ],
     "load_when": "拿到 .dd/.E01/.vmdk/.qcow2 镜像或分区/文件系统片段，需要挂载、恢复删除文件、重建时间线或重拼 RAID 时。"
+  },
+  {
+    "file": "misc-drone-gps.md",
+    "title": "CTF Misc - 无人机遥测与 GPS：MAVLink 与 NMEA",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "MAVLink 帧与 CRC",
+      "消息 ID 与地面站端口",
+      "pymavlink 收发与控制",
+      "NMEA 0183 与校验",
+      "GPS 欺骗与干扰判定",
+      "SITL 靶场"
+    ],
+    "signals": [
+      "mavlink",
+      "drone",
+      "uav",
+      "nmea",
+      "gps",
+      "telemetry",
+      "ardupilot"
+    ],
+    "load_when": "题目给出无人机遥测 pcap/串口日志、MAVLink 帧或 NMEA 语句，需要解析位置数据、注入指令或判定 GPS 欺骗。"
   },
   {
     "file": "misc-email.md",
@@ -1815,6 +2013,54 @@
     "load_when": "题目给出 .qasm 电路、qubit 测量统计、BB84 交换记录或\"用量子算法分解/搜索\"的描述时。"
   },
   {
+    "file": "misc-rfid-nfc.md",
+    "title": "CTF Misc - RFID/NFC：Mifare、防碰撞与密钥恢复",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "ISO14443-A 卡族识别",
+      "Mifare Classic 存储与访问位",
+      "CRYPTO1 与密钥恢复",
+      "PN532/Proxmark3 工具链",
+      "Desfire 与 Ultralight 差异",
+      "卡克隆与模拟"
+    ],
+    "signals": [
+      "rfid",
+      "nfc",
+      "mifare",
+      "proxmark",
+      "pn532",
+      "iso14443",
+      "uid"
+    ],
+    "load_when": "题目给出卡片 dump（.mfd/.bin）、UID 十六进制串、NFC 抓包或要求克隆/模拟一张门禁卡。"
+  },
+  {
+    "file": "misc-scada-ics.md",
+    "title": "CTF Misc - 工控协议（Modbus/DNP3/S7comm）与 PLC/HMI",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Modbus TCP 与 RTU 帧",
+      "功能码与异常码",
+      "DNP3 三层封装",
+      "S7comm over ISO-on-TCP",
+      "寄存器内容还原"
+    ],
+    "signals": [
+      "modbus",
+      "mbap",
+      "dnp3",
+      "s7comm",
+      "plc",
+      "hmi"
+    ],
+    "load_when": "题目出现 502/102/20000 端口、Modbus/DNP3/S7 抓包或 PLC 寄存器点位，需要读写工控数据区取 flag。"
+  },
+  {
     "file": "misc-side-channel.md",
     "title": "CTF Misc - 物理侧信道与故障注入",
     "categories": [
@@ -1974,6 +2220,29 @@
     "load_when": "二进制不是 x86-64 Linux ELF，或为静态 musl、Windows PE、Go/Rust 产物，需要跨架构运行、调试与偏移换算时。"
   },
   {
+    "file": "pwn-arm64-pac-mte.md",
+    "title": "ARM64 PAC / MTE / BTI 利用与绕过",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ARMv8.3 PAC 指令与 key 体系",
+      "签名 gadget 与签名指针复用",
+      "PACMAN 推测执行绕过",
+      "ARMv8.5 MTE 标签与同步/异步检查",
+      "BTI 与间接跳转约束",
+      "Apple arm64e 与 Linux 内核差异",
+      "QEMU 验证环境搭建"
+    ],
+    "signals": [
+      "目标架构为 aarch64 且存在 pacibsp/autibsp/pacia",
+      "程序入口有 bti c，或 GNU property 标注 BTI",
+      "指针高字节带非零 tag，或崩溃报 Tag Check Fault",
+      "题目要求 arm64e / iPhone / Android MTE 环境"
+    ],
+    "load_when": "在 AArch64 目标上遇到 PAC 签名返回地址、MTE 标签检查或 BTI 限制，需要判断能否 ROP、如何绕签名与标签时加载。"
+  },
+  {
     "file": "pwn-browser-jsc.md",
     "title": "CTF Pwn - JavaScriptCore 浏览器漏洞利用",
     "categories": [
@@ -2117,6 +2386,29 @@
       "vmlinux BTF"
     ],
     "load_when": "题目让你加载 eBPF 程序、给的是自定义内核或放宽的 verifier，需要通过校验器缺陷拿到 map 越界读写并提权读 flag。"
+  },
+  {
+    "file": "pwn-embedded-rtos-automotive.md",
+    "title": "嵌入式 RTOS 与车载 CAN 攻防",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "FreeRTOS heap_2/heap_4 块头与空闲链",
+      "FreeRTOS TCB 与队列对象布局",
+      "Zephyr sys_heap 与 k_queue",
+      "CAN 2.0 帧格式与位仲裁",
+      "ISO-TP 分帧与流控",
+      "UDS/OBD-II 与 SecurityAccess"
+    ],
+    "signals": [
+      "附件是 Cortex-M/RISC-V 裸机 ELF 或 .bin，含 FreeRTOSConfig.h 或 Zephyr 目录",
+      "strings 命中 pxCurrentTCB、xQueueGenericSend、ucHeap、k_heap",
+      "题目给 .pcap、candump 日志、vcan0 或 USB-CAN 适配器",
+      "流量出现 0x7DF/0x7E0 与 02 01 0C 之类诊断负载",
+      "固件里有 0x27 种子/密钥算法、SecOC CMAC 或滚动码表"
+    ],
+    "load_when": "拿到 RTOS 固件或车载 CAN/诊断流量，需要定位堆与任务对象破坏点、复现 UDS 会话、或重放帧绕过网关取 flag 时加载。"
   },
   {
     "file": "pwn-format-string.md",
@@ -2310,6 +2602,29 @@
     "load_when": "题目给出 malloc/free 菜单、能改写 libc 中 stdout/stderr 的字段，或 glibc ≥ 2.34 且常规 hook 已被移除时，用来规划 stdout 泄露与 FSOP 退出链。"
   },
   {
+    "file": "pwn-ios-xnu-kernel.md",
+    "title": "iOS/XNU 内核与 Mach、IOKit 攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "XNU 架构与 kernel_task 地址空间",
+      "mach port 生命周期与 port UAF",
+      "IOKit user client 与 external method 分发",
+      "IOSurface 与 IOKit array 越界",
+      "kernelcache 提取、KASLR slide 与符号恢复",
+      "KTRR/CTRR/PAC/PPL/SPTM 与 entitlements",
+      "QEMU t8030 与真机验证限制"
+    ],
+    "signals": [
+      "附件是 kernelcache/.kc/.im4p，或 ipsw 整包",
+      "代码里出现 IOServiceOpen/IOConnectCallMethod/mach_msg",
+      "题目要求 sandbox 逃逸或 root 之后的 kernel 提权",
+      "Mach-O 标记 arm64e，或二进制含 ptrauth 指令"
+    ],
+    "load_when": "拿到 iOS/macOS 内核层题目、kernelcache 或 IOKit user client 代码，需要在 PAC/SPTM 存在的前提下构造 Mach port 或 IOKit 提权链时加载。"
+  },
+  {
     "file": "pwn-iot-firmware-emulation.md",
     "title": "IoT 固件提取与 QEMU 仿真利用",
     "categories": [
@@ -2443,6 +2758,28 @@
       "lock"
     ],
     "load_when": "题目出现多线程、sleep/超时、共享文件描述符、限次菜单或“检查后使用”逻辑，需要把时间窗口放大成 UAF、越权或重复领取。"
+  },
+  {
+    "file": "pwn-sgx-trustzone.md",
+    "title": "Intel SGX 与 TrustZone/TEE 攻防",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "SGX enclave 生命周期与 ECALL/OCALL",
+      "SSA、AEX 与 enclave 内内存破坏",
+      "SGX-Step 单步与页错误侧信道",
+      "OP-TEE TA 格式与 S-EL0 隔离",
+      "安全启动信任链与 TPM 2.0 度量"
+    ],
+    "signals": [
+      "题目给 enclave.signed.so、*.edl、*_t.h 或 sgx_edger8r 生成的桥接代码",
+      "cpuinfo/dmesg 出现 sgx，或存在 /dev/sgx_enclave、/dev/isgx、/dev/tee0",
+      "附件是 _.ta/_ta 签名 TA、optee_os 目录、tee-supplicant 或 xtest 输出",
+      "需求中出现 attestation、quote、MRENCLAVE、PCR、unseal、SMC 等字样",
+      "题目要求「从侧信道恢复密钥」「单步执行 enclave」「读 PCR 后解封」"
+    ],
+    "load_when": "遇到 SGX enclave、OP-TEE/QTEE 可信应用、TPM 度量或安全启动链题目，需要判断攻击面（输入校验、SSA 破坏、单步侧信道）时加载。"
   },
   {
     "file": "pwn-shellcode-seccomp.md",
@@ -2615,6 +2952,29 @@
       "testsigning"
     ],
     "load_when": "附件是 Windows 驱动 .sys 加测试 exe，题目要求提权到 NT AUTHORITY\\SYSTEM 读 flag，需要分析 IOCTL 接口并做池风水/令牌窃取。"
+  },
+  {
+    "file": "pwn-windows-rpc-alpc.md",
+    "title": "Windows RPC 与 ALPC 攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "RPC 运行时与 ncacn_np/ncacn_ip_tcp",
+      "MIDL/NDR 编组与 stub 逆向",
+      "接口枚举与 RpcView/rpcdump",
+      "ALPC 端口与消息结构",
+      "命名管道与 impersonation",
+      "PetitPotam 与 PrintNightmare 机制",
+      "Impacket/NtObjectManager 工具链"
+    ],
+    "signals": [
+      "目标为 Windows 服务，导入 RPCRT4.dll 或 NdrClientCall",
+      "出现接口 UUID、ncacn_np、\\\\pipe\\\\ 路径",
+      "题目给 .exe/.dll 要求打服务端，或给客户端要求伪造服务端",
+      "附件含 midl 生成的 _c.c/_s.c 或 IDL 片段"
+    ],
+    "load_when": "遇到 Windows RPC/ALPC 题（接口逆向、NDR 畸形包、命名管道提权或域内认证强制）时加载，用于决定枚举与构造路径。"
   },
   {
     "file": "pwn-windows-segment-heap.md",
@@ -2817,6 +3177,31 @@
       "fixed/vulnerable"
     ],
     "load_when": "题目给出两个版本（v1/v2、fixed/vulnerable、one-day 复现）或一个官方补丁，需要从差异定位校验逻辑、漏洞点或密钥生成路径。"
+  },
+  {
+    "file": "reverse-binary-ninja-qiling.md",
+    "title": "Binary Ninja / Qiling / Unicorn：自动化分析与模拟执行",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Binary Ninja Python API 与 IL 层次",
+      "BN 插件与 headless 批处理",
+      "Qiling OS 级模拟与 syscall hook",
+      "Unicorn 裸 CPU 模拟对比",
+      "解密/校验函数的自动求解",
+      "反模拟检测的识别"
+    ],
+    "signals": [
+      "import binaryninja / BinaryView",
+      "bv.mlil / bv.hlil 脚本片段",
+      ".bndb 数据库文件",
+      "Qiling([...], rootfs=...)",
+      "from unicorn import Uc",
+      "ql.hook_address / uc.hook_add",
+      "UC_ARCH_X86 / UC_MODE_64"
+    ],
+    "load_when": "需要用脚本批量分析二进制（BN API）、或在无真实环境时模拟执行解密与校验逻辑（Qiling/Unicorn）时加载"
   },
   {
     "file": "reverse-cpp-templates.md",
@@ -3078,6 +3463,32 @@
     "load_when": "题目样本多、需要批量反编译/重命名/解密字符串，或要把逆向流程脚本化时使用。"
   },
   {
+    "file": "reverse-ios-macho-dyld.md",
+    "title": "iOS 应用逆向：IPA / Mach-O / dyld shared cache",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "IPA 解包与 App 目录结构",
+      "Mach-O 加载命令与 chained fixups",
+      "dyld shared cache 提取",
+      "代码签名与 entitlements",
+      "Swift / ObjC 元数据定位",
+      "越狱检测与反调试绕过",
+      "Frida Gadget 注入"
+    ],
+    "signals": [
+      "Payload/ 目录与 .app bundle",
+      "0xfeedfacf / 0xcafebabe 魔数",
+      "LC_DYLD_CHAINED_FIXUPS",
+      "dyld_shared_cache_arm64e 文件",
+      "__AUTH / __auth_got 节",
+      "LC_CODE_SIGNATURE / LC_ENCRYPTION_INFO_64",
+      "Cydia / Substrate / frida 字符串"
+    ],
+    "load_when": "拿到 IPA、Mach-O 或 dyld shared cache 时，用于判断架构与是否加密、还原重定位、绕越狱检测或做动态注入"
+  },
+  {
     "file": "reverse-jvm-bytecode.md",
     "title": "CTF Reverse - JVM 字节码与 Java 程序",
     "categories": [
@@ -3307,6 +3718,58 @@
     "load_when": "拿到无符号或仅剩部分符号的二进制，需要在不动运行环境的前提下定位校验函数、重建控制流与数据结构，或推出被优化过的算法。"
   },
   {
+    "file": "reverse-swift-kotlin.md",
+    "title": "CTF Reverse - Swift Mangle/元数据 与 Kotlin 字节码/协程",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Swift mangling 语法与 swift-demangle",
+      "Swift type metadata 与 vtable/witness table",
+      "__swift5_* 节与协议一致性记录",
+      "Kotlin @Metadata 注解字段",
+      "协程状态机与 COROUTINE_SUSPENDED",
+      "Compose 编译器生成物",
+      "jadx/Ghidra/IDA 加载与还原"
+    ],
+    "signals": [
+      "$s / _$s 符号",
+      "__swift5_types",
+      "swift-demangle",
+      "value witness table",
+      "Lkotlin/Metadata;",
+      "invokeSuspend",
+      "SpillingKt",
+      "ComposableSingleton"
+    ],
+    "load_when": "遇到 iOS/macOS 的 Swift 二进制或 Android 的 Kotlin/Compose 字节码，需要还原符号、字段布局、挂起点或 Compose 分组时使用。"
+  },
+  {
+    "file": "reverse-symbolic-triton-miasm.md",
+    "title": "符号执行与 IR：Triton / Miasm / Z3",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Triton 符号表达式与路径谓词",
+      "concolic 执行模型",
+      "Z3 约束求解与模型提取",
+      "Miasm IR 与基本块级符号执行",
+      "混淆（不透明常量/间接跳转）复原",
+      "约束爆炸与路径裁剪"
+    ],
+    "signals": [
+      "from triton import TritonContext",
+      "getPathPredicate() / getModel()",
+      "SymbolicExecutionEngine",
+      "from miasm.arch.x86.arch import mn_x86",
+      "IRCFG / new_ircfg()",
+      "z3.Solver() / BitVec",
+      "triton-library / tse 脚本"
+    ],
+    "load_when": "遇到需要反解输入、绕过多层校验、去除不透明常量或跟随间接跳转时加载，决定用 Triton/Miasm 建模并交给 Z3"
+  },
+  {
     "file": "reverse-uefi-bios-firmware.md",
     "title": "CTF Reverse - UEFI/BIOS 固件逆向",
     "categories": [
@@ -3330,6 +3793,31 @@
       "SmmCommunicate"
     ],
     "load_when": "题目给 4/8/16MB 的 .fd/.bin/.rom/.cap 固件镜像，或涉及 Secure Boot、SMM、NVRAM 时使用。"
+  },
+  {
+    "file": "reverse-vmp-themida.md",
+    "title": "VMProtect / Themida：虚拟机保护的分析与虚拟化还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "VMProtect 与 Themida 架构差异",
+      "VM entry 与 handler 分发",
+      "VM context 布局与 VIP/VSP",
+      "VTIL / NoVmp 反虚拟化路线",
+      "脱壳与 OEP / IAT 重建",
+      "反调试与反虚拟机对抗"
+    ],
+    "signals": [
+      ".vmp0 / .vmp1 节名",
+      ".themida / .winlice / .vlizer 节名",
+      "入口点不在 .text 且首条是 pushad/push 大块",
+      "jmp [rax] 型分发 + 巨型 handler 表",
+      "单指令间出现 call $+5 取 EIP 的花指令",
+      "节熵接近 8 且无可读导入",
+      "vm_entry / vmexit 样式的寄存器保存-恢复序"
+    ],
+    "load_when": "样本被 VMProtect/Themida 虚拟化保护，需要判断壳类型、定位 VM entry 与 handler，或评估脱壳与反虚拟化可行性时加载"
   },
   {
     "file": "reverse-wasm-js.md",
@@ -3514,6 +4002,31 @@
       "scriptText"
     ],
     "load_when": "题目给出 workflow/Jenkinsfile/.gitlab-ci.yml、CI 日志或 runner 面板，怀疑可通过 PR 或流水线取得代码执行/secret 时加载。"
+  },
+  {
+    "file": "web-clickjacking-postmessage.md",
+    "title": "CTF Web - 点击劫持与 postMessage：帧策略、origin 校验与 opener 链",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "X-Frame-Options / CSP frame-ancestors",
+      "UI redress",
+      "postMessage origin 校验",
+      "event.source 与 targetOrigin",
+      "window.opener 劫持",
+      "handler 原型污染"
+    ],
+    "signals": [
+      "X-Frame-Options",
+      "frame-ancestors",
+      "addEventListener(\"message\"",
+      "postMessage(",
+      "window.opener",
+      "target=\"_blank\"",
+      "sandbox="
+    ],
+    "load_when": "题目出现 iframe 嵌套、admin bot 访问 URL、postMessage 处理函数或 window.opener 交互，需要构造 UI redress 或消息注入时加载。"
   },
   {
     "file": "web-client-side-xss.md",
@@ -3809,6 +4322,30 @@
     "load_when": "题目是 HTTP/2 前端 + HTTP/1.1 后端，或需要绕过代理访问内部接口/走私请求。"
   },
   {
+    "file": "web-http3-quic.md",
+    "title": "CTF Web - HTTP/3 与 QUIC：握手解密、QPACK 与降级走私",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "QUIC 握手与 Initial 解密",
+      "0-RTT 与重放",
+      "HTTP/3 帧与流",
+      "QPACK 动态表",
+      "Alt-Svc",
+      "H3 降级与请求走私"
+    ],
+    "signals": [
+      "alt-svc: h3",
+      "HTTP/3",
+      "quic",
+      "QPACK",
+      "0-RTT",
+      "udp/443"
+    ],
+    "load_when": "题目出现 Alt-Svc/h3、UDP 443、QUIC pcap 或需要绕过只检查 HTTP/1.1 的 WAF/网关时加载。"
+  },
+  {
     "file": "web-java-memory-shell.md",
     "title": "CTF Web - Java 内存马",
     "categories": [
@@ -3901,6 +4438,30 @@
     "load_when": "页面含 __NEXT_DATA__ 或 /_next/static，需要判 Next.js 版本、试 CVE-2025-29927 越权、打图片优化器 SSRF 或 Server Action 时。"
   },
   {
+    "file": "web-nginx-apache-misconfig.md",
+    "title": "CTF Web - Nginx/Apache 配置缺陷：alias 越界、路径穿越与代理错配",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Nginx alias off-by-slash",
+      "merge_slashes 与规范化",
+      "Apache CVE-2021-41773/42013",
+      "mod_proxy 与 Location 匹配",
+      ".htaccess 与备份泄露",
+      "internal redirect"
+    ],
+    "signals": [
+      "nginx",
+      "Apache/2.4.49",
+      "alias",
+      ".htaccess",
+      "路径穿越",
+      "403 Forbidden"
+    ],
+    "load_when": "目标为 nginx/Apache 静态目录、出现 alias/403/版本 2.4.49、或需要绕过 location/目录 ACL 读写文件时加载。"
+  },
+  {
     "file": "web-node-python-rce.md",
     "title": "CTF Web - Node 与 Python 服务端 RCE",
     "categories": [
@@ -3951,6 +4512,34 @@
       "登录绕过"
     ],
     "load_when": "题目使用 MongoDB/LDAP/XPath，或 SQL 注入无效但输入被拼进查询时。"
+  },
+  {
+    "file": "web-oauth-oidc.md",
+    "title": "CTF Web - OpenID Connect：discovery、id_token 校验与账号绑定",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "OIDC discovery",
+      "id_token claims 校验",
+      "state / nonce / PKCE",
+      "code flow 与 token exchange",
+      "mix-up 攻击",
+      "redirect_uri 校验",
+      "account linking 接管",
+      "JWT alg confusion"
+    ],
+    "signals": [
+      "/.well-known/openid-configuration",
+      "id_token",
+      "response_type=code",
+      "code_challenge",
+      "redirect_uri",
+      "jwks_uri",
+      "state=",
+      "nonce="
+    ],
+    "load_when": "题目涉及 OIDC/SSO 登录、discovery 文档、id_token 或第三方 IdP 回调，需要绕过签名/claims 校验或劫持账号绑定时加载。"
   },
   {
     "file": "web-php-fpm-fastcgi.md",
@@ -4167,6 +4756,30 @@
       "Twig"
     ],
     "load_when": "题目把用户输入渲染进模板、出现 {{ }} 或 ${ } 被求值、或报模板语法错误时。"
+  },
+  {
+    "file": "web-webauthn-passkey.md",
+    "title": "CTF Web - WebAuthn / Passkey 注册与断言校验缺陷",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "WebAuthn 注册与断言",
+      "CBOR 与 COSE 公钥",
+      "authenticatorData 位域",
+      "attestation 与 AAGUID",
+      "RP ID / origin 绑定",
+      "passkey 同步与 BE/BS"
+    ],
+    "signals": [
+      "navigator.credentials.create",
+      "navigator.credentials.get",
+      "clientDataJSON",
+      "authenticatorData",
+      "webauthn.create",
+      "AAGUID"
+    ],
+    "load_when": "题目出现 passkey 登录、WebAuthn 注册/断言接口，或需要伪造 clientDataJSON/authenticatorData 绕过校验时加载。"
   },
   {
     "file": "web-websocket.md",

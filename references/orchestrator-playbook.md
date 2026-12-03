@@ -195,6 +195,31 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 数据库取证/SQLite WAL/InnoDB | knowledge/misc-database-forensics.md |
 | 二维码/条码/纠错修复 | knowledge/misc-barcode-qr-deep.md |
 | 音频/视频取证/频谱/SSTV | knowledge/misc-audio-video-forensics.md |
+| iOS 内核/XNU/Mach/IOKit | knowledge/pwn-ios-xnu-kernel.md |
+| ARM64 PAC/MTE/BTI | knowledge/pwn-arm64-pac-mte.md |
+| Windows RPC/ALPC/命名管道 | knowledge/pwn-windows-rpc-alpc.md |
+| 嵌入式 RTOS/汽车 CAN/UDS | knowledge/pwn-embedded-rtos-automotive.md |
+| SGX/TrustZone/TEE/TPM | knowledge/pwn-sgx-trustzone.md |
+| Swift/Kotlin 逆向 | knowledge/reverse-swift-kotlin.md |
+| iOS/Mach-O/dyld 缓存 | knowledge/reverse-ios-macho-dyld.md |
+| Binary Ninja/Qiling 模拟 | knowledge/reverse-binary-ninja-qiling.md |
+| Triton/Miasm 符号执行 | knowledge/reverse-symbolic-triton-miasm.md |
+| VMProtect/Themida 脱壳 | knowledge/reverse-vmp-themida.md |
+| WebAuthn/Passkey/FIDO2 | knowledge/web-webauthn-passkey.md |
+| OAuth/OIDC/id_token | knowledge/web-oauth-oidc.md |
+| 点击劫持/postMessage | knowledge/web-clickjacking-postmessage.md |
+| HTTP/3/QUIC/QPACK | knowledge/web-http3-quic.md |
+| Nginx/Apache 配置漏洞 | knowledge/web-nginx-apache-misconfig.md |
+| 后量子签名/Dilithium/Falcon | knowledge/crypto-pq-signatures.md |
+| 白盒密码/BGE/DCA | knowledge/crypto-whitebox.md |
+| SM9/ZUC/国密 | knowledge/crypto-sm9-zuc.md |
+| PAKE/OPRF/OPAQUE | knowledge/crypto-pake-oprf.md |
+| Signal/X3DH/Double Ratchet | knowledge/crypto-signal-x3dh.md |
+| SCADA/ICS/Modbus/DNP3 | knowledge/misc-scada-ics.md |
+| 汽车 CAN/OBD-II/UDS | knowledge/misc-automotive-can.md |
+| BLE/蓝牙 GATT | knowledge/misc-bluetooth-ble.md |
+| RFID/NFC/Mifare | knowledge/misc-rfid-nfc.md |
+| 无人机/MAVLink/GPS 欺骗 | knowledge/misc-drone-gps.md |
 
 ### 读取策略
 

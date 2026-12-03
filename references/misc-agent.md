@@ -318,6 +318,11 @@ id | grep docker                     # docker 组 = root
 | 数据库取证/SQLite WAL | [misc-database-forensics.md](../knowledge/misc-database-forensics.md) |
 | 二维码/条码/纠错 | [misc-barcode-qr-deep.md](../knowledge/misc-barcode-qr-deep.md) |
 | 音视频取证/频谱/SSTV | [misc-audio-video-forensics.md](../knowledge/misc-audio-video-forensics.md) |
+| SCADA/ICS/Modbus | [misc-scada-ics.md](../knowledge/misc-scada-ics.md) |
+| 汽车 CAN/UDS | [misc-automotive-can.md](../knowledge/misc-automotive-can.md) |
+| BLE/GATT | [misc-bluetooth-ble.md](../knowledge/misc-bluetooth-ble.md) |
+| RFID/NFC | [misc-rfid-nfc.md](../knowledge/misc-rfid-nfc.md) |
+| 无人机/MAVLink/GPS | [misc-drone-gps.md](../knowledge/misc-drone-gps.md) |
 
 完整目录见 [knowledge/index.json](../knowledge/index.json)。
 
