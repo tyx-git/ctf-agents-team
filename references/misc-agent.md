@@ -323,6 +323,14 @@ id | grep docker                     # docker 组 = root
 | BLE/GATT | [misc-bluetooth-ble.md](../knowledge/misc-bluetooth-ble.md) |
 | RFID/NFC | [misc-rfid-nfc.md](../knowledge/misc-rfid-nfc.md) |
 | 无人机/MAVLink/GPS | [misc-drone-gps.md](../knowledge/misc-drone-gps.md) |
+| 无线电/POCSAG/ADS-B | [misc-radio-pager-adsb.md](../knowledge/misc-radio-pager-adsb.md) |
+| 容器镜像取证/OCI | [misc-docker-image-forensics.md](../knowledge/misc-docker-image-forensics.md) |
+| VoIP/SIP | [misc-voip-sip.md](../knowledge/misc-voip-sip.md) |
+| Wi-Fi/802.11/WPA2 | [misc-wifi-80211.md](../knowledge/misc-wifi-80211.md) |
+| Zigbee/LoRa/802.15.4 | [misc-zigbee-lora.md](../knowledge/misc-zigbee-lora.md) |
+| MessagePack/CBOR/BSON/Avro | [misc-serialization-formats.md](../knowledge/misc-serialization-formats.md) |
+| Git 子模块/LFS | [misc-git-submodule-lfs.md](../knowledge/misc-git-submodule-lfs.md) |
+| PKI 证书/CT 日志 | [misc-pki-certificate-forensics.md](../knowledge/misc-pki-certificate-forensics.md) |
 
 完整目录见 [knowledge/index.json](../knowledge/index.json)。
 

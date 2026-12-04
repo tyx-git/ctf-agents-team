@@ -6,7 +6,7 @@ A unified CTF challenge-solving orchestration system for [Claude Code](https://d
 
 - **7-Phase Workflow**: Session Recovery → Competition Intake → Challenge Triage → Environment Check → Solve → Verification → Writeup
 - **7 Specialist Agents**: Pwn, Web, Reverse, Mobile, Crypto, Misc, Forensics — each with technique cheatsheets and copy-paste templates
-- **178 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频 (~2.5MB)
+- **218 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书 (~3.1MB)
 - **Structured Tracking**: `wp.process` with Stage numbering, `flag.log` index, competition-level planning files
 - **Planning Discipline**: 2-Action Rule, 3-Strike Protocol, 5-Question Reboot Test (from planning-with-files / Manus patterns)
 - **Auto-Solve Quick Check**: robots.txt, .git leak, default credentials, known CVE — fast-path before deep analysis
@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (178 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (218 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -153,6 +153,14 @@ ctf-agents-team/
 │   ├── pwn-windows-rpc-alpc.md ← RPC/NDR interfaces, ALPC, named pipes, impersonation
 │   ├── pwn-embedded-rtos-automotive.md ← FreeRTOS/Zephyr, CAN/UDS/ISO-TP, ECU
 │   ├── pwn-sgx-trustzone.md   ← SGX ECALL/OCALL, attestation, TEE/TPM side channels
+│   ├── pwn-io-uring.md        ← SQ/CQ ring layout, io_kiocb UAF, registered buffers
+│   ├── pwn-wasm-runtime.md    ← wasm module format, LEB128, bounds-check bugs, CVE-2023-26489
+│   ├── pwn-php-zend-uaf.md    ← zval masks, zend_string/Bucket forgery, unserialize UAF
+│   ├── pwn-windows-clfs.md    ← CLFS logs/BLF, container context, pool overflow
+│   ├── pwn-android-binder.md  ← Binder ioctl, binder_node/transaction UAF
+│   ├── pwn-netfilter-nftables.md ← nftables sets/exprs, nft_do_chain UAF, chain heap
+│   ├── pwn-x86-real-mode-mbr.md ← 16-bit MBR, int 10h/13h, GDT/protected mode
+│   ├── pwn-coredump-exploitation.md ← core_pattern pipe injection, ELF NT_FILE/coredump
 │   ├── web-sqli.md             ← SQL injection, blind, stacked, WAF bypass
 │   ├── web-ssti.md             ← SSTI: Jinja2, Twig, Freemarker, Smarty
 │   ├── web-deserialization.md  ← PHP/Java/Python deserialization gadgets
@@ -186,6 +194,14 @@ ctf-agents-team/
 │   ├── web-clickjacking-postmessage.md ← frame-ancestors, UI redress, postMessage
 │   ├── web-http3-quic.md       ← QUIC 0-RTT, HTTP/3 QPACK, Alt-Svc, desync
 │   ├── web-nginx-apache-misconfig.md ← alias traversal, CVE-2021-41773, mod_proxy
+│   ├── web-iot-mqtt-coap.md    ← MQTT fixed header, topic wildcards, CoAP options
+│   ├── web-http-parameter-pollution.md ← HPP, parser differentials, auth bypass
+│   ├── web-subdomain-takeover.md ← dangling CNAME, SaaS fingerprints, OAuth redirect
+│   ├── web-csp-bypass-deep.md  ← nonce/hash, strict-dynamic, JSONP gadgets, report-uri
+│   ├── web-mxss-sanitizer-bypass.md ← DOMPurify CVEs, parse→serialize round trip
+│   ├── web-cookie-scope-tossing.md ← Domain/Path scope, __Host-, SameSite bypass
+│   ├── web-browser-isolation-coop-coep.md ← COOP/COEP/CORP, SAB, XS-Leaks
+│   ├── web-oauth-device-flow.md ← RFC 8628 device_code/user_code, consent phishing
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse
@@ -218,6 +234,14 @@ ctf-agents-team/
 │   ├── crypto-sm9-zuc.md       ← SM9 pairing/IBE, ZUC, SM2/3/4 interop
 │   ├── crypto-pake-oprf.md     ← SPEKE/EKE/OPAQUE, DH/RSA-OPRF, dictionary
 │   ├── crypto-signal-x3dh.md   ← X3DH prekeys, Double Ratchet, MITM
+│   ├── crypto-format-preserving-encryption.md ← FF1/FF3 tweakable ciphers, radix attacks
+│   ├── crypto-threshold-signatures.md ← Shamir/FROST, Lagrange forgery, nonce reuse
+│   ├── crypto-ibe-abe.md       ← Boneh-Franklin IBE, CP-ABE policies, pairing attacks
+│   ├── crypto-ascon-lightweight-aead.md ← 320-bit sponge, S-box/linear layer, variants
+│   ├── crypto-zk-snark-circom.md ← R1CS, Groth16, under-constrained circuits
+│   ├── crypto-hd-wallet-bip39.md ← BIP39/32/44, seed derivation, brute force
+│   ├── crypto-groebner-resultant.md ← Gröbner bases, resultants, polynomial systems
+│   ├── crypto-zk-friendly-hash.md ← Poseidon/Pedersen/Rescue/MiMC, preimage
 │   ├── reverse-static-analysis.md ← IDA/Ghidra, decompilation, anti-disassembly
 │   ├── reverse-dynamic-analysis.md ← gdb, Frida, Unicorn, tracing
 │   ├── reverse-obfuscation-vm.md ← OLLVM, control-flow flattening, VM protect, unpacking
@@ -248,6 +272,14 @@ ctf-agents-team/
 │   ├── reverse-binary-ninja-qiling.md ← BN API/MLIL, Qiling syscall emulation
 │   ├── reverse-symbolic-triton-miasm.md ← Triton exprs, Miasm IR, Z3 concolic
 │   ├── reverse-vmp-themida.md  ← VM entry/handlers, NoVmp/VTIL, devirtualization
+│   ├── reverse-postscript-pjl.md ← PostScript stack ops, Type1 eexec, PJL FSDOWNLOAD
+│   ├── reverse-delphi-vb6.md   ← Delphi VMT/RTTI, DFM TPF0, VB6 p-code/BSTR
+│   ├── reverse-chrome-extension-crx.md ← CRX3 protobuf header, MV2→MV3, LevelDB
+│   ├── reverse-shader-dxbc-spirv.md ← DXBC chunks/tokens, DXIL, SPIR-V opcodes
+│   ├── reverse-uefi-capsule-update.md ← EFI_CAPSULE_HEADER, FMP payload, FV
+│   ├── reverse-solidity-evm-bytecode.md ← CBOR metadata, CODECOPY, storage slots
+│   ├── reverse-js-engine-bytecode.md ← V8 Ignition, Hermes HBC, QuickJS atoms
+│   ├── reverse-smart-card-applet.md ← APDU, ATR, CAP components, SCP02
 │   ├── forensics-windows.md    ← Registry, EVTX, VSS, Windows memory
 │   ├── forensics-linux-memory.md ← LiME, AVML, process dumps
 │   ├── forensics-network.md    ← PCAP, protocol reconstruction, TLS decryption
@@ -285,6 +317,14 @@ ctf-agents-team/
 │   ├── misc-bluetooth-ble.md   ← BLE advertising/GATT, pairing, Ubertooth/nRF
 │   ├── misc-rfid-nfc.md        ← Mifare Classic/Desfire, Proxmark3, cloning
 │   ├── misc-drone-gps.md       ← MAVLink telemetry, NMEA, GPS spoofing
+│   ├── misc-radio-pager-adsb.md ← POCSAG/BCH, ADS-B CPR, AIS/ACARS/APT
+│   ├── misc-docker-image-forensics.md ← OCI layout, layer diff_id, overlay2 whiteouts
+│   ├── misc-voip-sip.md        ← SIP dialog, Digest auth crack, RTP/DTMF
+│   ├── misc-wifi-80211.md      ← 802.11 frames, WPA2 handshake/PMKID, decryption
+│   ├── misc-zigbee-lora.md     ← 802.15.4, Zigbee NWK/APS, LoRa PHY payloads
+│   ├── misc-serialization-formats.md ← MessagePack/CBOR/BSON/Avro wire formats
+│   ├── misc-git-submodule-lfs.md ← gitlinks, .git/modules, LFS pointer/objects
+│   ├── misc-pki-certificate-forensics.md ← X.509 OIDs, crt.sh, SCT/OCSP
 │   ├── encodings.md            ← Encodings, QR, esoteric languages
 │   ├── encodings-advanced.md   ← Verilog, Gray code, SMS PDU, MaxiCode
 │   ├── games-and-vms.md        ← WASM, VM, Z3, K8s (4 parts)

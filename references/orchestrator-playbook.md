@@ -220,6 +220,46 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | BLE/蓝牙 GATT | knowledge/misc-bluetooth-ble.md |
 | RFID/NFC/Mifare | knowledge/misc-rfid-nfc.md |
 | 无人机/MAVLink/GPS 欺骗 | knowledge/misc-drone-gps.md |
+| io_uring/SQ-CQ ring/注册缓冲 | knowledge/pwn-io-uring.md |
+| WASM 模块/LEB128/边界检查 | knowledge/pwn-wasm-runtime.md |
+| PHP Zend/zval/UAF/unserialize | knowledge/pwn-php-zend-uaf.md |
+| PostScript/PJL/Type1 eexec | knowledge/reverse-postscript-pjl.md |
+| Delphi/VB6/VMT/DFM | knowledge/reverse-delphi-vb6.md |
+| 浏览器扩展/CRX3/MV3 | knowledge/reverse-chrome-extension-crx.md |
+| MQTT/CoAP/IoT 消息协议 | knowledge/web-iot-mqtt-coap.md |
+| HTTP 参数污染/HPP | knowledge/web-http-parameter-pollution.md |
+| 子域接管/CNAME 悬垂 | knowledge/web-subdomain-takeover.md |
+| 保格式加密/FF1/FF3 | knowledge/crypto-format-preserving-encryption.md |
+| 门限签名/FROST/Shamir | knowledge/crypto-threshold-signatures.md |
+| IBE/ABE/双线性配对 | knowledge/crypto-ibe-abe.md |
+| POCSAG/ADS-B/AIS 无线电 | knowledge/misc-radio-pager-adsb.md |
+| 容器镜像取证/OCI/overlay2 | knowledge/misc-docker-image-forensics.md |
+| VoIP/SIP/RTP/DTMF | knowledge/misc-voip-sip.md |
+| Windows CLFS 日志/内核池溢出 | knowledge/pwn-windows-clfs.md |
+| Android Binder/ioctl/UAF | knowledge/pwn-android-binder.md |
+| netfilter/nftables 内核 UAF | knowledge/pwn-netfilter-nftables.md |
+| x86 实模式/MBR/引导扇区 | knowledge/pwn-x86-real-mode-mbr.md |
+| core dump/core_pattern 提权 | knowledge/pwn-coredump-exploitation.md |
+| 着色器逆向/DXBC/SPIR-V | knowledge/reverse-shader-dxbc-spirv.md |
+| UEFI Capsule/FMP 固件更新 | knowledge/reverse-uefi-capsule-update.md |
+| EVM 字节码/智能合约逆向 | knowledge/reverse-solidity-evm-bytecode.md |
+| JS 引擎字节码/V8/Hermes | knowledge/reverse-js-engine-bytecode.md |
+| 智能卡/JavaCard/CAP/APDU | knowledge/reverse-smart-card-applet.md |
+| CSP 深度绕过/strict-dynamic | knowledge/web-csp-bypass-deep.md |
+| mXSS/Sanitizer 绕过/DOMPurify | knowledge/web-mxss-sanitizer-bypass.md |
+| Cookie 作用域/Cookie Tossing | knowledge/web-cookie-scope-tossing.md |
+| COOP/COEP/CORP/跨源隔离 | knowledge/web-browser-isolation-coop-coep.md |
+| OAuth 设备码/RFC 8628 | knowledge/web-oauth-device-flow.md |
+| ASCON/轻量级 AEAD | knowledge/crypto-ascon-lightweight-aead.md |
+| ZK-SNARK/Circom/R1CS | knowledge/crypto-zk-snark-circom.md |
+| BIP39/HD 钱包/助记词 | knowledge/crypto-hd-wallet-bip39.md |
+| Gröbner 基/结式消元 | knowledge/crypto-groebner-resultant.md |
+| ZK 友好哈希/Poseidon | knowledge/crypto-zk-friendly-hash.md |
+| Wi-Fi/802.11/WPA2 握手 | knowledge/misc-wifi-80211.md |
+| Zigbee/LoRa/802.15.4 | knowledge/misc-zigbee-lora.md |
+| MessagePack/CBOR/BSON/Avro | knowledge/misc-serialization-formats.md |
+| Git 子模块/LFS/大文件恢复 | knowledge/misc-git-submodule-lfs.md |
+| PKI 证书/CT 日志/OCSP | knowledge/misc-pki-certificate-forensics.md |
 
 ### 读取策略
 
