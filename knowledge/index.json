@@ -4032,6 +4032,38 @@
     "load_when": "题目出现 Python 沙箱、eval/exec 限制、内置函数过滤或对象链绕过。"
   },
   {
+    "file": "reverse-8051.md",
+    "title": "8051 单片机固件逆向与反汇编",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "遇到 8051/STC/AT89 系列固件（.hex/.bin/OMF）、Keil C51 产物，或题目描述为单片机/嵌入式简单题需要反汇编时"
+  },
+  {
+    "file": "reverse-android-dex-multidex.md",
+    "title": "Android DEX/MultiDex 逆向与脱壳修复",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "DEX 格式",
+      "MultiDex 分包",
+      "DexClassLoader",
+      "脱壳修复",
+      "Android 逆向"
+    ],
+    "signals": [
+      "dex",
+      "multidex",
+      "dexclassloader",
+      "baksmali",
+      "jadx"
+    ],
+    "load_when": "拿到 APK 反编译不完整、dex 缺失或类加载异常时"
+  },
+  {
     "file": "reverse-android-native.md",
     "title": "CTF Reverse - Android Native (.so/JNI) 逆向",
     "categories": [
@@ -4125,6 +4157,36 @@
       "ScyllaHide"
     ],
     "load_when": "程序一附加调试器就退出/输出错误，或题目里出现 ptrace、PEB、CPUID、壳段名、Frida 检测字符串，需要识别检测点并稳定绕过。"
+  },
+  {
+    "file": "reverse-arm32-thumb.md",
+    "title": "ARM32 / Thumb 逆向与 CTF",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "遇到 ARMv7/ARMv6-M 类二进制、objdump 反汇编出现错位或需要区分 ARM/Thumb 状态与 AAPCS 参数传递时加载"
+  },
+  {
+    "file": "reverse-arm64-aarch64.md",
+    "title": "AArch64 逆向工程速查",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到 aarch64/arm64 ELF 或 iOS/macOS 二进制，需要看反汇编、还原控制流或处理指针签名时"
+  },
+  {
+    "file": "reverse-avr-firmware.md",
+    "title": "AVR 固件逆向（ATmega / Arduino）",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "题目给的是 .hex/.bin 的 Arduino 或 AVR 固件，需要反汇编、读熔丝位或从芯片里 dump 程序时"
   },
   {
     "file": "reverse-binary-diffing.md",
@@ -4328,6 +4390,16 @@
     "load_when": "目标为 Delphi / C++Builder / VB6 编译的老式 Windows PE，或想从 VMT/RTTI/DFM 恢复符号与校验逻辑时加载"
   },
   {
+    "file": "reverse-dotnet-confuserex.md",
+    "title": ".NET ConfuserEx 混淆逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到 C#/.NET 程序集，dnSpy 里方法体为空、类型名是乱码、启动即退出或提示被篡改时加载"
+  },
+  {
     "file": "reverse-dotnet-unity.md",
     "title": "CTF Reverse - .NET 与 Unity 逆向",
     "categories": [
@@ -4356,6 +4428,16 @@
       "CIL"
     ],
     "load_when": "附件是 .NET 程序/Unity 游戏（Assembly-CSharp.dll、global-metadata.dat、il2cpp 二进制），需要还原 IL、反混淆或从 IL2CPP 元数据恢复符号。"
+  },
+  {
+    "file": "reverse-dwarf-debug-info.md",
+    "title": "DWARF 调试信息解析与利用",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "二进制保留调试节或仅有部分调试信息，需要从 DWARF 恢复函数原型、结构体布局、局部变量与源码行号映射。"
   },
   {
     "file": "reverse-dynamic-analysis.md",
@@ -4411,6 +4493,36 @@
     "load_when": "题目给出 Electron 桌面程序、resources/app.asar 或大量混淆的 JS，需要提取源码、绕过校验或利用渲染进程。"
   },
   {
+    "file": "reverse-elf-relocations.md",
+    "title": "ELF 重定位与 PLT/GOT 机制",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "静态分析或调试 ELF 二进制时看到 .rela.*/.got.*/PLT 存根，需要判断导入函数如何被解析、GOT 何时可写、以及 PIE 与静态链接下重定位的差异。"
+  },
+  {
+    "file": "reverse-esp32-xtensa.md",
+    "title": "ESP32/Xtensa 固件逆向与 CTF 提取",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到 ESP32 固件（.bin/.elf）或含 esp_image/ESP-IDF 特征的文件，需要提取 flag、反汇编 Xtensa 代码或解析 NVS 时"
+  },
+  {
+    "file": "reverse-firmware-extraction.md",
+    "title": "固件提取与重打包",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到一个路由器/IoT 固件镜像或嵌入式 flash dump，需要解包 rootfs、找到加密的厂商分区、修改文件后重新打包并通过设备校验。"
+  },
+  {
     "file": "reverse-fortran-cobol.md",
     "title": "Fortran 与 COBOL 程序逆向与数据解析",
     "categories": [
@@ -4433,6 +4545,16 @@
       "redefines"
     ],
     "load_when": "遇到老式数值计算程序、大型机 COBOL 源码或 EBCDIC/COMP-3 数据文件，需要还原算法与记录布局时加载。"
+  },
+  {
+    "file": "reverse-frida-hooking.md",
+    "title": "Frida 动态插桩与 Hook",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "需要在 Android 或原生目标上做运行时 Hook、定位加密算法入口或绕过反调试时加载"
   },
   {
     "file": "reverse-game-engines.md",
@@ -4511,6 +4633,26 @@
       "std::"
     ],
     "load_when": "附件是 Go 或 Rust 编译的二进制，符号被裁剪/混淆，需要恢复函数名、类型信息或定位 main 逻辑。"
+  },
+  {
+    "file": "reverse-godot-pck.md",
+    "title": "Godot .pck 游戏资源包逆向与提取",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到 Godot 2/3/4 打包的 .pck/.exe（内置 pck）或 .gdc 字节码文件，需要提取脚本/资源或还原 GDScript 时"
+  },
+  {
+    "file": "reverse-golang-pclntab.md",
+    "title": "Go 二进制 pclntab 符号恢复",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到 stripped 的 Go 二进制，IDA/Ghidra 里全是 sub_XXX、需要恢复函数名、类型与字符串时加载"
   },
   {
     "file": "reverse-ida-ghidra-automation.md",
@@ -4617,6 +4759,16 @@
     "load_when": "附件是 .class/.jar/.war、Spring Boot fat jar 或 Android dex，需要反编译 JVM 字节码、去混淆或分析 JNI 调用。"
   },
   {
+    "file": "reverse-linux-elf-constructors.md",
+    "title": "ELF 初始化机制：构造函数与预初始化",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "分析 Linux ELF 中在 main 之前执行的解密/反调试逻辑，或遇到 .init_array/预初始化数组/ifunc 解析异常时加载。"
+  },
+  {
     "file": "reverse-lua-bytecode.md",
     "title": "CTF Reverse - Lua / LuaJIT / Luau 字节码",
     "categories": [
@@ -4684,6 +4836,26 @@
     "load_when": "附件是 Mach-O/universal binary 或 IPA 内的可执行文件，需要切 fat 架构、恢复 ObjC/Swift 符号、处理签名与 arm64e PAC，或在 Linux 上完成静态分析。"
   },
   {
+    "file": "reverse-malware-pe-tricks.md",
+    "title": "恶意 PE 技巧：注入、反调试与配置提取",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "分析带进程注入、API 哈希解析、反调试/反虚拟化或加密配置的恶意 PE 样本，或需要在 CTF 样本中定位被隐藏的 flag 时加载。"
+  },
+  {
+    "file": "reverse-mips.md",
+    "title": "MIPS / MIPS64 逆向与 CTF",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "遇到 e_machine=8/9/10 的 ELF、含分支延迟槽或 gp/s8 小数据区惯例的二进制、或需要区分 O32/N32/N64 ABI 时加载"
+  },
+  {
     "file": "reverse-nes-6502.md",
     "title": "CTF Reverse - NES / 6502 逆向与 iNES 解析",
     "categories": [
@@ -4737,6 +4909,16 @@
     "load_when": "样本函数巨大、控制流呈分发器结构、字符串不可见或代码在运行时改写，需要去平坦化、脱壳、还原 VM handler 或编写反混淆脚本。"
   },
   {
+    "file": "reverse-ollvm-deobfuscation.md",
+    "title": "OLLVM 控制流平坦化与混淆还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "遇到 IDA 里 main 变成 while(1) switch 大循环、函数里满是 var_xx 状态赋值、无法读出分支逻辑时"
+  },
+  {
     "file": "reverse-patching-keygen.md",
     "title": "CTF Reverse - Patch、Keygen 与符号执行",
     "categories": [
@@ -4762,6 +4944,26 @@
       "license"
     ],
     "load_when": "题目要求绕过校验、生成注册码/key、修复被篡改的二进制，或需要从校验逻辑提取约束求解输入。"
+  },
+  {
+    "file": "reverse-pdb-symbols.md",
+    "title": "PDB 符号与类型还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "Windows 样本附带 .pdb 或 CodeView 调试目录时，需要恢复函数名、全局变量、结构体布局并导入反编译器时加载。"
+  },
+  {
+    "file": "reverse-pe-loader.md",
+    "title": "PE 加载器视角逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "当样本是 Windows PE 且需要从加载器视角还原节映射、导入修复、重定位或 TLS 回调时加载。"
   },
   {
     "file": "reverse-postscript-pjl.md",
@@ -4839,6 +5041,46 @@
       "Bytecode"
     ],
     "load_when": "附件是 .pyc、PyInstaller/Nuitka/py2exe 打包的 exe、pyarmor 加密脚本，需要恢复源码或反汇编 CPython 字节码。"
+  },
+  {
+    "file": "reverse-renpy-rpa.md",
+    "title": "Ren'Py 游戏逆向：.rpa 归档与 .rpyc 字节码",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "题目给了一个 Ren'Py 游戏目录（game/ 下有 .rpa 或 .rpyc），需要提取剧本、图片、音频或还原剧情逻辑时加载。"
+  },
+  {
+    "file": "reverse-riscv.md",
+    "title": "RISC-V 逆向与 CTF",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "遇到 ELF/裸二进制含 RISC-V 特征字节或被问及 RV32/RV64 指令编码、ABI、CSR 行为时加载"
+  },
+  {
+    "file": "reverse-rpgmaker-rgss.md",
+    "title": "RPG Maker RGSSAD/RGSS2A/RGSS3A 加密档案与数据解析",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到 RPG Maker XP/VX/VX Ace 游戏目录或 Game.rgssad/Game.rgss2a/Game.rgss3a，需要解包资源、还原脚本或读写 .rxdata/.rvdata2 数据时使用。"
+  },
+  {
+    "file": "reverse-rust-binary.md",
+    "title": "Rust 二进制逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "识别出 Rust 编译产物（_ZN 或 _R 前缀符号、panic 路径带 /rustc/），需要恢复可读函数名、类型布局与 trait 分发时加载"
   },
   {
     "file": "reverse-shader-dxbc-spirv.md",
@@ -4946,6 +5188,16 @@
     "load_when": "拿到无符号或仅剩部分符号的二进制，需要在不动运行环境的前提下定位校验函数、重建控制流与数据结构，或推出被优化过的算法。"
   },
   {
+    "file": "reverse-stm32-cortexm.md",
+    "title": "STM32 / Cortex-M 固件逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到 STM32 的 .bin/.hex 固件或 Cortex-M 裸机镜像，需要定基址、找复位入口、看外设寄存器或改成可反汇编镜像时"
+  },
+  {
     "file": "reverse-struct-layout-recovery.md",
     "title": "结构体布局恢复：从访存模式反推字段与对齐",
     "categories": [
@@ -5023,6 +5275,16 @@
     "load_when": "遇到需要反解输入、绕过多层校验、去除不透明常量或跟随间接跳转时加载，决定用 Triton/Miasm 建模并交给 Z3"
   },
   {
+    "file": "reverse-time-travel-rr.md",
+    "title": "时间旅行调试（rr）在 CTF 逆向中的应用",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "需要在逆向/CTF 中复现只发生一次的执行路径、定位触发崩溃或 flag 校验的非确定输入时"
+  },
+  {
     "file": "reverse-uefi-bios-firmware.md",
     "title": "CTF Reverse - UEFI/BIOS 固件逆向",
     "categories": [
@@ -5072,6 +5334,26 @@
       "fmp"
     ],
     "load_when": "题目给 .cap/.cab/固件更新包，或出现 ESRT、UpdateCapsule、CapsuleApp、capsule GUID 等字样时使用。"
+  },
+  {
+    "file": "reverse-unicorn-emulation.md",
+    "title": "Unicorn 模拟执行：脱壳、算法提取与跑不起来的二进制",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "需要在没有真实环境（或不想跑真实环境）时执行一小段 x86/x64/ARM 代码，用来解字符串、跑解密函数、脱壳或做算法提取时使用。"
+  },
+  {
+    "file": "reverse-upx-packers.md",
+    "title": "UPX 与常见壳：识别、脱壳与修复",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到一个体积异常、节区名可疑或入口点位于非常规节的 PE，怀疑被 UPX/ASPack/Themida 等壳保护时加载。"
   },
   {
     "file": "reverse-vmp-themida.md",
@@ -5172,6 +5454,36 @@
       "app-config.json"
     ],
     "load_when": "题目给出 .wxapkg 包、微信小程序缓存目录，或需要还原小程序前端逻辑与接口签名时使用。"
+  },
+  {
+    "file": "reverse-windows-driver-ioctl.md",
+    "title": "Windows 驱动 IOCTL 逆向与漏洞模式",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "分析 Windows 内核驱动暴露的攻击面，或对用户态程序调用 DeviceIoControl 的流程与 IOCTL 码做还原和漏洞判断。"
+  },
+  {
+    "file": "reverse-x64dbg-scripting.md",
+    "title": "x64dbg 脚本自动化：条件断点、Trace 与脱壳",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "需要在 x64dbg 里把重复动作（下断、跳过校验、记录解密循环、跑到 OEP）写成可复现脚本而不是手点时使用。"
+  },
+  {
+    "file": "reverse-z3-crackme.md",
+    "title": "用 Z3 求解 crackme：约束建模与符号执行",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "遇到逐字节/逐字符校验、魔改加密算法、需要求注册码或 flag 的 crackme 时加载。"
   },
   {
     "file": "rf-sdr.md",
@@ -5301,6 +5613,16 @@
       "web cache deception"
     ],
     "load_when": "页面/接口回显用户私有数据、响应头出现 CDN 缓存标记，或题目涉及 bot、共享缓存、CDN 时加载。"
+  },
+  {
+    "file": "web-cache-poisoning.md",
+    "title": "Web 缓存投毒与缓存欺骗",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标前置 CDN/反向代理且响应头出现缓存命中标志，而请求头或参数会回显进响应时加载"
   },
   {
     "file": "web-cicd-supply-chain.md",
@@ -5505,6 +5827,26 @@
     "load_when": "题目出现登录态、会话固定、跨站请求被拒、cookie 未按预期携带，或需要评估子域写入/覆盖与 SameSite 保护强度时加载。"
   },
   {
+    "file": "web-cors-misconfig.md",
+    "title": "CORS 配置错误利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "响应头出现 Access-Control-Allow-Origin 或需要跨域窃取带凭据的数据时"
+  },
+  {
+    "file": "web-crlf-injection.md",
+    "title": "CRLF 注入与响应头拆分",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "用户输入被拼进响应头、重定向 Location 或日志字段时"
+  },
+  {
     "file": "web-csp-bypass-deep.md",
     "title": "CTF Web - CSP 深度绕过",
     "categories": [
@@ -5551,6 +5893,16 @@
       "缓存探测"
     ],
     "load_when": "题目有状态变更接口、CORS 配置、跨源读取，或需要用侧信道泄露跨站信息。"
+  },
+  {
+    "file": "web-css-injection-exfil.md",
+    "title": "CSS 注入外带：无 JS 场景下的数据外渗",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "能控制页面 CSS（style 块/属性/变量）但无法执行 JS，且秘密值出现在 HTML 属性中时加载"
   },
   {
     "file": "web-csti-angular.md",
@@ -5604,6 +5956,16 @@
     "load_when": "题目出现序列化字符串、二进制魔术头、rememberMe/ViewState 类 cookie，或代码里调用 unserialize/readObject/pickle.loads 时。"
   },
   {
+    "file": "web-dom-clobbering.md",
+    "title": "DOM Clobbering 命名元素覆盖与利用链",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "注入点只能插 HTML 不能执行脚本，而页面 JS 依赖全局变量、表单命名访问或动态脚本加载时加载"
+  },
+  {
     "file": "web-dotnet.md",
     "title": "CTF Web - ASP.NET / .NET 反序列化与 ViewState",
     "categories": [
@@ -5641,6 +6003,26 @@
     "load_when": "题目出现 .aspx 页面、__VIEWSTATE 隐藏域或 ASP.NET_SessionId，怀疑 machineKey 泄露需要伪造 ViewState，或要打 .NET BinaryFormatter/Razor 链时。"
   },
   {
+    "file": "web-email-spoofing.md",
+    "title": "邮件伪造与邮件安全",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "题目出现发信/收信功能、找回密码流程、.eml 取证、SPF/DMARC 溯源或伪造发件人时加载。"
+  },
+  {
+    "file": "web-fastjson-jackson.md",
+    "title": "Fastjson 与 Jackson 反序列化",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "后端把 JSON 请求体反序列化成对象、响应或报错里出现 @type/类名、或题目提示 fastjson/jackson 依赖时加载"
+  },
+  {
     "file": "web-file-inclusion-rce.md",
     "title": "CTF Web - 文件包含与上传 RCE",
     "categories": [
@@ -5665,6 +6047,16 @@
       "upload"
     ],
     "load_when": "题目有 include/require 参数、文件上传、路径拼接，需要 LFI→RCE、filter chain、日志/session 注入或上传绕过。"
+  },
+  {
+    "file": "web-file-upload-deep.md",
+    "title": "文件上传深度利用与绕过",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标存在上传点、需要绕过扩展名/内容检测，或需要设计上传→解析→执行的完整链路时"
   },
   {
     "file": "web-file-upload.md",
@@ -5799,6 +6191,16 @@
     "load_when": "题目出现 Alt-Svc/h3、UDP 443、QUIC pcap 或需要绕过只检查 HTTP/1.1 的 WAF/网关时加载。"
   },
   {
+    "file": "web-iis-misconfig.md",
+    "title": "IIS 配置错误利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标响应头出现 Microsoft-IIS 或 X-Powered-By: ASP.NET，需要枚举短文件名、试 PUT/WebDAV 写文件、利用扩展名解析差异或 ViewState 反序列化时使用。"
+  },
+  {
     "file": "web-iot-mqtt-coap.md",
     "title": "CTF Web - IoT 协议面：MQTT / CoAP / AMQP 未授权与报文构造",
     "categories": [
@@ -5879,6 +6281,66 @@
       "rememberMe"
     ],
     "load_when": "题目是 Spring Boot/Java Web、有 Actuator/SpEL/OGNL 参数、Cookie 有 rememberMe、JSON 反序列化或日志注入，需要 RCE/读文件。"
+  },
+  {
+    "file": "web-jenkins-rce.md",
+    "title": "Jenkins RCE：脚本控制台、匿名面与凭据攻击",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "响应头含 X-Jenkins，或命中 /login、/script、/api/json 等 Jenkins 特征路径，需要从匿名读升级到 Groovy 命令执行时加载。"
+  },
+  {
+    "file": "web-jwt-advanced.md",
+    "title": "JWT 进阶攻击：头注入、算法混淆与密钥面",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标使用 JWT 做鉴权，需要伪造 token、爆破密钥或绕过算法/声明校验时"
+  },
+  {
+    "file": "web-laravel.md",
+    "title": "Laravel 渗透与 CTF 利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标出现 laravel_session cookie、XSRF-TOKEN、Ignition 报错页或 .env 泄露迹象，需要评估反序列化、debug 模式与签名 URL 利用面时使用。"
+  },
+  {
+    "file": "web-lfi-filter-chain.md",
+    "title": "LFI 到 RCE 的过滤链与提权路径",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "参数被拼进 include/require/file_get_contents，或出现 php://filter 需要绕过过滤时"
+  },
+  {
+    "file": "web-log4shell.md",
+    "title": "Log4Shell（Log4j2 JNDI 注入）实战手册",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标为 Java/Spring Boot 应用且请求头、参数或日志内容疑似被 Log4j2 记录，需要验证 ${jndi:...} 触发并构造利用链时"
+  },
+  {
+    "file": "web-mssql-injection.md",
+    "title": "MSSQL 注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "报错含 Microsoft SQL Server/Incorrect syntax near、栈里出现 sqlsrv/mssql/System.Data.SqlClient，或需要在 MSSQL 上判权限、读文件、开命令执行时加载。"
   },
   {
     "file": "web-mxss-sanitizer-bypass.md",
@@ -6043,6 +6505,16 @@
     "load_when": "题目使用 MongoDB/LDAP/XPath，或 SQL 注入无效但输入被拼进查询时。"
   },
   {
+    "file": "web-oa-seeyon.md",
+    "title": "致远 OA 未授权与组合利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标为致远 OA 系统、响应含 seeyon 特征，或需要分析 OA 类系统的未授权接口与上传链时"
+  },
+  {
     "file": "web-oauth-device-flow.md",
     "title": "OAuth 2.0 设备授权流程（RFC 8628）攻击面",
     "categories": [
@@ -6171,6 +6643,26 @@
     "load_when": "题目是 PHP 源码审计、涉及弱比较/变量覆盖/文件包含/disable_functions 限制时。"
   },
   {
+    "file": "web-postgres-injection.md",
+    "title": "PostgreSQL 注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "报错含 PostgreSQL/PG::、栈里出现 psql/asyncpg/pg 驱动，或需要在 PG 上读文件、写文件、执行命令时加载。"
+  },
+  {
+    "file": "web-prototype-pollution-server.md",
+    "title": "服务端原型链污染：从入口到 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标接受 JSON/查询串并做深合并、递归赋值，需要判断能否污染 Object.prototype 并升级到 RCE 时"
+  },
+  {
     "file": "web-race-cache-host.md",
     "title": "CTF Web - 竞态、缓存与 Host 头",
     "categories": [
@@ -6196,6 +6688,16 @@
       "Transfer-Encoding"
     ],
     "load_when": "题目有优惠券/余额/限次、CDN 缓存、密码重置、跨域配置或反向代理，需要竞态、缓存投毒、Host 注入或请求走私。"
+  },
+  {
+    "file": "web-request-smuggling-classic.md",
+    "title": "HTTP 请求走私经典（CL/TE 差异利用）",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "发现前后端对同一请求的报文边界解释不一致，或需要借走私绕过前置代理的鉴权、限流与缓存"
   },
   {
     "file": "web-ruby-rails.md",
@@ -6235,6 +6737,16 @@
     "load_when": "遇到 X-Runtime/Set-Cookie 带 `--` 的站点、Gemfile 或 .rb 源码泄露，怀疑 Rails cookie 伪造、Marshal 反序列化或 ERB 模板注入时。"
   },
   {
+    "file": "web-saml-xsw.md",
+    "title": "SAML 断言签名绕过与 XSW 攻击",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "登录流程出现 SAMLResponse、ACS 回调或 SSO 断言，需要绕过 XML 签名或篡改身份时"
+  },
+  {
     "file": "web-server-side-injection.md",
     "title": "CTF Web - 服务端注入（SSRF/XXE/命令注入/请求走私）",
     "categories": [
@@ -6262,6 +6774,26 @@
     "load_when": "题目出现 URL 抓取/预览参数、XML 或 SOAP 解析、命令拼接、反代长连接异常时。"
   },
   {
+    "file": "web-shiro-deserialization.md",
+    "title": "Shiro rememberMe 反序列化实战手册",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "响应头出现 rememberMe=deleteMe 或目标为 Apache Shiro 应用，需要判定密钥并构造 rememberMe 反序列化利用链时"
+  },
+  {
+    "file": "web-spring-boot-actuator.md",
+    "title": "Spring Boot Actuator 信息泄露与 RCE 利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "命中 /actuator 或 Whitelabel Error Page 等 Spring Boot 特征，需要从信息泄露升级到凭据复用或 RCE 时加载。"
+  },
+  {
     "file": "web-sqli.md",
     "title": "CTF Web - SQL 注入深度利用",
     "categories": [
@@ -6286,6 +6818,36 @@
       "order by"
     ],
     "load_when": "题目出现数据库查询参数、登录/搜索接口、报错回显或布尔与时间差异，怀疑存在 SQL 注入时。"
+  },
+  {
+    "file": "web-sqlite-injection.md",
+    "title": "SQLite 注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "报错含 no such table/SQLITE_ERROR 或技术栈为 sqlite3/PDO_SQLITE/better-sqlite3 时，需要枚举 schema、盲注或写文件落地。"
+  },
+  {
+    "file": "web-ssrf-dns-rebinding.md",
+    "title": "DNS Rebinding 绕过 SSRF：解析时序、TTL 与校验差异",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "SSRF 存在黑名单或域名白名单校验，但目标做了「先校验后请求」两次 DNS 解析，或需要突破到云元数据/内网管理面时"
+  },
+  {
+    "file": "web-ssrf-protocol-smuggling.md",
+    "title": "SSRF 协议走私：gopher 打内网非 HTTP 服务",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "拿到 SSRF 且目标内网存在 Redis/MySQL/php-fpm/Memcached 等非 HTTP 服务，需要把原始应用层报文塞进一次请求里打过去时"
   },
   {
     "file": "web-ssti.md",
@@ -6362,6 +6924,16 @@
     "load_when": "目标域名存在指向第三方 SaaS 的 CNAME 且返回未占用错误页，需要判定能否接管并评估 Cookie/OAuth/CORS 影响时加载。"
   },
   {
+    "file": "web-tomcat-manager.md",
+    "title": "Tomcat Manager 弱口令与 WAR 部署利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标是 Tomcat（含外置部署的 Spring Boot 应用），命中 /manager/html 或 8009 端口时加载，用于从弱口令到 WAR 部署再到 AJP 文件读取。"
+  },
+  {
     "file": "web-webauthn-passkey.md",
     "title": "CTF Web - WebAuthn / Passkey 注册与断言校验缺陷",
     "categories": [
@@ -6384,6 +6956,16 @@
       "AAGUID"
     ],
     "load_when": "题目出现 passkey 登录、WebAuthn 注册/断言接口，或需要伪造 clientDataJSON/authenticatorData 绕过校验时加载。"
+  },
+  {
+    "file": "web-weblogic-t3.md",
+    "title": "WebLogic T3/IIOP 协议与反序列化",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标端口 7001/7002 开放、响应头含 WebLogic，或需要判断 T3 握手与反序列化入口时"
   },
   {
     "file": "web-webrtc-sdp.md",
@@ -6434,6 +7016,36 @@
       "/socket.io/"
     ],
     "load_when": "目标使用 WebSocket、socket.io，或需要通过升级握手做绕过/越权/CSRF 时加载。"
+  },
+  {
+    "file": "web-wordpress.md",
+    "title": "WordPress 渗透与 CTF 利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标出现 wp-content/wp-json/wp-login.php 等 WordPress 特征，需要枚举版本、插件或找上传/爆破/配置泄露入口时使用。"
+  },
+  {
+    "file": "web-xxe-deep.md",
+    "title": "XXE 深挖：盲注外带、DTD 嵌套与多载体注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标解析 XML（上传/接口/SOAP/Office 文件/SVG 头像），但没有任何回显，或实体被部分过滤、需要换载体和协议扩展时"
+  },
+  {
+    "file": "web-zip-slip.md",
+    "title": "Zip Slip（压缩包路径穿越）实战手册",
+    "categories": [
+      "web"
+    ],
+    "topics": [],
+    "signals": [],
+    "load_when": "目标提供压缩包上传/导入/恢复/主题安装等解压功能，需要构造穿越条目写入任意路径时"
   },
   {
     "file": "windows-privesc.md",

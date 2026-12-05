@@ -270,11 +270,71 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | WebAssembly 解析 / 反编译 | knowledge/reverse-wasm-decompile.md |
 | Fortran / COBOL 遗留二进制 | knowledge/reverse-fortran-cobol.md |
 | 结构体布局恢复 / padding | knowledge/reverse-struct-layout-recovery.md |
+| PE 节表/导入表/TLS/重定位/手工映射 | knowledge/reverse-pe-loader.md |
+| ELF PLT/GOT | knowledge/reverse-elf-relocations.md |
+| DWARF DIE 树 | knowledge/reverse-dwarf-debug-info.md |
+| PDB MSF 流 | knowledge/reverse-pdb-symbols.md |
+| RISC-V RV32/64 指令 | knowledge/reverse-riscv.md |
+| MIPS 延迟槽 | knowledge/reverse-mips.md |
+| ARM32/Thumb 字面池 | knowledge/reverse-arm32-thumb.md |
+| AArch64 adrp | knowledge/reverse-arm64-aarch64.md |
+| AVR/ATmega 指令 | knowledge/reverse-avr-firmware.md |
+| STM32 向量表 | knowledge/reverse-stm32-cortexm.md |
+| ESP32/Xtensa | knowledge/reverse-esp32-xtensa.md |
+| 8051 SFR/Keil HEX/反汇编 | knowledge/reverse-8051.md |
+| Godot PCK 包 | knowledge/reverse-godot-pck.md |
+| Ren'Py RPA-3.0 索引 | knowledge/reverse-renpy-rpa.md |
+| RPG Maker RGSSAD | knowledge/reverse-rpgmaker-rgss.md |
+| Frida Interceptor/Stalker | knowledge/reverse-frida-hooking.md |
+| x64dbg 条件断点 | knowledge/reverse-x64dbg-scripting.md |
+| Unicorn 内存映射 | knowledge/reverse-unicorn-emulation.md |
+| Z3 路径约束建模 | knowledge/reverse-z3-crackme.md |
+| OLLVM 平坦化 dispatcher | knowledge/reverse-ollvm-deobfuscation.md |
+| .NET ConfuserEx 脱壳/反混淆 | knowledge/reverse-dotnet-confuserex.md |
+| Go pclntab 函数表 | knowledge/reverse-golang-pclntab.md |
+| Rust 符号/泛型/panic 识别 | knowledge/reverse-rust-binary.md |
+| UPX 与常见加壳 | knowledge/reverse-upx-packers.md |
+| 恶意 PE 技巧 | knowledge/reverse-malware-pe-tricks.md |
+| 固件提取 binwalk | knowledge/reverse-firmware-extraction.md |
+| 驱动 IOCTL 逆向 | knowledge/reverse-windows-driver-ioctl.md |
+| DEX 头 | knowledge/reverse-android-dex-multidex.md |
+| ELF init_array 构造器 | knowledge/reverse-linux-elf-constructors.md |
+| rr 时间旅行调试 | knowledge/reverse-time-travel-rr.md |
 | WebRTC / SDP / TURN | knowledge/web-webrtc-sdp.md |
 | Nacos 未授权 / 配置导出 | knowledge/web-nacos-config.md |
 | 客户端路径穿越 / SW scope | knowledge/web-client-side-path-traversal.md |
 | Struts2 OGNL 注入 | knowledge/web-struts2-ognl.md |
 | 客户端模板注入 CSTI | knowledge/web-csti-angular.md |
+| SQLite 注入 | knowledge/web-sqlite-injection.md |
+| PostgreSQL 注入 | knowledge/web-postgres-injection.md |
+| MSSQL 注入 | knowledge/web-mssql-injection.md |
+| SSRF 协议走私 | knowledge/web-ssrf-protocol-smuggling.md |
+| DNS rebinding 绕 SSRF | knowledge/web-ssrf-dns-rebinding.md |
+| 盲 XXE/OOB | knowledge/web-xxe-deep.md |
+| SAML 签名包裹 XSW1-8 | knowledge/web-saml-xsw.md |
+| JWT jku/kid 注入 | knowledge/web-jwt-advanced.md |
+| 服务端原型链污染 | knowledge/web-prototype-pollution-server.md |
+| DOM clobbering | knowledge/web-dom-clobbering.md |
+| CSS 注入外带 | knowledge/web-css-injection-exfil.md |
+| 缓存投毒 | knowledge/web-cache-poisoning.md |
+| CORS 配置错误 | knowledge/web-cors-misconfig.md |
+| CRLF 注入 | knowledge/web-crlf-injection.md |
+| LFI 过滤器链 | knowledge/web-lfi-filter-chain.md |
+| Actuator 暴露 | knowledge/web-spring-boot-actuator.md |
+| Tomcat Manager | knowledge/web-tomcat-manager.md |
+| Jenkins Groovy 控制台 | knowledge/web-jenkins-rce.md |
+| Fastjson autoType | knowledge/web-fastjson-jackson.md |
+| Log4Shell 触发点枚举 | knowledge/web-log4shell.md |
+| Shiro rememberMe 反序列化 | knowledge/web-shiro-deserialization.md |
+| WebLogic T3/IIOP 反序列化 | knowledge/web-weblogic-t3.md |
+| 致远 OA 未授权/上传/反序列化 | knowledge/web-oa-seeyon.md |
+| 文件上传深挖 | knowledge/web-file-upload-deep.md |
+| Zip Slip | knowledge/web-zip-slip.md |
+| WordPress 插件/主题 | knowledge/web-wordpress.md |
+| Laravel APP_KEY 反序列化 | knowledge/web-laravel.md |
+| IIS 短文件名 | knowledge/web-iis-misconfig.md |
+| HTTP 请求走私 CL.TE/TE.CL/TE.TE | knowledge/web-request-smuggling-classic.md |
+| 邮件伪造 SPF/DKIM/DMARC | knowledge/web-email-spoofing.md |
 | VDF / 可验证延迟函数 | knowledge/crypto-vdf.md |
 | 环签名 / key image | knowledge/crypto-ring-signatures.md |
 | 混淆电路 / Yao | knowledge/crypto-garbled-circuits.md |

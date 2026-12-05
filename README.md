@@ -6,7 +6,7 @@ A unified CTF challenge-solving orchestration system for [Claude Code](https://d
 
 - **7-Phase Workflow**: Session Recovery → Competition Intake → Challenge Triage → Environment Check → Solve → Verification → Writeup
 - **7 Specialist Agents**: Pwn, Web, Reverse, Mobile, Crypto, Misc, Forensics — each with technique cheatsheets and copy-paste templates
-- **243 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书、ELF 手工构造/页表漫游/盲打 fmtstr/LKM ioctl、NES/GB/WASM/Fortran-COBOL/结构体布局恢复、WebRTC-SDP/Nacos/客户端路径遍历/Struts2/Angular CSTI、VDF/环签名/混淆电路/DPA-CPA/STARK-FRI、区块链取证/LLM 提示注入/EVTX/ONVIF 摄像头/log2timeline (~3.5MB)
+- **303 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书、ELF 手工构造/页表漫游/盲打 fmtstr/LKM ioctl、NES/GB/WASM/Fortran-COBOL/结构体布局恢复、WebRTC-SDP/Nacos/客户端路径遍历/Struts2/Angular CSTI、VDF/环签名/混淆电路/DPA-CPA/STARK-FRI、区块链取证/LLM 提示注入/EVTX/ONVIF 摄像头/log2timeline、SQLite/PG/MSSQL 注入、gopher SSRF、XXE/SAML-XSW/JWT-jku、CSS 注入外带、缓存投毒/CORS/CRLF/LFI 链、Actuator/Tomcat/Jenkins/Fastjson/Log4Shell、Shiro/WebLogic/OA/上传/Zip Slip、WordPress/Laravel/IIS/走私/邮件伪造、PE/ELF/DWARF/PDB/RISC-V、MIPS/ARM/Thumb/AArch64/AVR/STM32、ESP32/8051/Godot/Ren'Py/RPG Maker、Frida/x64dbg/Unicorn/Z3/OLLVM、.NET/Go/Rust/UPX/恶意 PE、固件提取/驱动 IOCTL/DEX/ELF 构造器/rr (~4.6MB)
 - **Structured Tracking**: `wp.process` with Stage numbering, `flag.log` index, competition-level planning files
 - **Planning Discipline**: 2-Action Rule, 3-Strike Protocol, 5-Question Reboot Test (from planning-with-files / Manus patterns)
 - **Auto-Solve Quick Check**: robots.txt, .git leak, default credentials, known CVE — fast-path before deep analysis
@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (243 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (303 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -212,6 +212,36 @@ ctf-agents-team/
 │   ├── web-client-side-path-traversal.md ← URL 规范化差异, SW scope, Electron file://
 │   ├── web-struts2-ognl.md           ← S2-045/061 OGNL, Content-Type payload, 回显/DNSLog
 │   ├── web-csti-angular.md           ← AngularJS {{}}/$eval 沙箱, Vue template 编译
+│   ├── web-sqlite-injection.md                  ← SQLite 注入, sqlite_master, ATTACH 写文件
+│   ├── web-postgres-injection.md                ← PostgreSQL 注入, COPY PROGRAM, lo_import
+│   ├── web-mssql-injection.md                   ← MSSQL 注入, xp_cmdshell, OPENROWSET
+│   ├── web-ssrf-protocol-smuggling.md           ← SSRF 协议走私, gopher 打 Redis/MySQL/FastCGI
+│   ├── web-ssrf-dns-rebinding.md                ← DNS rebinding 绕 SSRF, TTL/TOCTOU, 云元数据
+│   ├── web-xxe-deep.md                          ← 盲 XXE/OOB, 参数实体, DTD 嵌套, 文档载体
+│   ├── web-saml-xsw.md                          ← SAML 签名包裹 XSW1-8, 断言篡改
+│   ├── web-jwt-advanced.md                      ← JWT jku/kid 注入, 算法混淆, JWKS 污染
+│   ├── web-prototype-pollution-server.md        ← 服务端原型链污染, merge/qs, gadget 链
+│   ├── web-dom-clobbering.md                    ← DOM clobbering, 命名表单覆盖全局, sanitizer 绕过
+│   ├── web-css-injection-exfil.md               ← CSS 注入外带, 属性选择器逐字符, @import/:has
+│   ├── web-cache-poisoning.md                   ← 缓存投毒, 未键化头, 参数 cloaking, fat GET
+│   ├── web-cors-misconfig.md                    ← CORS 配置错误, Origin 反射/null/后缀正则
+│   ├── web-crlf-injection.md                    ← CRLF 注入, 响应头拆分, Set-Cookie 注入
+│   ├── web-lfi-filter-chain.md                  ← LFI 过滤器链, php://filter, pearcmd, 日志投毒
+│   ├── web-spring-boot-actuator.md              ← Actuator 暴露, heapdump 凭据, jolokia RCE
+│   ├── web-tomcat-manager.md                    ← Tomcat Manager, WAR 部署, AJP Ghostcat
+│   ├── web-jenkins-rce.md                       ← Jenkins Groovy 控制台, CLI, 凭据窃取
+│   ├── web-fastjson-jackson.md                  ← Fastjson autoType, Jackson 多态 gadget, JNDI
+│   ├── web-log4shell.md                         ← Log4Shell 触发点枚举, LDAP 回连, 绕过
+│   ├── web-shiro-deserialization.md             ← Shiro rememberMe 反序列化, 密钥爆破
+│   ├── web-weblogic-t3.md                       ← WebLogic T3/IIOP 反序列化
+│   ├── web-oa-seeyon.md                         ← 致远 OA 未授权/上传/反序列化
+│   ├── web-file-upload-deep.md                  ← 文件上传深挖, 解析差异, .htaccess, 竞争
+│   ├── web-zip-slip.md                          ← Zip Slip, 路径穿越写文件, 符号链接
+│   ├── web-wordpress.md                         ← WordPress 插件/主题, xmlrpc, 用户枚举
+│   ├── web-laravel.md                           ← Laravel APP_KEY 反序列化, debug, .env
+│   ├── web-iis-misconfig.md                     ← IIS 短文件名, WebDAV, 解析差异
+│   ├── web-request-smuggling-classic.md         ← HTTP 请求走私 CL.TE/TE.CL/TE.TE
+│   ├── web-email-spoofing.md                    ← 邮件伪造 SPF/DKIM/DMARC, 头注入
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse
@@ -300,6 +330,36 @@ ctf-agents-team/
 │   ├── reverse-wasm-decompile.md     ← LEB128 段解析, wasm2c/wasm-decompile
 │   ├── reverse-fortran-cobol.md      ← gfortran 运行时, COMMON, EBCDIC/COMP-3
 │   ├── reverse-struct-layout-recovery.md ← 对齐/padding 求解, 位域, 数组步长
+│   ├── reverse-pe-loader.md                     ← PE 节表/导入表/TLS/重定位/手工映射
+│   ├── reverse-elf-relocations.md               ← ELF PLT/GOT, 延迟绑定, RELRO, ifunc
+│   ├── reverse-dwarf-debug-info.md              ← DWARF DIE 树, .debug_line, 类型恢复
+│   ├── reverse-pdb-symbols.md                   ← PDB MSF 流, 符号/类型记录, 符号恢复
+│   ├── reverse-riscv.md                         ← RISC-V RV32/64 指令, 压缩指令, ABI
+│   ├── reverse-mips.md                          ← MIPS 延迟槽, HI/LO, gp, 大小端
+│   ├── reverse-arm32-thumb.md                   ← ARM32/Thumb 字面池, AAPCS, Thumb2
+│   ├── reverse-arm64-aarch64.md                 ← AArch64 adrp, SIMD, PAC/BTI
+│   ├── reverse-avr-firmware.md                  ← AVR/ATmega 指令, ISP, 熔丝位
+│   ├── reverse-stm32-cortexm.md                 ← STM32 向量表, 0x08000000, 外设寄存器
+│   ├── reverse-esp32-xtensa.md                  ← ESP32/Xtensa, flash 布局, NVS
+│   ├── reverse-8051.md                          ← 8051 SFR/Keil HEX/反汇编
+│   ├── reverse-godot-pck.md                     ← Godot PCK 包, GDPC, 资源提取
+│   ├── reverse-renpy-rpa.md                     ← Ren'Py RPA-3.0 索引, rpyc 反编译
+│   ├── reverse-rpgmaker-rgss.md                 ← RPG Maker RGSSAD, Marshal 数据
+│   ├── reverse-frida-hooking.md                 ← Frida Interceptor/Stalker, 反调试绕过
+│   ├── reverse-x64dbg-scripting.md              ← x64dbg 条件断点, 内存断点, Trace
+│   ├── reverse-unicorn-emulation.md             ← Unicorn 内存映射, Hook, 脱壳
+│   ├── reverse-z3-crackme.md                    ← Z3 路径约束建模, 位运算求解
+│   ├── reverse-ollvm-deobfuscation.md           ← OLLVM 平坦化 dispatcher, 虚假控制流
+│   ├── reverse-dotnet-confuserex.md             ← .NET ConfuserEx 脱壳/反混淆
+│   ├── reverse-golang-pclntab.md                ← Go pclntab 函数表, 类型恢复
+│   ├── reverse-rust-binary.md                   ← Rust 符号/泛型/panic 识别
+│   ├── reverse-upx-packers.md                   ← UPX 与常见加壳, 脱壳, 内存 dump
+│   ├── reverse-malware-pe-tricks.md             ← 恶意 PE 技巧, 注入, API 哈希
+│   ├── reverse-firmware-extraction.md           ← 固件提取 binwalk, squashfs, uboot
+│   ├── reverse-windows-driver-ioctl.md          ← 驱动 IOCTL 逆向, DeviceIoControl
+│   ├── reverse-android-dex-multidex.md          ← DEX 头, MultiDex 合并, 提取
+│   ├── reverse-linux-elf-constructors.md        ← ELF init_array 构造器, 反调试
+│   ├── reverse-time-travel-rr.md                ← rr 时间旅行调试, 反向执行
 │   ├── forensics-windows.md    ← Registry, EVTX, VSS, Windows memory
 │   ├── forensics-linux-memory.md ← LiME, AVML, process dumps
 │   ├── forensics-network.md    ← PCAP, protocol reconstruction, TLS decryption
