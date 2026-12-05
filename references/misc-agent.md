@@ -331,6 +331,11 @@ id | grep docker                     # docker 组 = root
 | MessagePack/CBOR/BSON/Avro | [misc-serialization-formats.md](../knowledge/misc-serialization-formats.md) |
 | Git 子模块/LFS | [misc-git-submodule-lfs.md](../knowledge/misc-git-submodule-lfs.md) |
 | PKI 证书/CT 日志 | [misc-pki-certificate-forensics.md](../knowledge/misc-pki-certificate-forensics.md) |
+| 链上取证 / RLP / 合约地址 | [misc-blockchain-forensics.md](../knowledge/misc-blockchain-forensics.md) |
+| LLM 提示注入 / Agent 劫持 | [misc-prompt-injection-llm.md](../knowledge/misc-prompt-injection-llm.md) |
+| Windows EVTX 解析 | [misc-evtx-forensics.md](../knowledge/misc-evtx-forensics.md) |
+| RTSP / ONVIF 摄像头 | [misc-rtsp-onvif-camera.md](../knowledge/misc-rtsp-onvif-camera.md) |
+| 日志归一化 / 时间线 | [misc-log2timeline.md](../knowledge/misc-log2timeline.md) |
 
 完整目录见 [knowledge/index.json](../knowledge/index.json)。
 

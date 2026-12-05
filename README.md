@@ -6,7 +6,7 @@ A unified CTF challenge-solving orchestration system for [Claude Code](https://d
 
 - **7-Phase Workflow**: Session Recovery → Competition Intake → Challenge Triage → Environment Check → Solve → Verification → Writeup
 - **7 Specialist Agents**: Pwn, Web, Reverse, Mobile, Crypto, Misc, Forensics — each with technique cheatsheets and copy-paste templates
-- **218 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书 (~3.1MB)
+- **243 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书、ELF 手工构造/页表漫游/盲打 fmtstr/LKM ioctl、NES/GB/WASM/Fortran-COBOL/结构体布局恢复、WebRTC-SDP/Nacos/客户端路径遍历/Struts2/Angular CSTI、VDF/环签名/混淆电路/DPA-CPA/STARK-FRI、区块链取证/LLM 提示注入/EVTX/ONVIF 摄像头/log2timeline (~3.5MB)
 - **Structured Tracking**: `wp.process` with Stage numbering, `flag.log` index, competition-level planning files
 - **Planning Discipline**: 2-Action Rule, 3-Strike Protocol, 5-Question Reboot Test (from planning-with-files / Manus patterns)
 - **Auto-Solve Quick Check**: robots.txt, .git leak, default credentials, known CVE — fast-path before deep analysis
@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (218 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (243 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -161,6 +161,11 @@ ctf-agents-team/
 │   ├── pwn-netfilter-nftables.md ← nftables sets/exprs, nft_do_chain UAF, chain heap
 │   ├── pwn-x86-real-mode-mbr.md ← 16-bit MBR, int 10h/13h, GDT/protected mode
 │   ├── pwn-coredump-exploitation.md ← core_pattern pipe injection, ELF NT_FILE/coredump
+│   ├── pwn-elf-handcrafted.md        ← 手工构造 ELF64 header/Phdr, PT_LOAD 注入, entry patch
+│   ├── pwn-shellcode-encoder-stub.md ← 编码器 + 解密 stub, 空字节消除, objdump 验证
+│   ├── pwn-page-table-walker.md      ← CR3/PML4/PD/PT 位域, pagemap, Dirty Pagetable
+│   ├── pwn-fmtstr-blind-write.md     ← %hhn 链, 偏移爆破, 无泄漏盲写
+│   ├── pwn-lkm-ioctl-uaf.md          ← LKM ioctl UAF, msg_msg, modprobe_path
 │   ├── web-sqli.md             ← SQL injection, blind, stacked, WAF bypass
 │   ├── web-ssti.md             ← SSTI: Jinja2, Twig, Freemarker, Smarty
 │   ├── web-deserialization.md  ← PHP/Java/Python deserialization gadgets
@@ -202,6 +207,11 @@ ctf-agents-team/
 │   ├── web-cookie-scope-tossing.md ← Domain/Path scope, __Host-, SameSite bypass
 │   ├── web-browser-isolation-coop-coep.md ← COOP/COEP/CORP, SAB, XS-Leaks
 │   ├── web-oauth-device-flow.md ← RFC 8628 device_code/user_code, consent phishing
+│   ├── web-webrtc-sdp.md             ← SDP/ICE/TURN, DTLS 指纹, SDP 注入
+│   ├── web-nacos-config.md           ← 默认 JWT 密钥, 配置导出, CVE-2021-29441/29442
+│   ├── web-client-side-path-traversal.md ← URL 规范化差异, SW scope, Electron file://
+│   ├── web-struts2-ognl.md           ← S2-045/061 OGNL, Content-Type payload, 回显/DNSLog
+│   ├── web-csti-angular.md           ← AngularJS {{}}/$eval 沙箱, Vue template 编译
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse
@@ -242,6 +252,11 @@ ctf-agents-team/
 │   ├── crypto-hd-wallet-bip39.md ← BIP39/32/44, seed derivation, brute force
 │   ├── crypto-groebner-resultant.md ← Gröbner bases, resultants, polynomial systems
 │   ├── crypto-zk-friendly-hash.md ← Poseidon/Pedersen/Rescue/MiMC, preimage
+│   ├── crypto-vdf.md                 ← 重复平方, Wesolowski/Pietrzak 证明与验证
+│   ├── crypto-ring-signatures.md     ← LSAG/CLSAG key image, 可链接性, secp256k1
+│   ├── crypto-garbled-circuits.md    ← Yao 混淆表, point-and-permute, free-XOR
+│   ├── crypto-dpa-cpa-aes.md         ← HW/HD 功耗模型, SubBytes CPA, 掩码判据
+│   ├── crypto-stark-fri.md           ← FRI 折叠, Merkle 承诺, 低度测试
 │   ├── reverse-static-analysis.md ← IDA/Ghidra, decompilation, anti-disassembly
 │   ├── reverse-dynamic-analysis.md ← gdb, Frida, Unicorn, tracing
 │   ├── reverse-obfuscation-vm.md ← OLLVM, control-flow flattening, VM protect, unpacking
@@ -280,6 +295,11 @@ ctf-agents-team/
 │   ├── reverse-solidity-evm-bytecode.md ← CBOR metadata, CODECOPY, storage slots
 │   ├── reverse-js-engine-bytecode.md ← V8 Ignition, Hermes HBC, QuickJS atoms
 │   ├── reverse-smart-card-applet.md ← APDU, ATR, CAP components, SCP02
+│   ├── reverse-nes-6502.md           ← iNES 头, 6502 寻址/opcode, CHR tile 解码
+│   ├── reverse-gameboy-lr35902.md    ← 卡带头, header/global checksum 修复, MBC1
+│   ├── reverse-wasm-decompile.md     ← LEB128 段解析, wasm2c/wasm-decompile
+│   ├── reverse-fortran-cobol.md      ← gfortran 运行时, COMMON, EBCDIC/COMP-3
+│   ├── reverse-struct-layout-recovery.md ← 对齐/padding 求解, 位域, 数组步长
 │   ├── forensics-windows.md    ← Registry, EVTX, VSS, Windows memory
 │   ├── forensics-linux-memory.md ← LiME, AVML, process dumps
 │   ├── forensics-network.md    ← PCAP, protocol reconstruction, TLS decryption
@@ -325,6 +345,11 @@ ctf-agents-team/
 │   ├── misc-serialization-formats.md ← MessagePack/CBOR/BSON/Avro wire formats
 │   ├── misc-git-submodule-lfs.md ← gitlinks, .git/modules, LFS pointer/objects
 │   ├── misc-pki-certificate-forensics.md ← X.509 OIDs, crt.sh, SCT/OCSP
+│   ├── misc-blockchain-forensics.md  ← RLP 编解码, tx/receipt, CREATE 地址, selector
+│   ├── misc-prompt-injection-llm.md  ← 间接注入, 工具调用劫持, exfil 通道
+│   ├── misc-evtx-forensics.md        ← EVTX chunk/record 头, BinXML, FILETIME
+│   ├── misc-rtsp-onvif-camera.md     ← RTSP 方法/Digest, RTP FU-A, ONVIF SOAP
+│   ├── misc-log2timeline.md          ← 多源日志归一化, 时区/时钟漂移, supertimeline
 │   ├── encodings.md            ← Encodings, QR, esoteric languages
 │   ├── encodings-advanced.md   ← Verilog, Gray code, SMS PDU, MaxiCode
 │   ├── games-and-vms.md        ← WASM, VM, Z3, K8s (4 parts)

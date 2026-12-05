@@ -260,6 +260,31 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | MessagePack/CBOR/BSON/Avro | knowledge/misc-serialization-formats.md |
 | Git 子模块/LFS/大文件恢复 | knowledge/misc-git-submodule-lfs.md |
 | PKI 证书/CT 日志/OCSP | knowledge/misc-pki-certificate-forensics.md |
+| pwn 手工生成 ELF / 无 gcc 环境 | knowledge/pwn-elf-handcrafted.md |
+| shellcode 编码 / 解密 stub | knowledge/pwn-shellcode-encoder-stub.md |
+| 页表遍历 / CR3 / Dirty Pagetable | knowledge/pwn-page-table-walker.md |
+| 格式化字符串盲写 / 偏移爆破 | knowledge/pwn-fmtstr-blind-write.md |
+| 内核模块 IOCTL UAF 提权 | knowledge/pwn-lkm-ioctl-uaf.md |
+| NES/6502 ROM 逆向 | knowledge/reverse-nes-6502.md |
+| Game Boy 卡带 / LR35902 | knowledge/reverse-gameboy-lr35902.md |
+| WebAssembly 解析 / 反编译 | knowledge/reverse-wasm-decompile.md |
+| Fortran / COBOL 遗留二进制 | knowledge/reverse-fortran-cobol.md |
+| 结构体布局恢复 / padding | knowledge/reverse-struct-layout-recovery.md |
+| WebRTC / SDP / TURN | knowledge/web-webrtc-sdp.md |
+| Nacos 未授权 / 配置导出 | knowledge/web-nacos-config.md |
+| 客户端路径穿越 / SW scope | knowledge/web-client-side-path-traversal.md |
+| Struts2 OGNL 注入 | knowledge/web-struts2-ognl.md |
+| 客户端模板注入 CSTI | knowledge/web-csti-angular.md |
+| VDF / 可验证延迟函数 | knowledge/crypto-vdf.md |
+| 环签名 / key image | knowledge/crypto-ring-signatures.md |
+| 混淆电路 / Yao | knowledge/crypto-garbled-circuits.md |
+| 功耗侧信道 / CPA-DPA | knowledge/crypto-dpa-cpa-aes.md |
+| STARK / FRI | knowledge/crypto-stark-fri.md |
+| 链上取证 / RLP / 合约地址 | knowledge/misc-blockchain-forensics.md |
+| LLM 提示注入 / Agent 劫持 | knowledge/misc-prompt-injection-llm.md |
+| Windows EVTX 解析 | knowledge/misc-evtx-forensics.md |
+| RTSP / ONVIF 摄像头 | knowledge/misc-rtsp-onvif-camera.md |
+| 日志归一化 / 时间线重建 | knowledge/misc-log2timeline.md |
 
 ### 读取策略
 

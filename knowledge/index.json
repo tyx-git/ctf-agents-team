@@ -313,6 +313,30 @@
     "load_when": "题目给出 g^x mod p、DH 交换参数、ElGamal 密文或 DSA 公钥，需要求离散对数或利用参数/子群缺陷。"
   },
   {
+    "file": "crypto-dpa-cpa-aes.md",
+    "title": "CTF Crypto - AES 侧信道：功耗模型、CPA 与对齐",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "相关性功耗分析 CPA",
+      "汉明重量与汉明距离模型",
+      "AES-128 第一轮 SubBytes",
+      "轨迹对齐与噪声底",
+      "掩码乱序隐藏防护"
+    ],
+    "signals": [
+      "cpa",
+      "side channel",
+      "power trace",
+      "hamming weight",
+      "aes sbox",
+      "trace alignment",
+      "masking"
+    ],
+    "load_when": "题目给出大量轨迹（.trc/.npy/int16 数组）加对应明文、要求恢复 AES 密钥字节，或需要判断这批侧信道数据能否被一阶 CPA 攻破。"
+  },
+  {
     "file": "crypto-ecc.md",
     "title": "CTF Crypto - 椭圆曲线攻击（ECC / ECDSA）",
     "categories": [
@@ -474,6 +498,31 @@
       "alphabet"
     ],
     "load_when": "密文与明文等长同字符集，或题目给出 radix/tweak/AES key 且要求\"字段加密后格式不变\"时加载。"
+  },
+  {
+    "file": "crypto-garbled-circuits.md",
+    "title": "CTF Crypto - Yao 混淆电路：混淆表、point-and-permute 与 OT",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "garbled circuit",
+      "Yao 协议",
+      "point-and-permute",
+      "free-XOR 与 half-gates",
+      "不经意传输 OT",
+      "安全两方计算"
+    ],
+    "signals": [
+      "garbled circuit",
+      "yao",
+      "oblivious transfer",
+      "free-xor",
+      "half-gate",
+      "gate table",
+      "wire label"
+    ],
+    "load_when": "题目给出一堆定长十六进制行（混淆表）、布尔门列表或“两方各持输入”的协议描述，需要还原门语义、按标签求值或攻击混淆实现。"
   },
   {
     "file": "crypto-groebner-resultant.md",
@@ -770,6 +819,31 @@
     "load_when": "题目给出 pcap、握手记录、票据/ticket、EAPOL 帧、证书链或“padding 是否正确”的 oracle 服务时加载。"
   },
   {
+    "file": "crypto-ring-signatures.md",
+    "title": "CTF Crypto - 环签名 LSAG/CLSAG/Borromean 与可链接性",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "ring signature",
+      "LSAG",
+      "key image 双花检测",
+      "无条件匿名性",
+      "CLSAG 与 RingCT",
+      "Borromean 环签名"
+    ],
+    "signals": [
+      "ring signature",
+      "lsag",
+      "key image",
+      "borromean",
+      "clsag",
+      "匿名集",
+      "可链接性"
+    ],
+    "load_when": "题目给出公钥环与 (key image, c0, s[]) 签名、要求判断同一私钥的两次签名或恢复签名者，需要复现 LSAG/CLSAG/Borromean 并分析匿名集与链接性。"
+  },
+  {
     "file": "crypto-rsa.md",
     "title": "CTF Crypto - RSA 攻击与参数恢复",
     "categories": [
@@ -946,6 +1020,31 @@
     "load_when": "题目出现 SM9 主密钥/用户私钥/签名对、ZUC 密钥流或 EEA3/EIA3、SM2/SM3/SM4 常量，需要恢复密钥、伪造签名或复现国密算法。"
   },
   {
+    "file": "crypto-stark-fri.md",
+    "title": "STARK 与 FRI：算术化、低度测试与证明伪造",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "stark",
+      "fri",
+      "air",
+      "merkle commitment",
+      "low-degree test",
+      "zero-knowledge"
+    ],
+    "signals": [
+      "stark",
+      "fri",
+      "air",
+      "merkle",
+      "proof forgery",
+      "low degree",
+      "field extension"
+    ],
+    "load_when": "当题目给出 STARK/FRI 验证器或证明文件，要求利用域参数、承诺或查询抽样的缺陷伪造证明时加载。"
+  },
+  {
     "file": "crypto-stream-ciphers.md",
     "title": "CTF Crypto - 流密码与 LFSR",
     "categories": [
@@ -1020,6 +1119,30 @@
       "t-of-n"
     ],
     "load_when": "题目给出多个 share_i、承诺列表、group public key 或 t-of-n 参数，或出现部分签名/聚合签名校验失败时加载。"
+  },
+  {
+    "file": "crypto-vdf.md",
+    "title": "CTF Crypto - 可验证延迟函数 VDF 与顺序计算",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "verifiable delay function",
+      "RSA 重复平方",
+      "Wesolowski 证明",
+      "Pietrzak 折半证明",
+      "时间锁谜题"
+    ],
+    "signals": [
+      "vdf",
+      "repeated squaring",
+      "2^t mod n",
+      "wesolowski",
+      "pietrzak",
+      "time-lock",
+      "unknown order"
+    ],
+    "load_when": "题目出现 y = x^(2^T) mod N、要求“顺序算 T 次平方”、给出 (l, π) 证明或时间锁谜题，需要判定模数是否可分解并决定走捷径还是老实顺序计算。"
   },
   {
     "file": "crypto-whitebox.md",
@@ -1747,6 +1870,31 @@
     "load_when": "附件是二维码或条形码图片、扫描器报找不到码、需要手工重建损坏模块或从多张图中拼出完整编码。"
   },
   {
+    "file": "misc-blockchain-forensics.md",
+    "title": "CTF Misc - 链上取证：RLP、交易/收据结构、地址推导与蜜罐识别",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "RLP 前缀分段与边界值",
+      "交易与收据字段顺序",
+      "EVM 日志 topic 与 logsBloom",
+      "CREATE/CREATE2 地址推导",
+      "calldata selector 碰撞",
+      "蜜罐合约静态判据"
+    ],
+    "signals": [
+      "rlp",
+      "keccak",
+      "ethereum",
+      "calldata",
+      "selector",
+      "evm",
+      "honeypot"
+    ],
+    "load_when": "题目给出十六进制交易/收据/区块原始字节、合约地址或 calldata，需要还原字段、推导合约地址或判断蜜罐时加载本篇。"
+  },
+  {
     "file": "misc-bluetooth-ble.md",
     "title": "CTF Misc - BLE 低功耗蓝牙：广播、GATT 与配对",
     "categories": [
@@ -1756,8 +1904,7 @@
       "BLE 广播信道与空口包",
       "AD 结构与厂商数据",
       "GATT 服务与 ATT 操作码",
-      "SMP 配对与密钥",
-      "抓包与解码链路"
+      "SMP 配对与密钥"
     ],
     "signals": [
       "ble",
@@ -2014,6 +2161,31 @@
     "load_when": "源码只由极少数符号构成、或是一张色块图/一堆空白字符，需要判定是哪种 esolang 并跑出 flag。"
   },
   {
+    "file": "misc-evtx-forensics.md",
+    "title": "CTF Misc - Windows EVTX 取证：文件头、chunk、记录头与 BinXML",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "EVTX 文件头 4096 字节布局",
+      "chunk 对齐与校验和范围",
+      "事件记录头 magic 0x2a2a",
+      "FILETIME 与 Unix 时间换算",
+      "BinXML 模板与替换数组",
+      "1102 日志清除判据"
+    ],
+    "signals": [
+      "evtx",
+      "elffile",
+      "elfchnk",
+      "filetime",
+      "binxml",
+      "1102",
+      "wevtutil"
+    ],
+    "load_when": "附件是 .evtx 或疑似 Windows 事件日志二进制，需要用偏移硬解记录头、还原时间线或判断日志是否被清除时加载本篇。"
+  },
+  {
     "file": "misc-game-protocol.md",
     "title": "CTF Misc - 游戏协议逆向",
     "categories": [
@@ -2121,6 +2293,31 @@
       "jq"
     ],
     "load_when": "题目只允许在受限解释器/表达式里执行代码（Node vm、Perl/Ruby/Lua/awk/jq 过滤、PHP disable_functions），需要绕过限制读文件/执行命令。"
+  },
+  {
+    "file": "misc-log2timeline.md",
+    "title": "CTF Misc - 日志归一化与时间线重建：多源字段映射、时区与漂移校正",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "auth.log/syslog 与 Apache CLF 字段布局",
+      "IIS W3C 扩展日志与 JSON 事件",
+      "五种时间格式与时区换算为 epoch",
+      "乱序检测与时钟漂移校正",
+      "首次出现、爆破窗口与失败后成功判据",
+      "supertimeline 输出与 plaso 用法差异"
+    ],
+    "signals": [
+      "timeline",
+      "normalization",
+      "syslog",
+      "w3c",
+      "timezone",
+      "clock-drift",
+      "supertimeline"
+    ],
+    "load_when": "题目给多份异构日志（auth.log、access.log、IIS、JSON 事件）并要求按时间还原攻击链、找首次出现或计算事件间隔时加载本篇。"
   },
   {
     "file": "misc-malware-analysis.md",
@@ -2256,6 +2453,31 @@
     "load_when": "题目给出证书、CSR、p12/jks，或要求从 CT 日志反查资产时，按本卡解析与追踪。"
   },
   {
+    "file": "misc-prompt-injection-llm.md",
+    "title": "CTF Misc - LLM/Agent 提示注入：同通道、间接注入与工具调用劫持",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "指令与数据同通道的结构成因",
+      "间接注入载体与工具返回污染",
+      "工具调用 arguments 双层编码",
+      "图片 Markdown 与 DNS 外带通道",
+      "让机器人输出 flag 的常见包装",
+      "规则化检测器与双 LLM 防御"
+    ],
+    "signals": [
+      "prompt-injection",
+      "llm",
+      "agent",
+      "jailbreak",
+      "tool-call",
+      "exfiltration",
+      "chatbot"
+    ],
+    "load_when": "题目给出聊天机器人/Agent 接口、可注入的网页或文件、或要求让模型吐出 flag 时加载本篇。"
+  },
+  {
     "file": "misc-quantum.md",
     "title": "CTF Misc - 量子计算与量子密码",
     "categories": [
@@ -2340,6 +2562,31 @@
       "uid"
     ],
     "load_when": "题目给出卡片 dump（.mfd/.bin）、UID 十六进制串、NFC 抓包或要求克隆/模拟一张门禁卡。"
+  },
+  {
+    "file": "misc-rtsp-onvif-camera.md",
+    "title": "CTF Misc - RTSP/ONVIF 摄像头：Digest 认证、SDP 与 FU-A 分片",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "RTSP 方法与 CSeq 语义",
+      "Digest 认证报文与 response 计算",
+      "SDP 媒体描述与 SETUP/PLAY 链路",
+      "RTP 头与 H.264 FU-A 分片",
+      "ONVIF SOAP 接口与默认口令",
+      "未授权访问判据与 ffmpeg 抓流"
+    ],
+    "signals": [
+      "rtsp",
+      "onvif",
+      "digest",
+      "sdp",
+      "rtp",
+      "fu-a",
+      "camera"
+    ],
+    "load_when": "题目给出 554/8554 端口、rtsp:// 地址、ONVIF SOAP 服务或摄像头固件镜像，需要手工构造 RTSP 请求、验凭据或拆 RTP 分片时加载本篇。"
   },
   {
     "file": "misc-scada-ics.md",
@@ -2842,6 +3089,32 @@
     "load_when": "题目让你加载 eBPF 程序、给的是自定义内核或放宽的 verifier，需要通过校验器缺陷拿到 map 越界读写并提权读 flag。"
   },
   {
+    "file": "pwn-elf-handcrafted.md",
+    "title": "手工构造 ELF64 可执行文件（纯 Python、无 GCC）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Elf64_Ehdr / Elf64_Phdr 逐字段偏移与取值",
+      "PT_LOAD 装载契约与 p_offset/p_vaddr 对齐公式",
+      "用 struct.pack 生成 exit(42) 的最小可执行体",
+      "改 e_entry 劫持入口与追加 PT_LOAD 注入 shellcode",
+      "无节表 ELF 的 readelf/objdump 反向验证",
+      "PT_INTERP、PIE 与 ELF32 变体"
+    ],
+    "signals": [
+      "no section header",
+      "elf64",
+      "pt_load",
+      "e_entry",
+      "struct.pack",
+      "handcrafted elf",
+      "132 bytes",
+      "0x400000"
+    ],
+    "load_when": "附件是极小 ELF 或题目要求只用 Python 现场生成/改写 ELF 时，需要从零拼装 ELF 头与程序头并让内核真正跑起来"
+  },
+  {
     "file": "pwn-embedded-rtos-automotive.md",
     "title": "嵌入式 RTOS 与车载 CAN 攻防",
     "categories": [
@@ -2863,6 +3136,30 @@
       "固件里有 0x27 种子/密钥算法、SecOC CMAC 或滚动码表"
     ],
     "load_when": "拿到 RTOS 固件或车载 CAN/诊断流量，需要定位堆与任务对象破坏点、复现 UDS 会话、或重放帧绕过网关取 flag 时加载。"
+  },
+  {
+    "file": "pwn-fmtstr-blind-write.md",
+    "title": "盲打格式化字符串（无泄漏下的 %n 写内存）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "fmtstr",
+      "blind write",
+      "%n",
+      "stack argument window",
+      "partial overwrite"
+    ],
+    "signals": [
+      "printf",
+      "%p",
+      "%n",
+      "fmtstr",
+      "checksec",
+      "relro",
+      "argv"
+    ],
+    "load_when": "遇到用户缓冲区被直接当 printf 格式串使用、且程序不提供任何地址泄漏时加载本文。"
   },
   {
     "file": "pwn-format-string.md",
@@ -3154,6 +3451,30 @@
     "load_when": "内核题出现 UAF/越界写，且同 cache 内难以稳定布局、需要跨 cache 重叠对象时加载。"
   },
   {
+    "file": "pwn-lkm-ioctl-uaf.md",
+    "title": "Linux 内核模块 IOCTL 的 UAF 提权（kmalloc + msg_msg + modprobe_path）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "有漏洞 LKM 的 kmalloc/kfree 与 unlocked_ioctl 路径",
+      "struct 字段偏移与 kmalloc 尺寸类对齐",
+      "msg_msg 头 0x30 布局与 kmalloc-64 占位重叠",
+      "消息喷射提高 chunk 复用命中率",
+      "modprobe_path 覆写的触发条件与脚本提权"
+    ],
+    "signals": [
+      "kernel pwn",
+      "lkm",
+      "ioctl",
+      "uaf",
+      "msg_msg",
+      "modprobe_path",
+      "qemu"
+    ],
+    "load_when": "题目给了 .ko 与 ioctl 接口（或无源码的 /dev/xxx），dmesg 出现内核态 GPF 或 KASAN use-after-free，需要从 LKM 拿到 root shell 时"
+  },
+  {
     "file": "pwn-netfilter-nftables.md",
     "title": "CTF Pwn - Linux netfilter/nftables 内核 UAF 与 Double-Free 利用",
     "categories": [
@@ -3207,6 +3528,29 @@
       "group"
     ],
     "load_when": "题目使用 Alpine/musl、静态 Go/Rust 程序或非 glibc 分配器，常见 tcache 技巧失效，需要按对应分配器的结构与元数据重新构造利用。"
+  },
+  {
+    "file": "pwn-page-table-walker.md",
+    "title": "x86-64 页表手工遍历与 PTE 利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "x86-64",
+      "page-table",
+      "tlb",
+      "pte",
+      "kernel-pwn"
+    ],
+    "signals": [
+      "pagemap",
+      "cr3",
+      "page-table-walk",
+      "pte",
+      "tlb-shootdown",
+      "cow"
+    ],
+    "load_when": "当题目提供内核或用户态任意读写、需要把虚拟地址手工翻译为物理地址，或需要篡改 PTE 完成提权时加载。"
   },
   {
     "file": "pwn-parser-pwn.md",
@@ -3312,6 +3656,30 @@
       "题目要求「从侧信道恢复密钥」「单步执行 enclave」「读 PCR 后解封」"
     ],
     "load_when": "遇到 SGX enclave、OP-TEE/QTEE 可信应用、TPM 度量或安全启动链题目，需要判断攻击面（输入校验、SSA 破坏、单步侧信道）时加载。"
+  },
+  {
+    "file": "pwn-shellcode-encoder-stub.md",
+    "title": "Shellcode 编码器与自解码 Stub（单字节密钥 / 可打印字符集）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "xor/add/sub 单字节密钥编码的数学与逆运算",
+      "可打印 nibble 拆分编码与 2 倍膨胀",
+      "call/pop 取址与长度自描述 stub 的机器码构成",
+      "坏字符消除与 (1-p)^N 命中概率估算",
+      "编码后熵、可打印率与静态检测绕过"
+    ],
+    "signals": [
+      "shellcode",
+      "encoder",
+      "bad chars",
+      "decoder stub",
+      "call pop",
+      "alphanumeric",
+      "xor 0x5a"
+    ],
+    "load_when": "栈上/堆上的 shellcode 被坏字符过滤、长度受限或被静态扫描拦下，需要现场构造编码器与自解码 stub 时"
   },
   {
     "file": "pwn-shellcode-seccomp.md",
@@ -3600,7 +3968,7 @@
       "ROP on Windows"
     ],
     "signals": [
-      "\".exe\"",
+      ".exe",
       "PE32",
       "kernel32",
       "ntdll",
@@ -3977,7 +4345,7 @@
       "IL2CPP"
     ],
     "signals": [
-      "\".NET\"",
+      ".NET",
       "mscorlib",
       "Assembly-CSharp.dll",
       "global-metadata.dat",
@@ -4043,6 +4411,30 @@
     "load_when": "题目给出 Electron 桌面程序、resources/app.asar 或大量混淆的 JS，需要提取源码、绕过校验或利用渲染进程。"
   },
   {
+    "file": "reverse-fortran-cobol.md",
+    "title": "Fortran 与 COBOL 程序逆向与数据解析",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "fortran",
+      "cobol",
+      "packed-decimal",
+      "ebcdic",
+      "legacy-mainframe"
+    ],
+    "signals": [
+      "fixed-form",
+      "common block",
+      "comp-3",
+      "pic clause",
+      "ebcdic",
+      "gfortran",
+      "redefines"
+    ],
+    "load_when": "遇到老式数值计算程序、大型机 COBOL 源码或 EBCDIC/COMP-3 数据文件，需要还原算法与记录布局时加载。"
+  },
+  {
     "file": "reverse-game-engines.md",
     "title": "CTF Reverse - 游戏引擎逆向（Unity / Unreal / Godot / Cocos）",
     "categories": [
@@ -4068,6 +4460,31 @@
     "load_when": "题目是游戏、含 Unity/Unreal/Godot/Cocos 资源包，或需要从 il2cpp/pak/pck 中恢复逻辑与 flag。"
   },
   {
+    "file": "reverse-gameboy-lr35902.md",
+    "title": "Game Boy / LR35902 逆向：卡带头校验与指令解码",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Game Boy 卡带头结构",
+      "头部校验和与全局校验和修复",
+      "LR35902 主操作码编码",
+      "CB 前缀位操作表",
+      "MBC1 银行切换"
+    ],
+    "signals": [
+      "gameboy",
+      "gb",
+      ".gb",
+      "lr35902",
+      "mbc1",
+      "nintendo logo",
+      "0x14d",
+      "0x104"
+    ],
+    "load_when": "拿到 .gb/.gbc 文件，需要判断 mapper、修校验和或反汇编启动代码时。"
+  },
+  {
     "file": "reverse-go-rust.md",
     "title": "CTF Reverse - Go 与 Rust 二进制",
     "categories": [
@@ -4084,14 +4501,14 @@
       "panic"
     ],
     "signals": [
-      "\"Go build ID\"",
+      "Go build ID",
       "gopclntab",
       "moduledata",
-      "\"go1.\"",
-      "\"rustc\"",
-      "\"cargo\"",
-      "\"panic\"",
-      "\"std::\""
+      "go1.",
+      "rustc",
+      "cargo",
+      "panic",
+      "std::"
     ],
     "load_when": "附件是 Go 或 Rust 编译的二进制，符号被裁剪/混淆，需要恢复函数名、类型信息或定位 main 逻辑。"
   },
@@ -4189,9 +4606,9 @@
     ],
     "signals": [
       "CAFEBABE",
-      "\".class\"",
-      "\".jar\"",
-      "\".war\"",
+      ".class",
+      ".jar",
+      ".war",
       "BOOT-INF",
       "jadx",
       "ProGuard",
@@ -4265,6 +4682,32 @@
       "__objc_classlist"
     ],
     "load_when": "附件是 Mach-O/universal binary 或 IPA 内的可执行文件，需要切 fat 架构、恢复 ObjC/Swift 符号、处理签名与 arm64e PAC，或在 Linux 上完成静态分析。"
+  },
+  {
+    "file": "reverse-nes-6502.md",
+    "title": "CTF Reverse - NES / 6502 逆向与 iNES 解析",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "iNES 文件头",
+      "6502 指令编码与寻址",
+      "PRG 与 CHR 存储",
+      "mapper bank 切换",
+      "CHR 2bpp 图块解码",
+      "反汇编器实现"
+    ],
+    "signals": [
+      "nes",
+      "ines",
+      "6502",
+      "prg rom",
+      "chr rom",
+      "mapper",
+      ".nes",
+      "ppu"
+    ],
+    "load_when": "附件是 .nes 卡带镜像或 8 位主机 ROM，需要解析 16 字节头、定位 reset 向量、反汇编 6502 并还原校验逻辑时。"
   },
   {
     "file": "reverse-obfuscation-vm.md",
@@ -4385,11 +4828,11 @@
       "py2exe"
     ],
     "signals": [
-      "\".pyc\"",
+      ".pyc",
       "marshal",
       "PyInstaller",
       "pyinstxtractor",
-      "\"PYZ\"",
+      "PYZ",
       "Nuitka",
       "pyarmor",
       "py2exe",
@@ -4501,6 +4944,31 @@
       "switch table"
     ],
     "load_when": "拿到无符号或仅剩部分符号的二进制，需要在不动运行环境的前提下定位校验函数、重建控制流与数据结构，或推出被优化过的算法。"
+  },
+  {
+    "file": "reverse-struct-layout-recovery.md",
+    "title": "结构体布局恢复：从访存模式反推字段与对齐",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "对齐规则与 padding 分类",
+      "SysV 与 Windows x64 ABI 差异",
+      "位域存储单元与跨类型合并",
+      "数组步长与嵌套布局推断",
+      "约束求解最小布局"
+    ],
+    "signals": [
+      "struct layout",
+      "padding",
+      "alignment",
+      "abi",
+      "bitfield",
+      "stride",
+      "offsetof",
+      "sizeof"
+    ],
+    "load_when": "只看到一连串 `[reg+disp]` 访存，需要还原结构体字段偏移、sizeof 或位域分布时。"
   },
   {
     "file": "reverse-swift-kotlin.md",
@@ -4631,6 +5099,28 @@
     "load_when": "样本被 VMProtect/Themida 虚拟化保护，需要判断壳类型、定位 VM entry 与 handler，或评估脱壳与反虚拟化可行性时加载"
   },
   {
+    "file": "reverse-wasm-decompile.md",
+    "title": "WebAssembly 二进制逆向与反编译",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "wasm",
+      "binary-format",
+      "decompile",
+      "leb128",
+      "emscripten"
+    ],
+    "signals": [
+      "\u0000asm",
+      "wasm2wat",
+      "call_indirect",
+      "name section",
+      "wasm-decompile"
+    ],
+    "load_when": "拿到 .wasm 文件、前端校验被 WebAssembly 接管，或需要把 wasm 还原成可读伪代码时加载。"
+  },
+  {
     "file": "reverse-wasm-js.md",
     "title": "CTF Reverse - WebAssembly 与 JavaScript 逆向",
     "categories": [
@@ -4646,13 +5136,13 @@
       "deobfuscation"
     ],
     "signals": [
-      "\"\\0asm\"",
-      "\".wasm\"",
+      "\u0000asm",
+      ".wasm",
       "wasm2wat",
       "obfuscator.io",
       "javascript-obfuscator",
       "bytenode",
-      "\".jsc\"",
+      ".jsc",
       "emscripten"
     ],
     "load_when": "附件是 .wasm、obfuscator.io 混淆的 JS、bytenode 的 .jsc，或网页题核心逻辑在前端，需要还原 WebAssembly/JavaScript 逻辑。"
@@ -4727,7 +5217,7 @@
     "signals": [
       "graphql",
       "introspection",
-      "\"/graphql\"",
+      "/graphql",
       "swagger",
       "openapi",
       "api/v1",
@@ -4863,6 +5353,31 @@
       "sandbox="
     ],
     "load_when": "题目出现 iframe 嵌套、admin bot 访问 URL、postMessage 处理函数或 window.opener 交互，需要构造 UI redress 或消息注入时加载。"
+  },
+  {
+    "file": "web-client-side-path-traversal.md",
+    "title": "CTF Web - 前端路径穿越：WHATWG URL 规范化、Service Worker 与 Electron file://",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "WHATWG URL 的点段与百分号解码",
+      "fetch/XHR 与浏览器地址栏的差异",
+      "SPA fallback 与 /_next/static 判定",
+      "Service Worker scope 限制",
+      "Electron file:// 与 asar 目录穿越",
+      "WAF 与网关的多重编码变体"
+    ],
+    "signals": [
+      "%2e%2e%2f",
+      "/_next/static/",
+      "service worker",
+      "service-worker-allowed",
+      "file:///",
+      "spa fallback",
+      "path traversal"
+    ],
+    "load_when": "前端把用户输入拼进 URL 或文件路径、或目标为 Next.js/Electron 应用，怀疑目录穿越时加载。"
   },
   {
     "file": "web-client-side-xss.md",
@@ -5038,6 +5553,31 @@
     "load_when": "题目有状态变更接口、CORS 配置、跨源读取，或需要用侧信道泄露跨站信息。"
   },
   {
+    "file": "web-csti-angular.md",
+    "title": "CTF Web - 客户端模板注入（AngularJS / Vue 的 CSTI）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "AngularJS 1.x 的插值与自动引导",
+      "$eval 与表达式沙箱逃逸史",
+      "Vue 2 的 v-html 与 template 编译差异",
+      "sanitizer 与 CSP 的交互",
+      "DOM XSS 升级为 CSTI",
+      "插值探测与版本指纹"
+    ],
+    "signals": [
+      "{{7*7}}",
+      "ng-app",
+      "angular",
+      "v-html",
+      "csti",
+      "template injection",
+      "scope()"
+    ],
+    "load_when": "页面把用户输入插入 DOM 且出现 AngularJS/Vue 特征，怀疑客户端模板注入（CSTI）时加载。"
+  },
+  {
     "file": "web-deserialization.md",
     "title": "CTF Web - 反序列化深度利用",
     "categories": [
@@ -5116,8 +5656,8 @@
       "session"
     ],
     "signals": [
-      "\"?file=\"",
-      "\"?page=\"",
+      "?file=",
+      "?page=",
       "include",
       "require",
       "php://",
@@ -5364,6 +5904,31 @@
       "noscript"
     ],
     "load_when": "前端把用户 HTML 交给 DOMPurify/sanitizer 再插入 DOM、题目给旧版净化库或允许 SVG/MathML 时。"
+  },
+  {
+    "file": "web-nacos-config.md",
+    "title": "CTF Web - Nacos 未授权、JWT 密钥硬编码与 Derby 注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "鉴权链路与 auth.enabled 开关",
+      "默认 token.secret.key 伪造 HS256 JWT",
+      "默认口令与用户管理接口",
+      "CVE-2021-29441 UA 白名单绕过",
+      "CVE-2021-29442 Derby SQL 注入",
+      "配置导出与 dataId 枚举"
+    ],
+    "signals": [
+      "nacos",
+      "/nacos/v1/auth/users",
+      "access_token",
+      "derby",
+      "8848",
+      "9848",
+      "nacos.core.auth.enabled"
+    ],
+    "load_when": "目标出现 /nacos/ 路径、8848 端口或 Nacos 控制台，需要绕过鉴权读取配置或伪造 token 时加载。"
   },
   {
     "file": "web-nextjs.md",
@@ -5747,6 +6312,31 @@
     "load_when": "题目把用户输入渲染进模板、出现 {{ }} 或 ${ } 被求值、或报模板语法错误时。"
   },
   {
+    "file": "web-struts2-ognl.md",
+    "title": "CTF Web - Struts2 OGNL 注入（S2-045 / S2-061 / S2-062）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "S2-045 Content-Type 头部 OGNL 求值",
+      "OGNL 沙箱与 SecurityMemberAccess",
+      "标签属性里的 %{} 二次求值",
+      "payload 结构与命令回显",
+      "DNSLog 盲打与无回显处置",
+      "受影响版本与修复版本矩阵"
+    ],
+    "signals": [
+      ".action",
+      "s2-045",
+      "content-type",
+      "ognl",
+      "struts2",
+      "multipart",
+      "dnslog"
+    ],
+    "load_when": "目标是 Java 应用、URL 以 .action 结尾或报错页出现 Struts 字样，需要构造 OGNL 注入 payload 时加载。"
+  },
+  {
     "file": "web-subdomain-takeover.md",
     "title": "CTF Web - 子域接管与悬空 DNS",
     "categories": [
@@ -5794,6 +6384,31 @@
       "AAGUID"
     ],
     "load_when": "题目出现 passkey 登录、WebAuthn 注册/断言接口，或需要伪造 clientDataJSON/authenticatorData 绕过校验时加载。"
+  },
+  {
+    "file": "web-webrtc-sdp.md",
+    "title": "CTF Web - WebRTC 信令面攻击：SDP 注入、ICE/TURN 滥用与 DTLS 指纹",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "SDP 会话层与媒体层结构",
+      "ICE candidate 优先级与 ufrag",
+      "STUN/TURN 报文与中继滥用",
+      "SDP 注入改写 candidate",
+      "BUNDLE 分组与 m-line 混淆",
+      "DTLS-SRTP 指纹绑定"
+    ],
+    "signals": [
+      "v=0",
+      "a=candidate:",
+      "a=ice-ufrag",
+      "a=fingerprint:sha-256",
+      "a=group:bundle",
+      "rtcpeerconnection",
+      "turn:"
+    ],
+    "load_when": "页面存在 WebRTC 协商/信令接口或 TURN 配置，需要做 SDP 注入、指纹替换或中继滥用时加载。"
   },
   {
     "file": "web-websocket.md",
