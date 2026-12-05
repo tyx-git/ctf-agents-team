@@ -1,0 +1,55 @@
+"""LanceDB 持久化适配。
+
+M3 只负责把 chunk 行写入本地表；检索/FTS 由后续阶段扩展。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import lancedb
+import pyarrow as pa
+
+
+class LanceChunkStore:
+    """一个本地 LanceDB 目录，表名由调用方指定。"""
+
+    def __init__(self, index_dir: str | Path) -> None:
+        self.index_dir = Path(index_dir)
+        self.index_dir.mkdir(parents=True, exist_ok=True)
+        self._db = lancedb.connect(str(self.index_dir))
+
+    def write_table(
+        self,
+        table_name: str,
+        rows: list[dict[str, Any]],
+        schema: pa.Schema,
+    ) -> None:
+        """全量覆盖目标表；M3 的 build 只做全量构建。"""
+
+        if not rows:
+            raise ValueError("cannot write an empty table")
+        self._db.create_table(
+            table_name,
+            data=rows,
+            schema=schema,
+            mode="overwrite",
+        )
+
+    def count_rows(self, table_name: str) -> int:
+        return self._db.open_table(table_name).count_rows()
+
+    def vector_dim(self, table_name: str) -> int:
+        """读取已有表 vector 列的固定维度。"""
+
+        vector_type = self._db.open_table(table_name).schema.field("vector").type
+        return vector_type.list_size
+
+    def table_exists(self, table_name: str) -> bool:
+        # LanceDB 0.42 的 table_exists 接收标识符列表，不是裸字符串。
+        return self._db.table_exists([table_name])
+
+    def drop_table(self, table_name: str) -> None:
+        if self.table_exists(table_name):
+            self._db.drop_table(table_name)

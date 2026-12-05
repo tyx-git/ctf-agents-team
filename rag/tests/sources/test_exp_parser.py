@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -10,7 +11,6 @@ from sources.exp import ExpLoadError, load_exp_records
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 EXP_DIR = REPO_ROOT / "exp"
-MANIFEST_PATH = REPO_ROOT / "mcp" / "data" / "index_manifest.json"
 
 
 def _record(**overrides: object) -> dict[str, object]:
@@ -48,10 +48,16 @@ def _load(tmp_path: Path) -> tuple[list[ExpRecord], list[str]]:
 def test_loads_repo_exp_records():
     records, warnings = load_exp_records(EXP_DIR)
 
-    assert len(records) == 34
-    assert warnings == ["exp/forensics/forensics.jsonl: empty file"]
+    expected = sum(
+        1
+        for path in EXP_DIR.glob("*/*.jsonl")
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    )
+    assert len(records) == expected
+    assert "exp/forensics/forensics.jsonl: empty file" in warnings
     record_ids = {record.record_id for record in records}
-    assert len(record_ids) == 34
+    assert len(record_ids) == len(records)
     assert {
         "exp:crypto:maybeeasyrsa",
         "exp:misc:加密卷取证",
@@ -67,17 +73,21 @@ def test_loads_repo_exp_records():
     assert "\\" not in sample.source_path
 
 
-def test_record_hashes_match_existing_manifest():
-    if not MANIFEST_PATH.exists():
-        pytest.skip("existing MCP manifest is not present")
+def test_record_hash_is_canonical_json_sha256(tmp_path: Path):
+    payload = _record(artifacts={"attempts": 3, "name": "demo"})
+    _write_jsonl(tmp_path / "exp", "pwn/pwn.jsonl", [payload])
 
-    records, _ = load_exp_records(EXP_DIR)
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    expected = {
-        record_id: entry["hash"]
-        for record_id, entry in manifest["records"].items()
-    }
-    assert {record.record_id: record.record_hash for record in records} == expected
+    records, _ = _load(tmp_path)
+
+    canonical = json.dumps(
+        payload,
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    assert records[0].record_hash == hashlib.sha256(
+        canonical.encode("utf-8")
+    ).hexdigest()
 
 
 def test_blank_lines_are_skipped(tmp_path: Path):

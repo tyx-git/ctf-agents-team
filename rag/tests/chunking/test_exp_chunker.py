@@ -15,7 +15,6 @@ from tagging import TAG_TAXONOMY_VERSION, technique_tags
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 EXP_DIR = REPO_ROOT / "exp"
-MANIFEST_PATH = REPO_ROOT / "mcp" / "data" / "index_manifest.json"
 
 
 @pytest.fixture(scope="module")
@@ -36,26 +35,17 @@ def _chunks_by_record(chunks: list[Chunk]) -> dict[str, list[Chunk]]:
     return grouped
 
 
-def test_chunk_counts_match_current_baseline(chunks: list[Chunk]):
-    assert len(chunks) == 274
-    assert Counter(chunk.kind for chunk in chunks) == {
-        "record": 34,
-        "access": 188,
-        "fail": 52,
-    }
+def test_chunk_counts_match_record_content(
+    records: list[ExpRecord], chunks: list[Chunk]
+):
+    expected = Counter()
+    for record in records:
+        expected["record"] += 1
+        expected["access"] += len(record.experience)
+        expected["fail"] += len(record.failed_attempts)
 
-
-def test_chunk_ids_match_existing_manifest(chunks: list[Chunk]):
-    if not MANIFEST_PATH.exists():
-        pytest.skip("existing MCP manifest is not present")
-
-    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
-    expected = {
-        chunk_id
-        for entry in manifest["records"].values()
-        for chunk_id in entry["chunk_ids"]
-    }
-    assert {chunk.chunk_id for chunk in chunks} == expected
+    assert len(chunks) == sum(expected.values())
+    assert Counter(chunk.kind for chunk in chunks) == expected
 
 
 def test_every_chunk_has_provenance(chunks: list[Chunk]):

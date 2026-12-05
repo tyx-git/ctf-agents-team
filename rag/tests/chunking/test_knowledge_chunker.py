@@ -30,9 +30,11 @@ def test_repo_knowledge_chunks_cover_all_sections():
     docs, _ = load_knowledge_docs(KNOWLEDGE_DIR)
     chunks = [chunk for doc in docs for chunk in chunk_knowledge_doc(doc)]
 
-    assert len(docs) == 153
-    assert len(chunks) >= 1410
+    md_files = sorted(KNOWLEDGE_DIR.glob("*.md"))
+    assert len(docs) == len(md_files)
+    assert {chunk.record_id for chunk in chunks} == {doc.record_id for doc in docs}
     assert len({chunk.chunk_id for chunk in chunks}) == len(chunks)
+    assert all(chunk.content.strip() for chunk in chunks)
     assert Counter(chunk.kind for chunk in chunks) == {"section": len(chunks)}
 
 

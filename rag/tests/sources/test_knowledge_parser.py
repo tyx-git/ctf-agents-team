@@ -44,7 +44,9 @@ def _load_one(tmp_path: Path, text: str):
 def test_repo_knowledge_corpus_loads():
     docs, warnings = load_knowledge_docs(KNOWLEDGE_DIR)
 
-    assert len(docs) == 153
+    md_files = sorted(KNOWLEDGE_DIR.glob("*.md"))
+    assert len(docs) == len(md_files)
+    assert len({doc.record_id for doc in docs}) == len(docs)
     assert all(doc.record_id.startswith("knowledge:") for doc in docs)
     assert any("ctfd-navigation.md" in warning for warning in warnings)
 

@@ -28,8 +28,6 @@ core
 # Sensitive files — never commit (global patterns protect all competition directories)
 flag.found
 flag.log
-findings.md
-progress.md
 task_plan.md
 
 # Credentials & sensitive files
@@ -42,3 +40,9 @@ task_plan.md
 exp_candidate.jsonl
 .claude/
 .codegraph/
+
+# Generated RAG index (vectors are local artifacts, not source)
+rag/data/
+
+# Local embedding model weights (large binaries, not source)
+rag/bge-m3/
