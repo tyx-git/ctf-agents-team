@@ -6,7 +6,7 @@ A unified CTF challenge-solving orchestration system for [Claude Code](https://d
 
 - **7-Phase Workflow**: Session Recovery → Competition Intake → Challenge Triage → Environment Check → Solve → Verification → Writeup
 - **7 Specialist Agents**: Pwn, Web, Reverse, Mobile, Crypto, Misc, Forensics — each with technique cheatsheets and copy-paste templates
-- **303 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书、ELF 手工构造/页表漫游/盲打 fmtstr/LKM ioctl、NES/GB/WASM/Fortran-COBOL/结构体布局恢复、WebRTC-SDP/Nacos/客户端路径遍历/Struts2/Angular CSTI、VDF/环签名/混淆电路/DPA-CPA/STARK-FRI、区块链取证/LLM 提示注入/EVTX/ONVIF 摄像头/log2timeline、SQLite/PG/MSSQL 注入、gopher SSRF、XXE/SAML-XSW/JWT-jku、CSS 注入外带、缓存投毒/CORS/CRLF/LFI 链、Actuator/Tomcat/Jenkins/Fastjson/Log4Shell、Shiro/WebLogic/OA/上传/Zip Slip、WordPress/Laravel/IIS/走私/邮件伪造、PE/ELF/DWARF/PDB/RISC-V、MIPS/ARM/Thumb/AArch64/AVR/STM32、ESP32/8051/Godot/Ren'Py/RPG Maker、Frida/x64dbg/Unicorn/Z3/OLLVM、.NET/Go/Rust/UPX/恶意 PE、固件提取/驱动 IOCTL/DEX/ELF 构造器/rr (~4.6MB)
+- **357 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书、ELF 手工构造/页表漫游/盲打 fmtstr/LKM ioctl、NES/GB/WASM/Fortran-COBOL/结构体布局恢复、WebRTC-SDP/Nacos/客户端路径遍历/Struts2/Angular CSTI、VDF/环签名/混淆电路/DPA-CPA/STARK-FRI、区块链取证/LLM 提示注入/EVTX/ONVIF 摄像头/log2timeline、SQLite/PG/MSSQL 注入、gopher SSRF、XXE/SAML-XSW/JWT-jku、CSS 注入外带、缓存投毒/CORS/CRLF/LFI 链、Actuator/Tomcat/Jenkins/Fastjson/Log4Shell、Shiro/WebLogic/OA/上传/Zip Slip、WordPress/Laravel/IIS/走私/邮件伪造、PE/ELF/DWARF/PDB/RISC-V、MIPS/ARM/Thumb/AArch64/AVR/STM32、ESP32/8051/Godot/Ren'Py/RPG Maker、Frida/x64dbg/Unicorn/Z3/OLLVM、.NET/Go/Rust/UPX/恶意 PE、固件提取/驱动 IOCTL/DEX/ELF 构造器/rr、SQLi-WAF/二次注入/OOB、Redis/ES/Docker/K8s 未授权、JNDI/CC 链、Ghostcat/Solr/Druid、会话固定/2FA/IDOR、JSONP/URL 解析/Unicode、Profiler/Joomla/Drupal/php-cgi/Spring4Shell/OFBiz、.git/.svn 泄露、SourceMap/Swagger/phpinfo、Citrix/Forti/Pulse/Exchange/Zabbix/Grafana (~5.5MB)
 - **Structured Tracking**: `wp.process` with Stage numbering, `flag.log` index, competition-level planning files
 - **Planning Discipline**: 2-Action Rule, 3-Strike Protocol, 5-Question Reboot Test (from planning-with-files / Manus patterns)
 - **Auto-Solve Quick Check**: robots.txt, .git leak, default credentials, known CVE — fast-path before deep analysis
@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (303 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (357 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -242,6 +242,60 @@ ctf-agents-team/
 │   ├── web-iis-misconfig.md                     ← IIS 短文件名, WebDAV, 解析差异
 │   ├── web-request-smuggling-classic.md         ← HTTP 请求走私 CL.TE/TE.CL/TE.TE
 │   ├── web-email-spoofing.md                    ← 邮件伪造 SPF/DKIM/DMARC, 头注入
+│   ├── web-sqli-waf-bypass.md                         ← SQL 注入 WAF 绕过: 拆词/编码/chunked/tamper
+│   ├── web-sqli-second-order.md                       ← 二次注入: 写入转义与读取拼接错配
+│   ├── web-sqli-oob-exfil.md                          ← OOB 外带: UNC/xp_dirtree/UTL_HTTP/COPY PROGRAM
+│   ├── web-orm-injection.md                           ← ORM 注入: MyBatis ${}/Django extra/Sequelize
+│   ├── web-ssti-jinja-sandbox.md                      ← Jinja2 沙箱逃逸: 属性链/子类/无回显
+│   ├── web-ssti-twig-freemarker-sandbox.md            ← Twig/Freemarker 沙箱逃逸与 SSTI 链
+│   ├── web-redis-unauthed.md                          ← Redis 未授权: 写文件/主从复制/计划任务
+│   ├── web-elasticsearch-unauthed.md                  ← Elasticsearch 未授权: 脚本 RCE/快照
+│   ├── web-docker-api-unauthed.md                     ← Docker API 未授权: 容器逃逸/挂载
+│   ├── web-kubernetes-api-unauthed.md                 ← K8s API 未授权: 匿名/kubelet/SA token
+│   ├── web-jolokia-mbean.md                           ← Jolokia MBean: createMBean 回显 RCE
+│   ├── web-hadoop-yarn-unauthed.md                    ← Hadoop/YARN 未授权: WebHDFS/应用提交
+│   ├── web-jndi-injection-deep.md                     ← JNDI 注入: RemoteReference/BeanFactory
+│   ├── web-xstream-deserialization.md                 ← XStream 反序列化: 事件处理器链
+│   ├── web-snakeyaml-deserialization.md               ← SnakeYAML 反序列化: 类实例化链
+│   ├── web-hessian-deserialization.md                 ← Hessian 反序列化: 原生/Spring 协议
+│   ├── web-java-gadget-chains.md                      ← Java 反序列化链 CC1-CC7/链选择
+│   ├── web-spring-cloud-gateway.md                    ← Spring Cloud Gateway SpEL RCE
+│   ├── web-tomcat-ajp-ghostcat.md                     ← Tomcat AJP Ghostcat 文件包含
+│   ├── web-jboss-jmxinvoker.md                        ← JBoss JMXInvoker 反序列化
+│   ├── web-solr-velocity-rce.md                       ← Solr Velocity/Log4j RCE
+│   ├── web-apache-druid-rce.md                        ← Druid JavaScript RCE (CVE-2021-25646)
+│   ├── web-flask-werkzeug-debug.md                    ← Flask/Werkzeug 调试台 PIN 与 RCE
+│   ├── web-django-debug-config.md                     ← Django DEBUG/SECRET_KEY 利用
+│   ├── web-session-fixation.md                        ← 会话固定与注销不失效
+│   ├── web-password-reset-poisoning.md                ← 密码重置 Host 投毒/令牌爆破
+│   ├── web-2fa-bypass.md                              ← 2FA 绕过: 响应篡改/暴力/备用码
+│   ├── web-idor-mass-assignment.md                    ← IDOR 与批量赋值提权
+│   ├── web-api-rate-limit-bypass.md                   ← 限流绕过: 头伪造/并发/分片
+│   ├── web-open-redirect-chains.md                    ← 开放重定向链到 SSRF/OAuth 窃取
+│   ├── web-jsonp-hijacking.md                         ← JSONP 劫持与回调注入
+│   ├── web-http-method-override.md                    ← HTTP 方法覆盖/动词篡改
+│   ├── web-url-parser-confusion.md                    ← URL 解析差异: WHATWG vs RFC
+│   ├── web-unicode-normalization-bypass.md            ← Unicode 规范化/同形字绕过
+│   ├── web-cookie-bombing.md                          ← Cookie 炸弹与头体积极限
+│   ├── web-svg-pdf-xss.md                             ← SVG/PDF 文件 XSS 与 polyglot
+│   ├── web-symfony-profiler.md                        ← Symfony Profiler 泄露到 RCE
+│   ├── web-joomla-cve-chains.md                       ← Joomla CVE 链: 未授权/反序列化
+│   ├── web-drupal-cve-chains.md                       ← Drupal CVE 链: Drupalgeddon/SQLi
+│   ├── web-php-cgi-cve-2024-4577.md                   ← php-cgi Best-Fit 参数注入 RCE
+│   ├── web-spring4shell.md                            ← Spring4Shell classLoader 写日志 shell
+│   ├── web-ofbiz-rce.md                               ← Apache OFBiz 认证绕过/Groovy RCE
+│   ├── web-git-exposure.md                            ← .git 泄露: 松散对象/packfile 还原
+│   ├── web-svn-exposure.md                            ← .svn 泄露: pristine 还原/entries
+│   ├── web-backup-files-exposure.md                   ← 备份与编辑器残留: .swp/~/.bak
+│   ├── web-source-map-exposure.md                     ← Source Map 泄露还原前端源码
+│   ├── web-swagger-openapi-exposure.md                ← Swagger/OpenAPI 未授权接口枚举
+│   ├── web-phpinfo-disclosure.md                      ← phpinfo 信息泄露与 LFI 组合
+│   ├── web-citrix-adc.md                              ← Citrix ADC: CVE-2019-19781/2023-4966
+│   ├── web-fortinet-fortios.md                        ← FortiOS: CVE-2018-13379/2022-40684
+│   ├── web-pulse-secure.md                            ← Pulse Secure/Ivanti: 文件读取与 RCE
+│   ├── web-exchange-proxyshell.md                     ← Exchange ProxyLogon/ProxyShell
+│   ├── web-zabbix-session-forgery.md                  ← Zabbix 会话伪造/SQL 注入
+│   ├── web-grafana-lfi.md                             ← Grafana 插件路径遍历/LFI
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse

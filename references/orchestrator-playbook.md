@@ -335,6 +335,60 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | IIS 短文件名 | knowledge/web-iis-misconfig.md |
 | HTTP 请求走私 CL.TE/TE.CL/TE.TE | knowledge/web-request-smuggling-classic.md |
 | 邮件伪造 SPF/DKIM/DMARC | knowledge/web-email-spoofing.md |
+| SQL 注入 WAF 绕过: 拆词/编码/chunked/tamper | knowledge/web-sqli-waf-bypass.md |
+| 二次注入: 写入转义与读取拼接错配 | knowledge/web-sqli-second-order.md |
+| OOB 外带: UNC/xp_dirtree/UTL_HTTP/COPY PROGRAM | knowledge/web-sqli-oob-exfil.md |
+| ORM 注入: MyBatis ${}/Django extra/Sequelize | knowledge/web-orm-injection.md |
+| Jinja2 沙箱逃逸: 属性链/子类/无回显 | knowledge/web-ssti-jinja-sandbox.md |
+| Twig/Freemarker 沙箱逃逸与 SSTI 链 | knowledge/web-ssti-twig-freemarker-sandbox.md |
+| Redis 未授权: 写文件/主从复制/计划任务 | knowledge/web-redis-unauthed.md |
+| Elasticsearch 未授权: 脚本 RCE/快照 | knowledge/web-elasticsearch-unauthed.md |
+| Docker API 未授权: 容器逃逸/挂载 | knowledge/web-docker-api-unauthed.md |
+| K8s API 未授权: 匿名/kubelet/SA token | knowledge/web-kubernetes-api-unauthed.md |
+| Jolokia MBean: createMBean 回显 RCE | knowledge/web-jolokia-mbean.md |
+| Hadoop/YARN 未授权: WebHDFS/应用提交 | knowledge/web-hadoop-yarn-unauthed.md |
+| JNDI 注入: RemoteReference/BeanFactory | knowledge/web-jndi-injection-deep.md |
+| XStream 反序列化: 事件处理器链 | knowledge/web-xstream-deserialization.md |
+| SnakeYAML 反序列化: 类实例化链 | knowledge/web-snakeyaml-deserialization.md |
+| Hessian 反序列化: 原生/Spring 协议 | knowledge/web-hessian-deserialization.md |
+| Java 反序列化链 CC1-CC7/链选择 | knowledge/web-java-gadget-chains.md |
+| Spring Cloud Gateway SpEL RCE | knowledge/web-spring-cloud-gateway.md |
+| Tomcat AJP Ghostcat 文件包含 | knowledge/web-tomcat-ajp-ghostcat.md |
+| JBoss JMXInvoker 反序列化 | knowledge/web-jboss-jmxinvoker.md |
+| Solr Velocity/Log4j RCE | knowledge/web-solr-velocity-rce.md |
+| Druid JavaScript RCE (CVE-2021-25646) | knowledge/web-apache-druid-rce.md |
+| Flask/Werkzeug 调试台 PIN 与 RCE | knowledge/web-flask-werkzeug-debug.md |
+| Django DEBUG/SECRET_KEY 利用 | knowledge/web-django-debug-config.md |
+| 会话固定与注销不失效 | knowledge/web-session-fixation.md |
+| 密码重置 Host 投毒/令牌爆破 | knowledge/web-password-reset-poisoning.md |
+| 2FA 绕过: 响应篡改/暴力/备用码 | knowledge/web-2fa-bypass.md |
+| IDOR 与批量赋值提权 | knowledge/web-idor-mass-assignment.md |
+| 限流绕过: 头伪造/并发/分片 | knowledge/web-api-rate-limit-bypass.md |
+| 开放重定向链到 SSRF/OAuth 窃取 | knowledge/web-open-redirect-chains.md |
+| JSONP 劫持与回调注入 | knowledge/web-jsonp-hijacking.md |
+| HTTP 方法覆盖/动词篡改 | knowledge/web-http-method-override.md |
+| URL 解析差异: WHATWG vs RFC | knowledge/web-url-parser-confusion.md |
+| Unicode 规范化/同形字绕过 | knowledge/web-unicode-normalization-bypass.md |
+| Cookie 炸弹与头体积极限 | knowledge/web-cookie-bombing.md |
+| SVG/PDF 文件 XSS 与 polyglot | knowledge/web-svg-pdf-xss.md |
+| Symfony Profiler 泄露到 RCE | knowledge/web-symfony-profiler.md |
+| Joomla CVE 链: 未授权/反序列化 | knowledge/web-joomla-cve-chains.md |
+| Drupal CVE 链: Drupalgeddon/SQLi | knowledge/web-drupal-cve-chains.md |
+| php-cgi Best-Fit 参数注入 RCE | knowledge/web-php-cgi-cve-2024-4577.md |
+| Spring4Shell classLoader 写日志 shell | knowledge/web-spring4shell.md |
+| Apache OFBiz 认证绕过/Groovy RCE | knowledge/web-ofbiz-rce.md |
+| .git 泄露: 松散对象/packfile 还原 | knowledge/web-git-exposure.md |
+| .svn 泄露: pristine 还原/entries | knowledge/web-svn-exposure.md |
+| 备份与编辑器残留: .swp/~/.bak | knowledge/web-backup-files-exposure.md |
+| Source Map 泄露还原前端源码 | knowledge/web-source-map-exposure.md |
+| Swagger/OpenAPI 未授权接口枚举 | knowledge/web-swagger-openapi-exposure.md |
+| phpinfo 信息泄露与 LFI 组合 | knowledge/web-phpinfo-disclosure.md |
+| Citrix ADC: CVE-2019-19781/2023-4966 | knowledge/web-citrix-adc.md |
+| FortiOS: CVE-2018-13379/2022-40684 | knowledge/web-fortinet-fortios.md |
+| Pulse Secure/Ivanti: 文件读取与 RCE | knowledge/web-pulse-secure.md |
+| Exchange ProxyLogon/ProxyShell | knowledge/web-exchange-proxyshell.md |
+| Zabbix 会话伪造/SQL 注入 | knowledge/web-zabbix-session-forgery.md |
+| Grafana 插件路径遍历/LFI | knowledge/web-grafana-lfi.md |
 | VDF / 可验证延迟函数 | knowledge/crypto-vdf.md |
 | 环签名 / key image | knowledge/crypto-ring-signatures.md |
 | 混淆电路 / Yao | knowledge/crypto-garbled-circuits.md |
