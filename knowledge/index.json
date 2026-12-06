@@ -4037,8 +4037,19 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "8051 指令集",
+      "SFR 与位寻址",
+      "Keil HEX/OMF 格式",
+      "单片机题逆向"
+    ],
+    "signals": [
+      "8051",
+      "keil",
+      "c51",
+      "sfr",
+      "hex-record"
+    ],
     "load_when": "遇到 8051/STC/AT89 系列固件（.hex/.bin/OMF）、Keil C51 产物，或题目描述为单片机/嵌入式简单题需要反汇编时"
   },
   {
@@ -4164,8 +4175,26 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "条件执行",
+      "Thumb/Thumb2 编码",
+      "PC 相对寻址与字面池",
+      "AAPCS 调用约定",
+      "编译器模式与反汇编陷阱"
+    ],
+    "signals": [
+      "arm32",
+      "thumb",
+      "armv7",
+      "ldr r3",
+      "[pc",
+      "push {r4",
+      "lr}",
+      "cpsr",
+      "beq",
+      "bx lr",
+      "0xe92d"
+    ],
     "load_when": "遇到 ARMv7/ARMv6-M 类二进制、objdump 反汇编出现错位或需要区分 ARM/Thumb 状态与 AAPCS 参数传递时加载"
   },
   {
@@ -4174,8 +4203,21 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "AArch64",
+      "ARM64",
+      "定长指令",
+      "PAC/BTI",
+      "编译器模式"
+    ],
+    "signals": [
+      "aarch64",
+      "arm64",
+      "adrp",
+      "paciasp",
+      "ldr literal",
+      "blr"
+    ],
     "load_when": "拿到 aarch64/arm64 ELF 或 iOS/macOS 二进制，需要看反汇编、还原控制流或处理指针签名时"
   },
   {
@@ -4184,8 +4226,21 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "AVR 指令集",
+      "ATmega328P",
+      "ISP 读取固件",
+      "熔丝位",
+      "Arduino 固件结构"
+    ],
+    "signals": [
+      "avr",
+      "atmega328p",
+      "avrdude",
+      "lfuse",
+      "optiboot",
+      "ino"
+    ],
     "load_when": "题目给的是 .hex/.bin 的 Arduino 或 AVR 固件，需要反汇编、读熔丝位或从芯片里 dump 程序时"
   },
   {
@@ -4395,8 +4450,19 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "CLR 元数据解析",
+      "ConfuserEx 保护项",
+      "IL 反混淆",
+      "内存脱壳"
+    ],
+    "signals": [
+      "dnSpy",
+      "de4dot",
+      "ConfuserEx",
+      "MethodDef",
+      "AntiTamper"
+    ],
     "load_when": "拿到 C#/.NET 程序集，dnSpy 里方法体为空、类型名是乱码、启动即退出或提示被篡改时加载"
   },
   {
@@ -4435,8 +4501,23 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "dwarf",
+      "调试信息恢复",
+      "die 树",
+      "行号表",
+      "类型重建"
+    ],
+    "signals": [
+      ".debug_info",
+      ".debug_abbrev",
+      ".debug_line",
+      ".debug_str",
+      "dw_tag_subprogram",
+      "dw_at_location",
+      "readelf --debug-dump",
+      "pyelftools"
+    ],
     "load_when": "二进制保留调试节或仅有部分调试信息，需要从 DWARF 恢复函数原型、结构体布局、局部变量与源码行号映射。"
   },
   {
@@ -4498,8 +4579,23 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "elf 重定位",
+      "plt/got",
+      "延迟绑定",
+      "relro 与 bind_now",
+      "ifunc 解析"
+    ],
+    "signals": [
+      "r_x86_64_jump_slot",
+      "r_x86_64_glob_dat",
+      "r_x86_64_relative",
+      ".rela.plt",
+      ".got.plt",
+      "bind_now",
+      "pt_gnu_relro",
+      "irelative"
+    ],
     "load_when": "静态分析或调试 ELF 二进制时看到 .rela.*/.got.*/PLT 存根，需要判断导入函数如何被解析、GOT 何时可写、以及 PIE 与静态链接下重定位的差异。"
   },
   {
@@ -4508,8 +4604,19 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "Xtensa 指令集",
+      "ESP32 固件结构",
+      "Flash 布局与分区表",
+      "NVS 分区"
+    ],
+    "signals": [
+      "esp32",
+      "xtensa",
+      "esptool",
+      "nvs",
+      "partition-table"
+    ],
     "load_when": "拿到 ESP32 固件（.bin/.elf）或含 esp_image/ESP-IDF 特征的文件，需要提取 flag、反汇编 Xtensa 代码或解析 NVS 时"
   },
   {
@@ -4518,8 +4625,22 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "固件熵分析",
+      "squashfs/cramfs/JFFS2",
+      "uImage/uboot 头解析",
+      "固件重打包与 CRC 校验"
+    ],
+    "signals": [
+      "binwalk",
+      "unsquashfs",
+      "uImage",
+      "cramfs",
+      "JFFS2",
+      "squashfs",
+      "firmware",
+      "rootfs"
+    ],
     "load_when": "拿到一个路由器/IoT 固件镜像或嵌入式 flash dump，需要解包 rootfs、找到加密的厂商分区、修改文件后重新打包并通过设备校验。"
   },
   {
@@ -4552,8 +4673,23 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "frida hook",
+      "attach 与 spawn",
+      "java native 互操作",
+      "反调试绕过",
+      "android 逆向"
+    ],
+    "signals": [
+      "frida",
+      "interceptor",
+      "stalker",
+      "attach",
+      "spawn",
+      "gadget",
+      "anti-debug",
+      "jnitrace"
+    ],
     "load_when": "需要在 Android 或原生目标上做运行时 Hook、定位加密算法入口或绕过反调试时加载"
   },
   {
@@ -4640,8 +4776,19 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "Godot PCK 格式",
+      "GDPC 文件表解析",
+      "GDScript 字节码",
+      "加密资源处理"
+    ],
+    "signals": [
+      "godot",
+      "pck",
+      "gdpc",
+      "gdscript",
+      "gdsdecomp"
+    ],
     "load_when": "拿到 Godot 2/3/4 打包的 .pck/.exe（内置 pck）或 .gdc 字节码文件，需要提取脚本/资源或还原 GDScript 时"
   },
   {
@@ -4650,8 +4797,19 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "pclntab 结构",
+      "函数名恢复",
+      "Go 类型与 itab",
+      "字符串定位"
+    ],
+    "signals": [
+      "gopclntab",
+      "GoReSym",
+      "pcHeader",
+      "moduledata",
+      "itablink"
+    ],
     "load_when": "拿到 stripped 的 Go 二进制，IDA/Ghidra 里全是 sub_XXX、需要恢复函数名、类型与字符串时加载"
   },
   {
@@ -4764,8 +4922,23 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "init_array",
+      "DT_INIT",
+      "预初始化数组",
+      "__libc_start_main",
+      "ifunc"
+    ],
+    "signals": [
+      ".init_array",
+      ".fini_array",
+      "DT_INIT",
+      "preinit_array",
+      "__libc_start_main",
+      "ifunc",
+      "constructor",
+      ".init"
+    ],
     "load_when": "分析 Linux ELF 中在 main 之前执行的解密/反调试逻辑，或遇到 .init_array/预初始化数组/ifunc 解析异常时加载。"
   },
   {
@@ -4841,8 +5014,22 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "进程注入",
+      "API 哈希",
+      "反调试",
+      "加密配置",
+      "PE 资源"
+    ],
+    "signals": [
+      "CreateRemoteThread",
+      "Process Hollowing",
+      "NtCreateThreadEx",
+      "IsDebuggerPresent",
+      "VirtualAllocEx",
+      "API hashing",
+      "RCDATA"
+    ],
     "load_when": "分析带进程注入、API 哈希解析、反调试/反虚拟化或加密配置的恶意 PE 样本，或需要在 CTF 样本中定位被隐藏的 flag 时加载。"
   },
   {
@@ -4851,8 +5038,25 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "MIPS 指令格式",
+      "分支延迟槽",
+      "HI/LO 与乘除",
+      "gp/s8 PIC 惯例",
+      "O32/N32/N64 ABI"
+    ],
+    "signals": [
+      "mips",
+      "mipsel",
+      "mips64",
+      "branch delay slot",
+      "jr ra",
+      "addiu sp",
+      "sp",
+      "lui gp",
+      "0x03e00008",
+      "0x27bd"
+    ],
     "load_when": "遇到 e_machine=8/9/10 的 ELF、含分支延迟槽或 gp/s8 小数据区惯例的二进制、或需要区分 O32/N32/N64 ABI 时加载"
   },
   {
@@ -4914,8 +5118,21 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "控制流平坦化",
+      "dispatcher 与状态变量",
+      "Bogus 分支",
+      "angr 符号执行",
+      "去平坦化脚本"
+    ],
+    "signals": [
+      "ollvm",
+      "control flow flattening",
+      "bogus branch",
+      "state variable",
+      "deflat",
+      "switch dispatcher"
+    ],
     "load_when": "遇到 IDA 里 main 变成 while(1) switch 大循环、函数里满是 var_xx 状态赋值、无法读出分支逻辑时"
   },
   {
@@ -4951,8 +5168,22 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "msf 容器",
+      "流目录",
+      "符号记录",
+      "类型记录",
+      "符号匹配恢复"
+    ],
+    "signals": [
+      "pdb",
+      "msf",
+      "codeview",
+      "publics",
+      "tpi",
+      "dbi",
+      "rsds"
+    ],
     "load_when": "Windows 样本附带 .pdb 或 CodeView 调试目录时，需要恢复函数名、全局变量、结构体布局并导入反编译器时加载。"
   },
   {
@@ -4961,8 +5192,22 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "pe 头与节表",
+      "导入表与 iat",
+      "基址重定位",
+      "tls 回调与资源",
+      "手动映射"
+    ],
+    "signals": [
+      "mz 魔数",
+      "imagebase",
+      "iat",
+      "重定位表",
+      "tls callback",
+      "节表",
+      "手动映射"
+    ],
     "load_when": "当样本是 Windows PE 且需要从加载器视角还原节映射、导入修复、重定位或 TLS 回调时加载。"
   },
   {
@@ -5048,8 +5293,21 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "RPA-3.0 归档格式",
+      "rpyc 字节码反编译",
+      "资源提取",
+      "自定义加密变体"
+    ],
+    "signals": [
+      "rpa",
+      "rpyc",
+      "renpy",
+      "unrpa",
+      "rpatool",
+      "RPA-3.0",
+      "archive.rpa"
+    ],
     "load_when": "题目给了一个 Ren'Py 游戏目录（game/ 下有 .rpa 或 .rpyc），需要提取剧本、图片、音频或还原剧情逻辑时加载。"
   },
   {
@@ -5058,8 +5316,23 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "risc-v 指令编码",
+      "rv32/rv64 abi",
+      "压缩指令 c 扩展",
+      "csr 与特权级",
+      "反汇编与题型"
+    ],
+    "signals": [
+      "riscv",
+      "rv32",
+      "rv64",
+      "riscv64",
+      "c.beqz",
+      "auipc",
+      "jalr",
+      "mepc"
+    ],
     "load_when": "遇到 ELF/裸二进制含 RISC-V 特征字节或被问及 RV32/RV64 指令编码、ABI、CSR 行为时加载"
   },
   {
@@ -5068,8 +5341,19 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "RGSSAD 解密",
+      "rgss3a 解包",
+      "rxdata Marshal",
+      "RGSS 脚本提取"
+    ],
+    "signals": [
+      "RGSSAD",
+      "RGSS2A",
+      "rgss3a",
+      "rxdata",
+      "rvdata2"
+    ],
     "load_when": "拿到 RPG Maker XP/VX/VX Ace 游戏目录或 Game.rgssad/Game.rgss2a/Game.rgss3a，需要解包资源、还原脚本或读写 .rxdata/.rvdata2 数据时使用。"
   },
   {
@@ -5078,8 +5362,19 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "符号 demangle",
+      "monomorphization",
+      "panic 与 unwind",
+      "trait vtable"
+    ],
+    "signals": [
+      "rustfilt",
+      "lang_start",
+      "rust_eh_personality",
+      "vtable",
+      "Option"
+    ],
     "load_when": "识别出 Rust 编译产物（_ZN 或 _R 前缀符号、panic 路径带 /rustc/），需要恢复可读函数名、类型布局与 trait 分发时加载"
   },
   {
@@ -5193,8 +5488,21 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "Cortex-M",
+      "STM32",
+      "内存映射",
+      "向量表",
+      "固件提取"
+    ],
+    "signals": [
+      "stm32",
+      "cortex-m",
+      "0x08000000",
+      "thumb",
+      "vector table",
+      "bin"
+    ],
     "load_when": "拿到 STM32 的 .bin/.hex 固件或 Cortex-M 裸机镜像，需要定基址、找复位入口、看外设寄存器或改成可反汇编镜像时"
   },
   {
@@ -5280,8 +5588,21 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "rr record/replay",
+      "Intel PT 与 perf 计数器",
+      "反向断点与 watchpoint",
+      "混沌输入定位",
+      "录制回放取证"
+    ],
+    "signals": [
+      "rr record",
+      "rr replay",
+      "reverse-continue",
+      "watchpoint",
+      "chaos mode",
+      "perf_event_open"
+    ],
     "load_when": "需要在逆向/CTF 中复现只发生一次的执行路径、定位触发崩溃或 flag 校验的非确定输入时"
   },
   {
@@ -5341,8 +5662,19 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "Unicorn 模拟执行",
+      "Hook 回调",
+      "算法提取",
+      "脱壳"
+    ],
+    "signals": [
+      "unicorn",
+      "UC_HOOK_CODE",
+      "emu_start",
+      "mem_map",
+      "模拟执行"
+    ],
     "load_when": "需要在没有真实环境（或不想跑真实环境）时执行一小段 x86/x64/ARM 代码，用来解字符串、跑解密函数、脱壳或做算法提取时使用。"
   },
   {
@@ -5351,8 +5683,25 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "UPX",
+      "加壳识别",
+      "ESP 定律",
+      "IAT 修复",
+      "Themida"
+    ],
+    "signals": [
+      "UPX0",
+      "UPX1",
+      "UPX!",
+      "upx -d",
+      "OEP",
+      "pushad",
+      "popad",
+      "IAT",
+      "ASPack",
+      "Themida"
+    ],
     "load_when": "拿到一个体积异常、节区名可疑或入口点位于非常规节的 PE，怀疑被 UPX/ASPack/Themida 等壳保护时加载。"
   },
   {
@@ -5461,8 +5810,21 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "DeviceIoControl 调用链",
+      "IRP 与 IO_STACK_LOCATION",
+      "IOCTL 码构造",
+      "符号链接与权限"
+    ],
+    "signals": [
+      "DeviceIoControl",
+      "IOCTL",
+      "IRP_MJ_DEVICE_CONTROL",
+      "METHOD_BUFFERED",
+      "IoCreateDevice",
+      "\\\\Device\\\\",
+      "DosDevices"
+    ],
     "load_when": "分析 Windows 内核驱动暴露的攻击面，或对用户态程序调用 DeviceIoControl 的流程与 IOCTL 码做还原和漏洞判断。"
   },
   {
@@ -5471,8 +5833,19 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "x64dbg 脚本",
+      "条件断点",
+      "Trace 跟踪",
+      "脱壳自动化"
+    ],
+    "signals": [
+      "x64dbg",
+      "SetBreakpointCommand",
+      "bphws",
+      "TraceInto",
+      "脚本脱壳"
+    ],
     "load_when": "需要在 x64dbg 里把重复动作（下断、跳过校验、记录解密循环、跑到 OEP）写成可复现脚本而不是手点时使用。"
   },
   {
@@ -5481,8 +5854,21 @@
     "categories": [
       "reverse"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "Z3 BitVec 建模",
+      "循环展开",
+      "angr 符号执行",
+      "注册机复原"
+    ],
+    "signals": [
+      "z3",
+      "angr",
+      "crackme",
+      "bitvec",
+      "symbolic execution",
+      "keygen",
+      "constraint"
+    ],
     "load_when": "遇到逐字节/逐字符校验、魔改加密算法、需要求注册码或 flag 的 crackme 时加载。"
   },
   {
@@ -5531,6 +5917,49 @@
       "backup_code"
     ],
     "load_when": "目标登录后有 OTP/TOTP/短信验证码步骤，或存在 /verify-2fa、/disable-2fa 等端点时"
+  },
+  {
+    "file": "web-activemq-artemis.md",
+    "title": "ActiveMQ 与 Artemis 攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "61616 OpenWire 与 CVE-2023-46604",
+      "ObjectMessage 反序列化（CVE-2015-5254）",
+      "8161 控制台口令与 fileserver 上传（CVE-2016-3088）",
+      "Artemis 端口布局与 artemis.profile",
+      "/api/jolokia 与 WEB-INF 保护边界"
+    ],
+    "signals": [
+      "61616 端口换行后返回 `ActiveMQ`、`Provider: ActiveMQ` 或 OpenWire 头 `1f` 类型字节",
+      "8161 出现 `/admin/`、`/api/`、`/fileserver/` 三个 webapp 的目录或 401",
+      "响应头 `Server: Jetty(9.x)` 且 `/admin/index.jsp` 弹 Basic 认证框",
+      "队列/主题名出现在错误页，或 61613/5672/1883 这些\"非 Web\"端口也开着"
+    ],
+    "load_when": "目标暴露 61616/8161/61613/5672/1883 或响应里出现 ActiveMQ/Artemis 组件时先读本文；若只有 `/api/jolokia` 且已确认打到 HTTP JMX 桥，走 web-jolokia-mbean.md，Nacos/Kafka/Rabbit 侧见 web-nacos-config.md 与 web-springboot-kafka-rabbit-deser.md，裸 RMI/JMX 见 web-java-rmi-jmx-attack.md。"
+  },
+  {
+    "file": "web-airflow-superset-metabase.md",
+    "title": "Airflow、Superset 与 Metabase 数据编排与 BI 平台的认证伪造与 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "airflow",
+      "superset",
+      "metabase",
+      "secret-key-forgery",
+      "sql-lab"
+    ],
+    "signals": [
+      "/api/v1/dags",
+      "flask-unsign",
+      "setup-token",
+      "/superset/sql_json",
+      "airflow.cfg fernet_key"
+    ],
+    "load_when": "遇到 Apache Airflow、Apache Superset、Metabase 等数据编排或 BI 平台，需要从默认密钥伪造会话走到命令执行时载入"
   },
   {
     "file": "web-apache-druid-rce.md",
@@ -5604,6 +6033,30 @@
     "load_when": "遇到 429/Too Many Requests、验证码、账号锁定或需要暴力爆破凭证时"
   },
   {
+    "file": "web-aspnet-core.md",
+    "title": "CTF Web - ASP.NET Core 密钥环与配置泄露",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "appsettings 配置泄露",
+      "DataProtection 密钥环",
+      "Cookie 与 Antiforgery 伪造",
+      "minimal API 路由穿越",
+      "IFormFile 文件名穿越",
+      "JWT 与 Blazor 端点"
+    ],
+    "signals": [
+      "appsettings.json",
+      "ASP.NET Core",
+      "CfDJ8",
+      "DataProtection-Keys",
+      "_blazor/negotiate",
+      "EnableUnsafeBinaryFormatterSerialization"
+    ],
+    "load_when": "目标是 ASP.NET Core（Kestrel/IIS）站点，出现 appsettings.json、`CfDJ8` 开头的 Cookie、`/_blazor/negotiate` 或 DataProtection 密钥目录时。"
+  },
+  {
     "file": "web-auth-jwt.md",
     "title": "CTF Web - 认证、JWT 与 OAuth/SSO 攻击",
     "categories": [
@@ -5651,6 +6104,30 @@
     "load_when": "目标站点疑似存在源码/配置备份、扫描器报 .bak/.swp/www.zip，或需要从备份包还原源码审计时加载"
   },
   {
+    "file": "web-browser-bot-xss-chain.md",
+    "title": "CTF 浏览器 bot 攻击链：从 /report 到内网回显的完整方法论",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "admin bot",
+      "XSS 回链",
+      "SameSite",
+      "PNA/LNA",
+      "window.open",
+      "内网回显"
+    ],
+    "signals": [
+      "/report",
+      "admin bot",
+      "flag 在 cookie",
+      "SameSite=Lax",
+      "window.open",
+      "file://"
+    ],
+    "load_when": "题面出现 /report、/visit、/submit 类的「提交 URL 给管理员 bot 访问」入口，或目标 cookie 里有 admin/flag、需要 bot 的浏览器去打内网时加载"
+  },
+  {
     "file": "web-browser-isolation-coop-coep.md",
     "title": "浏览器跨源隔离：COOP / COEP / CORP 与跨源读取判定",
     "categories": [
@@ -5674,6 +6151,53 @@
       "xs-leak"
     ],
     "load_when": "题目出现 COOP/COEP/CORP 响应头、SharedArrayBuffer、跨源窗口引用或跨源侧信道时加载本文"
+  },
+  {
+    "file": "web-browser-security-boundaries.md",
+    "title": "浏览器安全边界：地址空间、PNA/LNA、Trusted Types 与 sandbox 逃逸",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Private Network Access",
+      "Local Network Access",
+      "地址空间",
+      "Trusted Types",
+      "Sanitizer API",
+      "iframe sandbox"
+    ],
+    "signals": [
+      "Access-Control-Request-Private-Network",
+      "treat-as-public-address",
+      "require-trusted-types-for",
+      "allow-scripts allow-same-origin",
+      "window.open 返回 null",
+      "no-cors 读不到 body"
+    ],
+    "load_when": "题目涉及跨源读内网或 localhost、CSP 里出现 trusted-types/require-trusted-types-for、iframe sandbox 组合可疑、或 window.open 返回 null 需要判断是 COOP 还是弹窗拦截时加载"
+  },
+  {
+    "file": "web-business-logic-abuse.md",
+    "title": "Web 业务逻辑漏洞滥用",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "金额与数量篡改",
+      "订单状态机跳步",
+      "优惠券叠加",
+      "批量接口越权",
+      "业务逻辑判读"
+    ],
+    "signals": [
+      "price 参数",
+      "quantity",
+      "coupon",
+      "order/complete",
+      "ids[]",
+      "balance"
+    ],
+    "load_when": "目标存在下单/支付/优惠券/积分/审批/批量接口，且请求体里出现金额、数量、状态或资源 id 等可被客户端影响的业务字段时，加载本文做少量请求的业务逻辑判读。"
   },
   {
     "file": "web-cache-deception.md",
@@ -5707,9 +6231,65 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "缓存投毒",
+      "未键化输入",
+      "参数 cloaking",
+      "Fat GET",
+      "缓存欺骗"
+    ],
+    "signals": [
+      "X-Forwarded-Host",
+      "X-Cache",
+      "cache key",
+      "cache poisoning",
+      "fat GET"
+    ],
     "load_when": "目标前置 CDN/反向代理且响应头出现缓存命中标志，而请求头或参数会回显进响应时加载"
+  },
+  {
+    "file": "web-captcha-bypass.md",
+    "title": "验证码绕过：前端校验、答案泄露、图片识别与滑块行为验证",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "验证码校验侧判定",
+      "答案泄露与可预测 ID",
+      "ddddocr 图片识别",
+      "滑块缺口与轨迹",
+      "第三方 siteverify 缺失"
+    ],
+    "signals": [
+      "/captcha 返回图片或 JSON",
+      "gt 与 challenge 参数",
+      "g-recaptcha-response",
+      "h-captcha-response",
+      "localStorage 里的 captcha"
+    ],
+    "load_when": "登录/注册/找回密码/发短信接口出现图形验证码、滑块、点选或 reCAPTCHA/hCaptcha，需要自动化提交或判断校验发生在哪一侧时加载"
+  },
+  {
+    "file": "web-cdn-origin-bypass.md",
+    "title": "CDN 源站发现与回源绕过：favicon 指纹、历史 DNS 与 IP 白名单探测",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "CDN 源站",
+      "favicon 指纹",
+      "证书透明日志",
+      "Host 头",
+      "IP 白名单"
+    ],
+    "signals": [
+      "响应头出现 cf-ray / x-served-by / akamai-ghost / acw_tc",
+      "域名解析到 CDN 网段且直连打不动",
+      "同一 IP 换 Host 后内容不同",
+      "403 且响应体为 CDN 错误页",
+      "源站只对特定源 IP 放行"
+    ],
+    "load_when": "题目给了域名但访问受限（403/验证码/打不动），或需要绕过 CDN 直接打源站、探测源站 IP 白名单时使用。"
   },
   {
     "file": "web-cicd-supply-chain.md",
@@ -5783,6 +6363,28 @@
       "sandbox="
     ],
     "load_when": "题目出现 iframe 嵌套、admin bot 访问 URL、postMessage 处理函数或 window.opener 交互，需要构造 UI redress 或消息注入时加载。"
+  },
+  {
+    "file": "web-client-side-desync.md",
+    "title": "客户端侧去同步：CL.0、TE.0 与 pause-based desync",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "请求走私",
+      "客户端 desync",
+      "CL.0",
+      "pause-based desync",
+      "浏览器 fetch"
+    ],
+    "signals": [
+      "只有单台服务器、没有前后端分离却仍能走私",
+      "静态文件或 HEAD 请求的响应体与请求体边界不一致",
+      "目标不支持 HTTP/2 但受害者浏览器可访问",
+      "存在服务器级重定向（/dir -> /dir/）端点",
+      "响应靠关闭连接分隔、无 Content-Length"
+    ],
+    "load_when": "经典 CL.TE 打不动（单服务器/无线程池）却需要走私时，用本卡改打\"客户端自己把连接搞脏\"的 CL.0/TE.0 与 pause-based 路线。"
   },
   {
     "file": "web-client-side-path-traversal.md",
@@ -5909,6 +6511,52 @@
     "load_when": "页面带 wp-content/generator=WordPress、/CHANGELOG.txt 或 /administrator/ 等 CMS 特征，需要按「枚举版本 → 对插件 CVE → 后台 getshell」推进时。"
   },
   {
+    "file": "web-codeigniter-yii-slim.md",
+    "title": "CTF Web - CodeIgniter 4 / Yii2 / Slim 路由与注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "CodeIgniter4 路由与 Filters",
+      "CodeIgniter4 上传校验",
+      "Yii2 属性注入与 GridView",
+      "Yii2 反序列化",
+      "Slim 中间件顺序",
+      "Slim 路由正则与路径判断"
+    ],
+    "signals": [
+      "ci_session",
+      "CodeIgniter",
+      "Yii Framework",
+      "-csrf",
+      "Slim Application Error",
+      "Method Not Allowed"
+    ],
+    "load_when": "目标为 CodeIgniter 4 / Yii2 / Slim 站点，需要判断路由形态、鉴权中间件是否漏配、或利用 DataProvider 排序与 Slim 中间件顺序时。"
+  },
+  {
+    "file": "web-confluence-jira-atlassian.md",
+    "title": "Confluence 与 Jira 全家桶的未授权 RCE、提权链与版本判定",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "confluence",
+      "jira",
+      "ognl",
+      "atlassian",
+      "cve-2023-22515"
+    ],
+    "signals": [
+      "/pages/createpage-entervariables.action",
+      "X-Atlassian-Token",
+      "serverInfo",
+      "/setup/setupadministrator.action",
+      "rememberMe"
+    ],
+    "load_when": "目标为 Atlassian Confluence 或 Jira，需要按版本挑 OGNL/SSTI/未授权提权链并正确回显时载入"
+  },
+  {
     "file": "web-cookie-bombing.md",
     "title": "Cookie 炸弹与头体积攻击：从 431 到子域会话挤占",
     "categories": [
@@ -5964,8 +6612,20 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "Origin 反射",
+      "null origin",
+      "预检缓存",
+      "凭据跨域",
+      "子域信任"
+    ],
+    "signals": [
+      "Access-Control-Allow-Origin",
+      "Access-Control-Allow-Credentials",
+      "Access-Control-Allow-Origin: null",
+      "预检请求",
+      "Origin"
+    ],
     "load_when": "响应头出现 Access-Control-Allow-Origin 或需要跨域窃取带凭据的数据时"
   },
   {
@@ -5974,8 +6634,21 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "响应头拆分",
+      "Set-Cookie 注入",
+      "缓存投毒",
+      "HTTP/2 差异",
+      "重定向劫持"
+    ],
+    "signals": [
+      "%0d%0a",
+      "CRLF",
+      "Set-Cookie 注入",
+      "响应头拆分",
+      "%E5%98%8A",
+      "header injection"
+    ],
     "load_when": "用户输入被拼进响应头、重定向 Location 或日志字段时"
   },
   {
@@ -6032,8 +6705,20 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "CSS 注入",
+      "属性选择器爆破",
+      "@font-face 连字",
+      ":has() 侧信道",
+      "无 JS 外带"
+    ],
+    "signals": [
+      "css injection",
+      "background:url 外带",
+      "@font-face",
+      "attribute selector",
+      "style 注入"
+    ],
     "load_when": "能控制页面 CSS（style 块/属性/变量）但无法执行 JS，且秘密值出现在 HTML 属性中时加载"
   },
   {
@@ -6088,6 +6773,30 @@
     "load_when": "题目出现序列化字符串、二进制魔术头、rememberMe/ViewState 类 cookie，或代码里调用 unserialize/readObject/pickle.loads 时。"
   },
   {
+    "file": "web-devtools-cdp-electron.md",
+    "title": "Chrome DevTools 协议与 Electron：调试端口未授权到渲染进程 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Chrome DevTools Protocol",
+      "remote-debugging-port",
+      "Electron",
+      "contextBridge",
+      "asar",
+      "IPC 校验"
+    ],
+    "signals": [
+      "9222/json/list",
+      "webSocketDebuggerUrl",
+      "nodeIntegration: true",
+      "contextIsolation: false",
+      "app.asar",
+      "ipcRenderer.invoke"
+    ],
+    "load_when": "题目给了一个 9222/9229 端口、Docker 里有 Chrome/Puppeteer、或给了 exe/dmg/asar 需要从 Web 侧打通渲染进程到文件或命令执行时加载"
+  },
+  {
     "file": "web-django-debug-config.md",
     "title": "Django 配置与调试：DEBUG 泄露、SECRET_KEY 伪造与反序列化风险",
     "categories": [
@@ -6109,6 +6818,50 @@
       "debug"
     ],
     "load_when": "目标返回 Django 报错页或 admin 登录页，需要利用 DEBUG 信息泄露、伪造签名 cookie、或评估 session 反序列化风险时。"
+  },
+  {
+    "file": "web-django-drf.md",
+    "title": "Django REST Framework 缺陷面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "drf",
+      "django",
+      "serializer",
+      "throttle",
+      "api"
+    ],
+    "signals": [
+      "browsable api 页面",
+      "?format=json",
+      "AllowAny 默认权限",
+      "page_size 参数",
+      "Accept: text/html 返回 HTML"
+    ],
+    "load_when": "目标是 DRF 驱动的 API；出现 Browsable API 页面、?format= 后缀、DRF 风格分页字段、序列化器批量赋值嫌疑或需要绕限流时加载"
+  },
+  {
+    "file": "web-django-orm-admin.md",
+    "title": "Django ORM 与 admin 注入面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "django",
+      "orm",
+      "admin",
+      "queryset",
+      "sqli"
+    ],
+    "signals": [
+      "csrfmiddlewaretoken",
+      "/admin/ 登录页",
+      "Cannot resolve keyword",
+      "?q= 搜索参数",
+      "X-Frame-Options: DENY"
+    ],
+    "load_when": "目标为 Django 应用或自带 admin；出现 /admin/ 登录页、?q= 与 ?o= 参数、FieldError 报错、或需要从 ORM 查询参数做布尔盲注与字段枚举时加载"
   },
   {
     "file": "web-docker-api-unauthed.md",
@@ -6136,8 +6889,19 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "DOM Clobbering",
+      "命名元素覆盖",
+      "CSP nonce 劫持",
+      "sanitizer 绕过"
+    ],
+    "signals": [
+      "dom clobbering",
+      "window 全局被覆盖",
+      "name 属性注入",
+      "nonce 读取点",
+      "DOMPurify 放行"
+    ],
     "load_when": "注入点只能插 HTML 不能执行脚本，而页面 JS 依赖全局变量、表单命名访问或动态脚本加载时加载"
   },
   {
@@ -6224,8 +6988,22 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "SPF/DKIM/DMARC 校验链",
+      "邮件头注入",
+      "SMTP 直连与开放中继",
+      "密码重置链路利用"
+    ],
+    "signals": [
+      "spf",
+      "dmarc",
+      "dkim",
+      "smtp",
+      "return-path",
+      "header injection",
+      "swaks",
+      "password reset"
+    ],
     "load_when": "题目出现发信/收信功能、找回密码流程、.eml 取证、SPF/DMARC 溯源或伪造发件人时加载。"
   },
   {
@@ -6250,13 +7028,70 @@
     "load_when": "目标跑着 OWA/ECP/Autodiscover，需要判断能否用 ProxyLogon 或 ProxyShell 直接写 webshell 时加载。"
   },
   {
+    "file": "web-f5-bigip-networks.md",
+    "title": "F5 BIG-IP 与 NGINX Plus 设备面：TMUI 穿越、iControl REST 未授权与 AJP 走私",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "F5 BIG-IP TMUI",
+      "iControl REST 未授权",
+      "CVE-2020-5902",
+      "CVE-2022-1388",
+      "AJP 请求走私",
+      "NGINX Plus API"
+    ],
+    "signals": [
+      "BIG-IP 登录页",
+      "/tmui/login.jsp",
+      "/mgmt/tm/util/bash",
+      "BIGipServer 持久化 cookie",
+      "X-WA-Info",
+      "nginx-plus /api/"
+    ],
+    "load_when": "443/8443 出现 BIG-IP 登录页、/tmui/ 或 /mgmt/ 路径返回 JSON 或 401，或响应里出现 BIGipServer/F5 持久化 cookie 时加载"
+  },
+  {
+    "file": "web-fastapi-starlette.md",
+    "title": "FastAPI 与 Starlette 攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "fastapi",
+      "starlette",
+      "openapi",
+      "pydantic",
+      "asgi"
+    ],
+    "signals": [
+      "openapi.json 可访问",
+      "uvicorn 指纹",
+      "detail Not Found",
+      "422 校验错误体",
+      "swagger-ui 静态资源"
+    ],
+    "load_when": "目标响应头含 uvicorn/Starlette，或 /docs、/openapi.json、422 校验错误体出现；需要反推 Pydantic 模型、做类型混淆与依赖注入绕过时加载"
+  },
+  {
     "file": "web-fastjson-jackson.md",
     "title": "Fastjson 与 Jackson 反序列化",
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "fastjson autoType",
+      "JNDI 注入链",
+      "Jackson 多态",
+      "gadget 构造"
+    ],
+    "signals": [
+      "@type",
+      "autoType",
+      "JdbcRowSetImpl",
+      "enableDefaultTyping",
+      "expectClass"
+    ],
     "load_when": "后端把 JSON 请求体反序列化成对象、响应或报错里出现 @type/类名、或题目提示 fastjson/jackson 依赖时加载"
   },
   {
@@ -6291,8 +7126,19 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "后缀解析差异",
+      "条件竞争",
+      "图片马",
+      "二次渲染"
+    ],
+    "signals": [
+      "upload",
+      "multipart",
+      "multipart/form-data",
+      "php",
+      "phtml"
+    ],
     "load_when": "目标存在上传点、需要绕过扩展名/内容检测，或需要设计上传→解析→执行的完整链路时"
   },
   {
@@ -6317,6 +7163,28 @@
       ".user.ini"
     ],
     "load_when": "题目有上传点、头像/附件功能，或需要把上传文件变成 RCE/任意文件读取。"
+  },
+  {
+    "file": "web-flask-app-surface.md",
+    "title": "Flask 应用层攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "flask",
+      "werkzeug",
+      "flask-login",
+      "flask-admin",
+      "session"
+    ],
+    "signals": [
+      "remember_token cookie",
+      "Werkzeug 响应头",
+      "Send-Cookie 缺 Secure",
+      "flask-admin 面板",
+      "Host 头回显"
+    ],
+    "load_when": "目标是 Flask/Werkzeug 应用但调试台不可用；出现 remember_token、flask-admin 面板、Send-Cookie 行为异常、Host 头可控回显或大包上传时加载"
   },
   {
     "file": "web-flask-werkzeug-debug.md",
@@ -6363,6 +7231,28 @@
     "load_when": "目标出现 FortiGate 登录页、/remote/login、/api/v1/ 端点或 SSL VPN 门户（含 FortiManager 管理面）时加载"
   },
   {
+    "file": "web-frontend-js-crypto-reverse.md",
+    "title": "前端加密与签名逆向",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "加密库指纹识别",
+      "DevTools 断点定位",
+      "AES 参数提取与复现",
+      "RSA 公钥与 n/e 还原",
+      "签名重放与去混淆"
+    ],
+    "signals": [
+      "CryptoJS",
+      "JSEncrypt",
+      "sign 参数",
+      "timestamp 与 nonce",
+      "encrypted 请求体"
+    ],
+    "load_when": "请求体或参数出现密文、sign 签名、timestamp/nonce，或页面加载了 CryptoJS/jsencrypt/sm-crypto/forge 等库，需要还原算法以构造、篡改或重放请求时加载。"
+  },
+  {
     "file": "web-git-exposure.md",
     "title": ".git 目录泄露与源码还原",
     "categories": [
@@ -6383,6 +7273,28 @@
       "index 文件"
     ],
     "load_when": "目标站点存在 /.git/ 可访问、响应中出现 ref: refs/heads、或扫描器报 git 泄露时加载"
+  },
+  {
+    "file": "web-gitlab-gitea-attack.md",
+    "title": "GitLab 与 Gitea 代码托管服务端的未授权面、账号接管与 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "gitlab",
+      "gitea",
+      "cve-2021-22205",
+      "cve-2023-7028",
+      "ci-token"
+    ],
+    "signals": [
+      "_gitlab_session",
+      "api/v4/projects",
+      "users/password 数组注入",
+      "gitea api/v1/version",
+      "app.ini"
+    ],
+    "load_when": "目标暴露 GitLab 或 Gitea 服务端（而非仅有 .git 目录泄露），需要判定版本、枚举仓库、接管账号或拿到 CI 凭据时载入"
   },
   {
     "file": "web-golang.md",
@@ -6442,6 +7354,30 @@
     "load_when": "目标出现 Grafana 登录页或 /api/health，需要判断能否用插件路径遍历读任意文件、或从配置/快照/数据源里挖凭据时加载。"
   },
   {
+    "file": "web-grpc-web-reflection.md",
+    "title": "gRPC 服务面与 gRPC-Web 反射",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "明文 gRPC 端口与 server reflection 枚举",
+      "gRPC-Web 报文结构与 5 字节前缀",
+      "HTTP/2 伪头与 grpc-timeout",
+      "grpc-gateway 的 REST 映射与直连绕过",
+      "protobuf 未知字段与 google.protobuf.Any 类型注入",
+      "grpc-status-details-bin 信息泄露"
+    ],
+    "signals": [
+      "响应头 content-type: application/grpc",
+      "HTTP/2 上出现 grpc-status 或 te: trailers",
+      "端口 50051/9090 返回 HTTP/2 prior knowledge",
+      "前端 bundle 含 grpc-web 或 application/grpc-web-text",
+      "grpcurl list 返回包名与方法名",
+      "错误响应带 grpc-status-details-bin"
+    ],
+    "load_when": "遇到 50051/9090 明文 HTTP/2 端口、响应头 `application/grpc`、前端出现 grpc-web 调用或 grpc-gateway 代理时加载；用于从反射枚举服务到直连后端绕过鉴权"
+  },
+  {
     "file": "web-hadoop-yarn-unauthed.md",
     "title": "Hadoop 与 YARN 未授权访问利用",
     "categories": [
@@ -6461,6 +7397,29 @@
       "resourcemanager"
     ],
     "load_when": "目标开放 8088/9870/50070/8020 端口，页面出现 ResourceManager、NameNode 或 WebHDFS 报错时加载"
+  },
+  {
+    "file": "web-hash-length-extension.md",
+    "title": "Web 侧哈希长度扩展与 MAC 误用",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "长度扩展攻击",
+      "H(secret||msg) 误用",
+      "签名绕过",
+      "bcrypt 72 字节截断",
+      "签名重放"
+    ],
+    "signals": [
+      "sign=",
+      "signature=",
+      "sig=",
+      "hashpumpy",
+      "$2y$",
+      "invalid signature"
+    ],
+    "load_when": "请求带 sign/sig/signature/checksum 且值为 32/40/64 位十六进制或 base64，源码疑似 md5(secret.data) 拼接时，加载本文做长度扩展与签名绕过。"
   },
   {
     "file": "web-hessian-deserialization.md",
@@ -6556,6 +7515,28 @@
     "load_when": "题目是 HTTP/2 前端 + HTTP/1.1 后端，或需要绕过代理访问内部接口/走私请求。"
   },
   {
+    "file": "web-http2-stream-layer.md",
+    "title": "HTTP/2 流层与帧层攻击：h2c 升级、RST_STREAM 洪水与 HPACK 滥用",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "HTTP/2",
+      "h2c 升级",
+      "RST_STREAM",
+      "HPACK",
+      "帧层解析差异"
+    ],
+    "signals": [
+      "目标同时监听 80/443 且前端只按 HTTP/1.1 解析",
+      "响应中出现 server: nginx 且版本 < 1.25.3",
+      "400 响应后连接仍被复用",
+      "客户端可直连后端（无 TLS 终止差异）",
+      "站点启用了 WebSocket 且支持 permessage-deflate"
+    ],
+    "load_when": "需要在 HTTP/2 层制造请求边界错误/资源耗尽，或前端只认 HTTP/1.1 而想借 h2c 升级把帧塞过去时使用。"
+  },
+  {
     "file": "web-http3-quic.md",
     "title": "CTF Web - HTTP/3 与 QUIC：握手解密、QPACK 与降级走私",
     "categories": [
@@ -6607,8 +7588,21 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "短文件名枚举",
+      "WebDAV",
+      "扩展名解析",
+      "PUT 写权限",
+      "ViewState 与调试"
+    ],
+    "signals": [
+      "X-Powered-By: ASP.NET",
+      "Microsoft-IIS",
+      "web.config",
+      "WebDAV",
+      "ViewState",
+      "~1"
+    ],
     "load_when": "目标响应头出现 Microsoft-IIS 或 X-Powered-By: ASP.NET，需要枚举短文件名、试 PUT/WebDAV 写文件、利用扩展名解析差异或 ViewState 反序列化时使用。"
   },
   {
@@ -6636,6 +7630,30 @@
       "5672"
     ],
     "load_when": "目标暴露 1883/8883/9001/5683/5672 等端口，或前端出现 mqtt/coap 字样、WebSocket 子协议为 mqtt 时加载。"
+  },
+  {
+    "file": "web-istio-envoy-mesh.md",
+    "title": "Istio/Envoy 数据面攻防：sidecar 端口、admin 暴露与网格鉴权绕过",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Istio",
+      "Envoy admin",
+      "sidecar 端口",
+      "mTLS PERMISSIVE",
+      "AuthorizationPolicy",
+      "VirtualService 重写"
+    ],
+    "signals": [
+      "15000",
+      "15001",
+      "15006",
+      "istio-proxy",
+      "server: envoy",
+      "config_dump"
+    ],
+    "load_when": "目标跑在 Kubernetes 里、响应头出现 server: envoy 或 x-envoy-*、端口扫描到 15000/15001/15006/15020/15090，或题面给出 Istio Gateway/VirtualService/AuthorizationPolicy 配置时加载"
   },
   {
     "file": "web-java-gadget-chains.md",
@@ -6684,6 +7702,27 @@
       "哥斯拉"
     ],
     "load_when": "已拿到 Java 代码执行/反序列化/JNDI/表达式注入，需要落内存马、改造请求链，或在流量排查中识别与查杀内存马时加载。"
+  },
+  {
+    "file": "web-java-rmi-jmx-attack.md",
+    "title": "裸 RMI 与 JMX 远程攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "RMI registry（1099）与 stub 回连地址",
+      "JRMP 三步回连链与 ObjID 校验缺失",
+      "JMX RMI connector 无认证直连",
+      "MLet MBean 远程 jar 加载",
+      "jmx-rmi stub 与 MarshalledObject 反序列化"
+    ],
+    "signals": [
+      "1099/9010/9999 端口对 `JRMI` 握手有非空响应，或 `rmi-dumpregistry` 能列对象",
+      "抛错栈出现 `java.rmi.UnmarshalException`、`StreamRemoteCall.executeCall`",
+      "JMX 探测能枚举 `java.lang:type=Runtime`、`Catalina:type=Server`",
+      "进程命令行含 `-Dcom.sun.management.jmxremote.port=` 或 `authenticate=false`"
+    ],
+    "load_when": "目标暴露 RMI 注册表、裸导出对象或 JMX 连接器（1099/9010/9999、Dubbo/WebLogic 的 RMI 面）时先读本文；只开 HTTP 端点的 JMX 桥（jolokia、JMXInvoker）走 web-jolokia-mbean.md 与 web-jboss-jmxinvoker.md，JNDI 注入模式见 web-jndi-injection-deep.md。"
   },
   {
     "file": "web-java-spring.md",
@@ -6744,8 +7783,19 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "脚本控制台 Groovy",
+      "匿名读与用户枚举",
+      "构建触发器",
+      "凭据与插件攻击面"
+    ],
+    "signals": [
+      "/script",
+      "X-Jenkins",
+      "/api/json",
+      "/crumbIssuer",
+      "jnlpJars"
+    ],
     "load_when": "响应头含 X-Jenkins，或命中 /login、/script、/api/json 等 Jenkins 特征路径，需要从匿名读升级到 Groovy 命令执行时加载。"
   },
   {
@@ -6813,6 +7863,30 @@
     "load_when": "目标出现 /administrator/、joomla.xml 或 option=com_* 参数时"
   },
   {
+    "file": "web-json-parser-confusion.md",
+    "title": "CTF Web - JSON 解析器差异与重复键/类型混淆",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "重复键与前后端取值差异",
+      "__proto__/constructor 在不同解析器中的行为",
+      "Content-Type 与中间件解析错配",
+      "JSON5/jsonc/HJSON 与 NaN/Infinity 接受差异",
+      "布尔与数值强制转换（\"false\" 为真）",
+      "大整数精度丢失与 ID 越权"
+    ],
+    "signals": [
+      "duplicate key",
+      "__proto__",
+      "application/json; charset=",
+      "9007199254740993",
+      "NaN / Infinity",
+      "consumes / MappingJackson2HttpMessageConverter"
+    ],
+    "load_when": "接口只收 JSON、前端校验在后端解析器上不成立，出现重复键、类型强制、大整数 ID、非标准 JSON 或 Content-Type 混用时加载。"
+  },
+  {
     "file": "web-jsonp-hijacking.md",
     "title": "JSONP 劫持与回调端点利用",
     "categories": [
@@ -6835,14 +7909,71 @@
     "load_when": "目标返回 JSONP 包装（callback(...)）或存在 cb/jsonp 类参数，需要跨域读取敏感数据或把回显升级为脚本执行时"
   },
   {
+    "file": "web-jupyter-ray-gradio.md",
+    "title": "Jupyter、Ray、Gradio 与 MLflow 等 AI 数据服务的未授权访问与代码执行",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "jupyter",
+      "ray-dashboard",
+      "gradio",
+      "mlflow",
+      "未授权访问"
+    ],
+    "signals": [
+      "/api/contents",
+      "/api/kernels",
+      "8265 ray dashboard",
+      "gradio component_server",
+      "mlflow api/2.0"
+    ],
+    "load_when": "遇到 Jupyter Notebook/Lab、Ray Dashboard、Gradio、MLflow 等 AI/数据科学服务暴露在 Web 上时载入"
+  },
+  {
     "file": "web-jwt-advanced.md",
     "title": "JWT 进阶攻击：头注入、算法混淆与密钥面",
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "JWT",
+      "算法混淆",
+      "JWKS 注入",
+      "kid 注入"
+    ],
+    "signals": [
+      "jku",
+      "x5u",
+      "kid",
+      "alg",
+      "HS256"
+    ],
     "load_when": "目标使用 JWT 做鉴权，需要伪造 token、爆破密钥或绕过算法/声明校验时"
+  },
+  {
+    "file": "web-kerberos-ntlm-web.md",
+    "title": "Web 上的 Windows 认证：NTLM/Negotiate 协商、AV_PAIR 泄露与 relay 到 WebDAV",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "NTLM",
+      "Kerberos",
+      "SPNEGO",
+      "NTLM relay",
+      "WebDAV",
+      "IIS Windows Authentication"
+    ],
+    "signals": [
+      "WWW-Authenticate: Negotiate",
+      "WWW-Authenticate: NTLM",
+      "NTLMSSP",
+      "TlRMTVNTUAAB",
+      "401 协商",
+      "WebClient 服务"
+    ],
+    "load_when": "题目响应头出现 WWW-Authenticate 的 Negotiate/NTLM 方案、401 三次握手、给了一段 base64 的 NTLMSSP 挑战、或需要从 Web 侧触发并中继 Windows 认证时加载"
   },
   {
     "file": "web-kubernetes-api-unauthed.md",
@@ -6871,8 +8002,21 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "APP_KEY 与反序列化",
+      "Ignition debug",
+      "env 泄露",
+      "签名 URL",
+      "队列与命令执行面"
+    ],
+    "signals": [
+      "laravel_session",
+      "XSRF-TOKEN",
+      "_ignition",
+      "APP_KEY",
+      "storage/logs",
+      "artisan"
+    ],
     "load_when": "目标出现 laravel_session cookie、XSRF-TOKEN、Ignition 报错页或 .env 泄露迹象，需要评估反序列化、debug 模式与签名 URL 利用面时使用。"
   },
   {
@@ -6881,8 +8025,21 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "php://filter 链",
+      "pearcmd 写文件",
+      "日志投毒",
+      "会话投毒",
+      "临时文件竞争"
+    ],
+    "signals": [
+      "php://filter",
+      "LFI",
+      "PEAR",
+      "convert.iconv",
+      "本地文件包含",
+      "日志投毒"
+    ],
     "load_when": "参数被拼进 include/require/file_get_contents，或出现 php://filter 需要绕过过滤时"
   },
   {
@@ -6891,9 +8048,44 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "Log4j2 lookup 注入",
+      "JNDI/LDAP 回连",
+      "本地工厂利用",
+      "混淆绕过与无回显外带"
+    ],
+    "signals": [
+      "${jndi:ldap://",
+      "log4j-core",
+      "lookup",
+      "javaSerializedData",
+      "oast"
+    ],
     "load_when": "目标为 Java/Spring Boot 应用且请求头、参数或日志内容疑似被 Log4j2 记录，需要验证 ${jndi:...} 触发并构造利用链时"
+  },
+  {
+    "file": "web-mongodb-injection-deep.md",
+    "title": "MongoDB 注入深入：操作符、$where JS、$expr/聚合管道与更新注入提权",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "操作符注入与参数污染",
+      "$where 的 JS 与 this 遍历",
+      "$expr 与 $function(4.4+)",
+      "聚合管道 $lookup/$unionWith/$out",
+      "$rename/$set 更新注入",
+      "ObjectId 与 $regex 盲注"
+    ],
+    "signals": [
+      "?id[$ne]=1 或 {\\\"$ne\\\":null}",
+      "MongoError / CastError / BSONTypeError",
+      "E11000 duplicate key error",
+      "?id=1&id=2 被当成数组",
+      "Cannot apply $rename modifier",
+      "trailing characters 解析错误"
+    ],
+    "load_when": "目标是 MongoDB（Node/Express/Mongoose、PHP mongodb 扩展、Python pymongo）或参数出现 `$` 操作符、方括号键名、数组转标量、JSON body 直接进查询时加载；LDAP/XPath 与概览见 web-nosql-ldap-injection.md。"
   },
   {
     "file": "web-mssql-injection.md",
@@ -6901,8 +8093,19 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "MSSQL 注入",
+      "xp_cmdshell 提权",
+      "OPENROWSET 读文件",
+      "OLE Automation 执行"
+    ],
+    "signals": [
+      "xp_cmdshell",
+      "@@version",
+      "WAITFOR DELAY",
+      "sp_configure",
+      "OPENROWSET"
+    ],
     "load_when": "报错含 Microsoft SQL Server/Incorrect syntax near、栈里出现 sqlsrv/mssql/System.Data.SqlClient，或需要在 MSSQL 上判权限、读文件、开命令执行时加载。"
   },
   {
@@ -6929,6 +8132,30 @@
       "noscript"
     ],
     "load_when": "前端把用户 HTML 交给 DOMPurify/sanitizer 再插入 DOM、题目给旧版净化库或允许 SVG/MathML 时。"
+  },
+  {
+    "file": "web-mysql-specific-tricks.md",
+    "title": "MySQL 专有手法：注释混淆、元数据替代、group_concat 截断与 FILE/general_log/UDF 提权",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "版本化注释与混淆",
+      "十六进制与 CHAR 构造",
+      "information_schema 权限差异",
+      "group_concat_max_len 截断",
+      "secure_file_priv 与 FILE 权限",
+      "general_log 写 shell 与 UDF"
+    ],
+    "signals": [
+      "You have an error in your SQL syntax ... MySQL",
+      "/*!50000union*/ 生效",
+      "group_concat 结果被截断",
+      "__OUTFILE__ 或 SELECT @@secure_file_priv",
+      "ERROR 1290 secure-file-priv",
+      "CREATE FUNCTION ... SONAME"
+    ],
+    "load_when": "已确认或怀疑目标是 MySQL 5.6/5.7/8.x，需要选择注释混淆、用 innodb_table_stats 替代 information_schema、处理 group_concat 截断、判断 FILE/SUPER 权限、或用 general_log/UDF 落地时加载。"
   },
   {
     "file": "web-nacos-config.md",
@@ -7046,6 +8273,30 @@
     "load_when": "题目是 Express/Node 或 Flask/Django 服务，存在原型污染、模板渲染、调试控制台、pickle/YAML 反序列化，需要 RCE 或读文件。"
   },
   {
+    "file": "web-node-vm2-sandbox-cve.md",
+    "title": "CTF Web - Node 沙箱逃逸（vm / vm2 / isolated-vm）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "node:vm 不是安全边界",
+      "vm2 逃逸与 CVE",
+      "isolated-vm 泄漏面",
+      "ses/lockdown 与替代方案",
+      "Node 权限模型",
+      "沙箱逃逸判定流程"
+    ],
+    "signals": [
+      "node:vm",
+      "vm2",
+      "runInNewContext",
+      "this.constructor.constructor",
+      "--experimental-permission",
+      "ERR_ACCESS_DENIED"
+    ],
+    "load_when": "遇到把用户 JS 丢进 vm/vm2/isolated-vm 的题目或接口（在线计算器、规则引擎、插件沙箱），需要判断能否逃逸到 Node 进程或确认权限边界时。"
+  },
+  {
     "file": "web-nosql-ldap-injection.md",
     "title": "CTF Web - NoSQL / LDAP / XPath 注入",
     "categories": [
@@ -7068,13 +8319,48 @@
     "load_when": "题目使用 MongoDB/LDAP/XPath，或 SQL 注入无效但输入被拼进查询时。"
   },
   {
+    "file": "web-nuxt-remix-sveltekit.md",
+    "title": "CTF Web - Nuxt 3 / Remix / SvelteKit 服务端数据流",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Nuxt3 SSR 取数与 SSRF",
+      "nitro routeRules 缓存",
+      "__NUXT__ 载荷与 runtimeConfig",
+      "Remix loader/action 数据请求",
+      "SvelteKit __data.json",
+      "SSR 缓存投毒"
+    ],
+    "signals": [
+      "__NUXT__",
+      "/_nuxt/",
+      "useAsyncData",
+      "_data=routes",
+      "__data.json",
+      "csrf.checkOrigin"
+    ],
+    "load_when": "目标是 Nuxt 3 / Remix / SvelteKit 的 SSR 应用，需要判断 loader 鉴权、内部取数 SSRF、`__NUXT__`/`__data.json` 数据泄露或缓存投毒时。"
+  },
+  {
     "file": "web-oa-seeyon.md",
     "title": "致远 OA 未授权与组合利用",
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "致远 OA",
+      "未授权接口",
+      "文件上传",
+      "Session 伪造"
+    ],
+    "signals": [
+      "seeyon",
+      "致远",
+      "oa",
+      "ajax.do",
+      "wpsassist"
+    ],
     "load_when": "目标为致远 OA 系统、响应含 seeyon 特征，或需要分析 OA 类系统的未授权接口与上传链时"
   },
   {
@@ -7179,6 +8465,30 @@
     "load_when": "出现 redirect/next/return_url 参数、跳转提示页，或 OAuth/SSO 回调校验时"
   },
   {
+    "file": "web-oracle-db2-injection.md",
+    "title": "Oracle 与 DB2 注入：dual、ROWNUM、DBMS_XMLGEN、UTL_HTTP 与 DB2 系统表",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "dual 与 UNION 列数类型对齐",
+      "ROWNUM 与 12c FETCH 分页",
+      "DBMS_XMLGEN/CTXSYS 报错回显",
+      "UTL_HTTP 出网与 ACL",
+      "DBMS_LOCK.SLEEP 时间盲注",
+      "DB2 sysibm 与 ADMIN_CMD"
+    ],
+    "signals": [
+      "ORA-00933",
+      "ORA-01789",
+      "ORA-01790",
+      "ORA-29257",
+      "SQLCODE -104",
+      "sysibm.sysdummy1"
+    ],
+    "load_when": "报错前缀是 ORA- 或 SQLCODE/SQLSTATE，或目标明显不是 MySQL/PG/MSSQL（`LIMIT` 语法错、要 `FROM dual` 才通、UNION 报列数或类型不匹配）时加载；通用注入骨架先看 web-sqli.md。"
+  },
+  {
     "file": "web-orm-injection.md",
     "title": "ORM 注入与查询层拼接注入",
     "categories": [
@@ -7201,6 +8511,29 @@
       "sqlalchemy"
     ],
     "load_when": "遇到 SQL 报错但无直接字符串拼接、或确信 ORM 框架下仍存在注入面时加载"
+  },
+  {
+    "file": "web-padding-oracle.md",
+    "title": "Web 侧填充预言与 CBC 位翻转",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "CBC 填充预言",
+      "PKCS#7 校验",
+      "加密 cookie 解密",
+      "CBC 位翻转",
+      "ECB 块重排"
+    ],
+    "signals": [
+      "laravel_session",
+      "__VIEWSTATE",
+      "rememberMe",
+      "Could not decrypt the data",
+      "padblock corrupted",
+      "bad decrypt"
+    ],
+    "load_when": "目标回传 base64 密文 cookie/隐藏域，且改密文后出现两类可区分的解密错误（消息、状态码或耗时不同）时，加载本文做填充预言解密与明文伪造。"
   },
   {
     "file": "web-password-reset-poisoning.md",
@@ -7350,9 +8683,44 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "PostgreSQL 注入",
+      "pg_read_file 与 pg_ls_dir",
+      "COPY TO PROGRAM 提权",
+      "lo_import/lo_export 大对象"
+    ],
+    "signals": [
+      "current_setting",
+      "pg_read_file",
+      "lo_import",
+      "COPY ... TO PROGRAM",
+      "dblink"
+    ],
     "load_when": "报错含 PostgreSQL/PG::、栈里出现 psql/asyncpg/pg 驱动，或需要在 PG 上读文件、写文件、执行命令时加载。"
+  },
+  {
+    "file": "web-prometheus-consul-etcd-agent.md",
+    "title": "Prometheus/Consul/etcd 运维面：配置明文、KV 全量读取与集群凭据链",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Prometheus status/config",
+      "/-/reload 与 /-/quit",
+      "Consul KV 未授权",
+      "etcd v3 range 直读",
+      "Alertmanager 告警注入",
+      "node_exporter 信息面"
+    ],
+    "signals": [
+      "9090 /graph 与 /api/v1/targets",
+      "8500 /v1/agent/self",
+      "2379 /v3/kv/range",
+      "9093 /api/v2/alerts",
+      "9100 /metrics",
+      "cadvisor /containers"
+    ],
+    "load_when": "目标暴露 9090/8500/2379/9093/9100 等运维端口，或响应含 Prometheus/Consul/etcd 特征时加载"
   },
   {
     "file": "web-prototype-pollution-server.md",
@@ -7360,8 +8728,19 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "原型链污染",
+      "Node.js",
+      "参数绑定",
+      "Gadget 链"
+    ],
+    "signals": [
+      "__proto__",
+      "constructor.prototype",
+      "prototype pollution",
+      "lodash.merge",
+      "Object.prototype"
+    ],
     "load_when": "目标接受 JSON/查询串并做深合并、递归赋值，需要判断能否污染 Object.prototype 并升级到 RCE 时"
   },
   {
@@ -7384,6 +8763,76 @@
       "pulse connect"
     ],
     "load_when": "目标出现 Pulse Secure/Ivanti Connect Secure 登录页、/dana-na/ 路径、DSID Cookie 或 /dana/home/ 入口时加载"
+  },
+  {
+    "file": "web-python-deploy-proxy.md",
+    "title": "Python 部署层与代理路由绕过",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "gunicorn",
+      "uvicorn",
+      "nginx",
+      "wsgi",
+      "proxy"
+    ],
+    "signals": [
+      "X-Forwarded-For 伪造",
+      "SCRIPT_NAME 前缀",
+      "nginx alias",
+      "TrustedHostMiddleware",
+      "gunicorn.conf.py"
+    ],
+    "load_when": "应用本身看不出洞但存在反向代理/多跳路由；遇到 403 与 200 交替、限流按 IP 失效、前缀路径 404、配置文件名可下载时加载"
+  },
+  {
+    "file": "web-quarkus-micronaut.md",
+    "title": "Quarkus / Micronaut / Helidon 攻击面（非应用端点、Dev UI、静态资源、@Body 绑定）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Quarkus /q 端点",
+      "quarkus.management",
+      "Dev UI 热重载",
+      "Micronaut management endpoints",
+      "@Body 批量赋值",
+      "Helidon static-content"
+    ],
+    "signals": [
+      "/q/health",
+      "/q/dev-ui",
+      "/q/metrics",
+      "/routes",
+      "/env",
+      "micronaut.router.static-resources"
+    ],
+    "load_when": "遇到非 Spring 的 JVM 微服务（Quarkus/Micronaut/Helidon），需要枚举管理端点、判定 dev 模式、或利用静态资源与参数绑定缺陷时"
+  },
+  {
+    "file": "web-rabbitmq-kafka-connect.md",
+    "title": "RabbitMQ 与 Kafka Connect 管理面：15672 默认口令、definitions 导出与 Connector 配置注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "RabbitMQ management API",
+      "guest/guest 与 loopback_users",
+      "/api/definitions 导出",
+      "Kafka Connect REST",
+      "FileStreamSource 任意读",
+      "KSQLDB DEFINE"
+    ],
+    "signals": [
+      "15672 RabbitMQ 管理台",
+      "/api/overview",
+      "/api/definitions",
+      "8083 /connectors",
+      "/connector-plugins",
+      "8088 /ksql"
+    ],
+    "load_when": "目标暴露 15672 管理台、8083 Kafka Connect、8088 ksqlDB，或响应含 RabbitMQ/Kafka 特征时加载"
   },
   {
     "file": "web-race-cache-host.md",
@@ -7434,13 +8883,73 @@
     "load_when": "遇到 6379 端口可直连、SSRF 可打内网端口、或响应中出现 redis_version 等 Redis 特征时"
   },
   {
+    "file": "web-redos-parser-dos.md",
+    "title": "CTF Web - 解析层 DoS（ReDoS / 边界解析 / 深度放大）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "ReDoS 原理与响应时间随输入长度的指数特征",
+      "path-to-regexp/python-multipart/moment 等真实 CVE 靶点",
+      "multipart 边界解析与 Content-Type 头解析",
+      "JSON 深度嵌套与内存放大",
+      "HPACK/QPACK 头压缩炸弹",
+      "密码哈希高 cost 放大与限流/健康检查击穿"
+    ],
+    "signals": [
+      "响应时间随参数长度指数增长",
+      "CVE-2024-45296 / path-to-regexp",
+      "CVE-2024-24762 / python-multipart",
+      "RecursionError / maximum recursion depth",
+      "single worker 全站卡死",
+      "health check 503 但无异常日志"
+    ],
+    "load_when": "目标对某个参数的处理时间随输入长度异常增长、单请求可拖死整个 worker、批量注册/登录打满 CPU，或需要评估正则与解析器的 ReDoS 可用性时加载。"
+  },
+  {
+    "file": "web-registry-harbor-nexus.md",
+    "title": "Harbor / Nexus / Registry v2 镜像仓库：匿名拉取、层内密钥与 Groovy 脚本 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Harbor API v2.0 匿名枚举",
+      "CVE-2022-46463",
+      "Nexus extdirect EL 注入",
+      "CVE-2024-4956 路径穿越",
+      "Docker Registry v2 catalog",
+      "镜像层取密钥"
+    ],
+    "signals": [
+      "8081 /service/rest/v1/repositories",
+      "/api/v2.0/projects",
+      "/v2/_catalog",
+      "WWW-Authenticate Bearer realm",
+      "/service/extdirect",
+      "Harbor 登录页"
+    ],
+    "load_when": "目标暴露 Harbor 界面、Nexus 8081、5000 上的 Docker Registry，或响应含 Docker-Distribution-Api-Version 时加载"
+  },
+  {
     "file": "web-request-smuggling-classic.md",
     "title": "HTTP 请求走私经典（CL/TE 差异利用）",
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "请求走私",
+      "Transfer-Encoding 混淆",
+      "Content-Length 差异",
+      "前置代理绕过",
+      "缓存投毒"
+    ],
+    "signals": [
+      "Transfer-Encoding: chunked",
+      "Content-Length",
+      "CL.TE",
+      "TE.CL",
+      "GPOST"
+    ],
     "load_when": "发现前后端对同一请求的报文边界解释不一致，或需要借走私绕过前置代理的鉴权、限流与缓存"
   },
   {
@@ -7486,8 +8995,19 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "SAML 2.0",
+      "XML Signature Wrapping",
+      "断言篡改",
+      "SSO 认证绕过"
+    ],
+    "signals": [
+      "SAMLResponse",
+      "XSW",
+      "Assertion",
+      "SignatureValue",
+      "NameID"
+    ],
     "load_when": "登录流程出现 SAMLResponse、ACS 回调或 SSO 断言，需要绕过 XML 签名或篡改身份时"
   },
   {
@@ -7518,6 +9038,27 @@
     "load_when": "题目出现 URL 抓取/预览参数、XML 或 SOAP 解析、命令拼接、反代长连接异常时。"
   },
   {
+    "file": "web-servlet-container-filter-bypass.md",
+    "title": "Servlet 容器路由与 Filter 绕过",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "getServletPath/getPathInfo/getRequestURI 三者的差异",
+      "Filter 的 DispatcherType 与分发绕过",
+      "web.xml security-constraint 与 url-pattern 匹配",
+      "Tomcat 路径归一化开关与 Valve 层",
+      "与 Spring AntPathMatcher/PathPattern 的对照"
+    ],
+    "signals": [
+      "同一资源加 `;`、`//`、`..` 变体后状态码在 403 与 200 之间翻转",
+      "响应头出现 `Apache-Coyote/1.1`、`Jetty(9.4.x)`、`Undertow/2.2.x`",
+      "`<error-page>` 配到受保护 JSP，或 forward 后能读越权内容",
+      "目录爆破 302 与 200 混杂且没有统一登录跳转"
+    ],
+    "load_when": "目标为 Tomcat/Jetty/Undertow 承载的 Java Web 应用，出现\"鉴权只在部分路径生效\"\"换个写法就能过 403\"\"forward/error-page 返回了受保护资源\"等迹象时先读本文；Spring 层匹配差异只做对照，详见 web-springboot-security-path-bypass.md。"
+  },
+  {
     "file": "web-session-fixation.md",
     "title": "会话固定与会话缺陷",
     "categories": [
@@ -7539,14 +9080,69 @@
     "load_when": "登录前后 Set-Cookie 不变、session id 可从 URL/子域/参数控制，或怀疑会话未随登录轮换时"
   },
   {
+    "file": "web-sharepoint-moveit-ivanti.md",
+    "title": "SharePoint、MOVEit 与 Ivanti 网关的未授权链、反序列化与版本判定",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "sharepoint",
+      "moveit",
+      "ivanti",
+      "deserialization",
+      "cve-2023-34362"
+    ],
+    "signals": [
+      "MicrosoftSharePointTeamServices",
+      "/_layouts/15/ToolPane.aspx",
+      "/human.aspx",
+      "/api/v1/totp/user-backup-code",
+      "X-Atlassian-Token"
+    ],
+    "load_when": "目标是 SharePoint / MOVEit Transfer / Ivanti Connect Secure 等企业文件与网关设备，需要先判版本再选未授权链时载入"
+  },
+  {
     "file": "web-shiro-deserialization.md",
     "title": "Shiro rememberMe 反序列化实战手册",
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "Shiro 指纹识别",
+      "rememberMe 加解密结构",
+      "cipherKey 爆破",
+      "CommonsBeanutils gadget"
+    ],
+    "signals": [
+      "rememberMe=deleteMe",
+      "shiro",
+      "cipherKey",
+      "CommonsBeanutils1",
+      "URLDNS"
+    ],
     "load_when": "响应头出现 rememberMe=deleteMe 或目标为 Apache Shiro 应用，需要判定密钥并构造 rememberMe 反序列化利用链时"
+  },
+  {
+    "file": "web-single-packet-race.md",
+    "title": "单包竞态（limit overrun）：last-byte sync 与 HTTP/2 单包并发",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "竞态条件",
+      "单包攻击",
+      "HTTP/2 并发 stream",
+      "Turbo Intruder",
+      "TOCTOU"
+    ],
+    "signals": [
+      "同一毫秒内出现多个等价响应",
+      "优惠券/礼品卡可重复核销",
+      "提现或转账总额超过余额",
+      "写接口响应时间极短（无锁、无事务）",
+      "并发请求中部分返回业务错误"
+    ],
+    "load_when": "题目出现\"只能兑换一次/余额不足/只能领一次\"的限制，且目标是单台服务器（无代理层）时，用本卡把请求压进同一个 TCP 包打穿竞态窗口。"
   },
   {
     "file": "web-snakeyaml-deserialization.md",
@@ -7621,8 +9217,19 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "actuator 端点枚举",
+      "heapdump 凭据提取",
+      "jolokia JMX 注入",
+      "gateway SpEL 注入"
+    ],
+    "signals": [
+      "actuator",
+      "heapdump",
+      "jolokia",
+      "Whitelabel Error Page",
+      "gateway/routes"
+    ],
     "load_when": "命中 /actuator 或 Whitelabel Error Page 等 Spring Boot 特征，需要从信息泄露升级到凭据复用或 RCE 时加载。"
   },
   {
@@ -7646,6 +9253,78 @@
       "spring-cloud-gateway"
     ],
     "load_when": "目标暴露 Actuator 且路径含 gateway，或需要在 Spring Cloud Gateway / Spring MVC 场景区分 SpEL 注入、函数式路由表达式注入与 Spring4Shell 时加载"
+  },
+  {
+    "file": "web-spring-data-repository-injection.md",
+    "title": "Spring Data 查询层注入（Sort/JpaSort/@Query/Specification）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Data",
+      "ORDER BY 注入",
+      "JpaSort.unsafe",
+      "Pageable sort 参数",
+      "@Query 拼接",
+      "Query by Example"
+    ],
+    "signals": [
+      "sort=",
+      "page[sort]",
+      "No property found for type",
+      "JpaSort.unsafe",
+      "nativeQuery = true",
+      "ExampleMatcher"
+    ],
+    "load_when": "出现 Spring Data 分页/排序参数（sort、pageable）、仓储接口、@Query 注解、Spring Data REST /search 端点，或报错含 PropertyReferenceException 时"
+  },
+  {
+    "file": "web-spring-security-rememberme-session.md",
+    "title": "Spring Security 记住我与会话（RememberMe cookie 伪造 / spring-session 序列化）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "RememberMe cookie",
+      "TokenBasedRememberMeServices",
+      "persistent_logins",
+      "spring-session",
+      "CookieSerializer",
+      "session 反序列化"
+    ],
+    "signals": [
+      "remember-me",
+      "persistent_logins",
+      "SESSION",
+      "springSessionRepositoryFilter",
+      "SPRING_SECURITY_CONTEXT",
+      "JSESSIONID"
+    ],
+    "load_when": "目标为 Spring Security 应用且存在记住我 cookie、Redis/Mongo 集中式会话、或会话固定/并发会话控制缺失时"
+  },
+  {
+    "file": "web-spring-url-forwarded-redirect.md",
+    "title": "Spring URI 构造、转发头与错误页（UriComponentsBuilder 开放重定向 / X-Forwarded-Prefix / Whitelabel）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "UriComponentsBuilder",
+      "开放重定向",
+      "ForwardedHeaderFilter",
+      "X-Forwarded-Prefix",
+      "context-path 错位",
+      "Whitelabel 错误页"
+    ],
+    "signals": [
+      "redirect=",
+      "X-Forwarded-Prefix",
+      "server.forward-headers-strategy",
+      "Whitelabel Error Page",
+      "include-stacktrace",
+      "UriComponentsBuilder"
+    ],
+    "load_when": "遇到 Spring 应用 302 跳转到外部域名、反向代理头部可控、错误页泄露堆栈、或 actuator 端点与 context-path 错位时"
   },
   {
     "file": "web-spring4shell.md",
@@ -8372,6 +10051,54 @@
     "load_when": "目标跑在 Spring Boot 3.x + Tomcat 10+，遇到旧反序列化 gadget 失效、403/404 玄学差异或路径规范化绕过时载入"
   },
   {
+    "file": "web-sql-writefile-rce.md",
+    "title": "SQL 注入到系统权限：MySQL/MSSQL/PostgreSQL/Oracle/SQLite 写文件与命令执行",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "INTO OUTFILE 与 secure_file_priv",
+      "general_log 与 UDF",
+      "xp_cmdshell 与 sp_OACreate",
+      "COPY TO PROGRAM 与 lo_export",
+      "DBMS_SCHEDULER 执行",
+      "SQLite ATTACH/load_extension"
+    ],
+    "signals": [
+      "secure_file_priv 非空或为空串",
+      "Msg 15281 xp_cmdshell 被禁用",
+      "xp_cmdshell 需 sysadmin",
+      "COPY TO PROGRAM superuser only",
+      "ORA-27486 insufficient privileges",
+      "load_extension 默认关闭"
+    ],
+    "load_when": "注入已能读数据，需要进一步写 webshell、落地文件或执行系统命令，必须先判断 FILE/sysadmin/superuser/EXECUTE 等权限前置是否满足时加载。"
+  },
+  {
+    "file": "web-sqli-context-orderby-limit.md",
+    "title": "注入上下文纵深：ORDER BY、LIMIT、GROUP BY 与 INSERT/UPDATE、FROM、数组参数",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "ORDER BY 注入",
+      "LIMIT 与 PROCEDURE ANALYSE",
+      "GROUP BY/HAVING 报错",
+      "INSERT/UPDATE 上下文",
+      "FROM 表名与 LIKE/IN",
+      "JSON 与数组参数"
+    ],
+    "signals": [
+      "sort= 或 orderby= 参数",
+      "Unknown column in 'order clause",
+      "ORDER BY position N is not in select list",
+      "ids[]=1 数组参数",
+      "LIMIT 1 procedure analyse",
+      "Incorrect number of result columns"
+    ],
+    "load_when": "注入点落在 ORDER BY/sort、LIMIT/page、GROUP BY/HAVING、INSERT 的 VALUES、UPDATE 的 SET、FROM 表名、LIKE/IN 列表，或 ids[]/JSON 数组参数上，而不是 WHERE 的布尔位置时加载。"
+  },
+  {
     "file": "web-sqli-oob-exfil.md",
     "title": "带外与时间注入",
     "categories": [
@@ -8469,9 +10196,44 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "SQLite 注入",
+      "sqlite_master 枚举",
+      "ATTACH DATABASE 写文件",
+      "布尔与时间盲注"
+    ],
+    "signals": [
+      "sqlite_master",
+      "sqlite_version",
+      "no such table",
+      "ATTACH DATABASE",
+      "load_extension"
+    ],
     "load_when": "报错含 no such table/SQLITE_ERROR 或技术栈为 sqlite3/PDO_SQLITE/better-sqlite3 时，需要枚举 schema、盲注或写文件落地。"
+  },
+  {
+    "file": "web-sse-stream-injection.md",
+    "title": "CTF Web - 流式响应注入（SSE 事件伪造与 chunked 拆分）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "text/event-stream 的 data/event/id/retry 语义与 \\n\\n 分帧",
+      "换行注入造成的事件伪造",
+      "Last-Event-ID 重放与越权",
+      "反向代理缓冲导致的「看起来没流」误判",
+      "chunked 流里的 CRLF 与响应拆分",
+      "Content-Type 嗅探与事件缓存"
+    ],
+    "signals": [
+      "Content-Type: text/event-stream",
+      "data: / event: / id: / retry:",
+      "Last-Event-ID",
+      "EventSource / withCredentials",
+      "X-Accel-Buffering / proxy_buffering",
+      "Transfer-Encoding: chunked"
+    ],
+    "load_when": "目标存在 SSE/长连接接口、聊天或进度推送、流式 LLM 输出，用户输入会回显进事件流，或需要判断「没在流」是真没流还是代理缓冲时加载。"
   },
   {
     "file": "web-ssrf-dns-rebinding.md",
@@ -8479,8 +10241,20 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "SSRF",
+      "DNS Rebinding",
+      "TOCTOU",
+      "云元数据",
+      "IP 表示法变形"
+    ],
+    "signals": [
+      "169.254.169.254",
+      "rebind",
+      "DNS",
+      "lookup twice",
+      "127.0.0.1.nip.io"
+    ],
     "load_when": "SSRF 存在黑名单或域名白名单校验，但目标做了「先校验后请求」两次 DNS 解析，或需要突破到云元数据/内网管理面时"
   },
   {
@@ -8489,8 +10263,21 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "SSRF",
+      "gopher 协议",
+      "Redis 未授权利用",
+      "FastCGI RCE",
+      "RESP 报文构造"
+    ],
+    "signals": [
+      "gopher://",
+      "SSRF",
+      "6379",
+      "9000",
+      "RESP",
+      "CONFIG SET dir"
+    ],
     "load_when": "拿到 SSRF 且目标内网存在 Redis/MySQL/php-fpm/Memcached 等非 HTTP 服务，需要把原始应用层报文塞进一次请求里打过去时"
   },
   {
@@ -8702,6 +10489,52 @@
     "load_when": "目标出现 Symfony 异常页、X-Debug-Token 响应头，或 /_profiler 可直接访问时"
   },
   {
+    "file": "web-thinkphp.md",
+    "title": "CTF Web - ThinkPHP 5.0/5.1/6.x RCE 与 SQL 注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "ThinkPHP 指纹与定版",
+      "5.0.x 变量覆盖 RCE",
+      "兼容模式任意方法调用",
+      "ThinkPHP SQL 注入",
+      "6.x 多语言文件包含",
+      "runtime 日志与调试泄露"
+    ],
+    "signals": [
+      "X-Powered-By: ThinkPHP",
+      "?s=/index/index",
+      "/index.php?s=captcha",
+      "invokefunction",
+      "think_lang",
+      "runtime/log"
+    ],
+    "load_when": "目标出现 `?s=` 兼容模式路由、`X-Powered-By` 含 ThinkPHP 或 ThinkPHP 风格错误页，需要定版本并选 RCE、SQL 注入或文件包含路线时。"
+  },
+  {
+    "file": "web-tls-mtls-sni.md",
+    "title": "TLS 终止层与信任边界：mTLS 头注入、SNI 默认虚拟主机与证书校验缺陷",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "mTLS",
+      "客户端证书",
+      "SNI",
+      "ALPN",
+      "证书校验"
+    ],
+    "signals": [
+      "应用信任 X-Forwarded-Client-Cert 一类头部",
+      "495/496/497 状态码或其对应错误页",
+      "同一 IP 上多个域名行为不一致",
+      "题目要求\"必须持证书才能访问",
+      "后端 http 而前端 https（TLS 终止在代理）"
+    ],
+    "load_when": "题目出现客户端证书、双向 TLS、\"只有通过网关才能访问内网\"，或多域名共用同一 IP 时，用本卡判断信任边界被谁持有并绕过。"
+  },
+  {
     "file": "web-tomcat-ajp-ghostcat.md",
     "title": "Tomcat AJP Ghostcat 任意文件读取与 RCE 链路",
     "categories": [
@@ -8730,9 +10563,44 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "manager 弱口令",
+      "WAR 部署 getshell",
+      "manager-script 权限",
+      "AJP Ghostcat"
+    ],
+    "signals": [
+      "/manager/html",
+      "tomcat-users.xml",
+      "AJP13",
+      "WAR",
+      "manager-script"
+    ],
     "load_when": "目标是 Tomcat（含外置部署的 Spring Boot 应用），命中 /manager/html 或 8009 端口时加载，用于从弱口令到 WAR 部署再到 AJP 文件读取。"
+  },
+  {
+    "file": "web-tomcat-put-partial-put.md",
+    "title": "Tomcat 写文件 RCE（DefaultServlet PUT / 部分 PUT / 大小写绕过）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "DefaultServlet readonly",
+      "HTTP PUT 上传 JSP",
+      "CVE-2017-12615",
+      "CVE-2024-50379",
+      "CVE-2025-24813",
+      "JspServlet 编译缓存"
+    ],
+    "signals": [
+      "Apache-Coyote",
+      "readonly",
+      "Allow: PUT",
+      "partial PUT",
+      "Content-Range",
+      "1.jsp%20"
+    ],
+    "load_when": "目标是 Tomcat 且响应头/OPTIONS 提示可写，或需要验证 PUT 上传 JSP、部分 PUT 覆盖文件、大小写绕过时"
   },
   {
     "file": "web-unicode-normalization-bypass.md",
@@ -8781,6 +10649,54 @@
     "load_when": "存在 SSRF、开放重定向、鉴权中间件按 URL 前缀放行，或需要利用前后端解析器行为不一致时"
   },
   {
+    "file": "web-vcenter-vmware-esxi.md",
+    "title": "vCenter 与 ESXi 虚拟化面：vROPS 上传写、h5-vsan JNDI 与 /sdk 匿名枚举",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "vCenter vROPS uploadova",
+      "CVE-2021-21985 JNDI",
+      "ESXi OpenSLP",
+      "CVE-2024-37085 AD 绕过",
+      "vSphere SOAP /sdk",
+      "datastore 取证"
+    ],
+    "signals": [
+      "/ui/ vSphere 登录页",
+      "VMware vSphere 页脚",
+      "/sdk RetrieveServiceContent",
+      "5480 vami",
+      "uploadova",
+      "h5-vsan/rest/proxy"
+    ],
+    "load_when": "目标出现 vSphere/vCenter 登录页、/sdk 返回 ServiceContent、5480 vami 或 /ui/vropspluginui 可访问时加载"
+  },
+  {
+    "file": "web-waf-fingerprint-bypass.md",
+    "title": "CTF Web - 通用 WAF 指纹识别与跨注入类型绕过",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "拦截页与响应头指纹判读",
+      "云 WAF 厂商判别（阿里云盾 / 腾讯云 / Cloudflare / AWS WAF / ModSecurity）",
+      "OWASP CRS 规则 id 反推与异常分阈值",
+      "Content-Type 与请求体解析差异绕过",
+      "路径规范化与反向代理链路差异",
+      "先确认「是否真被拦」的三基线法"
+    ],
+    "signals": [
+      "403/405/406 拦截页",
+      "Server: cloudflare",
+      "Set-Cookie: acw_tc",
+      "x-amzn-waf-action",
+      "ModSecurity 响应头与错误页",
+      "content-type: multipart/form-data"
+    ],
+    "load_when": "目标对所有可疑请求统一返回 403/405/406/202 或自定义拦截页，需要判断是哪一层在拦截、规则强度如何，以及应用跨注入类型通用的编码/传输/路径绕过手法时加载。"
+  },
+  {
     "file": "web-webauthn-passkey.md",
     "title": "CTF Web - WebAuthn / Passkey 注册与断言校验缺陷",
     "categories": [
@@ -8810,8 +10726,19 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "T3 协议",
+      "反序列化",
+      "未授权访问",
+      "IIOP"
+    ],
+    "signals": [
+      "weblogic",
+      "t3://",
+      "7001",
+      "iiop",
+      "wlserver"
+    ],
     "load_when": "目标端口 7001/7002 开放、响应头含 WebLogic，或需要判断 T3 握手与反序列化入口时"
   },
   {
@@ -8870,9 +10797,46 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "指纹枚举",
+      "插件漏洞面",
+      "xmlrpc 放大",
+      "REST API 与 nonce",
+      "上传与编辑器"
+    ],
+    "signals": [
+      "wp-content",
+      "wp-json",
+      "xmlrpc.php",
+      "wp-login.php",
+      "readme.html",
+      "wp-config"
+    ],
     "load_when": "目标出现 wp-content/wp-json/wp-login.php 等 WordPress 特征，需要枚举版本、插件或找上传/爆破/配置泄露入口时使用。"
+  },
+  {
+    "file": "web-xslt-injection.md",
+    "title": "CTF Web - XSLT/XPath 注入（样式表 RCE 与盲注枚举）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "xsl:include/xsl:import/document() 的任意读取与 SSRF",
+      "Java/PHP/.NET 扩展函数 RCE 的开启条件",
+      "TransformerFactory 安全特性与外部访问限制",
+      "disable-output-escaping 导致的 XSS",
+      "XPath 盲注的布尔与字符枚举",
+      "libxslt/xsltproc 命令行利用"
+    ],
+    "signals": [
+      "xsl:stylesheet / xsl:transform",
+      "document() / xsl:include / xsl:import",
+      "xmlns:java=http://xml.apache.org/xalan/java",
+      "registerPHPFunctions / php:function",
+      "XsltSettings.EnableScript / msxsl:script",
+      "XPathException / Invalid expression"
+    ],
+    "load_when": "目标接受用户可控的 XSLT/XML、存在 XPath 查询拼接、报告导出或模板渲染使用 XSL 引擎，或需要判断 XSLT 能否读文件、发请求、执行命令时加载。"
   },
   {
     "file": "web-xstream-deserialization.md",
@@ -8902,8 +10866,21 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "XXE",
+      "盲 XXE",
+      "OOB 外带",
+      "DTD 嵌套",
+      "XML 载体"
+    ],
+    "signals": [
+      "DOCTYPE",
+      "SYSTEM",
+      "ENTITY",
+      "svg",
+      "docx",
+      "SOAP"
+    ],
     "load_when": "目标解析 XML（上传/接口/SOAP/Office 文件/SVG 头像），但没有任何回显，或实体被部分过滤、需要换载体和协议扩展时"
   },
   {
@@ -8933,9 +10910,44 @@
     "categories": [
       "web"
     ],
-    "topics": [],
-    "signals": [],
+    "topics": [
+      "压缩包路径穿越",
+      "符号链接条目",
+      "解压接口利用",
+      "语言库校验差异"
+    ],
+    "signals": [
+      "zip slip",
+      "extractall",
+      "ZipArchiveEntry",
+      "../",
+      "unzip"
+    ],
     "load_when": "目标提供压缩包上传/导入/恢复/主题安装等解压功能，需要构造穿越条目写入任意路径时"
+  },
+  {
+    "file": "web-zookeeper-dubbo.md",
+    "title": "ZooKeeper 未授权与 Dubbo 服务面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "ZooKeeper 四字命令与 2181 未授权",
+      "/dubbo 注册节点枚举与内网拓扑泄露",
+      "ZooKeeper ACL 与 setAcl 提权",
+      "Dubbo 二进制协议头与 telnet 直调",
+      "Dubbo QoS 22222 运维端口",
+      "CVE-2019-17564 与 CVE-2021-25641"
+    ],
+    "signals": [
+      "2181 端口回显 imok",
+      "响应含 Zookeeper version 或 zk_version",
+      "报文字节以 0xdabb 开头",
+      "URL 中出现 dubbo://",
+      "20880 出现 dubbo> 提示符",
+      "页面标题含 Dubbo Admin"
+    ],
+    "load_when": "端口扫描出现 2181/20880/22222/38080，或抓到 dubbo:// 协议 URL、ZK 注册中心地址、imok 回显时加载；用于从注册中心反推内网 Dubbo 服务并直接调用方法"
   },
   {
     "file": "windows-privesc.md",

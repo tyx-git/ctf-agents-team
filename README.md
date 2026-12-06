@@ -6,7 +6,7 @@ A unified CTF challenge-solving orchestration system for [Claude Code](https://d
 
 - **7-Phase Workflow**: Session Recovery → Competition Intake → Challenge Triage → Environment Check → Solve → Verification → Writeup
 - **7 Specialist Agents**: Pwn, Web, Reverse, Mobile, Crypto, Misc, Forensics — each with technique cheatsheets and copy-paste templates
-- **389 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书、ELF 手工构造/页表漫游/盲打 fmtstr/LKM ioctl、NES/GB/WASM/Fortran-COBOL/结构体布局恢复、WebRTC-SDP/Nacos/客户端路径遍历/Struts2/Angular CSTI、VDF/环签名/混淆电路/DPA-CPA/STARK-FRI、区块链取证/LLM 提示注入/EVTX/ONVIF 摄像头/log2timeline、SQLite/PG/MSSQL 注入、gopher SSRF、XXE/SAML-XSW/JWT-jku、CSS 注入外带、缓存投毒/CORS/CRLF/LFI 链、Actuator/Tomcat/Jenkins/Fastjson/Log4Shell、Shiro/WebLogic/OA/上传/Zip Slip、WordPress/Laravel/IIS/走私/邮件伪造、PE/ELF/DWARF/PDB/RISC-V、MIPS/ARM/Thumb/AArch64/AVR/STM32、ESP32/8051/Godot/Ren'Py/RPG Maker、Frida/x64dbg/Unicorn/Z3/OLLVM、.NET/Go/Rust/UPX/恶意 PE、固件提取/驱动 IOCTL/DEX/ELF 构造器/rr、SQLi-WAF/二次注入/OOB、Redis/ES/Docker/K8s 未授权、JNDI/CC 链、Ghostcat/Solr/Druid、会话固定/2FA/IDOR、JSONP/URL 解析/Unicode、Profiler/Joomla/Drupal/php-cgi/Spring4Shell/OFBiz、.git/.svn 泄露、SourceMap/Swagger/phpinfo、Citrix/Forti/Pulse/Exchange/Zabbix/Grafana、SpringBoot Actuator/env 注入/heapdump 取证/logfile 写 shell、EndpointRequest 绕过与 2024-2026 CVE、Config Server/Eureka/Function/Data Flow/Bus/Feign、WebMvc.fn 穿越/Security 路径绕过/OAuth2/JWT/Thymeleaf 注入/Multipart/OXM-XXE、H2/JDBC URL/devtools/Boot Admin/STOMP/Batch、Boot3-Jakarta/WebFlux/GraphQL/Kafka-Rabbit/Jasypt (~6.2MB)
+- **444 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书、ELF 手工构造/页表漫游/盲打 fmtstr/LKM ioctl、NES/GB/WASM/Fortran-COBOL/结构体布局恢复、WebRTC-SDP/Nacos/客户端路径遍历/Struts2/Angular CSTI、VDF/环签名/混淆电路/DPA-CPA/STARK-FRI、区块链取证/LLM 提示注入/EVTX/ONVIF 摄像头/log2timeline、SQLite/PG/MSSQL 注入、gopher SSRF、XXE/SAML-XSW/JWT-jku、CSS 注入外带、缓存投毒/CORS/CRLF/LFI 链、Actuator/Tomcat/Jenkins/Fastjson/Log4Shell、Shiro/WebLogic/OA/上传/Zip Slip、WordPress/Laravel/IIS/走私/邮件伪造、PE/ELF/DWARF/PDB/RISC-V、MIPS/ARM/Thumb/AArch64/AVR/STM32、ESP32/8051/Godot/Ren'Py/RPG Maker、Frida/x64dbg/Unicorn/Z3/OLLVM、.NET/Go/Rust/UPX/恶意 PE、固件提取/驱动 IOCTL/DEX/ELF 构造器/rr、SQLi-WAF/二次注入/OOB、Redis/ES/Docker/K8s 未授权、JNDI/CC 链、Ghostcat/Solr/Druid、会话固定/2FA/IDOR、JSONP/URL 解析/Unicode、Profiler/Joomla/Drupal/php-cgi/Spring4Shell/OFBiz、.git/.svn 泄露、SourceMap/Swagger/phpinfo、Citrix/Forti/Pulse/Exchange/Zabbix/Grafana、SpringBoot Actuator/env 注入/heapdump 取证/logfile 写 shell、EndpointRequest 绕过与 2024-2026 CVE、Config Server/Eureka/Function/Data Flow/Bus/Feign、WebMvc.fn 穿越/Security 路径绕过/OAuth2/JWT/Thymeleaf 注入/Multipart/OXM-XXE、H2/JDBC URL/devtools/Boot Admin/STOMP/Batch、Boot3-Jakarta/WebFlux/GraphQL/Kafka-Rabbit/Jasypt、FastAPI-Starlette/Django-Orm-Admin/DRF/Flask 应用面/ThinkPHP/CodeIgniter-Yii-Slim/ASP.NET Core/Nuxt-Remix-SvelteKit/vm2、Spring Data Repository 注入/Forwarded 重定向/RememberMe/Tomcat PUT 分块上传/Quarkus-Micronaut、ZooKeeper-Dubbo/gRPC-Reflection/过滤器绕过/RMI-JMX/ActiveMQ-Artemis、单包竞态/客户端去同步/H2 流层/TLS-mTLS-SNI/CDN 源站、WAF 指纹绕过/JSON 解析混淆/ReDoS/SSE 注入/XSLT、Jupyter-Ray-Gradio/Airflow-Superset-Metabase/GitLab-Gitea/Confluence-Jira/MOVEit-Ivanti、F5 BIG-IP/vCenter-ESXi/Prometheus-Consul-Etcd/Harbor-Nexus/RabbitMQ-Kafka-Connect、Istio-Envoy/浏览器 Bot XSS 链/安全边界/CDP-Electron/Kerberos-NTLM、Padding Oracle/哈希长度扩展/业务逻辑/验证码/前端加密逆向、上下文排序注入/MySQL 花式技巧/Oracle-DB2/MongoDB 深挖/写文件 RCE (~7.25MB)
 - **Structured Tracking**: `wp.process` with Stage numbering, `flag.log` index, competition-level planning files
 - **Planning Discipline**: 2-Action Rule, 3-Strike Protocol, 5-Question Reboot Test (from planning-with-files / Manus patterns)
 - **Auto-Solve Quick Check**: robots.txt, .git leak, default credentials, known CVE — fast-path before deep analysis
@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (389 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (444 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -328,6 +328,61 @@ ctf-agents-team/
 │   ├── web-springboot-graphql.md                      ← Spring GraphQL 内省与字段级鉴权
 │   ├── web-springboot-kafka-rabbit-deser.md           ← Kafka/Rabbit 反序列化面
 │   ├── web-springboot-jasypt-config.md                ← Jasypt 配置加密破解
+│   ├── web-fastapi-starlette.md                       ← FastAPI 与 Starlette 攻击面
+│   ├── web-django-orm-admin.md                        ← Django ORM 与 admin 注入面
+│   ├── web-django-drf.md                              ← Django REST Framework 缺陷面
+│   ├── web-flask-app-surface.md                       ← Flask 应用层攻击面
+│   ├── web-python-deploy-proxy.md                     ← Python 部署层与代理路由绕过
+│   ├── web-spring-data-repository-injection.md        ← Spring Data 查询层注入
+│   ├── web-spring-url-forwarded-redirect.md           ← Spring URI 构造、转发头与错误页
+│   ├── web-spring-security-rememberme-session.md      ← Spring Security 记住我与会话
+│   ├── web-tomcat-put-partial-put.md                  ← Tomcat 写文件 RCE
+│   ├── web-quarkus-micronaut.md                       ← Quarkus / Micronaut / Helidon 攻击面
+│   ├── web-zookeeper-dubbo.md                         ← ZooKeeper 未授权与 Dubbo 服务面
+│   ├── web-grpc-web-reflection.md                     ← gRPC 服务面与 gRPC-Web 反射
+│   ├── web-servlet-container-filter-bypass.md         ← Servlet 容器路由与 Filter 绕过
+│   ├── web-java-rmi-jmx-attack.md                     ← 裸 RMI 与 JMX 远程攻击面
+│   ├── web-activemq-artemis.md                        ← ActiveMQ 与 Artemis 攻击面
+│   ├── web-thinkphp.md                                ← ThinkPHP 5.0/5.1/6.x RCE 与 SQL 注入
+│   ├── web-codeigniter-yii-slim.md                    ← CodeIgniter 4 / Yii2 / Slim 路由与注入
+│   ├── web-aspnet-core.md                             ← ASP.NET Core 密钥环与配置泄露
+│   ├── web-nuxt-remix-sveltekit.md                    ← Nuxt 3 / Remix / SvelteKit 服务端数据流
+│   ├── web-node-vm2-sandbox-cve.md                    ← Node 沙箱逃逸
+│   ├── web-single-packet-race.md                      ← 单包竞态（limit overrun）：last-byte sync 与 HTTP/2 …
+│   ├── web-client-side-desync.md                      ← 客户端侧去同步：CL.0、TE.0 与 pause-based desync
+│   ├── web-http2-stream-layer.md                      ← HTTP/2 流层与帧层攻击
+│   ├── web-tls-mtls-sni.md                            ← TLS 终止层与信任边界
+│   ├── web-cdn-origin-bypass.md                       ← CDN 源站发现与回源绕过
+│   ├── web-waf-fingerprint-bypass.md                  ← 通用 WAF 指纹识别与跨注入类型绕过
+│   ├── web-json-parser-confusion.md                   ← JSON 解析器差异与重复键/类型混淆
+│   ├── web-redos-parser-dos.md                        ← 解析层 DoS（ReDoS / 边界解析 / 深度放大）
+│   ├── web-sse-stream-injection.md                    ← 流式响应注入（SSE 事件伪造与 chunked 拆分）
+│   ├── web-xslt-injection.md                          ← XSLT/XPath 注入（样式表 RCE 与盲注枚举）
+│   ├── web-jupyter-ray-gradio.md                      ← Jupyter、Ray、Gradio 与 MLflow 等 AI 数据服务的未授权访问与…
+│   ├── web-airflow-superset-metabase.md               ← Airflow、Superset 与 Metabase 数据编排与 BI 平台的认证伪造…
+│   ├── web-gitlab-gitea-attack.md                     ← GitLab 与 Gitea 代码托管服务端的未授权面、账号接管与 RCE
+│   ├── web-confluence-jira-atlassian.md               ← Confluence 与 Jira 全家桶的未授权 RCE、提权链与版本判定
+│   ├── web-sharepoint-moveit-ivanti.md                ← SharePoint、MOVEit 与 Ivanti 网关的未授权链、反序列化与版本判定
+│   ├── web-f5-bigip-networks.md                       ← F5 BIG-IP 与 NGINX Plus 设备面
+│   ├── web-vcenter-vmware-esxi.md                     ← vCenter 与 ESXi 虚拟化面
+│   ├── web-prometheus-consul-etcd-agent.md            ← Prometheus/Consul/etcd 运维面
+│   ├── web-registry-harbor-nexus.md                   ← Harbor / Nexus / Registry v2 镜像仓库
+│   ├── web-rabbitmq-kafka-connect.md                  ← RabbitMQ 与 Kafka Connect 管理面
+│   ├── web-istio-envoy-mesh.md                        ← Istio/Envoy 数据面攻防
+│   ├── web-browser-bot-xss-chain.md                   ← 浏览器 bot 攻击链
+│   ├── web-browser-security-boundaries.md             ← 浏览器安全边界：地址空间、PNA/LNA、Trusted Types 与 sandbox…
+│   ├── web-devtools-cdp-electron.md                   ← Chrome DevTools 协议与 Electron
+│   ├── web-kerberos-ntlm-web.md                       ← Web 上的 Windows 认证
+│   ├── web-padding-oracle.md                          ← Web 侧填充预言与 CBC 位翻转
+│   ├── web-hash-length-extension.md                   ← Web 侧哈希长度扩展与 MAC 误用
+│   ├── web-business-logic-abuse.md                    ← Web 业务逻辑漏洞滥用
+│   ├── web-captcha-bypass.md                          ← 验证码绕过：前端校验、答案泄露、图片识别与滑块行为验证
+│   ├── web-frontend-js-crypto-reverse.md              ← 前端加密与签名逆向
+│   ├── web-sqli-context-orderby-limit.md              ← 注入上下文纵深：ORDER BY、LIMIT、GROUP BY 与 INSERT/UPD…
+│   ├── web-mysql-specific-tricks.md                   ← MySQL 专有手法
+│   ├── web-oracle-db2-injection.md                    ← Oracle 与 DB2 注入
+│   ├── web-mongodb-injection-deep.md                  ← MongoDB 注入深入
+│   ├── web-sql-writefile-rce.md                       ← SQL 注入到系统权限
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse
