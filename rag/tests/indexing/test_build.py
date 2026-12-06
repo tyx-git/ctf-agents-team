@@ -70,6 +70,10 @@ def test_build_writes_table_and_manifest(tmp_path: Path) -> None:
     assert result.chunk_count == 7
     assert result.warnings == ()
     manifest = load_manifest(manifest_path)
+    assert manifest.schema_version == 2
+    assert manifest.fts is not None
+    assert manifest.fts.index_name == "fts_content"
+    assert manifest.fts.tokenizer == "icu"
     assert manifest.table == "chunks"
     assert manifest.counts["by_source"] == {"exp": 6, "knowledge": 1}
     assert manifest.counts["by_kind"] == {
@@ -90,6 +94,25 @@ def test_build_writes_table_and_manifest(tmp_path: Path) -> None:
     }
     assert all(len(row["vector"]) == 8 for row in rows)
     assert all(row["content_hash"] for row in rows)
+
+
+def test_build_can_skip_fts(tmp_path: Path) -> None:
+    exp_dir, knowledge_dir = _write_corpus(tmp_path)
+    index_dir = tmp_path / "lancedb"
+    manifest_path = tmp_path / "index_manifest.json"
+
+    result = build_index(
+        exp_dir=exp_dir,
+        knowledge_dir=knowledge_dir,
+        index_dir=index_dir,
+        manifest_path=manifest_path,
+        provider=StubEmbeddingProvider(dim=8),
+        created_at="2026-12-04T00:00:00+00:00",
+        create_fts=False,
+    )
+
+    assert result.record_count == 2
+    assert load_manifest(manifest_path).fts is None
 
 
 def test_build_is_deterministic_for_same_input(tmp_path: Path) -> None:

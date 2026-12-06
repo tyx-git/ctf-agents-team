@@ -138,6 +138,13 @@ jobs:
           fi
           echo "Python syntax OK"
 
+      - name: Run RAG test suite
+        run: |
+          python3 -m pip install "lancedb>=0.42" "pyarrow>=15" "onnxruntime>=1.20" \
+            "tokenizers>=0.20" "numpy>=1.26" "PyYAML>=6" pytest
+          cd rag
+          python3 -m pytest -q
+
       - name: Validate exp/ JSONL strict schema
         run: |
           python3 scripts/CheckFiles.py . --exp-dir exp --json

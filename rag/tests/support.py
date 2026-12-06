@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import hashlib
 import math
+from pathlib import Path
 from typing import Sequence
+
+from indexing.build import build_index
 
 
 class StubEmbeddingProvider:
@@ -48,3 +51,62 @@ class StubEmbeddingProvider:
             else:
                 values = [value / norm for value in values]
         return values
+
+
+_TINY_EXP = (
+    '{"challenge":"Pwn","name":"Demo ROP",'
+    '"technique":"ret2libc + 格式化字符串",'
+    '"status":"solved",'
+    '"experience":["ret2libc 先泄露 libc 地址。","格式化字符串可以覆写 GOT。"],'
+    '"failed_attempts":[{"approach":"直接覆盖返回地址",'
+    '"why_failed":"没有泄露 libc 基址","lesson":"先泄露再覆盖"}],'
+    '"artifacts":{"offset":64}}\n'
+)
+
+_TINY_KNOWLEDGE = """---
+title: Demo Doc
+categories:
+  - web
+topics:
+  - JWT
+signals:
+  - jwt
+load_when: 测试用
+---
+# Demo Doc
+
+## JWT 算法混淆
+
+先看 `alg` 字段，再尝试 `none`；必要时伪造 `kid`。
+"""
+
+
+def build_tiny_index(
+    root: Path,
+    *,
+    dim: int = 8,
+    create_fts: bool = True,
+) -> tuple[Path, Path, StubEmbeddingProvider]:
+    """建一个带 FTS 的临时索引，供 retrieval 测试复用。"""
+
+    exp_dir = root / "exp"
+    (exp_dir / "pwn").mkdir(parents=True)
+    (exp_dir / "pwn" / "pwn.jsonl").write_text(_TINY_EXP, encoding="utf-8")
+
+    knowledge_dir = root / "knowledge"
+    knowledge_dir.mkdir()
+    (knowledge_dir / "demo.md").write_text(_TINY_KNOWLEDGE, encoding="utf-8")
+
+    index_dir = root / "data" / "lancedb"
+    manifest_path = root / "data" / "index_manifest.json"
+    provider = StubEmbeddingProvider(dim=dim)
+    build_index(
+        exp_dir=exp_dir,
+        knowledge_dir=knowledge_dir,
+        index_dir=index_dir,
+        manifest_path=manifest_path,
+        provider=provider,
+        created_at="2026-12-05T00:00:00+00:00",
+        create_fts=create_fts,
+    )
+    return index_dir, manifest_path, provider

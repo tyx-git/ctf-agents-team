@@ -44,5 +44,8 @@ exp_candidate.jsonl
 # Generated RAG index (vectors are local artifacts, not source)
 rag/data/
 
+# RAG runtime logs (rotating, local only)
+rag/log/
+
 # Local embedding model weights (large binaries, not source)
 rag/bge-m3/

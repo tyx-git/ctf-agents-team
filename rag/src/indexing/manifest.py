@@ -16,7 +16,8 @@ from embeddings.base import EmbeddingProvider
 from tagging import TAG_TAXONOMY_VERSION
 
 # manifest 自身的 JSON 结构版本；字段增删/语义变化时递增。
-MANIFEST_SCHEMA_VERSION = 1
+# 2: 增加可选的 FTS 索引信息。
+MANIFEST_SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,17 @@ class EmbeddingInfo:
     dim: int
     normalize: bool
     fingerprint: str
+
+
+@dataclass(frozen=True)
+class FtsInfo:
+    """构建索引时实际使用的 FTS 配置；旧索引没有该字段。"""
+
+    field: str
+    index_name: str
+    tokenizer: str
+    language: str
+    created_at: str
 
 
 @dataclass(frozen=True)
@@ -55,6 +67,7 @@ class IndexManifest:
     counts: dict[str, Any]
     sources: dict[str, dict[str, Any]]
     records: dict[str, RecordInfo]
+    fts: FtsInfo | None = None
 
 
 def _sha256(value: str) -> str:
@@ -120,6 +133,7 @@ def build_manifest(
     provider: EmbeddingProvider,
     table: str,
     created_at: str | None = None,
+    fts: FtsInfo | None = None,
 ) -> IndexManifest:
     """根据本次实际写入的 chunks 生成 manifest。"""
 
@@ -169,6 +183,7 @@ def build_manifest(
         counts=counts,
         sources=sources,
         records=records,
+        fts=fts,
     )
 
 
@@ -190,6 +205,17 @@ def manifest_to_dict(manifest: IndexManifest) -> dict[str, Any]:
             "normalize": manifest.embedding.normalize,
             "fingerprint": manifest.embedding.fingerprint,
         },
+        "fts": (
+            {
+                "field": manifest.fts.field,
+                "index_name": manifest.fts.index_name,
+                "tokenizer": manifest.fts.tokenizer,
+                "language": manifest.fts.language,
+                "created_at": manifest.fts.created_at,
+            }
+            if manifest.fts is not None
+            else None
+        ),
         "counts": manifest.counts,
         "sources": manifest.sources,
         "records": {
@@ -220,6 +246,18 @@ def load_manifest(path: str | Path) -> IndexManifest:
 
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     embedding = data["embedding"]
+    fts_data = data.get("fts")
+    fts = (
+        FtsInfo(
+            field=fts_data["field"],
+            index_name=fts_data["index_name"],
+            tokenizer=fts_data["tokenizer"],
+            language=fts_data["language"],
+            created_at=fts_data["created_at"],
+        )
+        if fts_data
+        else None
+    )
     records = {
         record_id: RecordInfo(
             source_type=item["source_type"],
@@ -247,4 +285,5 @@ def load_manifest(path: str | Path) -> IndexManifest:
         counts=data["counts"],
         sources=data["sources"],
         records=records,
+        fts=fts,
     )

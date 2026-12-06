@@ -3,7 +3,7 @@ title: IIS 配置错误利用
 categories: ["web"]
 topics: ["短文件名枚举", "WebDAV", "扩展名解析", "PUT 写权限", "ViewState 与调试"]
 signals: ["X-Powered-By: ASP.NET", "Microsoft-IIS", "web.config", "WebDAV", "ViewState", "~1"]
-load_when: 目标响应头出现 Microsoft-IIS 或 X-Powered-By: ASP.NET，需要枚举短文件名、试 PUT/WebDAV 写文件、利用扩展名解析差异或 ViewState 反序列化时使用。
+load_when: "目标响应头出现 Microsoft-IIS 或 X-Powered-By: ASP.NET，需要枚举短文件名、试 PUT/WebDAV 写文件、利用扩展名解析差异或 ViewState 反序列化时使用。"
 ---
 
 # IIS 配置错误利用

@@ -3,7 +3,7 @@ title: .git 目录泄露与源码还原
 categories: ["web"]
 topics: ["版本控制泄露", "源码还原", "松散对象", "packfile", "CI 凭据"]
 signals: [".git/HEAD", ".git/config", "GitHack", "git-dumper", "index 文件"]
-load_when: 目标站点存在 /.git/ 可访问、响应中出现 ref: refs/heads、或扫描器报 git 泄露时加载
+load_when: "目标站点存在 /.git/ 可访问、响应中出现 ref: refs/heads、或扫描器报 git 泄露时加载"
 ---
 
 # .git 目录泄露与源码还原

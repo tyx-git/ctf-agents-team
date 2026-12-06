@@ -17,8 +17,11 @@ from typing import Any, Sequence
 from chunking import chunk_records
 from chunking.knowledge import MAX_TOKENS
 from contracts import Chunk, KnowledgeDoc
+from log import configure_logging, get_logger
 from sources.exp import load_exp_records
 from sources.knowledge import load_knowledge_docs
+
+logger = get_logger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_EXP_DIR = REPO_ROOT / "exp"
@@ -144,6 +147,15 @@ def collect_stats(exp_dir: Path, knowledge_dir: Path) -> dict[str, Any]:
     exp_records, exp_warnings = load_exp_records(exp_dir)
     docs, knowledge_warnings = load_knowledge_docs(knowledge_dir)
     chunks = chunk_records([*exp_records, *docs])
+    logger.info(
+        "event=evaluation.structural.dataset exp_records=%d knowledge_docs=%d chunks=%d "
+        "exp_warnings=%d knowledge_warnings=%d",
+        len(exp_records),
+        len(docs),
+        len(chunks),
+        len(exp_warnings),
+        len(knowledge_warnings),
+    )
 
     exp_chunks = [chunk for chunk in chunks if chunk.source_type == "exp"]
     knowledge_chunks = [
@@ -255,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="输出完整 JSON")
     args = parser.parse_args(argv)
 
+    # 结构评测不依赖模型，但一样按“日志始终开启”写在 rag/log/rag.log。
+    configure_logging()
     stats = collect_stats(args.exp, args.knowledge)
     if args.json:
         print(json.dumps(stats, ensure_ascii=False, indent=2))

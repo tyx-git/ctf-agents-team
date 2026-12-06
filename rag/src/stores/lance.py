@@ -53,3 +53,37 @@ class LanceChunkStore:
     def drop_table(self, table_name: str) -> None:
         if self.table_exists(table_name):
             self._db.drop_table(table_name)
+
+    def create_fts_index(
+        self,
+        table_name: str,
+        field: str = "content",
+        *,
+        name: str = "fts_content",
+        tokenizer: str = "icu",
+        language: str = "English",
+        replace: bool = True,
+    ) -> None:
+        """在已有表上创建 FTS 索引；只索引单个文本字段。"""
+
+        table = self._db.open_table(table_name)
+        table.create_fts_index(
+            field,
+            name=name,
+            base_tokenizer=tokenizer,
+            language=language,
+            stem=False,
+            remove_stop_words=False,
+            ascii_folding=False,
+            replace=replace,
+        )
+
+    def has_fts_index(self, table_name: str, name: str = "fts_content") -> bool:
+        """判断表上是否已有指定名字的 FTS 索引。"""
+
+        table = self._db.open_table(table_name)
+        return any(
+            getattr(index, "name", None) == name
+            and getattr(index, "index_type", None) == "FTS"
+            for index in table.list_indices()
+        )

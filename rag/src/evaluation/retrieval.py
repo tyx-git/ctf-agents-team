@@ -14,7 +14,11 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
+from log import configure_logging, get_logger, log_operation
 from retrieval.dense import DenseRetriever, RetrievedChunk
+from retrieval.hybrid import HybridRetriever, Thresholds
+
+logger = get_logger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_QUERIES = REPO_ROOT / "rag" / "evaluation" / "queries.jsonl"
@@ -113,10 +117,11 @@ class QueryOutcome:
     top_score: float
     metrics: dict[str, float | None]
     diagnostics: dict[str, Any]
+    state: str | None = None
 
 
 def evaluate_query(
-    retriever: DenseRetriever,
+    retriever: DenseRetriever | HybridRetriever,
     query: Mapping[str, Any],
     *,
     k: int = 10,
@@ -127,20 +132,38 @@ def evaluate_query(
     """跑一条 query，返回排序结果和指标。"""
 
     filters = dict(query.get("filters") or {})
-    chunks = retriever.search(
-        str(query["query"]),
-        limit=candidate_limit,
-        filters=filters or None,
-    )
-    top_chunks = chunks[:k]
-    ranked_records = _unique_records(chunks, k)
+    state: str | None = None
+    hybrid_diagnostics: dict[str, Any] = {}
+    if isinstance(retriever, HybridRetriever):
+        result = retriever.retrieve(
+            str(query["query"]),
+            limit=k,
+            filters=filters or None,
+        )
+        chunks = [item.chunk for item in result.chunks]
+        top_chunks = chunks[:k]
+        ranked_records = [record.record_id for record in result.records[:k]]
+        top_score = result.records[0].score if result.records else 0.0
+        state = result.state.value
+        hybrid_diagnostics = {
+            "top_confidence": result.diagnostics.get("top_confidence", 0.0),
+            "top_exact_name": result.diagnostics.get("top_exact_name", False),
+        }
+    else:
+        chunks = retriever.search(
+            str(query["query"]),
+            limit=candidate_limit,
+            filters=filters or None,
+        )
+        top_chunks = chunks[:k]
+        ranked_records = _unique_records(chunks, k)
+        top_score = top_chunks[0].score if top_chunks else 0.0
     expected_records = [str(item) for item in query.get("expected_record_ids", [])]
     expected_chunks = [str(item) for item in query.get("expected_chunk_ids", [])]
     expected_kinds = {str(item) for item in query.get("expected_kinds", [])}
     forbidden_records = {str(item) for item in query.get("forbidden_record_ids", [])}
     requires_no_answer = bool(query.get("requires_no_answer", False))
 
-    top_score = top_chunks[0].score if top_chunks else 0.0
     actual_kinds = {chunk.kind for chunk in top_chunks}
     kind_recall = (
         len(expected_kinds.intersection(actual_kinds)) / len(expected_kinds)
@@ -174,8 +197,11 @@ def evaluate_query(
     same_record_rate = len({chunk.record_id for chunk in top_chunks}) / len(top_chunks) if top_chunks else 0.0
 
     no_answer_correct = None
-    if requires_no_answer and no_answer_threshold is not None:
-        no_answer_correct = top_score < no_answer_threshold
+    if requires_no_answer:
+        if state is not None:
+            no_answer_correct = state != "grounded"
+        elif no_answer_threshold is not None:
+            no_answer_correct = top_score < no_answer_threshold
 
     metrics: dict[str, float | None] = {
         "recall_at_k": None if requires_no_answer else recall_at_k(ranked_records, expected_records, k),
@@ -189,6 +215,10 @@ def evaluate_query(
         "citation_validity": citation_validity,
         "same_record_rate": same_record_rate,
         "no_answer_correct": no_answer_correct,
+        "grounded": (state == "grounded") if state is not None else None,
+        "insufficient": (
+            state == "insufficient_evidence" if state is not None else None
+        ),
     }
 
     diagnostics = {
@@ -204,6 +234,8 @@ def evaluate_query(
         "top_score": top_score,
         "top_kinds": [chunk.kind for chunk in top_chunks],
         "negative_chunks": len(negative_chunks),
+        "state": state,
+        **hybrid_diagnostics,
     }
 
     return QueryOutcome(
@@ -215,11 +247,13 @@ def evaluate_query(
         top_score=top_score,
         metrics=metrics,
         diagnostics=diagnostics,
+        state=state,
     )
 
 
+@log_operation("evaluation.retrieval")
 def evaluate_queries(
-    retriever: DenseRetriever,
+    retriever: DenseRetriever | HybridRetriever,
     queries: Sequence[Mapping[str, Any]],
     *,
     k: int = 10,
@@ -243,6 +277,18 @@ def evaluate_queries(
     answerable = [outcome for outcome in outcomes if not outcome.requires_no_answer]
     no_answer = [outcome for outcome in outcomes if outcome.requires_no_answer]
 
+    # 数据集规模记录下来：指标同比时，先确认两轮评测跑的是同一个 query 集。
+    logger.info(
+        "event=evaluation.retrieval.dataset retriever=%s query_count=%d "
+        "answerable=%d no_answer=%d k=%d candidate_limit=%d",
+        type(retriever).__name__,
+        len(outcomes),
+        len(answerable),
+        len(no_answer),
+        k,
+        candidate_limit,
+    )
+
     aggregate = {
         "recall_at_k": _mean(outcome.metrics["recall_at_k"] for outcome in answerable),
         "precision_at_k": _mean(outcome.metrics["precision_at_k"] for outcome in answerable),
@@ -265,6 +311,15 @@ def evaluate_queries(
         "no_answer_accuracy": _mean(
             outcome.metrics["no_answer_correct"] for outcome in no_answer
         ),
+        "grounded_recall": _mean(
+            outcome.metrics["grounded"] for outcome in answerable
+        ),
+        "insufficient_rate": _mean(
+            outcome.metrics["insufficient"] for outcome in answerable
+        ),
+        "false_grounded_rate": _mean(
+            outcome.metrics["grounded"] for outcome in no_answer
+        ),
     }
 
     return {
@@ -281,6 +336,7 @@ def evaluate_queries(
                 "query": outcome.query,
                 "requires_no_answer": outcome.requires_no_answer,
                 "top_score": outcome.top_score,
+                "state": outcome.state,
                 "ranked_record_ids": list(outcome.ranked_record_ids),
                 "ranked_chunk_ids": list(outcome.ranked_chunk_ids),
                 "metrics": outcome.metrics,
@@ -324,29 +380,59 @@ def _print_summary(report: Mapping[str, Any]) -> None:
             }
         )
     )
-    print(f"no_answer_accuracy={fmt(aggregate['no_answer_accuracy'])}")
+    print(
+        "no_answer_accuracy={no_answer_accuracy} grounded_recall={grounded_recall} "
+        "insufficient_rate={insufficient_rate} false_grounded={false_grounded_rate}".format(
+            **{
+                key: fmt(aggregate[key])
+                for key in (
+                    "no_answer_accuracy",
+                    "grounded_recall",
+                    "insufficient_rate",
+                    "false_grounded_rate",
+                )
+            }
+        )
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Evaluate dense retrieval on the CTF corpus")
+    parser = argparse.ArgumentParser(description="Evaluate dense/hybrid retrieval on the CTF corpus")
     parser.add_argument("--queries", default=str(DEFAULT_QUERIES))
     parser.add_argument("--index-dir", default=str(DEFAULT_INDEX_DIR))
     parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
     parser.add_argument("--model", default=str(DEFAULT_MODEL))
+    parser.add_argument("--retriever", choices=("dense", "hybrid"), default="hybrid")
     parser.add_argument("--k", type=int, default=10)
-    parser.add_argument("--candidate-limit", type=int, default=100)
-    parser.add_argument("--no-answer-threshold", type=float, default=None)
+    parser.add_argument("--candidate-limit", type=int, default=50)
+    parser.add_argument("--no-answer-threshold", type=float, default=0.6374)
+    parser.add_argument("--answer-threshold", type=float, default=0.6374)
+    parser.add_argument("--weak-threshold", type=float, default=0.5900)
     parser.add_argument("--max-length", type=int, default=2048)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
+    # 评测同样走集中日志：耗时与数据集规模写文件，指标仍走 stdout。
+    configure_logging()
     provider = BgeM3EmbeddingProvider(
         args.model,
         max_length=args.max_length,
         threads=args.threads,
     )
-    retriever = DenseRetriever(args.index_dir, args.manifest, provider)
+    if args.retriever == "hybrid":
+        retriever = HybridRetriever(
+            args.index_dir,
+            args.manifest,
+            provider,
+            candidate_limit=args.candidate_limit,
+            thresholds=Thresholds(
+                answer=args.answer_threshold,
+                weak=args.weak_threshold,
+            ),
+        )
+    else:
+        retriever = DenseRetriever(args.index_dir, args.manifest, provider)
     queries = load_queries(args.queries)
     report = evaluate_queries(
         retriever,

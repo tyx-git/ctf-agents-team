@@ -8,7 +8,7 @@
 |---|---|---|
 | L1 结构/切块 | 已实现 | 覆盖、行号、唯一性、空块、token 分布、prefix 丢失、warnings |
 | L2 检索 | 已实现 | Recall@k、MRR、nDCG@k、P@k、kind_recall、chunk_recall、negative leakage、forbidden leakage、citation validity、no-answer |
-| L3 生成 | 待 M5 | grounded、引用有效性、拒答、格式错误 |
+| L3 生成 | 待生成阶段 | grounded、引用有效性、拒答、格式错误 |
 
 ## 结构评测
 
@@ -54,11 +54,42 @@ sections:  h2_total, h2_uncovered, h2_uncovered_samples,
 ```powershell
 cd rag
 $env:PYTHONPATH="src"
-python -m evaluation.retrieval --queries evaluation/queries.jsonl --k 10 --candidate-limit 100 --no-answer-threshold 0.6374
-python -m evaluation.retrieval --json --no-answer-threshold 0.6374 > evaluation/report.json
+
+# 默认：FTS + dense + RRF + 元数据 + record 聚合 + 三态
+python -m evaluation.retrieval --queries evaluation/queries.jsonl --k 10 --candidate-limit 50
+
+# 对照：纯 dense
+python -m evaluation.retrieval --retriever dense --no-answer-threshold 0.6374
+
+# JSON 报告
+python -m evaluation.retrieval --json > evaluation/report.json
 ```
 
 默认读 `rag/data/lancedb` + `rag/data/index_manifest.json` + `rag/bge-m3`。
+
+### Hybrid 管线
+
+```text
+query
+  ├─ DenseRetriever.search(top50) ─┐
+  └─ FtsRetriever.search(top50)  ──┤
+                                   ├─ RRF(k=60, dense:fts=2:1)
+                                   ├─ 元数据加权（exact_name/tag/status/access）
+                                   ├─ 按 record 取最高分 + 双路 coverage
+                                   ├─ 取最多 2 条证据（主 + 补充）
+                                   └─ 三态：grounded / insufficient / no_answer
+```
+
+- FTS 只索引 `content`，不重建 embedding；`manifest.fts` 记录
+  `field/index_name/tokenizer/language/created_at`。
+- 当前 tokenizer 为 `icu` + `language="English"`。LanceDB 0.42 不接受
+  `language="Chinese"`，但 ICU 仍能正确切中文；`formatting/栈溢出/JWT` 已 smoke。
+- 标题不在 `content` 里，精确题名主要由 dense + `exact_name` 加权覆盖；
+  `MayBeEasyRSA` 这类查询 FTS 可以零命中，但 dense 仍能召回。
+- 三态阈值作用在 record 的 **dense cosine 置信度**上，不是 RRF 分数：
+  RRF 只负责排序，rank-only 分数没有绝对相关性语义。精确题名命中时直接 grounded。
+- 默认阈值 `answer=0.6374`、`weak=0.5900`；0.59–0.6374 为 insufficient。
+  该阈值是 55 条集内校准，不能当线上阈值。
 
 ### 55 条 query 的 schema
 
@@ -122,22 +153,37 @@ python -m evaluation.retrieval --json --no-answer-threshold 0.6374 > evaluation/
 | forbidden leakage | `forbidden_record_ids` 是否被召回；这些是人工确认的硬负例 |
 | citation validity | `source_path/source_line/content` 是否真实可回溯 |
 | no-answer accuracy | 该拒答时是否拒答 |
+| grounded_recall | answerable 中被判为 grounded 的比例 |
+| insufficient_rate | answerable 中进入 insufficient 的比例 |
+| false_grounded_rate | no-answer 中被判为 grounded 的比例 |
 
 注意：
 
-- 当前 `candidate_limit=100`，但同一篇文档会有大量 section 占据候选，
-  所以 `same_record_rate` 低是正常的，不代表排序差；它衡量的是结果多样性。
+- 当前 `candidate_limit=50`（dense/FTS 各 50），同一篇文档的多个 section
+  仍会占据候选；`same_record_rate` 衡量结果多样性，不是排序错误。
 - `negative_leakage` 分母是 top-k；带 `fail` 期望的 query 不计。
 - `forbidden_leakage` 分母是 top-k 的 record 数；没有 `forbidden_record_ids` 时为 `null`。
 - `citation_validity` 只验证路径/行号/内容非空，不验证语义。
-- `no_answer_threshold=0.6374` 是 55 条集上的**临时校准**：30 条 no-answer 最高 0.677（WireGuard 查询），25 条 answerable 最低 0.607（跨来源 ret2libc），存在重叠，没有干净的分割点。取 balanced accuracy 最高（0.9633：no-answer 29/30，answerable 24/25）；仍有 1 条假阳、1 条假阴。它是评测集内校准，不能当线上阈值。
-- 20 条 forbidden 的 `forbidden_leakage=0.121`；18/20 查询至少召回 1 个硬负例，说明“相近但错误”的记录确实会进 top-k；该指标只报告，不设通过线。
+- `no_answer_accuracy=0.967`：30 条 no-answer 中只有 WireGuard 假阳
+  （`knowledge:forensics-network`，dense 0.677）；exp/knowledge 带过滤的子集
+  在 0.6374 下完全可分。跨来源 `ret2libc` 的 dense 置信度 0.607，进入
+  insufficient，是唯一 grounded 假阴。
+- 阈值是 55 条集内校准：30 条 no-answer 最高 0.677，25 条 answerable 最低
+  0.607，存在重叠，没有干净分割点；balanced accuracy 最高 0.9633。
+- 20 条 forbidden 的 `forbidden_leakage=0.121`；18/20 查询至少召回 1 个硬负例，
+  说明“相近但错误”的记录确实会进 top-k；该指标只报告，不设通过线。
+- 当前 hybrid（dense:fts=2:1）：Recall@10=1.0、MRR=1.0、nDCG@10=0.997、
+  P@10=0.104、kind_recall=0.98、chunk_recall=1.0、negative_leakage=0.089、
+  forbidden_leakage=0.121、citation=1.0、same_record=0.531、no_answer=0.967、
+  grounded_recall=0.96、insufficient_rate=0.04、false_grounded=0.033。
+  纯 dense 基线：MRR=1.0、nDCG=1.0、negative_leakage=0.070、same_record=0.426。
 
 ## 诊断字段
 
 每条 query 输出 `diagnostics`：`filters`、`candidate_count`、
 `expected_record_ids`、`missing_records`、`unexpected_records`、
-`forbidden_record_ids`、`forbidden_hits`、`top_score`、`top_kinds`、`negative_chunks`。
+`forbidden_record_ids`、`forbidden_hits`、`top_score`、`top_kinds`、
+`negative_chunks`、`state`、`top_confidence`、`top_exact_name`。
 
 排查顺序：先看 `missing_records`（召回没进），再看 `top_kinds`
 （类型不对），最后看 `top_score`（阈值/排序）。

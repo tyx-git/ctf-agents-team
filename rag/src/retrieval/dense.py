@@ -20,7 +20,7 @@ _ALLOWED_FILTERS = frozenset({"source_type", "challenge", "status", "kind"})
 
 @dataclass(frozen=True)
 class RetrievedChunk:
-    """一条检索结果；score 为余弦相似度（向量已归一化）。"""
+    """一条 chunk 级检索结果；score 由具体检索器定义。"""
 
     chunk_id: str
     record_id: str
@@ -32,6 +32,9 @@ class RetrievedChunk:
     evidence_role: str
     name: str
     content: str
+    technique: str = ""
+    status: str = ""
+    tags: tuple[str, ...] = ()
 
 
 class IndexMismatchError(RuntimeError):
@@ -136,6 +139,9 @@ class DenseRetriever:
                     evidence_role=row["evidence_role"],
                     name=row["name"],
                     content=row["content"],
+                    technique=row.get("technique", ""),
+                    status=row.get("status", ""),
+                    tags=tuple(row.get("tags", ())),
                 )
             )
         return results

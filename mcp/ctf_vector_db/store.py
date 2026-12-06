@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
 from .models import ExpChunk
 
 TABLE_NAME = "exp_chunks"
+
+_LOGGER = logging.getLogger("ctf_vector_db.store")
 
 
 class StoreError(RuntimeError):
@@ -159,13 +162,14 @@ def _create_indexes(table) -> None:
 
     try:
         table.create_fts_index("content", replace=True)
-    except Exception:
-        # FTS support varies by LanceDB version/platform. Search code should
-        # surface query-time errors if hybrid is unavailable.
-        pass
+    except Exception as exc:
+        # FTS 支持随 LanceDB 版本/平台变化，这里保持 best-effort；但必须留痕，
+        # 否则检索会静默退化成纯向量检索，指标下降时无人知道原因。
+        _LOGGER.warning("FTS 索引创建失败，hybrid 检索将退化: %s", exc)
 
     for column in ("challenge", "status", "kind", "name", "technique_tag"):
         try:
             table.create_scalar_index(column, replace=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            # 标量索引缺失只影响过滤性能，不影响结果正确性。
+            _LOGGER.warning("标量索引 %s 创建失败，过滤将退化为全表扫描: %s", column, exc)
