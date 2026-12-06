@@ -1,7 +1,4 @@
-"""LanceDB 持久化适配。
-
-M3 只负责把 chunk 行写入本地表；检索/FTS 由后续阶段扩展。
-"""
+"""LanceDB 持久化适配：建表、读取向量、FTS 索引与连接释放。"""
 
 from __future__ import annotations
 
@@ -39,6 +36,18 @@ class LanceChunkStore:
 
     def count_rows(self, table_name: str) -> int:
         return self._db.open_table(table_name).count_rows()
+
+    def read_rows(self, table_name: str) -> list[dict[str, Any]]:
+        """读取整表为 dict 行；增量更新用它复用旧向量。"""
+
+        return self._db.open_table(table_name).to_arrow().to_pylist()
+
+    def close(self) -> None:
+        """释放连接，供 Windows 下切换索引目录前调用。"""
+
+        close = getattr(self._db, "close", None)
+        if close is not None:
+            close()
 
     def vector_dim(self, table_name: str) -> int:
         """读取已有表 vector 列的固定维度。"""
