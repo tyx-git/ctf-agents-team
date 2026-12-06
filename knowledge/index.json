@@ -7674,6 +7674,704 @@
     "load_when": "目标为 Spring MVC + Tomcat 的 Java Web 应用，存在参数绑定到 POJO 的入口，需要判断能否用 class.module.classLoader 链打 Spring4Shell 或写日志 webshell 时。"
   },
   {
+    "file": "web-springboot-actuator-configprops-secrets.md",
+    "title": "Spring Boot Actuator 配置面凭据收割：env 与 configprops 的明文密钥",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "configprops 凭据",
+      "env 脱敏差异",
+      "Jasypt ENC 解密",
+      "云 AK/SK 泄露",
+      "spring.config.import"
+    ],
+    "signals": [
+      "/actuator/configprops",
+      "/actuator/env",
+      "jasypt.encryptor.password",
+      "spring.datasource.password",
+      "ENC("
+    ],
+    "load_when": "目标暴露 /actuator/env 或 /actuator/configprops，需要从配置里拿数据库、Redis、邮箱、对象存储或云厂商凭据时"
+  },
+  {
+    "file": "web-springboot-actuator-cve-2025-2026.md",
+    "title": "Spring 生态 2024–2026 CVE 速查与打法索引",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring 框架 CVE",
+      "Spring Cloud Data Flow",
+      "Spring Security",
+      "Spring Cloud Gateway",
+      "CTF 打法索引"
+    ],
+    "signals": [
+      "Spring4Shell",
+      "spring-webmvc 6.1.13",
+      "Spring Cloud Data Flow",
+      "BCrypt",
+      "X-Forwarded-For gateway",
+      "SpEL"
+    ],
+    "load_when": "目标为 Spring 组件（spring-webmvc / spring-security / spring-cloud-gateway / spring-cloud-dataflow），需要按 CVE 快速定位可利用面时"
+  },
+  {
+    "file": "web-springboot-actuator-env-property-rce.md",
+    "title": "Spring Boot Actuator env 属性注入 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Actuator /env 写属性",
+      "PropertySource 注入",
+      "logging.config 落地",
+      "spring.cloud.refresh 前提"
+    ],
+    "signals": [
+      "/actuator/env",
+      "/actuator/refresh",
+      "logging.config",
+      "spring.datasource.driver-class-name",
+      "eureka.client.service-url"
+    ],
+    "load_when": "目标暴露 Spring Boot Actuator 且 /env 可 POST、存在 /refresh 或 classpath 含 spring-cloud-context 时"
+  },
+  {
+    "file": "web-springboot-actuator-heapdump-forensics.md",
+    "title": "Spring Boot Actuator heapdump 离线取证与凭据提取",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "heapdump 下载",
+      "hprof 结构解析",
+      "MAT OQL 检索",
+      "明文口令与 JWT 定位"
+    ],
+    "signals": [
+      "/actuator/heapdump",
+      "hprof",
+      "OQL",
+      "ThreadLocal",
+      "HikariDataSource"
+    ],
+    "load_when": "目标暴露 /actuator/heapdump 或已拿到 hprof 文件，需要从内存镜像里捞明文凭据、会话与 JWT 时"
+  },
+  {
+    "file": "web-springboot-actuator-logfile-write.md",
+    "title": "Spring Boot Actuator logfile 路径穿越读文件与 pattern 注入写 shell",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "/actuator/logfile 穿越",
+      "logging.pattern.file",
+      "logback 配置重载",
+      "日志落地 webshell"
+    ],
+    "signals": [
+      "/actuator/logfile",
+      "logging.pattern.file",
+      "logging.file.name",
+      "logback.xml",
+      "log poison"
+    ],
+    "load_when": "目标暴露 /actuator/logfile 或可写 logging.* 属性，需要读日志/配置文件或把日志落地成 webshell 时"
+  },
+  {
+    "file": "web-springboot-actuator-mappings-recon.md",
+    "title": "Spring Boot Actuator 端点测绘：从 mappings 还原隐藏路由、过滤器链与 DispatcherServlet",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "actuator mappings 测绘",
+      "隐藏路由还原",
+      "Filter 链顺序",
+      "Spring Security 规则提取",
+      "DispatcherServlet 注册"
+    ],
+    "signals": [
+      "/actuator/mappings",
+      "RequestMappingHandlerMapping",
+      "springSecurityFilterChain",
+      "dispatcherServlet",
+      "Whitelabel Error Page"
+    ],
+    "load_when": "目标疑似 Spring Boot 且需要枚举全部路由、参数名与鉴权边界，或 /actuator 已暴露但业务接口不明时"
+  },
+  {
+    "file": "web-springboot-actuator-security-bypass.md",
+    "title": "Spring Boot Actuator 鉴权绕过（CVE-2025-22235）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Boot Actuator",
+      "EndpointRequest.to 匹配器缺陷",
+      "Spring Security 6 authorizationManager",
+      "管理端口分离"
+    ],
+    "signals": [
+      "actuator",
+      "EndpointRequest.to",
+      "management.endpoints.web.exposure",
+      "authorizationManager",
+      "CVE-2025-22235"
+    ],
+    "load_when": "目标为 Spring Boot 应用且存在 /actuator 前缀、403/401 分布异常、管理端点鉴权疑似被绕过时"
+  },
+  {
+    "file": "web-springboot-actuator-shutdown-sessions.md",
+    "title": "Spring Boot Actuator shutdown / threaddump / sessions：DoS 与会话劫持",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "actuator shutdown DoS",
+      "threaddump token 泄露",
+      "Spring Session 键格式",
+      "会话劫持",
+      "会话固定"
+    ],
+    "signals": [
+      "/actuator/shutdown",
+      "/actuator/threaddump",
+      "/actuator/sessions",
+      "SPRING_SESSION",
+      "spring:session:sessions:"
+    ],
+    "load_when": "目标暴露 shutdown / threaddump / sessions 端点，需要评估拒绝服务可行性、从线程栈提取凭据，或恢复/伪造 Spring Session 会话时"
+  },
+  {
+    "file": "web-springboot-admin-console.md",
+    "title": "Spring Boot Admin 控制台未授权与实例投毒",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Boot Admin",
+      "actuator 反向代理",
+      "实例注册投毒",
+      "未授权面板",
+      "内网打点"
+    ],
+    "signals": [
+      "Spring Boot Admin",
+      "/instances",
+      "/applications",
+      "spring.boot.admin",
+      "codecentric"
+    ],
+    "load_when": "目标疑似 Spring Boot Admin 面板（/instances、/applications、页面标题含 Spring Boot Admin）时，用于判断未授权面、借面板代理打各实例 actuator、以及实例注册投毒横向。"
+  },
+  {
+    "file": "web-springboot-batch-quartz.md",
+    "title": "Spring Batch 与 Quartz 定时任务注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Batch",
+      "Quartz",
+      "jobParameters SpEL",
+      "JobDataMap 注入",
+      "XXL-JOB 执行器"
+    ],
+    "signals": [
+      "spring.batch",
+      "jobParameters",
+      "QRTZ_JOB_DETAILS",
+      "quartz",
+      "xxl-job"
+    ],
+    "load_when": "目标出现 Spring Batch / Quartz / XXL-JOB 痕迹（/actuator 里的 jobLauncher、QRTZ_ 表、9999 端口执行器）时，用于定位任务触发口、jobParameters 求值点与调度器未授权。"
+  },
+  {
+    "file": "web-springboot-cloud-bus-amqp.md",
+    "title": "Spring Cloud Bus 消息注入：busrefresh 广播、RabbitMQ 管理台与配置刷新到 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Cloud Bus",
+      "Actuator busrefresh",
+      "RabbitMQ 未授权发布",
+      "配置刷新 RCE"
+    ],
+    "signals": [
+      "bus-refresh",
+      "busrefresh",
+      "springCloudBus",
+      "15672",
+      "RefreshRemoteApplicationEvent"
+    ],
+    "load_when": "目标是 Spring Boot/Spring Cloud 应用并暴露 actuator，或发现 RabbitMQ/Kafka 与 15672 管理台时加载"
+  },
+  {
+    "file": "web-springboot-cloud-config-server.md",
+    "title": "Spring Cloud Config Server 目录穿越与凭据泄露",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Cloud Config Server",
+      "目录穿越",
+      "native profile 任意文件读",
+      "encrypt/decrypt 端点",
+      "Git/HTTP 后端 SSRF"
+    ],
+    "signals": [
+      "spring.cloud.config",
+      "/encrypt",
+      "/decrypt",
+      "{name}/{profile}/{label}",
+      "CVE-2019-3799",
+      "CVE-2020-5405"
+    ],
+    "load_when": "目标出现 Spring Cloud Config Server 特征路径（`/{app}/{profile}/{label}`、`/encrypt`、`/actuator/env` 含 `spring.cloud.config.server`）时"
+  },
+  {
+    "file": "web-springboot-cloud-dataflow.md",
+    "title": "Spring Cloud Data Flow 未授权访问与 Skipper 上传 RCE",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Cloud Data Flow",
+      "Skipper Server",
+      "CVE-2024-37084",
+      "未授权 API",
+      "凭据泄露"
+    ],
+    "signals": [
+      "9393",
+      "7577",
+      "/dashboard",
+      "skipper",
+      "/api/packages"
+    ],
+    "load_when": "目标暴露 9393/7577 端口或 /dashboard、/api/about 页面，怀疑 Data Flow 管理面未授权、Skipper 上传可穿越或凭据可泄露时加载。"
+  },
+  {
+    "file": "web-springboot-cloud-eureka.md",
+    "title": "Spring Cloud Eureka 未授权注册与服务投毒",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Eureka 未授权访问",
+      "恶意实例注册",
+      "Ribbon 负载均衡投毒",
+      "服务名劫持",
+      "XStream 反序列化"
+    ],
+    "signals": [
+      "eureka",
+      "8761",
+      "/eureka/apps",
+      "spring-cloud-netflix",
+      "vipAddress"
+    ],
+    "load_when": "目标暴露 8761 端口或响应含 Eureka 注册中心元数据，怀疑服务注册面可被写入、劫持或投毒时加载。"
+  },
+  {
+    "file": "web-springboot-cloud-function.md",
+    "title": "Spring Cloud Function 路由表达式注入（CVE-2022-22963）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Cloud Function",
+      "CVE-2022-22963",
+      "SpEL 注入",
+      "functionRouter",
+      "无回显利用"
+    ],
+    "signals": [
+      "functionRouter",
+      "spring.cloud.function.routing-expression",
+      "spring-cloud-function",
+      "SpEL",
+      "22963"
+    ],
+    "load_when": "目标是 Spring Cloud Function 应用并暴露 /functionRouter（或 /function/{name}），需要验证或利用路由头 SpEL 注入时加载。"
+  },
+  {
+    "file": "web-springboot-devtools-restart.md",
+    "title": "Spring Boot devtools 远程重启与 class 热替换利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "devtools 远程重启",
+      "restartedMain 指纹",
+      "LiveReload 35729",
+      "remote.secret 泄露与爆破",
+      "class 热替换落 shell"
+    ],
+    "signals": [
+      "spring.devtools.remote.secret",
+      "restartedMain",
+      "livereload.js",
+      "35729",
+      "RemoteSpringApplication"
+    ],
+    "load_when": "目标疑似启用 spring-boot-devtools（线程名 restartedMain、35729 存活、配置泄露 secret）时加载"
+  },
+  {
+    "file": "web-springboot-graphql.md",
+    "title": "Spring GraphQL 安全攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "GraphQL 内省泄露",
+      "字段级鉴权缺失",
+      "别名与深度放大 DoS",
+      "订阅鉴权"
+    ],
+    "signals": [
+      "spring-graphql",
+      "graphql.introspection.enabled",
+      "graphiql",
+      "__schema",
+      "subscription"
+    ],
+    "load_when": "目标暴露 /graphql 端点、返回 JSON 含 data/errors 结构，需判断内省、字段级授权、查询放大或订阅鉴权问题时载入"
+  },
+  {
+    "file": "web-springboot-h2-console-rce.md",
+    "title": "Spring Boot H2 Console 攻击与 JDBC URL 注入利用",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "H2 Console 指纹",
+      "JDBC URL 注入",
+      "RUNSCRIPT 文件读写",
+      "CREATE ALIAS 命令执行",
+      "内存库接管"
+    ],
+    "signals": [
+      "h2-console",
+      "spring.h2.console.enabled",
+      "INIT=RUNSCRIPT",
+      "org.h2.Driver",
+      "javax.naming.InitialContext"
+    ],
+    "load_when": "目标为 Spring Boot 且命中 /h2-console，或发现可控 JDBC URL 参数时加载"
+  },
+  {
+    "file": "web-springboot-jasypt-config.md",
+    "title": "Jasypt配置加密：ENC()格式、密钥泄漏面与离线破解",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Jasypt",
+      "Spring Boot配置",
+      "密钥泄漏",
+      "离线爆破"
+    ],
+    "signals": [
+      "ENC(",
+      "jasypt.encryptor.password",
+      "JASYPT_ENCRYPTOR_PASSWORD",
+      "PBEWITHHMACSHA512ANDAES_256",
+      "heapdump"
+    ],
+    "load_when": "配置文件/部署清单里出现ENC(...)密文，或需要从env/configprops/heapdump/命令行里翻Jasypt主密码时"
+  },
+  {
+    "file": "web-springboot-jdbc-url-injection.md",
+    "title": "Spring Boot JDBC URL 参数注入与驱动侧攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "JDBC URL 拼接判定",
+      "MySQL 反序列化",
+      "allowLoadLocalInfile 任意文件读",
+      "PostgreSQL socketFactory",
+      "H2 INIT"
+    ],
+    "signals": [
+      "autoDeserialize",
+      "detectCustomCollations",
+      "allowLoadLocalInfile",
+      "socketFactory",
+      "jdbcUrl"
+    ],
+    "load_when": "发现 url/jdbcUrl/db 等参数疑似拼进 JDBC 连接串，或需要在驱动层做 RCE/文件读取时加载"
+  },
+  {
+    "file": "web-springboot-jwt-resource-server.md",
+    "title": "Spring Security Resource Server JWT 缺陷",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "JWT",
+      "Resource Server",
+      "JWKS",
+      "算法混淆",
+      "Nimbus"
+    ],
+    "signals": [
+      "jwt",
+      "jwk-set-uri",
+      "kid",
+      "cty",
+      "resource-server"
+    ],
+    "load_when": "目标用 Bearer JWT 鉴权、存在 jwk-set-uri 配置或 JWKS 端点，需要测试验签与 claim 校验缺陷时"
+  },
+  {
+    "file": "web-springboot-kafka-rabbit-deser.md",
+    "title": "Spring Boot消息中间件反序列化面：Kafka类型头与RabbitMQ AMQP",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "spring-kafka",
+      "JsonDeserializer",
+      "RabbitMQ AMQP",
+      "Java反序列化"
+    ],
+    "signals": [
+      "__TypeId__",
+      "spring.json.trusted.packages",
+      "application/x-java-serialized-object",
+      "Reply-To",
+      "9092"
+    ],
+    "load_when": "目标为Spring Boot且依赖spring-kafka/spring-amqp，或流量与配置中出现__TypeId__、x-java-serialized-object、9092/5672端口暴露时"
+  },
+  {
+    "file": "web-springboot-multipart-upload.md",
+    "title": "Spring Boot Multipart 上传解析安全（临时文件、路径穿越与解析差异）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "MultipartFile 临时文件",
+      "filename 路径穿越",
+      "multipart/form-data 走私",
+      "Leader/Struts 解析差异",
+      "StandardServletMultipartResolver"
+    ],
+    "signals": [
+      "multipartfile",
+      "上传",
+      "filename=\"",
+      "临时文件",
+      "Tomcat Upload",
+      "boundary"
+    ],
+    "load_when": "遇到 Spring Boot 文件上传接口，需要判断临时文件位置、filename 穿越、Content-Type 欺骗或 multipart 解析器差异时"
+  },
+  {
+    "file": "web-springboot-openfeign-ssrf.md",
+    "title": "Feign SSRF：@FeignClient 占位符注入、路径拼接与内网穿透",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Feign SSRF",
+      "Spring Cloud OpenFeign",
+      "URL 占位符注入",
+      "重定向跟随"
+    ],
+    "signals": [
+      "@FeignClient",
+      "FeignException",
+      "lb://",
+      "feign.Client",
+      "url = \"${"
+    ],
+    "load_when": "目标使用 Spring Cloud OpenFeign，且存在代理/回调/图片抓取类接口或响应中泄漏 Feign 异常栈时加载"
+  },
+  {
+    "file": "web-springboot-oxm-xxe.md",
+    "title": "Spring OXM / XML 反序列化安全（XXE、JAXB2Marshaller、Jackson XML 与 XStream 入口）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "JAXB2Marshaller XXE",
+      "Spring WS SOAP 端点",
+      "Jackson XML 多态",
+      "XStream 在 Spring Integration 的入口",
+      "外部实体与 SSRF"
+    ],
+    "signals": [
+      "jaxb2marshaller",
+      "xxe",
+      "soap",
+      "xstream",
+      "jackson xml",
+      "spring integration"
+    ],
+    "load_when": "遇到 Spring 应用提供 XML/SOAP 接口、使用 JAXB2Marshaller 或 XStream 转换器，需要判断 XXE 与反序列化面时"
+  },
+  {
+    "file": "web-springboot-path-traversal-2024.md",
+    "title": "CVE-2024-38816/38819：Spring 函数式 Web 框架与静态资源路径穿越",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "CVE-2024-38816",
+      "CVE-2024-38819",
+      "RouterFunctions 路径穿越",
+      "PathPattern 归一化"
+    ],
+    "signals": [
+      "RouterFunctions.resources",
+      "FileSystemResource",
+      "PathResource",
+      "..%2f",
+      "6.1.13"
+    ],
+    "load_when": "目标 Spring 应用使用 RouterFunctions/WebMvc.fn 提供文件下载或静态资源，且 spring-webmvc 低于 6.1.14/6.0.25/5.3.41 时加载"
+  },
+  {
+    "file": "web-springboot-security-oauth2.md",
+    "title": "Spring Security OAuth2 授权服务器与客户端缺陷",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "OAuth2",
+      "OIDC",
+      "redirect_uri",
+      "state/nonce",
+      "授权码复用"
+    ],
+    "signals": [
+      "oauth2",
+      "authorization_code",
+      "redirect_uri",
+      "oidc",
+      "jku"
+    ],
+    "load_when": "目标出现 /oauth/authorize、/login/oauth2/code、redirect_uri 参数，或 OIDC discovery 文档可访问时"
+  },
+  {
+    "file": "web-springboot-security-path-bypass.md",
+    "title": "Spring Security 路径匹配绕过",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring Security",
+      "AntPathMatcher",
+      "PathPatternParser",
+      "URL 规范化",
+      "FilterChain 规则错配"
+    ],
+    "signals": [
+      "spring",
+      "security",
+      "permitAll",
+      "PathPattern",
+      "jsessionid"
+    ],
+    "load_when": "目标为 Spring Boot / Spring Security 应用，出现 401/403 但静态资源或 actuator 可访问，需要绕开鉴权路径规则"
+  },
+  {
+    "file": "web-springboot-stomp-websocket.md",
+    "title": "Spring STOMP/WebSocket 未授权订阅与消息注入",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Spring STOMP",
+      "SockJS",
+      "simple broker",
+      "SUBSCRIBE 越权",
+      "relay broker"
+    ],
+    "signals": [
+      "/ws/info",
+      "Sec-WebSocket-Protocol",
+      "stomp",
+      "sockjs",
+      "enableSimpleBroker"
+    ],
+    "load_when": "目标暴露 WebSocket/SockJS 端点（/ws、/ws/info、/gs-guide-websocket）时，用于判断 simple broker 是否裸奔、越权订阅 destination、伪造 SEND 消息与借用 relay broker 打内网消息总线。"
+  },
+  {
+    "file": "web-springboot-thymeleaf-ssti.md",
+    "title": "Spring Boot Thymeleaf 模板注入（视图名可控 → SSTI → RCE）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Thymeleaf SSTI",
+      "SpringEL 表达式注入",
+      "视图名可控",
+      "__${...}__ 预处理",
+      "片段表达式注入"
+    ],
+    "signals": [
+      "thymeleaf",
+      "springboot ssti",
+      "视图名",
+      "return \"redirect:\"",
+      "T(java.lang.Runtime)",
+      "th:replace",
+      "__${"
+    ],
+    "load_when": "遇到 Spring Boot + Thymeleaf 应用，控制器把用户输入拼进视图名/模板名，或页面渲染出现表达式求值报错时"
+  },
+  {
+    "file": "web-springboot-webflux-netty.md",
+    "title": "Spring Boot WebFlux / Netty 攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Netty 请求走私与 HTTP/2 降级",
+      "base-path 错配",
+      "RouterFunction 鉴权绕过",
+      "WebClient SSRF"
+    ],
+    "signals": [
+      "webflux",
+      "reactor-netty",
+      "RouterFunction",
+      "spring.webflux.base-path",
+      "h2c"
+    ],
+    "load_when": "目标是响应式栈（WebFlux + Netty，无线程池日志、无 Tomcat 指纹），需要判断走私、base-path 错配、函数式端点绕过或 WebClient SSRF 时载入"
+  },
+  {
+    "file": "web-springboot3-jakarta-migration.md",
+    "title": "Spring Boot 3 / Jakarta 迁移的安全差异",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "jakarta 命名空间迁移",
+      "Tomcat 10 兼容层",
+      "Spring Security 6 授权语义",
+      "PathPatternParser 路径绕过"
+    ],
+    "signals": [
+      "spring-boot-3",
+      "jakarta.servlet",
+      "authorizeHttpRequests",
+      "PathPatternParser",
+      "..;/"
+    ],
+    "load_when": "目标跑在 Spring Boot 3.x + Tomcat 10+，遇到旧反序列化 gadget 失效、403/404 玄学差异或路径规范化绕过时载入"
+  },
+  {
     "file": "web-sqli-oob-exfil.md",
     "title": "带外与时间注入",
     "categories": [

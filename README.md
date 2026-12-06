@@ -6,7 +6,7 @@ A unified CTF challenge-solving orchestration system for [Claude Code](https://d
 
 - **7-Phase Workflow**: Session Recovery → Competition Intake → Challenge Triage → Environment Check → Solve → Verification → Writeup
 - **7 Specialist Agents**: Pwn, Web, Reverse, Mobile, Crypto, Misc, Forensics — each with technique cheatsheets and copy-paste templates
-- **357 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书、ELF 手工构造/页表漫游/盲打 fmtstr/LKM ioctl、NES/GB/WASM/Fortran-COBOL/结构体布局恢复、WebRTC-SDP/Nacos/客户端路径遍历/Struts2/Angular CSTI、VDF/环签名/混淆电路/DPA-CPA/STARK-FRI、区块链取证/LLM 提示注入/EVTX/ONVIF 摄像头/log2timeline、SQLite/PG/MSSQL 注入、gopher SSRF、XXE/SAML-XSW/JWT-jku、CSS 注入外带、缓存投毒/CORS/CRLF/LFI 链、Actuator/Tomcat/Jenkins/Fastjson/Log4Shell、Shiro/WebLogic/OA/上传/Zip Slip、WordPress/Laravel/IIS/走私/邮件伪造、PE/ELF/DWARF/PDB/RISC-V、MIPS/ARM/Thumb/AArch64/AVR/STM32、ESP32/8051/Godot/Ren'Py/RPG Maker、Frida/x64dbg/Unicorn/Z3/OLLVM、.NET/Go/Rust/UPX/恶意 PE、固件提取/驱动 IOCTL/DEX/ELF 构造器/rr、SQLi-WAF/二次注入/OOB、Redis/ES/Docker/K8s 未授权、JNDI/CC 链、Ghostcat/Solr/Druid、会话固定/2FA/IDOR、JSONP/URL 解析/Unicode、Profiler/Joomla/Drupal/php-cgi/Spring4Shell/OFBiz、.git/.svn 泄露、SourceMap/Swagger/phpinfo、Citrix/Forti/Pulse/Exchange/Zabbix/Grafana (~5.5MB)
+- **389 Deep Knowledge Files**: 栈/堆/内核/QEMU/V8/eBPF pwn、2.42 heap/FSOP、kernel cross-cache、Segment Heap/IoT/CET、C++/VM/竞态/解析器、.NET/Python/JVM/Go/Rust/WASM/Android 脱壳/Lua/Mach-O/UEFI/小程序/protobuf/microcode 逆向、XSS/LFI/Java/Node/GraphQL/ViewState/Rails/Next.js/WebSocket/CI-CD/FastCGI/内存马/缓存欺骗、DH/签名/流密码/格/后量子/ZKP/配对/纠错码/混沌图像/ASN.1/Schnorr/Paillier、iOS XNU/PAC/MTE/RPC/SGX、Swift/Kotlin/iOS dyld/VMP/Triton、WebAuthn/OIDC/HTTP3、后量子签名/白盒/SM9/PAKE/X3DH、SCADA/汽车 CAN/BLE/RFID/GPS、OSINT/邮件/浏览器取证/恶意样本/量子/磁盘取证/Git/数据库/条码/音视频、io_uring/WASM/Zend UAF、PostScript/Delphi/CRX、MQTT/HPP/子域接管、FPE/门限签名/IBE、POCSAG/ADS-B、容器镜像/SIP、CLFS/Binder/nftables/MBR/core_pattern、着色器/UEFI capsule/EVM/JS 字节码/JavaCard、CSP/mXSS/Cookie tossing/COOP-COEP/设备授权、ASCON/Circom/BIP39/Gröbner/ZK 哈希、Wi-Fi/Zigbee-LoRa/序列化/Git 子模块-LFS/PKI 证书、ELF 手工构造/页表漫游/盲打 fmtstr/LKM ioctl、NES/GB/WASM/Fortran-COBOL/结构体布局恢复、WebRTC-SDP/Nacos/客户端路径遍历/Struts2/Angular CSTI、VDF/环签名/混淆电路/DPA-CPA/STARK-FRI、区块链取证/LLM 提示注入/EVTX/ONVIF 摄像头/log2timeline、SQLite/PG/MSSQL 注入、gopher SSRF、XXE/SAML-XSW/JWT-jku、CSS 注入外带、缓存投毒/CORS/CRLF/LFI 链、Actuator/Tomcat/Jenkins/Fastjson/Log4Shell、Shiro/WebLogic/OA/上传/Zip Slip、WordPress/Laravel/IIS/走私/邮件伪造、PE/ELF/DWARF/PDB/RISC-V、MIPS/ARM/Thumb/AArch64/AVR/STM32、ESP32/8051/Godot/Ren'Py/RPG Maker、Frida/x64dbg/Unicorn/Z3/OLLVM、.NET/Go/Rust/UPX/恶意 PE、固件提取/驱动 IOCTL/DEX/ELF 构造器/rr、SQLi-WAF/二次注入/OOB、Redis/ES/Docker/K8s 未授权、JNDI/CC 链、Ghostcat/Solr/Druid、会话固定/2FA/IDOR、JSONP/URL 解析/Unicode、Profiler/Joomla/Drupal/php-cgi/Spring4Shell/OFBiz、.git/.svn 泄露、SourceMap/Swagger/phpinfo、Citrix/Forti/Pulse/Exchange/Zabbix/Grafana、SpringBoot Actuator/env 注入/heapdump 取证/logfile 写 shell、EndpointRequest 绕过与 2024-2026 CVE、Config Server/Eureka/Function/Data Flow/Bus/Feign、WebMvc.fn 穿越/Security 路径绕过/OAuth2/JWT/Thymeleaf 注入/Multipart/OXM-XXE、H2/JDBC URL/devtools/Boot Admin/STOMP/Batch、Boot3-Jakarta/WebFlux/GraphQL/Kafka-Rabbit/Jasypt (~6.2MB)
 - **Structured Tracking**: `wp.process` with Stage numbering, `flag.log` index, competition-level planning files
 - **Planning Discipline**: 2-Action Rule, 3-Strike Protocol, 5-Question Reboot Test (from planning-with-files / Manus patterns)
 - **Auto-Solve Quick Check**: robots.txt, .git leak, default credentials, known CVE — fast-path before deep analysis
@@ -118,7 +118,7 @@ ctf-agents-team/
 │   ├── environment-baseline.md  ← Tool requirements + installation guide
 │   ├── classification-matrix.md ← Challenge classification signals
 │   └── wp-format.md            ← wp.process + final WP format specification
-├── knowledge/                  ← Deep technical references (357 files, loaded on demand)
+├── knowledge/                  ← Deep technical references (389 files, loaded on demand)
 │   ├── index.json              ← Sole catalog: categories/topics/signals/load_when
 │   ├── pwn-stack-rop.md        ← Stack overflow, ROP/ret2*, SROP, pivot, BROP
 │   ├── pwn-heap-glibc.md       ← glibc heap, tcache, House of*, FSOP/IO_FILE
@@ -296,6 +296,38 @@ ctf-agents-team/
 │   ├── web-exchange-proxyshell.md                     ← Exchange ProxyLogon/ProxyShell
 │   ├── web-zabbix-session-forgery.md                  ← Zabbix 会话伪造/SQL 注入
 │   ├── web-grafana-lfi.md                             ← Grafana 插件路径遍历/LFI
+│   ├── web-springboot-actuator-env-property-rce.md    ← /env+PropertySource 注入到 RCE
+│   ├── web-springboot-actuator-heapdump-forensics.md  ← heapdump 离线取凭据/会话/JWT
+│   ├── web-springboot-actuator-logfile-write.md       ← /logfile 穿越与 logback 注入写 shell
+│   ├── web-springboot-actuator-mappings-recon.md      ← mappings/beans 端点测绘隐藏路由
+│   ├── web-springboot-actuator-configprops-secrets.md ← configprops 凭据收割与 Jasypt 密文
+│   ├── web-springboot-actuator-shutdown-sessions.md   ← shutdown/threaddump/sessions 的 DoS 与劫持
+│   ├── web-springboot-actuator-security-bypass.md     ← EndpointRequest 匹配器绕过 CVE-2025-22235
+│   ├── web-springboot-actuator-cve-2025-2026.md       ← 2024-2026 Spring CVE 速查与打法索引
+│   ├── web-springboot-cloud-config-server.md          ← Config Server 目录穿越与后端 SSRF
+│   ├── web-springboot-cloud-eureka.md                 ← Eureka 未授权注册与服务投毒
+│   ├── web-springboot-cloud-function.md               ← Cloud Function SpEL CVE-2022-22963 深挖
+│   ├── web-springboot-cloud-dataflow.md               ← Data Flow Skipper RCE CVE-2024-37084
+│   ├── web-springboot-cloud-bus-amqp.md               ← Cloud Bus 消息注入触发批量 refresh
+│   ├── web-springboot-openfeign-ssrf.md               ← Feign URL 注入与重定向 SSRF
+│   ├── web-springboot-path-traversal-2024.md          ← 函数式 Web 框架路径穿越 CVE-2024-38816
+│   ├── web-springboot-security-path-bypass.md         ← Spring Security 路径匹配绕过矩阵
+│   ├── web-springboot-security-oauth2.md              ← OAuth2 授权码缺陷与 jku 注入
+│   ├── web-springboot-jwt-resource-server.md          ← Resource Server JWT 校验缺陷
+│   ├── web-springboot-thymeleaf-ssti.md               ← Thymeleaf 视图名注入到 SpEL RCE
+│   ├── web-springboot-multipart-upload.md             ← Multipart 临时文件与解析差异
+│   ├── web-springboot-oxm-xxe.md                      ← Spring OXM/JAXB XXE 与 Jackson XML
+│   ├── web-springboot-h2-console-rce.md               ← H2 console JNDI 与 INIT=RUNSCRIPT
+│   ├── web-springboot-jdbc-url-injection.md           ← JDBC URL 参数注入到反序列化
+│   ├── web-springboot-devtools-restart.md             ← devtools 远程重启与 LiveReload
+│   ├── web-springboot-admin-console.md                ← Spring Boot Admin 未授权与实例投毒
+│   ├── web-springboot-stomp-websocket.md              ← STOMP/SockJS 端点未授权与订阅越权
+│   ├── web-springboot-batch-quartz.md                 ← Batch jobParameters 与 Quartz 调度 RCE
+│   ├── web-springboot3-jakarta-migration.md           ← Boot 3/Jakarta 迁移的安全差异
+│   ├── web-springboot-webflux-netty.md                ← WebFlux/Netty 走私与 DoS
+│   ├── web-springboot-graphql.md                      ← Spring GraphQL 内省与字段级鉴权
+│   ├── web-springboot-kafka-rabbit-deser.md           ← Kafka/Rabbit 反序列化面
+│   ├── web-springboot-jasypt-config.md                ← Jasypt 配置加密破解
 │   ├── crypto-rsa.md           ← RSA: small e, common modulus, Wiener, Coppersmith
 │   ├── crypto-block-ciphers.md ← AES/DES modes, ECB oracle, padding oracle, GCM
 │   ├── crypto-ecc.md           ← ECC/ECDSA, invalid curve, nonce reuse

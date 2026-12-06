@@ -389,6 +389,38 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Exchange ProxyLogon/ProxyShell | knowledge/web-exchange-proxyshell.md |
 | Zabbix 会话伪造/SQL 注入 | knowledge/web-zabbix-session-forgery.md |
 | Grafana 插件路径遍历/LFI | knowledge/web-grafana-lfi.md |
+| /env+PropertySource 注入到 RCE | knowledge/web-springboot-actuator-env-property-rce.md |
+| heapdump 离线取凭据/会话/JWT | knowledge/web-springboot-actuator-heapdump-forensics.md |
+| /logfile 穿越与 logback 注入写 shell | knowledge/web-springboot-actuator-logfile-write.md |
+| mappings/beans 端点测绘隐藏路由 | knowledge/web-springboot-actuator-mappings-recon.md |
+| configprops 凭据收割与 Jasypt 密文 | knowledge/web-springboot-actuator-configprops-secrets.md |
+| shutdown/threaddump/sessions 的 DoS 与劫持 | knowledge/web-springboot-actuator-shutdown-sessions.md |
+| EndpointRequest 匹配器绕过 CVE-2025-22235 | knowledge/web-springboot-actuator-security-bypass.md |
+| 2024-2026 Spring CVE 速查与打法索引 | knowledge/web-springboot-actuator-cve-2025-2026.md |
+| Config Server 目录穿越与后端 SSRF | knowledge/web-springboot-cloud-config-server.md |
+| Eureka 未授权注册与服务投毒 | knowledge/web-springboot-cloud-eureka.md |
+| Cloud Function SpEL CVE-2022-22963 深挖 | knowledge/web-springboot-cloud-function.md |
+| Data Flow Skipper RCE CVE-2024-37084 | knowledge/web-springboot-cloud-dataflow.md |
+| Cloud Bus 消息注入触发批量 refresh | knowledge/web-springboot-cloud-bus-amqp.md |
+| Feign URL 注入与重定向 SSRF | knowledge/web-springboot-openfeign-ssrf.md |
+| 函数式 Web 框架路径穿越 CVE-2024-38816 | knowledge/web-springboot-path-traversal-2024.md |
+| Spring Security 路径匹配绕过矩阵 | knowledge/web-springboot-security-path-bypass.md |
+| OAuth2 授权码缺陷与 jku 注入 | knowledge/web-springboot-security-oauth2.md |
+| Resource Server JWT 校验缺陷 | knowledge/web-springboot-jwt-resource-server.md |
+| Thymeleaf 视图名注入到 SpEL RCE | knowledge/web-springboot-thymeleaf-ssti.md |
+| Multipart 临时文件与解析差异 | knowledge/web-springboot-multipart-upload.md |
+| Spring OXM/JAXB XXE 与 Jackson XML | knowledge/web-springboot-oxm-xxe.md |
+| H2 console JNDI 与 INIT=RUNSCRIPT | knowledge/web-springboot-h2-console-rce.md |
+| JDBC URL 参数注入到反序列化 | knowledge/web-springboot-jdbc-url-injection.md |
+| devtools 远程重启与 LiveReload | knowledge/web-springboot-devtools-restart.md |
+| Spring Boot Admin 未授权与实例投毒 | knowledge/web-springboot-admin-console.md |
+| STOMP/SockJS 端点未授权与订阅越权 | knowledge/web-springboot-stomp-websocket.md |
+| Batch jobParameters 与 Quartz 调度 RCE | knowledge/web-springboot-batch-quartz.md |
+| Boot 3/Jakarta 迁移的安全差异 | knowledge/web-springboot3-jakarta-migration.md |
+| WebFlux/Netty 走私与 DoS | knowledge/web-springboot-webflux-netty.md |
+| Spring GraphQL 内省与字段级鉴权 | knowledge/web-springboot-graphql.md |
+| Kafka/Rabbit 反序列化面 | knowledge/web-springboot-kafka-rabbit-deser.md |
+| Jasypt 配置加密破解 | knowledge/web-springboot-jasypt-config.md |
 | VDF / 可验证延迟函数 | knowledge/crypto-vdf.md |
 | 环签名 / key image | knowledge/crypto-ring-signatures.md |
 | 混淆电路 / Yao | knowledge/crypto-garbled-circuits.md |

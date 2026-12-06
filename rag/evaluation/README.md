@@ -164,19 +164,27 @@ query
 - `negative_leakage` 分母是 top-k；带 `fail` 期望的 query 不计。
 - `forbidden_leakage` 分母是 top-k 的 record 数；没有 `forbidden_record_ids` 时为 `null`。
 - `citation_validity` 只验证路径/行号/内容非空，不验证语义。
-- `no_answer_accuracy=0.967`：30 条 no-answer 中只有 WireGuard 假阳
-  （`knowledge:forensics-network`，dense 0.677）；exp/knowledge 带过滤的子集
-  在 0.6374 下完全可分。跨来源 `ret2libc` 的 dense 置信度 0.607，进入
-  insufficient，是唯一 grounded 假阴。
-- 阈值是 55 条集内校准：30 条 no-answer 最高 0.677，25 条 answerable 最低
-  0.607，存在重叠，没有干净分割点；balanced accuracy 最高 0.9633。
+- `no_answer_accuracy=0.933`（新语料）：30 条 no-answer 中 WireGuard
+  （`knowledge:forensics-network`，0.677）和 SCIM
+  （`knowledge:web-swagger-openapi-exposure`，0.655）为假阳；跨来源
+  `ret2libc` 的 dense 置信度 0.607，进入 insufficient。旧快照上是 0.967
+  （只有 WireGuard）。
+- 阈值是旧快照的 55 条集内校准：30 条 no-answer 最高 0.677，25 条 answerable
+  最低 0.607，存在重叠，没有干净分割点；balanced accuracy 最高 0.9633。
+  新语料上 SCIM 升到 0.655，但没有重新扫阈值；当前 0.6374/0.59 只是沿用值。
 - 20 条 forbidden 的 `forbidden_leakage=0.121`；18/20 查询至少召回 1 个硬负例，
   说明“相近但错误”的记录确实会进 top-k；该指标只报告，不设通过线。
-- 当前 hybrid（dense:fts=2:1）：Recall@10=1.0、MRR=1.0、nDCG@10=0.997、
-  P@10=0.104、kind_recall=0.98、chunk_recall=1.0、negative_leakage=0.089、
-  forbidden_leakage=0.121、citation=1.0、same_record=0.531、no_answer=0.967、
-  grounded_recall=0.96、insufficient_rate=0.04、false_grounded=0.033。
-  纯 dense 基线：MRR=1.0、nDCG=1.0、negative_leakage=0.070、same_record=0.426。
+- 当前 hybrid（dense:fts=2:1，新语料 391 records / 6244 chunks）：Recall@10=1.0、
+  MRR=0.960、nDCG@10=0.967、P@10=0.104、kind_recall=0.98、chunk_recall=1.0、
+  negative_leakage=0.089、forbidden_leakage=0.121、citation=1.0、
+  same_record=0.536、no_answer=0.933、grounded_recall=0.96、
+  insufficient_rate=0.04、false_grounded=0.067。
+- 旧索引快照（276 records / 4170 chunks，55 条标注基于该快照）：MRR=1.0、
+  nDCG=1.0、no_answer=0.967、negative_leakage=0.070、same_record=0.426。
+  新语料中 `knowledge:web-jwt-advanced`、`knowledge:pwn-fmtstr-blind-write`
+  是新增的近似文档，把 `knowledge-jwt`、`knowledge-format-string` 的 expected
+  挤到第 2；`no-answer-scim` 因新增 Swagger/OpenAPI 文档变成假阳。
+  这不是排序代码退化，而是 55 条标签相对新语料已经漂移。
 
 ## 诊断字段
 
