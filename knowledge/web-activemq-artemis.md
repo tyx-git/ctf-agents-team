@@ -8,9 +8,9 @@ topics:
   - Artemis 端口布局与 artemis.profile
   - /api/jolokia 与 WEB-INF 保护边界
 signals:
-  - 61616 端口换行后返回 `ActiveMQ`、`Provider: ActiveMQ` 或 OpenWire 头 `1f` 类型字节
+  - "61616 端口换行后返回 `ActiveMQ`、`Provider: ActiveMQ` 或 OpenWire 头 `1f` 类型字节"
   - 8161 出现 `/admin/`、`/api/`、`/fileserver/` 三个 webapp 的目录或 401
-  - 响应头 `Server: Jetty(9.x)` 且 `/admin/index.jsp` 弹 Basic 认证框
+  - "响应头 `Server: Jetty(9.x)` 且 `/admin/index.jsp` 弹 Basic 认证框"
   - 队列/主题名出现在错误页，或 61613/5672/1883 这些"非 Web"端口也开着
 load_when: 目标暴露 61616/8161/61613/5672/1883 或响应里出现 ActiveMQ/Artemis 组件时先读本文；若只有 `/api/jolokia` 且已确认打到 HTTP JMX 桥，走 web-jolokia-mbean.md，Nacos/Kafka/Rabbit 侧见 web-nacos-config.md 与 web-springboot-kafka-rabbit-deser.md，裸 RMI/JMX 见 web-java-rmi-jmx-attack.md。
 ---

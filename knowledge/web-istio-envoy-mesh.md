@@ -3,7 +3,7 @@ title: Istio/Envoy 数据面攻防：sidecar 端口、admin 暴露与网格鉴�
 categories: ["web"]
 topics: ["Istio", "Envoy admin", "sidecar 端口", "mTLS PERMISSIVE", "AuthorizationPolicy", "VirtualService 重写"]
 signals: ["15000", "15001", "15006", "istio-proxy", "server: envoy", "config_dump"]
-load_when: 目标跑在 Kubernetes 里、响应头出现 server: envoy 或 x-envoy-*、端口扫描到 15000/15001/15006/15020/15090，或题面给出 Istio Gateway/VirtualService/AuthorizationPolicy 配置时加载
+load_when: "目标跑在 Kubernetes 里、响应头出现 server: envoy 或 x-envoy-*、端口扫描到 15000/15001/15006/15020/15090，或题面给出 Istio Gateway/VirtualService/AuthorizationPolicy 配置时加载"
 ---
 
 # Istio/Envoy 数据面攻防：sidecar 端口、admin 暴露与网格鉴权绕过

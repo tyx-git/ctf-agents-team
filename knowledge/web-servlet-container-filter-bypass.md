@@ -10,7 +10,7 @@ topics:
 signals:
   - 同一资源加 `;`、`//`、`..` 变体后状态码在 403 与 200 之间翻转
   - 响应头出现 `Apache-Coyote/1.1`、`Jetty(9.4.x)`、`Undertow/2.2.x`
-  - `<error-page>` 配到受保护 JSP，或 forward 后能读越权内容
+  - "`<error-page>` 配到受保护 JSP，或 forward 后能读越权内容"
   - 目录爆破 302 与 200 混杂且没有统一登录跳转
 load_when: 目标为 Tomcat/Jetty/Undertow 承载的 Java Web 应用，出现"鉴权只在部分路径生效""换个写法就能过 403""forward/error-page 返回了受保护资源"等迹象时先读本文；Spring 层匹配差异只做对照，详见 web-springboot-security-path-bypass.md。
 ---

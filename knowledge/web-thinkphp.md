@@ -9,7 +9,7 @@ topics:
   - 6.x 多语言文件包含
   - runtime 日志与调试泄露
 signals:
-  - X-Powered-By: ThinkPHP
+  - "X-Powered-By: ThinkPHP"
   - "?s=/index/index"
   - /index.php?s=captcha
   - invokefunction

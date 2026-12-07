@@ -9,7 +9,7 @@ topics:
   - 帧层解析差异
 signals:
   - 目标同时监听 80/443 且前端只按 HTTP/1.1 解析
-  - 响应中出现 server: nginx 且版本 < 1.25.3
+  - "响应中出现 server: nginx 且版本 < 1.25.3"
   - 400 响应后连接仍被复用
   - 客户端可直连后端（无 TLS 终止差异）
   - 站点启用了 WebSocket 且支持 permessage-deflate

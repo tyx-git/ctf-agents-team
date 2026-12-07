@@ -9,8 +9,8 @@ topics:
   - protobuf 未知字段与 google.protobuf.Any 类型注入
   - grpc-status-details-bin 信息泄露
 signals:
-  - 响应头 content-type: application/grpc
-  - HTTP/2 上出现 grpc-status 或 te: trailers
+  - "响应头 content-type: application/grpc"
+  - "HTTP/2 上出现 grpc-status 或 te: trailers"
   - 端口 50051/9090 返回 HTTP/2 prior knowledge
   - 前端 bundle 含 grpc-web 或 application/grpc-web-text
   - grpcurl list 返回包名与方法名
