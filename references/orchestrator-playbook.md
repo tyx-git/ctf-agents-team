@@ -265,6 +265,12 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 页表遍历 / CR3 / Dirty Pagetable | knowledge/pwn-page-table-walker.md |
 | 格式化字符串盲写 / 偏移爆破 | knowledge/pwn-fmtstr-blind-write.md |
 | 内核模块 IOCTL UAF 提权 | knowledge/pwn-lkm-ioctl-uaf.md |
+| 部分覆盖与 ASLR 爆破 | knowledge/pwn-partial-overwrite-aslr.md |
+| 堆风水与分配器行为 | knowledge/pwn-heap-grooming-deep.md |
+| vDSO 与 SROP/ORW 组合利用 | knowledge/pwn-vdso-sigreturn-orw.md |
+| 真实 CVE 复现与内核提权链 | knowledge/pwn-realworld-cve-repro.md |
+| JavaScript 引擎对象伪造与利用 | knowledge/pwn-script-engine-forge.md |
+| ARM32 / Thumb ROP 与 ret2dlresolve | knowledge/pwn-arm32-thumb-rop.md |
 | NES/6502 ROM 逆向 | knowledge/reverse-nes-6502.md |
 | Game Boy 卡带 / LR35902 | knowledge/reverse-gameboy-lr35902.md |
 | WebAssembly 解析 / 反编译 | knowledge/reverse-wasm-decompile.md |
@@ -300,6 +306,12 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | DEX 头 | knowledge/reverse-android-dex-multidex.md |
 | ELF init_array 构造器 | knowledge/reverse-linux-elf-constructors.md |
 | rr 时间旅行调试 | knowledge/reverse-time-travel-rr.md |
+| AI 模型文件逆向 | knowledge/reverse-ai-model-onnx.md |
+| Ruby / mruby 字节码逆向 | knowledge/reverse-ruby-mruby.md |
+| Java 混淆器逆向 | knowledge/reverse-java-obfuscator.md |
+| PowerShell 混淆与反混淆 | knowledge/reverse-powershell-obfuscation.md |
+| VBA 宏与 Office 文档逆向 | knowledge/reverse-vba-macro.md |
+| Nim 与 Zig 二进制逆向 | knowledge/reverse-nim-zig.md |
 | WebRTC / SDP / TURN | knowledge/web-webrtc-sdp.md |
 | Nacos 未授权 / 配置导出 | knowledge/web-nacos-config.md |
 | 客户端路径穿越 / SW scope | knowledge/web-client-side-path-traversal.md |
@@ -476,16 +488,35 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Oracle 与 DB2 注入 | knowledge/web-oracle-db2-injection.md |
 | MongoDB 注入深入 | knowledge/web-mongodb-injection-deep.md |
 | SQL 注入到系统权限 | knowledge/web-sql-writefile-rce.md |
+| ServiceNow / Salesforce 攻击面 | knowledge/web-saas-servicenow-salesforce.md |
+| SAP NetWeaver / ABAP 攻击面 | knowledge/web-sap-netweaver.md |
+| ClickHouse / OLAP 引擎攻击面 | knowledge/web-clickhouse-olap.md |
+| SCIM 供应与 IdP | knowledge/web-scim-idp-keycloak.md |
+| Serverless 与边缘函数攻击面 | knowledge/web-serverless-edge.md |
+| API 网关攻击面 | knowledge/web-api-gateway-kong-apisix.md |
 | VDF / 可验证延迟函数 | knowledge/crypto-vdf.md |
 | 环签名 / key image | knowledge/crypto-ring-signatures.md |
 | 混淆电路 / Yao | knowledge/crypto-garbled-circuits.md |
 | 功耗侧信道 / CPA-DPA | knowledge/crypto-dpa-cpa-aes.md |
 | STARK / FRI | knowledge/crypto-stark-fri.md |
+| SMT/SAT 约束求解破哈希原像 | knowledge/crypto-sat-preimage-hash.md |
+| 大整数分解工具链 | knowledge/crypto-integer-factorization.md |
+| MAC 伪造族 | knowledge/crypto-mac-forgery.md |
+| Merkle 树证明与验证器缺陷 | knowledge/crypto-merkle-proof.md |
+| 背包与子集和问题 | knowledge/crypto-knapsack-subset.md |
+| Schwartz–Zippel 引理与多项式恒等检测 | knowledge/crypto-schwartz-zippel.md |
 | 链上取证 / RLP / 合约地址 | knowledge/misc-blockchain-forensics.md |
 | LLM 提示注入 / Agent 劫持 | knowledge/misc-prompt-injection-llm.md |
 | Windows EVTX 解析 | knowledge/misc-evtx-forensics.md |
 | RTSP / ONVIF 摄像头 | knowledge/misc-rtsp-onvif-camera.md |
 | 日志归一化 / 时间线重建 | knowledge/misc-log2timeline.md |
+| Windows 注册表 hive 深度解析 | knowledge/misc-registry-hive-deep.md |
+| USB HID 流量深度解析 | knowledge/misc-usb-hid-traffic.md |
+| 反取证与痕迹对抗 | knowledge/misc-anti-forensics-techniques.md |
+| 卫星遥感与地理空间数据 | knowledge/misc-satellite-geo.md |
+| 3D 模型与 G-code 数据 | knowledge/misc-3d-model-gcode.md |
+| 软件包供应链攻击面 | knowledge/misc-supply-chain-package.md |
+| OCR 与文档图像重建 | knowledge/misc-ocr-document-reconstruction.md |
 
 ### 读取策略
 

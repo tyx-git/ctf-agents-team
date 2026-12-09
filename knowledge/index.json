@@ -650,6 +650,99 @@
     "load_when": "题目给出 PNG/BMP 图像加自写加密脚本，脚本含像素置乱、混沌序列生成或逐像素扩散，需要从明密文对恢复置换、密钥流或映射参数。"
   },
   {
+    "file": "crypto-integer-factorization.md",
+    "title": "CTF Crypto - 大整数分解工具链",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "分解算法谱系与适用边界（rho / p-1 / p+1 / ECM / QS / NFS）",
+      "yafu 与 cado-nfs 的调度、参数与耗时预期",
+      "特殊结构分解（Fermat、共享因子、p、q 高位已知、小 d）",
+      "比赛时限内的算法选择决策表"
+    ],
+    "signals": [
+      "RSA 题给出 256–1024 bit 的 n，且 p、q 无明显代数关系",
+      "n 只有 60–100 位十进制，或明显可被小素数整除",
+      "多个 n 出现在同一题里（可能共享素因子）",
+      "p 与 q 的差很小，或 n 接近某个完全平方数",
+      "附件里 mi 很小、e 很大（Wiener 场景），或给了 dp、dq 的部分位",
+      "`factor(n)` 在 Sage 里跑了十分钟没有输出",
+      "题目提示 n 是「两个相近素数之积」或「p-1 很光滑」"
+    ],
+    "load_when": "需要分解大整数 n、或判断该用 rho/p-1/ECM/QS/NFS 中的哪一个时加载本文；RSA 的攻击面全景（padding、广播、共模）请走 crypto-rsa"
+  },
+  {
+    "file": "crypto-knapsack-subset.md",
+    "title": "CTF Crypto - 背包与子集和问题",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "knapsack",
+      "subset sum",
+      "Merkle-Hellman",
+      "low-density attack",
+      "LLL",
+      "MITM"
+    ],
+    "signals": [
+      "题面给出一串大整数公钥 a_i 与一个目标整数 s",
+      "要求输出 0/1 向量 x 使 sum(a_i * x_i) == s",
+      "len(a) 与 max(a_i) 的比特长度接近（低密度）",
+      "s 与 sum(a)/2 同一数量级",
+      "出现 Merkle-Hellman、knapsack、superincreasing 字样或参数 w、q",
+      "附件只有 pubkey.txt 与 ciphertext.txt，无 RSA/ECC 结构"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "crypto-mac-forgery.md",
+    "title": "CTF Crypto - MAC 伪造族",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "CBC-MAC 长度扩展与定长前提",
+      "CMAC/OMAC 子密钥与 GF(2^128) doubling",
+      "GMAC/GHASH 的 H 恢复与 nonce 重用伪造",
+      "Poly1305 的 clamping 与一次性密钥重用",
+      "HMAC / KMAC 的构造性弱点与 EtM/MtE/E&M 差异"
+    ],
+    "signals": [
+      "服务提供 `mac(msg)` oracle 但不提供加密，或只接受定长消息",
+      "两次 GMAC/GCM 输出使用相同 nonce，tag 不同，密文不同",
+      "题面给出 Poly1305 的 `r`、`s` 或同密钥下的两组 `(msg, tag)`",
+      "校验逻辑里是 `H(K||m)` 而不是 HMAC，且 length extension 可行",
+      "附件出现 `AES-CMAC`、`OMAC`、`GMAC`、`Poly1305`、`KMAC` 字样",
+      "密文与 tag 拼接顺序可疑（`encrypt-and-MAC` / `MAC-then-encrypt`）",
+      "报错信息区分「padding 错」与「tag 错」（MtE 的 padding oracle）",
+      "协议里 tag 长度被截断到 4–8 字节，且可重复查询"
+    ],
+    "load_when": "目标是伪造/篡改认证标签（MAC/tag），或发现 nonce 重用、密钥重用、长度扩展条件时加载本文；分组模式本身与 CBC/CTR 的 oracle 攻击见 crypto-block-ciphers"
+  },
+  {
+    "file": "crypto-merkle-proof.md",
+    "title": "CTF Crypto - Merkle 树证明与验证器缺陷",
+    "categories": [
+      "cryptography"
+    ],
+    "topics": [
+      "Merkle 树与 audit path 验证",
+      "域分离前缀与第二原像攻击",
+      "tree_size / index 校验缺失",
+      "复制末叶与根碰撞",
+      "Merkle Patricia Trie / SMT / Verkle 对比"
+    ],
+    "signals": [
+      "题目给出 root、leaf 数据、siblings 列表和 index，要求 verify",
+      "验证器代码里出现 hash(left + right) 但没有 0x00/0x01 前缀",
+      "只比较 root 不检查 tree_size 或 path 长度",
+      "服务端接受任意 (leaf, index, siblings) 并返回 flag"
+    ],
+    "load_when": "遇到 Merkle 证明验证器、轻客户端 SPV 校验或需要构造根碰撞时"
+  },
+  {
     "file": "crypto-pairing.md",
     "title": "CTF Crypto - 双线性配对与 BLS",
     "categories": [
@@ -891,6 +984,29 @@
     "load_when": "需要写数论/格/椭圆曲线脚本，或把数学题快速原型化时。"
   },
   {
+    "file": "crypto-sat-preimage-hash.md",
+    "title": "CTF Crypto - SMT/SAT 约束求解破哈希原像",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "哈希函数轮函数的位向量编码（MD5 / SHA-1 / SHA-256）",
+      "z3 BitVec 建模与 bit-blast 性能特征",
+      "DIMACS CNF 导出与 CryptoMiniSat / kissat / cadical 求解",
+      "带附加约束的原像（定长、定字符集、定前缀、多方程）",
+      "SMT 与 GPU 爆破（hashcat）的分工边界"
+    ],
+    "signals": [
+      "题面出现 `H(x) == target` 且 x 的字符集或长度被明确限制",
+      "target 为 32 个 hex（MD5）、40 个 hex（SHA-1）、64 个 hex（SHA-256）",
+      "未知量只有几十到一百多 bit，其余部分（前缀/后缀/填充）已知",
+      "给了若干组 `hash(x_i) == y_i` 需要同时满足，形成方程组",
+      "附件里出现 `z3`、`from z3 import *`、`Solver()` 或 `p cnf` 字样的脚手架",
+      "题目限时 5–30 分钟，且目标串是「截断哈希」（前 2–4 字节相等）"
+    ],
+    "load_when": "当目标是「给定哈希值反推满足额外约束的原像」、且未知比特数在 SAT 可解范围内（约 ≤ 200 bit 结构良好的单块）时加载本文；纯口令爆破请走 hashcat 流程"
+  },
+  {
     "file": "crypto-schnorr-eddsa.md",
     "title": "CTF Crypto - Schnorr/EdDSA 签名：nonce、绑定与密钥替换",
     "categories": [
@@ -915,6 +1031,27 @@
       "验签接口"
     ],
     "load_when": "题目给出 Schnorr/Ed25519 签名与公钥、签名 oracle 或验证脚本，需要伪造签名、恢复私钥或绕过验证。"
+  },
+  {
+    "file": "crypto-schwartz-zippel.md",
+    "title": "CTF Crypto - Schwartz–Zippel 引理与多项式恒等检测",
+    "categories": [
+      "cryptography"
+    ],
+    "topics": [
+      "Schwartz–Zippel 引理与度数界",
+      "多项式恒等测试的随机化判定",
+      "低次求值伪造与验证点集合",
+      "Fiat–Shamir 挑战点绑定",
+      "Freivalds 矩阵乘法验证"
+    ],
+    "signals": [
+      "验证器只在有限个点上比对多项式求值",
+      "挑战点是常量或可由攻击者选择",
+      "小有限域 GF(2^8) 配合高次数多项式",
+      "需要判定两个黑盒接口是否同一多项式"
+    ],
+    "load_when": "遇到只做少量点求值的多项式验证器、随机化恒等测试或需构造能通过点校验的伪造多项式时"
   },
   {
     "file": "crypto-secret-sharing-mpc.md",
@@ -1765,6 +1902,52 @@
     "load_when": "题目涉及 Linux 提权、SUID、sudo、cron、NFS 或服务配置漏洞。"
   },
   {
+    "file": "misc-3d-model-gcode.md",
+    "title": "CTF Misc - 3D 模型与 G-code 数据",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "二进制与 ASCII STL 结构",
+      "OBJ 行类型与顶点索引",
+      "3MF 的 ZIP 容器布局",
+      "glTF 与 GLB chunk 分块",
+      "PLY 与点云格式",
+      "G-code 轨迹还原成图",
+      "网格俯视图与体素投影渲染"
+    ],
+    "signals": [
+      "附件扩展名为 stl / obj / 3mf / glb / ply / fbx / dxf",
+      "文件头 80 字节后紧跟 4 字节小端面数",
+      "文本里出现 G1 X… Y… 与分号开头的 LAYER 注释",
+      "文件体积满足 84 + 50 × 面数",
+      "出现 SLA/切片器/3D 打印相关字样"
+    ],
+    "load_when": "附件是三维模型、G-code 或点云，需要把几何数据渲染成文字/轨迹，或检查二进制冗余字段与容器附加数据时加载本文"
+  },
+  {
+    "file": "misc-anti-forensics-techniques.md",
+    "title": "CTF Misc - 反取证与痕迹对抗",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "NTFS 双时间戳 SI/FN 与 timestomp 的破绽",
+      "删除覆盖、TRIM 与 USN 日志清除",
+      "Windows 与 Linux 日志清理的残留",
+      "执行痕迹 Prefetch/SRUM/Amcache/Shellbag",
+      "容器层与虚拟机快照的伪删除",
+      "缺失即证据的取证侧检测思路"
+    ],
+    "signals": [
+      "文件 mtime 早于其父目录 ctime，或 ctime 晚于 mtime 很多",
+      "MFT 中 0x10 与 0x30 属性时间不一致且差值恰为整数秒",
+      "Security 日志出现 EventID 1102 或 System 日志出现 104",
+      "NTFS 卷存在 $UsnJrnl 但 USN 记录在某个时间点整体断裂"
+    ],
+    "load_when": "题目给出磁盘镜像/内存镜像并暗示\"有人清理过痕迹\"，或需要判断某份证据是否被篡改、被删除的文件能否恢复时加载本文"
+  },
+  {
     "file": "misc-archives-compression.md",
     "title": "CTF Misc - 压缩包与归档格式",
     "categories": [
@@ -2379,6 +2562,28 @@
     "load_when": "题目给一个入口点，需要扫内网、横向到其他主机，或建立隧道访问隔离网段。"
   },
   {
+    "file": "misc-ocr-document-reconstruction.md",
+    "title": "CTF Misc - OCR 与文档图像重建",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "tesseract psm/oem 与语言包选择",
+      "OpenCV 预处理管线与去斜校正",
+      "点阵/七段数码管/验证码式字符识别",
+      "版面分析与表格结构还原",
+      "ELA 与 copy-move 篡改检测"
+    ],
+    "signals": [
+      "题目附件是扫描件、截图、翻拍照片或 PDF 转出的位图",
+      "需要从图像里读出 flag，但字符被扭曲、加噪、旋转或低分辨率",
+      "图像包含表格/表单，答案藏在单元格对齐关系里",
+      "同一文档出现两份图像，尺寸或压缩痕迹不一致",
+      "tesseract 输出大量空串或单字符乱码，conf 普遍低于 60"
+    ],
+    "load_when": "题目给的是图像而非文本，需要把像素还原成可读字符串、表格或判断图像是否被改过时加载本文"
+  },
+  {
     "file": "misc-osint.md",
     "title": "CTF Misc - OSINT 与信息搜集",
     "categories": [
@@ -2539,6 +2744,29 @@
     "load_when": "题目给出 iq/wav/raw 采样或 137MHz/1090MHz 抓包，需要解出短信内容、飞行器坐标或船舶 MMSI。"
   },
   {
+    "file": "misc-registry-hive-deep.md",
+    "title": "CTF Misc - Windows 注册表 hive 深度解析",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "regf/hbin/cell 二进制结构",
+      "nk/vk/sk 与子键索引 cell",
+      "大值 big data 与 resident 标志",
+      "事务日志 LOG1/LOG2 重放",
+      "UserAssist 与 Shellbag 语义解码"
+    ],
+    "signals": [
+      "附件中出现 SYSTEM、SOFTWARE、NTUSER.DAT、UsrClass.dat 或无扩展名 hive 文件",
+      "文件头 4 字节为 regf，偏移 0x1FC 有校验和",
+      "字符串搜索出现 hbin、nk、vk 等 ASCII 签名",
+      "题目给出 .LOG1/.LOG2 成对文件，或提到「断电后未落盘」",
+      "需要还原被删除的注册表键或某个用户的执行痕迹",
+      "hive 被截断、校验和不匹配、regipy 抛解析异常"
+    ],
+    "load_when": "拿到注册表 hive 或事务日志，需要手工解析 cell、恢复删除项、重放日志或解码 UserAssist/Shellbag 时加载本文"
+  },
+  {
     "file": "misc-rfid-nfc.md",
     "title": "CTF Misc - RFID/NFC：Mifare、防碰撞与密钥恢复",
     "categories": [
@@ -2587,6 +2815,27 @@
       "camera"
     ],
     "load_when": "题目给出 554/8554 端口、rtsp:// 地址、ONVIF SOAP 服务或摄像头固件镜像，需要手工构造 RTSP 请求、验凭据或拆 RTP 分片时加载本篇。"
+  },
+  {
+    "file": "misc-satellite-geo.md",
+    "title": "CTF Misc - 卫星遥感与地理空间数据",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "GeoTIFF 的 GeoKey 与坐标变换",
+      "卫星任务的波段命名与产品格式",
+      "SHP/KML/GeoJSON 与地图瓦片换算",
+      "WGS84 / GCJ-02 / UTM 坐标系统转换",
+      "TLE 轨道根数与太阳几何反推"
+    ],
+    "signals": [
+      "exiftool 输出中出现 ModelPixelScaleTag / GeoKeyDirectoryTag / 34735 等 tag",
+      "文件是 .tif 但 gdalinfo 报 \"not georeferenced\" 或坐标系为未知",
+      "目录里出现 .shp/.shx/.dbf/.prj 三件套（少任一件即残缺）",
+      "给出一段两行轨道根数（以 \"1 \" 和 \"2 \" 开头的 69 字符行）"
+    ],
+    "load_when": "题目给 GeoTIFF/SHP/KML 等地理数据文件、给卫星影像要求定位或反推拍摄时间、或给 TLE 要求算某时刻星下点时加载本文"
   },
   {
     "file": "misc-scada-ics.md",
@@ -2704,6 +2953,51 @@
       "stego"
     ],
     "load_when": "题目给出图片、音频、视频、PDF、Office 或 ZIP 容器，需要在像素、采样点、帧、元数据或压缩包结构中找隐藏数据。"
+  },
+  {
+    "file": "misc-supply-chain-package.md",
+    "title": "CTF Misc - 软件包供应链攻击面",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "npm 生命周期脚本与 lockfile 投毒",
+      "PyPI setup.py 与 .pth 安装期执行",
+      "依赖混淆与 typosquatting 判别",
+      "RubyGems/Composer/Go/Maven 安装钩子",
+      "恶意包无执行解包审计"
+    ],
+    "signals": [
+      "题目目录包含 package.json、package-lock.json 或 node_modules",
+      "package.json 的 scripts 中出现 postinstall/preinstall/prepare",
+      "执行 pip install . 或 npm install 后 flag 出现在 stdout 或 /tmp 落地文件",
+      "site-packages 下出现陌生 *.pth，或 setup.py 含 cmdclass/base64 常量",
+      "package-lock.json 的 resolved 指向 registry.npmjs.org 之外的域名",
+      "go.mod 含 replace 指令，或 go.sum 缺少对应模块哈希"
+    ],
+    "load_when": "题目提供包源码、lockfile、node_modules 或 site-packages，需要判断安装期是否执行任意代码、定位被投毒依赖时加载本文"
+  },
+  {
+    "file": "misc-usb-hid-traffic.md",
+    "title": "CTF Misc - USB HID 流量深度解析",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "USB 事务层与 URB 生命周期",
+      "描述符树与 HID 接口识别",
+      "键盘 boot protocol 八字节报文与 usage ID 全表",
+      "鼠标位移报文还原坐标轨迹",
+      "usbmon 与 USBPcap 抓包格式差异",
+      "Bulk-Only Transport 与 U 盘文件恢复"
+    ],
+    "signals": [
+      "pcap 中出现 usb.src、usb.device_address、usb.endpoint_address 字段",
+      "tshark -G fields 能列出 usbhid.data 或 usb.capdata 字段",
+      "链路类型为 LINKTYPE_USB_LINUX(189)、USB_LINUX_MMAPPED(220) 或 USBPcap(249)",
+      "中断传输载荷恒为 8 字节且首字节落在 0x00–0x02 或 0xE0 附近"
+    ],
+    "load_when": "附件是 pcap/pcapng 且含 USB 流量、需要把键盘击键或鼠标轨迹还原成明文，或要从 USB 存储流量里捞文件时加载本文"
   },
   {
     "file": "misc-voip-sip.md",
@@ -2893,6 +3187,27 @@
       "rustc panic string"
     ],
     "load_when": "二进制不是 x86-64 Linux ELF，或为静态 musl、Windows PE、Go/Rust 产物，需要跨架构运行、调试与偏移换算时。"
+  },
+  {
+    "file": "pwn-arm32-thumb-rop.md",
+    "title": "CTF Pwn - ARM32 / Thumb ROP 与 ret2dlresolve",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ARM32 调用约定与 lr 劫持",
+      "Thumb/ARM 状态切换与 gadget +1",
+      "Thumb gadget 链与栈对齐",
+      "ret2dlresolve on ARM",
+      "ARM32 svc 0 shellcode"
+    ],
+    "signals": [
+      "二进制 ELF 头 Machine 为 ARM (0x28)",
+      "checksec 显示 ARM 且返回地址在 lr",
+      "溢出后能控制 lr 但不能直接覆盖栈上返回地址",
+      "gadget 地址需要 +1 才能正常执行"
+    ],
+    "load_when": "目标为 ARM32 架构、涉及 lr 劫持、Thumb gadget 或 ARM 版 ret2dlresolve 时"
   },
   {
     "file": "pwn-arm64-pac-mte.md",
@@ -3295,6 +3610,28 @@
     "load_when": "题目出现 malloc/free/edit/show 菜单、堆溢出或 UAF 时，用来判断 glibc 版本并选择 tcache、unsorted bin、largebin attack 或 FSOP 路线。"
   },
   {
+    "file": "pwn-heap-grooming-deep.md",
+    "title": "CTF Pwn - 堆风水与分配器行为",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "glibc malloc 分配路径与 bin 层级判据",
+      "tcache_perthread_struct 布局与 key 字段检测",
+      "fastbin 上限、LIFO 与 dup into stack 条件",
+      "堆风水：确定性布置、合并方向与 mmap 阈值",
+      "malloc_info / pwndbg vis 等观测手段"
+    ],
+    "signals": [
+      "题目二进制在 malloc/free 前后有大量可控分配，地址随机但不是完全不可预测",
+      "反编译里出现 calloc、realloc，或分配大小集中落在 0x20~0x410",
+      "需要判断某次 malloc 究竟从 tcache、fastbin 还是 unsorted bin 返回",
+      "exp 本地打通、远程不通，怀疑 libc 版本或分配器行为差异",
+      "老套路（__malloc_hook、unsorted bin attack）在新 libc 上失效"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
     "file": "pwn-hypervisor-qemu.md",
     "title": "CTF Pwn - QEMU 与虚拟化逃逸",
     "categories": [
@@ -3581,6 +3918,26 @@
     "load_when": "题目接收文件、压缩包、图片或自定义协议报文，解析逻辑由长度/索引字段驱动，需要在解析路径上构造越界读写或控制流劫持。"
   },
   {
+    "file": "pwn-partial-overwrite-aslr.md",
+    "title": "CTF Pwn - 部分覆盖与 ASLR 爆破",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "部分覆盖",
+      "ASLR 暴力破解",
+      "fork server",
+      "单字节覆写"
+    ],
+    "signals": [
+      "程序存在 fork 或 xinetd 托管，可反复连接",
+      "溢出长度只够覆盖 1–2 字节返回地址",
+      "题目给出 libc.so.6 但未泄露地址",
+      "PIE 开启但可泄露栈上指针"
+    ],
+    "load_when": "溢出长度受限且 ASLR 熵可爆破时加载本文"
+  },
+  {
     "file": "pwn-php-zend-uaf.md",
     "title": "CTF Pwn - PHP Zend 引擎 UAF 与对象生命周期",
     "categories": [
@@ -3634,6 +3991,50 @@
       "lock"
     ],
     "load_when": "题目出现多线程、sleep/超时、共享文件描述符、限次菜单或“检查后使用”逻辑，需要把时间窗口放大成 UAF、越权或重复领取。"
+  },
+  {
+    "file": "pwn-realworld-cve-repro.md",
+    "title": "CTF Pwn - 真实 CVE 复现与内核提权链",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "CVE-2022-0847 DirtyPipe 任意只读文件 page cache 覆写",
+      "CVE-2021-3493 / CVE-2023-0386 OverlayFS 本地提权",
+      "CVE-2021-4034 PwnKit pkexec 参数注入",
+      "容器内外环境识别与 CAP 位判据",
+      "exploit-db / GitHub PoC 在 CTF 目标上的适配纪律",
+      "拿到 root 后的容器逃逸衔接"
+    ],
+    "signals": [
+      "题目给了一个带漏洞的内核镜像 / qemu 启动脚本，要求从普通用户提到 root",
+      "目标内核版本落在 5.8 ~ 5.16 区间，且 /proc/version 显示可写 page cache",
+      "目标 Ubuntu 20.04 / 21.10，存在 overlayfs user namespace 可用",
+      "目标镜像里有 pkexec 且版本低于 0.120",
+      "已经拿到 shell 但 shell 权限低，需要本地提权而非远程打点",
+      "提权后仍读不到 flag，怀疑需要容器逃逸或 mount namespace 突破"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-script-engine-forge.md",
+    "title": "CTF Pwn - JavaScript 引擎对象伪造与利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Duktape 任意地址读写",
+      "QuickJS typed array 越界",
+      "V8 addrof/fakeobj 原语",
+      "宿主绑定危险函数"
+    ],
+    "signals": [
+      "题目给 duktape/qjs/d8 二进制 + .js 脚本接口",
+      "程序菜单里有 eval / 执行脚本 / load 脚本",
+      "全局对象出现 read/write/system 等裸函数",
+      "Duktape.Buffer / Duktape.Pointer 出现在脚本里"
+    ],
+    "load_when": "题目把 JavaScript 引擎当作脚本层，攻击面在引擎、API 误用或宿主绑定上"
   },
   {
     "file": "pwn-sgx-trustzone.md",
@@ -3793,6 +4194,29 @@
       "seccomp 限制"
     ],
     "load_when": "题目本地跑不通、远程打不通，或需要搭 glibc 版本匹配、交叉架构、seccomp 调试环境时使用。"
+  },
+  {
+    "file": "pwn-vdso-sigreturn-orw.md",
+    "title": "CTF Pwn - vDSO 与 SROP/ORW 组合利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "vDSO 定位与 gadget 提取",
+      "SROP / rt_sigframe 伪造",
+      "sigreturn 的显式与隐式触发",
+      "ORW 链与 openat/sendfile 变体",
+      "seccomp 白名单下的替代 syscall"
+    ],
+    "signals": [
+      "题目 binary 静态链接或极小，没有 libc 可用",
+      "程序内找不到 syscall; ret，或 syscall 指令被 seccomp 拦掉",
+      "存在 read 溢出但可控字节数很少（栈帧够大、可直接铺 frame）",
+      "栈上有 SIGRETURN 提示，或题目名带 srop/sigreturn",
+      "maps 里出现 [vdso]，且需要不依赖 libc 的 syscall 入口",
+      "seccomp 只放行 read/write/openat 等少数 syscall，execve 被禁"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
     "file": "pwn-vm-jit.md",
@@ -4051,6 +4475,26 @@
       "hex-record"
     ],
     "load_when": "遇到 8051/STC/AT89 系列固件（.hex/.bin/OMF）、Keil C51 产物，或题目描述为单片机/嵌入式简单题需要反汇编时"
+  },
+  {
+    "file": "reverse-ai-model-onnx.md",
+    "title": "CTF Reverse - AI 模型文件逆向（ONNX / Safetensors / TFLite / PyTorch）",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "ONNX ModelProto / GraphProto / TensorProto 字段级解析",
+      "Safetensors 头部 JSON 与 __metadata__ 藏匿",
+      "TFLite FlatBuffers 与 TFL3 魔数",
+      "PyTorch ZIP 归档与 pickle 反序列化风险"
+    ],
+    "signals": [
+      "附件后缀为 .onnx / .pb / .safetensors / .tflite / .pt / .pth / .pt2",
+      "文件前 16 字节能读出 \"onnx\"、PK\\x03\\x04、或 offset 4 处的 \"TFL3\"",
+      "十六进制里出现大段高熵裸字节，但紧邻可见 JSON 文本头",
+      "strings 命中 GraphProto、initializer、data.pkl、__metadata__"
+    ],
+    "load_when": "题目给的是模型权重/图文件而不是可执行体，需要从权重、图结构或元数据里挖 flag 时。"
   },
   {
     "file": "reverse-android-dex-multidex.md",
@@ -4862,6 +5306,29 @@
     "load_when": "拿到 IPA、Mach-O 或 dyld shared cache 时，用于判断架构与是否加密、还原重定位、绕越狱检测或做动态注入"
   },
   {
+    "file": "reverse-java-obfuscator.md",
+    "title": "CTF Reverse - Java 混淆器逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "ProGuard / R8 名称混淆与 Mapping.txt 还原",
+      "Allatori 字符串加密与控制流打平",
+      "Stringer / Zelix KlassMaster / DashO 特征识别",
+      "Java Agent + ClassFileTransformer 动态 dump",
+      "CFR / Procyon / Fernflower 反编译对比"
+    ],
+    "signals": [
+      "类名方法名全是 a / b / a()，但字符串常量完整保留",
+      "常量池里字符串是乱码，<clinit> 里出现统一解密调用",
+      "方法体被 switch 打平、局部变量表被清空",
+      "类中出现 Class.forName + getMethod().invoke() 反射链",
+      "附件附带 Mapping.txt / mapping.txt / proguard.map",
+      "出现 com.allatori / com.preemptive / Stringer 等包名残留"
+    ],
+    "load_when": "拿到 .jar/.apk 反编译后发现符号被重命名、字符串加密或控制流被 flatten，需要还原可读逻辑时。"
+  },
+  {
     "file": "reverse-js-engine-bytecode.md",
     "title": "JS 引擎字节码逆向（V8 / Hermes / QuickJS / JSC）",
     "categories": [
@@ -5086,6 +5553,29 @@
     "load_when": "附件是 .nes 卡带镜像或 8 位主机 ROM，需要解析 16 字节头、定位 reset 向量、反汇编 6502 并还原校验逻辑时。"
   },
   {
+    "file": "reverse-nim-zig.md",
+    "title": "CTF Reverse - Nim 与 Zig 二进制逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Nim 静态二进制识别特征",
+      "NimMain / NimMainModule 调用链",
+      "Nim 字符串与 seq 长度头布局",
+      "Zig 无符号二进制与 panic 字符串",
+      "comptime 展开与安全检查分支",
+      "Nim/Zig 与 Rust 的指纹区分"
+    ],
+    "signals": [
+      "strings 出现 NimMain 或 NimMainModule 符号",
+      "strings 出现 .nimble/pkgs 或 /lib/std/ 路径",
+      "panic 字符串含 reached unreachable code 或 index out of bounds",
+      "静态链接且几乎无导出符号的 ELF",
+      "名字修饰形如 main__module_12"
+    ],
+    "load_when": "目标是静态链接、带 Nim 或 Zig 运行时痕迹的二进制，需要定位用户代码与校验逻辑时加载本文"
+  },
+  {
     "file": "reverse-obfuscation-vm.md",
     "title": "CTF Reverse - 混淆、虚拟机保护与脱壳",
     "categories": [
@@ -5236,6 +5726,30 @@
     "load_when": "拿到 .ps/.eps/.pjl/.pcl 或嵌入 Type1 字体的文档、或者面对打印机服务端口时加载"
   },
   {
+    "file": "reverse-powershell-obfuscation.md",
+    "title": "CTF Reverse - PowerShell 混淆与反混淆",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "-EncodedCommand 与多层编码链",
+      "字符串拼接 / -f 格式化 / 反引号 / [char] 数组",
+      "SecureString 与 ConvertFrom-SecureString -Key",
+      "Invoke-Obfuscation 五层混淆（Token/AST/String/Encoding/Compress）",
+      "4104 ScriptBlock 日志与 AMSI 事件取证",
+      "PSDecode / Revoke-Obfuscation 静态打分"
+    ],
+    "signals": [
+      "命令行出现 -enc / -EncodedCommand / -e 加长串 Base64",
+      "脚本全是反引号、大小写混排、`+` 拼接字符串",
+      "出现 IEX、Invoke-Expression、|.、&(\"iex\")",
+      "出现 [char]105+[char]101+[char]120 形式的字符数组",
+      "出现 FromBase64String + Unicode/UTF8 GetString 组合",
+      "事件日志 4104 里有大段 ScriptBlock 明文"
+    ],
+    "load_when": "拿到 .ps1/.bat/命令行片段或 4104 日志，内容被编码、拼接、压缩或 AST 改写，需要还原出真实 payload 时。"
+  },
+  {
     "file": "reverse-protobuf-grpc.md",
     "title": "CTF Reverse - Protobuf 与 gRPC 接口逆向",
     "categories": [
@@ -5355,6 +5869,26 @@
       "rvdata2"
     ],
     "load_when": "拿到 RPG Maker XP/VX/VX Ace 游戏目录或 Game.rgssad/Game.rgss2a/Game.rgss3a，需要解包资源、还原脚本或读写 .rxdata/.rvdata2 数据时使用。"
+  },
+  {
+    "file": "reverse-ruby-mruby.md",
+    "title": "CTF Reverse - Ruby / mruby 字节码逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "CRuby iseq 二进制与 YARB/RITE 头识别",
+      "mruby .mrb 段结构与 IREP 记录",
+      "eval/Marshal/自修改混淆链拆解",
+      "TracePoint 与 ObjectSpace 动态取证"
+    ],
+    "signals": [
+      "附件是 .rb / .mrb / .rbc，或是打包成单文件的 Ruby 可执行体",
+      "文件开头有 52 49 54 45（RITE）或 59 41 52 42（YARB）",
+      "源码里出现 eval(Base64.decode64(...)) / Marshal.load / Zlib::Inflate",
+      "strings 命中 RubyVM::InstructionSequence、_load、define_method、ObjectSpace"
+    ],
+    "load_when": "题目给 Ruby 脚本、mruby 字节码或打包后的 Ruby 单文件，需要还原被 eval/Marshal 层层包裹的逻辑时。"
   },
   {
     "file": "reverse-rust-binary.md",
@@ -5705,6 +6239,30 @@
     "load_when": "拿到一个体积异常、节区名可疑或入口点位于非常规节的 PE，怀疑被 UPX/ASPack/Themida 等壳保护时加载。"
   },
   {
+    "file": "reverse-vba-macro.md",
+    "title": "CTF Reverse - VBA 宏与 Office 文档逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "OLE2/CFB 与 OOXML 容器结构",
+      "VBA 宏提取：olevba / oleid / oleobj",
+      "VBA stomping 与 p-code 反汇编",
+      "Excel 4.0 (XLM) 宏还原",
+      "工程密码与 Unviewable 绕过",
+      "Office 文档隐写与元数据取证"
+    ],
+    "signals": [
+      "附件是 .doc/.docm/.xls/.xlsm，要求找 flag 或分析宏",
+      "魔数为 D0 CF 11 E0（OLE2）或 PK 开头且内含 vbaProject.bin",
+      "olevba 命中 AutoOpen / Document_Open / Workbook_Open",
+      "打开文档提示启用宏，或提示工程不可查看（Unviewable）",
+      "源码干净但行为可疑，怀疑 VBA stomping",
+      "Excel 出现 macrosheets 或 =EXEC/=CALL/=REGISTER 公式"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
     "file": "reverse-vmp-themida.md",
     "title": "VMProtect / Themida：虚拟机保护的分析与虚拟化还原",
     "categories": [
@@ -5982,6 +6540,26 @@
       "javascript transform"
     ],
     "load_when": "打点时看到 /druid/index.html、/druid/status 或 8888 端口带 Druid 特征，需要判断能否未授权 RCE 或读任意文件。"
+  },
+  {
+    "file": "web-api-gateway-kong-apisix.md",
+    "title": "CTF Web - API 网关攻击面（Kong / APISIX / Envoy）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Kong Admin API",
+      "APISIX Admin API",
+      "Envoy admin",
+      "网关插件滥用"
+    ],
+    "signals": [
+      "8001/9180/9901 端口开放",
+      "响应头含 X-Kong- / Server: APISIX / server: envoy",
+      "/apisix/admin 或 /config_dump 可访问",
+      "404 页面带有网关特有的 JSON 结构"
+    ],
+    "load_when": "目标疑似部署了 API 网关、需要判断管理面暴露与插件滥用时加载本文"
   },
   {
     "file": "web-api-graphql.md",
@@ -6338,6 +6916,29 @@
       "citrix bleed"
     ],
     "load_when": "目标出现 Citrix ADC/NetScaler 登录门户、/vpn/ 路径、NSC_ 会话 Cookie 或 nmas 相关端点时加载"
+  },
+  {
+    "file": "web-clickhouse-olap.md",
+    "title": "CTF Web - ClickHouse / OLAP 引擎攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "ClickHouse HTTP 接口与认证",
+      "file()/url() 表函数任意文件读取与 SSRF",
+      "DuckDB 任意文件读写",
+      "Presto Trino Druid 未授权端点",
+      "Apache Superset SECRET_KEY 伪造"
+    ],
+    "signals": [
+      "8123 端口返回 \"Ok.\" 或 X-ClickHouse-Summary 响应头",
+      "报错含 Code: 62/81/516 等 ClickHouse 错误码",
+      "响应体出现 DuckDB Binder Error 或 Presto Query failed",
+      "/druid/indexer/v1/sampler 返回 JSON 且无鉴权",
+      "Superset 登录页 cookie 可被 SECRET_KEY 重签",
+      "10000/8088/8888 端口暴露 SQL 执行接口"
+    ],
+    "load_when": "目标暴露 8123/9000/8088/8888/10000 等 OLAP 端口，或应用把用户输入拼进 ClickHouse/DuckDB/Presto SQL"
   },
   {
     "file": "web-clickjacking-postmessage.md",
@@ -8990,6 +9591,30 @@
     "load_when": "遇到 X-Runtime/Set-Cookie 带 `--` 的站点、Gemfile 或 .rb 源码泄露，怀疑 Rails cookie 伪造、Marshal 反序列化或 ERB 模板注入时。"
   },
   {
+    "file": "web-saas-servicenow-salesforce.md",
+    "title": "CTF Web - ServiceNow / Salesforce 攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "ServiceNow sysparm_query 注入与 ACL 绕过",
+      "ServiceNow Glide API 与附件读取",
+      "Salesforce Aura 端点与 fwuid 枚举",
+      "SOQL / SOSL 注入与权限逃逸"
+    ],
+    "signals": [
+      "URL 出现 /navpage.do、/sys_user.do、/xmlhttp.do",
+      "参数含 sysparm_query、sysparm_fields、sysparm_display_value",
+      "登录页标题含 \"ServiceNow\" 或 \"Log in | ServiceNow\"",
+      "响应含 \"Glide\"、\"/scripts/glide/\"，或 body_class 带 \"glide\"",
+      "POST /aura 且 body 含 message= / aura.token=",
+      "JS 中出现 fwuid、aura_prod.js、app.js 指纹",
+      "接口形如 /services/data/vXX.X/query?q=",
+      "错误页暴露 \"SOQL\"、\"Salesforce\"、API 版本 JSON"
+    ],
+    "load_when": "目标站点是 ServiceNow 实例或 Salesforce / Aura / Experience Cloud 站点，需要判定注入面、枚举对象或做越权读取时。"
+  },
+  {
     "file": "web-saml-xsw.md",
     "title": "SAML 断言签名绕过与 XSW 攻击",
     "categories": [
@@ -9009,6 +9634,52 @@
       "NameID"
     ],
     "load_when": "登录流程出现 SAMLResponse、ACS 回调或 SSO 断言，需要绕过 XML 签名或篡改身份时"
+  },
+  {
+    "file": "web-sap-netweaver.md",
+    "title": "CTF Web - SAP NetWeaver / ABAP 攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "SAP NetWeaver 双栈架构与端口服务",
+      "ICM 与 /sap/bc/ 路径族信息泄露",
+      "ABAP RFC 调用与代码执行前提",
+      "AS Java 反序列化与 J2EE 目录遍历"
+    ],
+    "signals": [
+      "端口 8000/8001 返回 \"SAP NetWeaver Application Server\" 或空白页带 SAP 图标",
+      "URL 形如 /sap/bc/soap/rfc、/sap/public/info、/irj/portal",
+      "响应含 \"sap-system-login\"、\"SAP Web Application Server\"",
+      "页面 base 路径含 /sap/bc/gui/sap/its/webgui",
+      "响应头 Server: SAP NetWeaver Application Server / ICM",
+      "XML 里出现 release=\"7xx\" kernel=\"7xx\" 字段",
+      "端口 3200/3300/3900 开放且 nmap sap NSE 命中",
+      "错误页泄露 com.sap.engine 或 sap.com/~ 命名空间"
+    ],
+    "load_when": "目标暴露 SAP 端口（8000/8001/3200/3300/3900）或 /sap/ 路径，需要判定 ABAP/Java 栈、读版本、尝试匿名 RFC 或反序列化时。"
+  },
+  {
+    "file": "web-scim-idp-keycloak.md",
+    "title": "CTF Web - SCIM 供应与 IdP（Keycloak / Okta / Entra ID）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "SCIM 2.0 协议与 filter 注入",
+      "Keycloak realm 端点与 admin 绕过",
+      "Service Account 角色提权链",
+      "Okta Entra 多租户与 redirect_uri 缺陷"
+    ],
+    "signals": [
+      "/scim/v2/Users 返回 RFC 7643 schema 的 JSON",
+      "响应含 urn:ietf:params:scim:api:messages:2.0:ListResponse",
+      "/realms/ 路径或 keycloak.js 静态资源",
+      "登录跳转 URL 含 redirect_uri 且可控",
+      "Bearer token 任意值也能通过 SCIM 鉴权",
+      "OIDC discovery 文档暴露 authorization_endpoint"
+    ],
+    "load_when": "目标出现 /scim/v2、/realms/、/oauth2/v1/token、/common/oauth2/v2.0/token 等 IdP 路径，或应用通过 SCIM 同步用户"
   },
   {
     "file": "web-server-side-injection.md",
@@ -9036,6 +9707,26 @@
       "Content-Length"
     ],
     "load_when": "题目出现 URL 抓取/预览参数、XML 或 SOAP 解析、命令拼接、反代长连接异常时。"
+  },
+  {
+    "file": "web-serverless-edge.md",
+    "title": "CTF Web - Serverless 与边缘函数攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Cloudflare Workers",
+      "AWS Lambda",
+      "边缘函数",
+      "云元数据 SSRF"
+    ],
+    "signals": [
+      "响应头含 cf-ray / x-amz-cf-id / x-vercel-id",
+      "域名指向 workers.dev / vercel.app / netlify.app",
+      "路由被 _redirects 或 vercel.json 重写",
+      "应用无传统服务器指纹（无 Server 头或非常见值）"
+    ],
+    "load_when": "目标疑似部署在边缘函数平台、需要判断执行模型与信任边界时加载本文"
   },
   {
     "file": "web-servlet-container-filter-bypass.md",
