@@ -24,7 +24,7 @@ load_when: "目标出现上述信号、需要判断利用路线时加载本文"
 > **覆盖**：pipe_buffer 与环形缓冲、CAN_MERGE 语义、splice 引入页缓存页、Dirty Pipe 原理与完整利用、变体与缓解、CTF 题型
 > **参考**：CVE-2022-0847 公开分析、pipe(7) 与 man splice、内核 pipe.c 源码片段
 
-**与既有文章的分工**：`pwn-kernel-heap.md` 与 `pwn-fsop.md` 讲堆与 file_operations；`pwn-linux-kernel-htb.md` 讲通用提权链。本文专攻「管道 + 页缓存」这条不经过传统堆利用的路径。
+**与既有文章的分工**：`pwn-kernel-heap-cross-cache.md` 与 `pwn-io-file-fsop.md` 讲堆与 file_operations；`pwn-lkm-ioctl-uaf.md` 讲通用提权链。本文专攻「管道 + 页缓存」这条不经过传统堆利用的路径。
 
 **目录**
 
@@ -61,8 +61,8 @@ load_when: "目标出现上述信号、需要判断利用路线时加载本文"
 1. 版本 ∈ [5.8, 5.16.11) 且能执行任意代码 → 直接 Dirty Pipe 改 `/etc/passwd` 或 setuid 二进制，再 `su` 提权。
 2. 版本命中但 seccomp 只放行 pipe/splice → 用纯 syscall 极简 PoC，不依赖 `system()`、`/bin/sh`。
 3. 版本已修补但题目给了内核模块 → 审计模块是否有自己的 `flags` 残留或「结构体未清零」类 bug。
-4. 没有路径只有 fd → 观察页缓存可观测差异（读回、`mincore`、`/proc/<pid>/maps`），转 `pwn-fsop.md` 的 fd 路线。
-5. 以上都不中 → 回退 `pwn-kernel-heap.md` / `pwn-linux-kernel-htb.md`，不要在管道上耗时间。
+4. 没有路径只有 fd → 观察页缓存可观测差异（读回、`mincore`、`/proc/<pid>/maps`），转 `pwn-io-file-fsop.md` 的 fd 路线。
+5. 以上都不中 → 回退 `pwn-kernel-heap-cross-cache.md` / `pwn-lkm-ioctl-uaf.md`，不要在管道上耗时间。
 
 ---
 
@@ -385,7 +385,7 @@ python3 -c "import platform;print(platform.release())"   # 按 5.16.11 / 5.15.25
 - 研究 `vmsplice` + 用户页的 pipe_buffer 复用，能否在 seccomp 禁 `splice` 时仍构造页缓存写。
 - 结合 `FUSE` / `overlayfs` 的 copy-up 时序，构造「写入可见但落盘被覆盖」的竞态，用于绕过内容校验。
 - 关注同类 CVE 家族（页缓存/管道方向），把「读路径 vs 写路径语义不一致」作为独立攻击面建模；具体编号需按需检索确认。
-- 将本路径与 `pwn-fsop.md` 的 `file_operations` 劫持串联：先污染页缓存拿到可控内容，再用 FSOP 触发执行。
+- 将本路径与 `pwn-io-file-fsop.md` 的 `file_operations` 劫持串联：先污染页缓存拿到可控内容，再用 FSOP 触发执行。
 
 ---
 

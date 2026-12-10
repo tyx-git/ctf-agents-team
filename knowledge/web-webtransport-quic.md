@@ -24,7 +24,7 @@ load_when: "目标出现上述信号、需要判断利用路线时加载本文"
 > **覆盖**：QUIC 握手与 0-RTT、WebTransport 会话建立、datagram/stream 混用、Alt-Svc 与部署指纹、会话恢复与重放、CTF 攻击面
 > **参考**：RFC 9000/9114/9001、W3C WebTransport 草案、AIOHTTP/aioquic 文档
 
-**与既有文章的分工**：`web-http-smuggling.md` 走 HTTP/1.1 与 h2c 走私；本文专攻 HTTP/3/QUIC/WebTransport 这一新协议层的攻击面。
+**与既有文章的分工**：`web-request-smuggling-classic.md` 走 HTTP/1.1 与 h2c 走私；本文专攻 HTTP/3/QUIC/WebTransport 这一新协议层的攻击面。
 
 **目录**
 

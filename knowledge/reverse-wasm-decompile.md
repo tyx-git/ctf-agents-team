@@ -1,17 +1,27 @@
 ---
-title: WebAssembly 二进制逆向与反编译
+title: "CTF Reverse - WebAssembly 模块：结构与逻辑还原"
 categories: ["reverse"]
-topics: ["wasm", "binary-format", "decompile", "leb128", "emscripten"]
-signals: ["\0asm", "wasm2wat", "call_indirect", "name section", "wasm-decompile"]
-load_when: 拿到 .wasm 文件、前端校验被 WebAssembly 接管，或需要把 wasm 还原成可读伪代码时加载。
+topics:
+  - "wasm 二进制结构"
+  - "wat 与反编译"
+  - "内存与线性内存布局"
+  - "混淆与自定义段"
+signals:
+  - "附件是 .wasm 或页面里 fetch 一个 .wasm"
+  - "文件头是 00 61 73 6d，或 wasm-objdump 能识别"
+  - "题面的校验发生在浏览器/Node 里"
+  - "字符串表里有被拆碎的常量"
+load_when: "目标出现上述信号、需要判断利用路线时加载本文"
 ---
 
-# WebAssembly 二进制逆向与反编译
+# CTF Reverse - WebAssembly 模块：结构与逻辑还原
 
-> **适用版本**：WebAssembly Core 1.0 / 2.0（bulk-memory、reference-types、multi-value 已并入 2.0）；WABT 1.0.36、Binaryen 119、Emscripten 3.1.74、wasmtime 27
-> **最后更新**：2026-12-04
-> **覆盖**：模块头与段框架、LEB128、类型/导入/函数/代码/数据段、指令编码与栈机语义、name 段与 sourceMappingURL、wat 文本、反编译工具链、混淆对抗
-> **参考**：文末「参考来源」共 9 条，链接均于 2026-12-04 复核
+> **适用版本**：WebAssembly Core 1.0 与 2.0（bulk-memory、reference-types、SIMD 已并入 2.0）；WABT 1.0.36、Binaryen 119、Node.js 20+ 自带的 V8；各引擎对 overlong LEB 的容忍度需实测
+> **最后更新**：2026-12-10
+> **覆盖**：模块拆分与段表、LEB128、栈机指令与结构化控制流、wat/伪 C/wasm2c 三条还原路线、线性内存与 data 段、平坦化与常量拆分对抗
+> **参考**：WebAssembly Core 规范、MDN、wabt、Binaryen、V8 文档，共 6 条，见文末
+
+**与既有文章的分工**：`reverse-static-analysis.md` 讲通用二进制（ELF/PE）的静态分析流程与工具选型，本文只处理 wasm 这一种载体；`pwn-wasm-runtime.md` 讲运行时漏洞与利用原语，本文只讲结构与逻辑还原，不涉及内存破坏攻击。
 
 **目录**
 
@@ -26,292 +36,250 @@ load_when: 拿到 .wasm 文件、前端校验被 WebAssembly 接管，或需要�
 
 ## 识别与 Triage
 
-**第一信号**：文件前 8 字节为 `00 61 73 6d 01 00 00 00`。magic 是字符串 `\0asm`（0x00 0x61 0x73 0x6D），version 为小端 uint32，规范只定义 1。`.wasm` 之外还要留意两类载体：JS 里 `Uint8Array([0,97,115,109,...])` 的字节数组，以及 base64 字符串（解码后首 4 字节为 `\0asm`，明文前缀是 `AGFzbQ`）[已验证]。
+**信号一：魔数与版本**：`xxd -l 8` 得到 `00 61 73 6d 01 00 00 00`，前 4 字节是 `\0asm`（0x00 0x61 0x73 0x6d），后 4 字节是小端 uint32 版本号，规范只发布过 1。`file` 会直接报「WebAssembly (wasm) binary module version 0x1」。若文件以 `AGFzbQ` 开头，说明外面还套了一层 base64。
 
-**5 分钟命令清单**（bash）：
+**信号二：载体不是文件**：只给网页时，wasm 常由 `fetch('chall.wasm')` 加 `WebAssembly.instantiateStreaming` 加载，也可能内联成 `Uint8Array([0,97,115,109,...])` 数组或一串 base64。先在 DevTools 的 Network 面板按 `wasm` 过滤，比通读 JS 快得多。
 
-```bash
-file chall.wasm && xxd -l 16 chall.wasm       # 期望: 0061 736d 0100 0000
-strings -a -n 4 chall.wasm | head -40         # 导出名 / 源码路径 / 断言文本
-wasm-objdump -h chall.wasm                    # 段清单：id / name / size
-wasm-objdump -x chall.wasm | head -80         # 类型、导入、导出、函数索引
-wasm2wat --enable-all chall.wasm -o chall.wat && wc -l chall.wat
-wasm-decompile chall.wasm -o chall.dcmp       # 伪 C 视图，先看 @export 函数
-grep -c 'call_indirect\|br_table' chall.wat   # 混淆强度粗筛
-```
+**信号三：导入表定性运行时**：`wasm-objdump -x` 的 Import 段一句话就能定性——导入 `wasi_snapshot_preview1` 是 WASI 可执行模块，可本地 `wasmtime run`；导入 `env.emscripten_*` 与 `__stack_pointer` 是 Emscripten 产物；只导入一两个自定义 `env.check`，说明逻辑全在模块内，宿主只是壳。
 
-**现象→推断表**：
+**信号四：字符串被拆碎**：`strings` 只捞到零散短片段、data 段体积却不小，多半是编译器把长常量按 4/8 字节或按结构体字段拆开存放。此时别信 `strings`，按 data 段偏移 dump 再手工拼接。
 
-| 现象 | 推断 | 依据 |
-| --- | --- | --- |
-| `strings` 出现 `env.emscripten_memcpy_big`、`__stack_pointer` | Emscripten 产物，优先找 `.wasm.map` 源映射 | 导入区 + 全局变量指纹 |
-| 导出只有 `memory` 与 `_start`、导入 `wasi_snapshot_preview1` | WASI 可执行模块，可本地直接跑 | 导入模块名 |
-| 单个大 `br_table` 加数十个只被间接调用的函数 | 控制流平坦化 + 函数表混淆 | 分发器结构 |
-| 名称段缺失、函数全为 `$var0` | 已 strip，需自建函数索引表 | 无 id 0 custom 段 |
-| `i64.const` 出现 64 位魔数并被反复异或 | 自写哈希/加密常量，重点跟数据流 | 立即数值域 |
+**信号五：段比例异常**：code 段占文件 80% 以上且 import 极少，说明是纯算法模块，值得完整反编译；反过来 code 段很小而 data/custom 段很大，重心应转向查表与自定义段（名表、映射表、调试残留）。
+
+Triage 决策（按序命中即停）：
+
+1. 有 `.wasm` 文件 → `wasm-objdump -h` 看段清单，跳到 Step 2。
+2. 只有页面或 Node 包 → 先剥壳（Step 1），拿到字节后回到第 1 条。
+3. 存在 `name` 或 `sourceMappingURL` 自定义段 → 先解 map，可能直接拿到原始 C。
+4. 出现单一巨型 `br_table` 或密集 `call_indirect` → 先 `wasm-opt -O2` 化简再读。
+5. 比较发生在 JS 侧、wasm 只导出原语 → 转去读 JS，wasm 只当算法库。
 
 ## 核心知识点
 
-### 1. 模块头与 13 个段（id 0–12）
+### 1. 模块与段框架：8 字节头加段的串接
 
-模块 = 8 字节头 + 段的串接。每个段 = `1 字节 id` + `uleb128 载荷长度` + 载荷。除 custom（id 0）外，每个 id 最多出现一次且必须按 id 升序；custom 段可重复、可出现在任何位置 [已验证，规范明文]。
+前 8 字节是 magic 与版本，之后是段的线性串接：每段为 `id(1 字节) + 载荷长度(uleb128) + 载荷`。已知 id 为 0 custom、1 type、2 import、3 function、4 table、5 memory、6 global、7 export、8 start、9 element、10 code、11 data、12 datacount；除 custom 外每段最多一次且必须按 id 升序，custom 可重复并插在任何位置。LEB128 是全程的编码基座：uleb 每字节低 7 位有效、最高位是续位，段长度与所有索引都用它；sleb 额外做符号扩展，`i32.const` 的立即数用它，最长 5 字节。
 
-| id | 名称 | 内容 | 逆向价值 |
-| --- | --- | --- | --- |
-| 0 | custom | 段名字符串 + 任意字节 | 唯一可复现来源：name、`sourceMappingURL` |
-| 1 | type | `vec<functype>`，每项 `0x60` 前缀 | 全部函数签名都在此 |
-| 2 | import | 模块名、字段名、kind、描述 | 索引空间起点，决定 funcidx 偏移 |
-| 3 | function | `vec<typeidx>` | 与 code 段一一对应 |
-| 4 | table | 引用表（funcref/externref） | `call_indirect` 的跳板，混淆核心 |
-| 5 | memory | limits（页，1 页 = 64 KiB） | 判断静态内存大小 |
-| 6 | global | 全局变量与初始化表达式 | 栈指针、密钥常量 |
-| 7 | export | 名字 + kind + 索引 | 逆向的真正入口 |
-| 8 | start | funcidx | 实例化即执行，常藏反调试 |
-| 9 | element | 表项初始化 | 函数表内容 → 解间接调用 |
-| 10 | code | `vec<code>`，函数体 | 主战场 |
-| 11 | data | 内存初始镜像 | 明文字符串、S-box |
-| 12 | datacount | bulk-memory 新增 | 出现即用了 `memory.init` |
-
-### 2. LEB128：长度与立即数的编码
-
-- **无符号（uleb128）**：每字节低 7 位有效，最高位是续位。`42 → 2a`；`624485 → e5 8e 26`；段长度、vec 长度、索引全用它。
-- **有符号（sleb128）**：高位按符号扩展。`-1 → 7f`；`-123456 → c0 bb 78`；`i32.const` 用它，最多 5 字节。
-- 冗余编码合法但有上限：`80 80 80 80 00` 解码为 0 且仍占 5 字节，超过 `ceil(N/7)` 字节的编码验证器应拒绝 [需实测，各引擎对 overlong 容忍度不同]。
-- **浮点立即数不做 LEB**：`0x43 f32.const` 后跟 4 字节小端 IEEE754，`0x44 f64.const` 后跟 8 字节，按 `struct` 直接解包即可。
-
-### 3. 索引空间与 type/import/function/code 四段协同
-
-- 函数索引空间 = **导入函数在前**，本地函数随后。所以 `call 3` 可能指向一个 `env.putchar`，而不是你自己数到的第 3 个函数体。
-- type 段：`0x60` 表示 func，随后 `vec<valtype>` 参数、`vec<valtype>` 返回。值类型：`7f` i32、`7e` i64、`7d` f32、`7c` f64、`7b` v128、`70` funcref、`6f` externref。
-- function 段第 i 项 = 第 i 个 code 条目的类型；两者条数不等即为畸形文件（本文脚本把这条断言写进了代码）。
-- code 条目 = `size(u32)` + `locals` + 表达式 + `0x0b`。locals 是 `count valtype` 的向量，展开后局部索引接在参数之后：先参数（0..n-1），再按声明顺序编号。
-
-### 4. 指令编码与栈机语义
-
-| opcode | 助记符 | 立即数 | 语义 |
-| --- | --- | --- | --- |
-| `0x00` | unreachable | — | 陷入，混淆里常作默认分支 |
-| `0x02/0x03/0x04` | block/loop/if | blocktype | 结构化跳转目标 |
-| `0x0b` | end | — | 结束块或函数 |
-| `0x0c/0x0d` | br/br_if | 相对深度 | 0 = 最内层块 |
-| `0x0e` | br_table | `vec<depth>` + default | 分发器 / switch |
-| `0x10/0x11` | call/call_indirect | funcidx / typeidx+tableidx | 直接 / 间接调用 |
-| `0x20–0x22` | local.get/set/tee | idx | tee 赋值并保留栈顶 |
-| `0x28/0x36` | i32.load/i32.store | align, offset（两个 uleb） | memarg 后即访存 |
-| `0x41/0x43/0x44` | i32/f32/f64.const | sleb / 4B / 8B | 常量池 |
-| `0x6a/0x6c/0x6e/0x73` | i32.add/mul/div_u/xor | — | 算法主干 |
-
-blocktype 有三种形态：`0x40` 空、单字节值类型、或 s33 编码的 typeidx（多返回值）。操作数栈是隐式的，函数调用按签名弹压，所以手工反汇编时**必须先查 type 段拿签名**，否则 `call` 之后的栈高度会算错 [已验证]。
-
-### 5. 内存模型与 data 段
-
-- memory 段：`limits` = `0x00 min` 或 `0x01 min max`，单位是页；无 memory 段的模块只能用导入的内存。
-- data 段三态：`0x00` → 隐式 memidx 0 + 偏移表达式；`0x01` → passive（配 `memory.init`）；`0x02` → 显式 memidx + 偏移表达式。
-- 偏移表达式通常是 `i32.const N; end`，读 4 字节小端就是起始地址；把 data 载荷按此地址贴到内存镜像上，静态字符串就出来了。
-- 用到 `memory.init`/`data.drop` 的模块必然带 id 12 的 datacount 段；看到 id 12 就是 bulk-memory 特征。
-
-### 6. name 段、sourceMappingURL 与调试残留
-
-- name 段是 custom 段的一种：载荷 = `name 字符串（vec<byte>）` + 子段序列，子段格式为 `subid(1B) + size(uleb) + 载荷`。`subid 1` = 函数名表（`vec<(funcidx, name)>`），`subid 2` = 局部名表。
-- Emscripten 生产构建仍可能带 `sourceMappingURL` custom 段，内容是 `.wasm.map` 路径；把 map 里的 `sourcesContent` 解出来就是原始 C/C++ [已验证，前提是 map 被一起发布]。
-- 其他残留：`producers`（编译器版本）、`target_features`（用到的扩展）、`linking`/`dylink.0`（动态链接元数据）。这些能反推构建命令，比函数体本身更快给出思路。
-
-## 攻击链与解题流程
-
-### Step 1 · 定性：确认是不是标准 wasm
-
-- **目的**：排除「ELF 内嵌 wasm」「压缩/加密壳」「base64 载荷」三种伪装，确定 version 与体积。
-- **命令**：
+| id | 段 | 逆向价值 |
+| --- | --- | --- |
+| 0 | custom | name、sourceMappingURL、dylink，唯一的元数据来源 |
+| 1–3 | type / import / function | 签名与 funcidx 前缀，决定 `call` 怎么读 |
+| 7 | export | 真正的入口，先看它导出了哪些名字 |
+| 10 / 11 | code / data | 函数体与字符串表，主战场 |
 
 ```bash
-file chall.wasm; xxd -l 8 chall.wasm; ls -l chall.wasm
+xxd -l 8 chall.wasm                     # 期望 0061736d 01000000
+wasm-objdump -h chall.wasm              # 一行一段: id / name / size
+wasm-objdump -x chall.wasm | head -60   # type/import/export/start 明细
+wasm-objdump -d chall.wasm | head -40   # 反汇编前 40 行, 先感受规模
 ```
 
-- **前提**：拿到原始字节且未被截断（体积应等于 8 + 各段大小之和）。
-- **失败分支**：magic 不符 → 转「常见变体」的裁剪/内嵌小节；version ≠ 1 → 旧草案或人工构造，可按 1 解析但预期出现未知段 [仅推测]。
+失败分支：`wasm-objdump` 报 `unexpected section id` 或段序错误，说明段被人工重排或塞了未知 id，改用 `wasm-tools objdump`；仍失败就按 id 加 uleb 长度裸切，跳过规范校验。
 
-### Step 2 · 骨架优先：段表 + 导出表
+### 2. 指令与栈机：结构化控制流先于语义
 
-- **目的**：先拿到「入口在哪、有几个函数、内存多大」，再决定读不读函数体。
-- **命令**：
+wasm 没有寄存器，指令隐式消费和生产操作数栈，`call` 按 type 段签名弹参数压返回值。控制流是结构化的：`block`/`loop`/`if` 与 `end` 组成树，`br L` 的 L 是相对深度，0 表示最内层封闭块；block 的分支落到块尾（相当于 break），loop 的分支回到块头（相当于 continue）。局部变量用 `local.get/set/tee`，索引先参数后局部声明顺序，`tee` 写入并保留栈顶。访存指令 `i32.load offset=N align=A` 的真实地址是栈顶指针加 N，align 只是 log2 对齐提示，不影响语义。裸读栈机字节码时栈高度基本算不清，必须先按 `end` 重建块树再折叠表达式。
+
+```wat
+(func $f (param $p i32)              ;; 栈机: 无显式寄存器
+  (local $t i32)                     ;; locals: 0=$p, 1=$t
+  block $out                         ;; 深度 1: br 1 跳出整块
+    loop $top                        ;; 深度 0: br 0 回跳块头
+      local.get $p                   ;; 取指针参数
+      i32.load offset=0x10 align=4   ;; 地址 = $p + 0x10
+      local.tee $t                   ;; 写入 $t 且保留栈顶
+      i32.eqz
+      br_if $out                     ;; 读到 0 则退出
+      br $top                        ;; 否则再读一轮
+    end
+  end)
+```
+
+失败分支：手写 wat 时 `br 1` 数错一层，跳转目标就整体偏移，验证时表现为死循环或提前返回；一律先用 `wasm2wat` 的原样输出定位，不要自己重排嵌套。
+
+### 3. 三条反编译路线：wat / 伪 C / wasm2c
+
+`wasm2wat` 是无损往返，改完能 `wat2wasm` 回编译，适合打补丁和改常量，代价是文本膨胀但依旧可以 grep。`wasm-decompile` 输出伪 C（if/while、数组下标、`a_b` 形式的变量名），可读性最好，但产物不可回写。`wasm2c` 把模块翻成 C 再交给 gcc，得到原生 ELF，能上 IDA/Ghidra、能 gdb 断点，也能接 Unicorn 做指令级 trace，代价是需要 `wasm-rt.h`、体积膨胀、间接调用被展开成大 switch。三条路线的取舍可以压缩成三句：
+
+- wat：只读、可改、可回编译，负责定位与打补丁。
+- 伪 C：负责理解结构，`if/while` 与数组下标最直观。
+- wasm2c：负责动态调试，要 gdb、要 IDA、要接 Unicorn trace 时才上。
 
 ```bash
-wasm-objdump -h chall.wasm
-wasm-objdump -x chall.wasm | sed -n '1,120p'
+wasm2wat --enable-all chall.wasm -o chall.wat      # 可回写
+wasm-decompile chall.wasm -o chall.dcmp            # 只读, 最像 C
+wasm2c chall.wasm -o chall.c                       # 生成 chall.c / chall.h
+gcc -O2 chall.c wasm-rt-impl.c -I. -o chall_native  # 需 wabt 的 wasm-rt.h
 ```
 
-- **前提**：段顺序合法；若段被人工打乱，`wasm-objdump` 可能报错而 python 解析器仍能跳过。
-- **失败分支**：工具拒绝解析但 python 能过 → 用本文脚本兜底（见「最小可复现示例」），按 id/size 直接切。
+失败分支：`wasm2c` 报缺 `wasm-rt.h`，用 wabt 源码树里的 `wasm2c/` 与 `wasm-rt-impl.c` 一起编译；`wasm-decompile` 解析失败时先用 `wasm2wat --enable-all` 确认文件本身合法，不合法就是段被改坏。
 
-### Step 3 · 反编译成可读形式
+### 4. 线性内存与 data 段：字符串到底放在哪
 
-- **目的**：把栈机指令折叠成表达式树，让「比较 + 异或 + 查表」这类校验一目了然。
-- **命令**：
+内存以页为单位，1 页 64 KiB，memory 段给出 min/max 页数；内存也可以是导入项，由宿主决定初始大小。data 段有三种形态：flag 0 是隐式 memidx 0 加偏移表达式再加字节向量，flag 1 是 passive（配合 `memory.init` 使用），flag 2 带显式 memidx。偏移表达式几乎总是 `i32.const N; end`，把载荷按 N 贴到内存镜像上就得到静态字符串表。`memory.grow` 返回旧页数，wasm 内部的地址语义不变，但宿主的 `ArrayBuffer` 会被 detach，JS 侧缓存过的 `Uint8Array` 视图全部失效。长字符串常被拆成 4/8 字节交错或按结构体字段分开存，这是 `strings` 只能捞到碎片的原因。
+
+偏移表达式并不总是 `i32.const`：`global.get` 与 `i32.add` 都合法，静态阶段算不出的地址要在实例化后用 `wasmtime` 打印实际值。一旦出现 `memory.init`/`data.drop`，必定伴随 datacount 段（id 12），说明数据被拆成 passive 片段，「按 offset 贴到镜像」这一招不再成立。
+
+```bash
+wasm-objdump -h chall.wasm                        # 先看 data 段多大
+wasm-objdump -s -j Data chall.wasm | head -40     # 段名可能是 Data
+wasm-objdump -x chall.wasm | sed -n '/Data\[/,$p' # 每段的 offset 与长度
+strings -a -t x chall.wasm | head -40             # 文件内可读串及偏移
+```
+
+失败分支：dump 出来是乱码，说明载荷被异或/压缩，或字符串根本不在 data 段而是在 code 段用 `i32.store8` 逐字节写；转去 wat 里找 `i32.store8` 前后的常量序列复算。
+
+### 5. 混淆：平坦化、常量拆分与重命名
+
+控制流平坦化的骨架很好认：一个外层 `loop` 加一个大 `br_table`（或等价的 if 链）当分发器，再配一个状态变量 local，真实基本块被打散，每块末尾 `local.set` 下一个状态值。常量拆分把 `i32.const 0x1234` 换成 `i32.const 0x1000` 加 `i32.const 0x234` 再 `i32.add`，或用 `x ^ k ^ k` 对消。import 重命名把 `check` 改成 `env.a` 之类，但签名和调用点骗不了人。破法首选让优化器替你折叠：`wasm-opt -O2` 做常量折叠、内联与死代码删除，再 `wasm2wat` 读；面对平坦化则按 `br_table` 的深度向量把块间边恢复成 CFG。
+
+强度有个廉价指标：数 `br_table` 的深度向量长度与状态 local 的个数。分发器越大、状态变量越多，平坦化越彻底，此时手工读不如把 `wasm-opt -O2` 的产物 diff 回原始 wat，只盯被化简掉的差异。
+
+另一类是函数表重排：`elem` 段把真实函数打散进 `table`，`call_indirect` 只暴露表索引。先把 elem 段解成 index→funcidx 映射，静态替换成直接 `call`，再回 wat 读。
+
+```bash
+wasm-opt -O2 chall.wasm -o flat.wasm
+wasm2wat flat.wasm -o flat.wat
+grep -c 'br_table' flat.wat                 # 平坦化强度粗筛
+wasm-objdump -x flat.wasm | grep -c 'Import'  # 重命名后导入仍可数
+```
+
+失败分支：`-O3` 之后行为变了，通常是优化器利用了未定义行为（超大移位、读到未初始化 local），退回 `-O2`，或只跑 `--precompute` 单个 pass 观察每一步。
+
+### 6. CTF 实战：JS 壳 + wasm 校验的三步拆解
+
+最常见的结构是 JS 只做 I/O（读输入、调 `exports.check`、打印对错），判定逻辑全在 wasm 里。三步流程：先剥 JS，找 `fetch`/`instantiate`/`atob` 落盘 `.wasm`，记下导出名与参数形态；再拆 wasm，用 `wasm-objdump -x` 找 `check` 的 funcidx，`wasm2wat` 定位函数体；最后找比较链，搜 `i32.eq`/`i32.ne`，把两侧数据流分别折叠成「输入的变换」和「期望常量」，必要时回 data 段取表。最短验证是改一处立即数：把候选常量在 wat 里改掉，`wat2wasm` 回编译，用原 JS 壳跑，行为翻转就证明它是判定点。
+
+输入形态要先钉死：是 `(i32, i32)` 的指针加长度，还是 `(i64)` 打包的 8 字节，抑或整块写进线性内存再由 `memory.size` 推断长度。形态猜错，后面所有数据流折叠都是白算。
+
+另一条捷径是找输出点：`check` 返回 0/1，还是返回布尔再由 JS 的 `if` 决定对错，这决定了你该盯哪一个 `i32.eq`。喂几个明显错误的输入，看错误分支打印什么，通常比读完整函数体快。
 
 ```bash
 wasm2wat --enable-all chall.wasm -o chall.wat
-wasm-decompile chall.wasm -o chall.dcmp
-wasm2c chall.wasm -o chall.c && gcc -O0 chall.c -o /dev/null 2>&1 | head
+grep -n 'i32.eq\|i32.ne' chall.wat | head -20   # 候选比较点
+wat2wasm chall.wat -o patch.wasm                # 改完立即数回编译
+wasmtime run --invoke check patch.wasm "test"   # 无壳时直接调
 ```
 
-- **前提**：无自定义加密段；体积在数 MB 以内。
-- **失败分支**：`wasm2wat` 报 `unexpected section` → 补 `--enable-all`；`wasm2c` 报缺 `wasm-rt.h` → 换 `wabt` 源码自带的 `wasm2c`，或放弃 C 路线直接读 wat。
+失败分支：改常量后输出没变，说明该常量不在判定路径上（或只影响错误提示文案），改用差分法批量改候选常量，看哪一次让结果翻转。
 
-### Step 4 · 定位校验函数并复现算法
+## 攻击链与解题流程
 
-- **目的**：把 `export` 里的 `check/verify/decrypt` 翻成 Python，跑通「输入 → 比较」全链路。
-- **命令**：
+### Step 1：把 wasm 从壳里剥出来
 
-```bash
-grep -n 'export' chall.wat | head
-grep -n 'i32.xor\|i32.eq\|i32.ne' chall.wat | head -30
-```
+**目的**：拿到原始 `.wasm` 字节，确认没有被 base64 或异或二次包装。
+**命令**：DevTools 的 Network 面板按 `.wasm` 过滤最稳；内联数组用 `grep -oE 'Uint8Array\(\[[0-9, ]+\]\)' index.html` 抽；base64 用 `grep -oE '[A-Za-z0-9+/=]{100,}' index.html | base64 -d > chall.wasm`。
+**失败分支**：落盘字节不以 `\0asm` 开头，说明外层还有异或/RC4/自定义编码，先在 JS 里找 `atob` 之后的循环，逆掉再落盘。
 
-- **前提**：已确定输入形态（从 `index.html` 调用点或导出名反推）。
-- **失败分支**：逻辑依赖 memory 堆布局 → 改为逐条模拟栈，别读折叠后的 wat；依赖 `Date.now` 计时 → 见「常见变体」的时序反调试。
+### Step 2：段清单与导入导出
 
-### Step 5 · 构造输入验证 / 直接跑通
+**目的**：确定入口（export 名）、运行环境（import 模块名）与代码规模，决定后面走哪条路线。
+**命令**：`wasm-objdump -h chall.wasm` 看段；`wasm-objdump -x chall.wasm | head -80` 看 type/import/export/start。
+**失败分支**：完全没有 export，从 `start` 段或 JS 里 `instance.exports.xxx` 的真实调用名反推；两者都没有，就按 call 图从 start 往下追。
 
-- **目的**：用引擎真实执行，确认复现出的算法与原始一致，再回填 flag。
-- **命令**：
+### Step 3：选一条反编译路线
 
-```bash
-wasm-interp --run-all-exports chall.wasm
-wasmtime run --invoke check chall.wasm "test-input"
-```
+**目的**：把栈机折叠成可读形式，别在裸字节码里硬读。
+**命令**：`wasm2wat --enable-all`（可回写）、`wasm-decompile`（伪 C）、`wasm2c` 加 gcc（原生调试）。
+**失败分支**：三条都报错，补 `--enable-all` 重试；仍失败说明段被改坏，用 python 按 id 加 uleb 长度裸切后自解。
 
-- **前提**：模块无环境依赖；有 `env.*` 导入时需自备 stub。
-- **失败分支**：报 `unknown import` → 用 `wasm2wat` 加 `(import "env" "x" (func ...))` 的 wat stub，再 `wat2wasm` 重编后执行。
+### Step 4：定位比较链
+
+**目的**：找到「输入字节 → 变换 → 与期望值比较」这条路径，并确定输入长度与字符集约束。
+**命令**：`grep -n 'i32.eq\|i32.ne\|i32.sub\|memcmp' chall.wat`，配合 export 名与导入的 `putchar`/`printf` 交叉验证输出点。
+**失败分支**：wasm 里只有 `i32.store` 没有比较，判定被搬到 JS，回 `index.html` 看 `exports.check` 的返回值怎么用。
+
+### Step 5：复现或打补丁验证
+
+**目的**：证明还原的算法与原始一致，或直接绕过校验拿 flag。
+**命令**：`wasmtime run --invoke check chall.wasm "fakeflag"`；或改 wat 常量后 `wat2wasm`，用原 JS 壳跑。
+**失败分支**：报 `unknown import`，用 wat 写同名 stub（如返回 0 的 `env.abort`）后 `wat2wasm` 合进去再执行。
 
 ## 常见变体与绕过
 
-- **控制流平坦化**：主循环 `loop` + `br_table` 分发，真实基本块被打散成 case。绕过：按 `br_table` 的深度向量恢复 CFG，再按数据依赖重排块。
-- **间接调用表**：`table` + `element` 段把函数重排，`call_indirect` 只给表索引。绕过：先由 element 段得到 `index → funcidx` 映射，把 `call_indirect typeidx, 0` 静态化为 `call funcidx`。
-- **字符串加密**：data 段密文，解密循环逐字节异或。绕过：在 wat 里找 `i32.load8_u` 与 `i32.xor` 的紧邻模式，直接 python 复算。
-- **内嵌/裁剪**：base64（`AGFzbQ` 前缀）或 JS 里的 `Uint8Array` 数组。绕过：抽出数组后拼回 `bytes`；被截断的 wasm 按段表长度手工补齐。
-- **时序反调试**：`performance.now()` 差值判定单步。绕过：定位 `start` 段里的检查函数，把 `br_if` 条件改成常量后 `wat2wasm` 重编。
+- **wat 文本直接给**：附件是 `.wat` 而不是二进制，跳过全部解析，`wat2wasm` 转回来再用 `wasm-objdump` 对照，省掉手工切段。
+- **Emscripten 加 sourcemap**：先看 `sourceMappingURL` 自定义段，map 里的 `sourcesContent` 常常就是原始 C 源码，一步到位。
+- **WASI 可执行**：导入 `wasi_snapshot_preview1`，`wasmtime run chall.wasm` 直接跑，再用 `--invoke` 调导出函数喂参数。
+- **平坦化加间接调用表**：`br_table` 分发配 `call_indirect`，先由 elem 段把表索引静态化成直接 `call`，再 `wasm-opt -O2`。
+- **多模块与动态链接**：出现 `dylink.0` 自定义段加 `env.memory`，要把所有 `*.so.wasm` 一起加载，符号表在 linking 段里。
+- **校验搬到 JS**：wasm 只导出 `memcmp`/`hash` 原语，真正的 `if` 在 JS 层，别在 wasm 里空转。
 
 ## 工具与脚本模板
 
-### 依赖与版本
+第一段是 30 秒 triage，`-h` 只读段头不解码函数体，几 MB 的模块也是毫秒级；`-x` 输出里的 funcidx 已经含导入偏移，可以直接拿去对 `call N`。
 
-| 工具 | 版本 | 用途 | 备注 |
-| --- | --- | --- | --- |
-| wabt（wasm2wat / wasm-objdump / wasm2c / wasm-interp） | 1.0.36 | 主力反编译与执行 | apt `wabt` 或 cmake 自建 |
-| binaryen（wasm-dis / wasm-opt） | 119 | 结构查看、`-O0` 化简 | `wasm-opt --print` 也能反汇编 |
-| wasm-decompile | 1.0.36 起内置 | 伪 C 视图 | 只读不写，别指望能重编 |
-| wasm-tools | 1.219.1 | `print`/`objdump`/`validate` | Rust 实现，报错更细 |
-| wasmtime | 27.0.0 | 执行 WASI / 裸模块 | `--invoke` 直接调函数 |
-| python3 | 3.12 | 自写解析器 | 本文脚本零依赖 |
+| 参数 | 作用 | 备注 |
+| --- | --- | --- |
+| `-h` | 只列段头 | 不解码函数体，MB 级模块也是毫秒级 |
+| `-x` | 全量元数据 | type/import/export/elem/start 一次给全 |
+| `-d` | 反汇编函数体 | 段损坏时会中途报错，先跑 `-h` 验一遍 |
+| `-s -j Data` | 导出指定段的原始字节 | 段名大小写不必纠结，`Data` 与 `data` 都试 |
 
-### 最小可复现示例
+    # 1) 段清单 + 导入导出 + 残留字符串
+    wasm-objdump -h chall.wasm                  # 段 id / name / size
+    wasm-objdump -x chall.wasm > chall.x.txt    # type/import/export/start
+    grep -nE 'Export|Import|Start' chall.x.txt  # 入口与依赖
+    strings -a -n 4 chall.wasm | head -30       # 未加密时的残留串
+    wasm2wat --enable-all chall.wasm -o chall.wat && wc -l chall.wat
 
-纯标准库的段框架解析器：内联一段 47 字节的最小模块（导出 `f: () -> i32`，返回 42，带 name 段），打印段列表并与函数段/代码段条数交叉校验。换真实文件时只需把 `bytes.fromhex(...)` 改成 `open("chall.wasm","rb").read()`。
+第二段按 data 段 dump 并打印可打印串，只接一个参数（wasm 路径）；flag 为 1 的 passive 段没有偏移表达式，base 保持 0；代码假设偏移表达式是 `0x41 (i32.const) + uleb + 0x0b`，遇到其他表达式会读偏，需按需扩。
 
-```python
-#!/usr/bin/env python3
-# 纯标准库：解析 WASM 段框架，并交叉校验 function / code 段条数
-import struct
+    import sys
+    b = open(sys.argv[1], "rb").read()
+    def uleb(p):
+        v = s = 0
+        while True:
+            c = b[p]; p += 1; v |= (c & 0x7f) << s
+            if c < 0x80: return v, p
+            s += 7
+    p = 8
+    while p < len(b):
+        sid = b[p]; p += 1
+        size, p = uleb(p); end = p + size
+        if sid == 11:
+            cnt, q = uleb(p)
+            for _ in range(cnt):
+                flag, q = uleb(q); base = 0
+                if flag != 1:
+                    if flag == 2: _, q = uleb(q)
+                    base, q = uleb(q + 1); q += 1   # 跳过 0x41 与 0x0b
+                ln, q = uleb(q)
+                seg = b[q:q + ln]; q += ln
+                print(hex(base), ln, "".join(chr(c) if 32 <= c < 127 else "." for c in seg)[:64])
+        p = end
 
-MOD_HEX = (
-    "0061736d01000000"            # magic(4B) + version=1(4B)
-    "0105016000017f"              # id1 type    : () -> i32
-    "03020100"                    # id3 function: [typeidx 0]
-    "07050101660000"              # id7 export  : "f" -> func 0
-    "0a06010400412a0b"            # id10 code   : i32.const 42 ; end
-    "000b046e616d65010401000166"  # id0 custom  : "name" -> func 0 名 "f"
-)
-SECTION = {0: "custom", 1: "type", 2: "import", 3: "function", 4: "table",
-           5: "memory", 6: "global", 7: "export", 8: "start", 9: "element",
-           10: "code", 11: "data", 12: "datacount"}
+第三段是补丁回路：改一处立即数，回编译，再用原壳或 wasmtime 验证，最后用 `grep -c` 对比常量计数确认只动了一处。
 
-def uleb(buf, pos):
-    """无符号 LEB128 -> (值, 新偏移)"""
-    val = shift = 0
-    while True:
-        byte = buf[pos]
-        pos += 1
-        val |= (byte & 0x7F) << shift
-        if byte < 0x80:
-            return val, pos
-        shift += 7
-
-blob = bytes.fromhex(MOD_HEX)
-assert blob[:4] == b"\x00asm", "magic 不匹配"
-version = struct.unpack("<I", blob[4:8])[0]
-print("magic=ok version=%d total=%dB" % (version, len(blob)))
-
-pos, idx, counts = 8, 0, {}
-while pos < len(blob):
-    sid = blob[pos]; pos += 1
-    size, pos = uleb(blob, pos)          # 载荷长度也是 uleb128
-    body = blob[pos:pos + size]
-    name = SECTION.get(sid, "unknown")
-    print("[%d] id=%-2d %-8s off=0x%02x size=%-2d %s"
-          % (idx, sid, name, pos, size, body[:8].hex(" ")))
-    if sid in (1, 3, 7, 10):
-        counts[name], _ = uleb(body, 0)  # 段首即 vec 长度
-    pos += size
-    idx += 1
-
-print("sections=%d" % idx)
-for key in ("type", "function", "export", "code"):
-    print("  %-8s count=%s" % (key, counts.get(key)))
-assert counts["function"] == counts["code"], "函数段与代码段条数必须一致"
-print("cross-check: function == code  ->  PASS")
-
-# 期望输出:
-# magic=ok version=1 total=47B
-# [0] id=1  type     off=0x0a size=5  01 60 00 01 7f
-# [1] id=3  function off=0x11 size=2  01 00
-# [2] id=7  export   off=0x15 size=5  01 01 66 00 00
-# [3] id=10 code     off=0x1c size=6  01 04 00 41 2a 0b
-# [4] id=0  custom   off=0x24 size=11 04 6e 61 6d 65 01 04 01
-# sections=5
-#   type     count=1
-#   function count=1
-#   export   count=1
-#   code     count=1
-# cross-check: function == code  ->  PASS
-```
-
-需要高层对象模型时可用 lief，标准库替代就是上面那段：
-
-```python
-# needs: lief==0.16.1        # 标准库替代：上文 uleb + 段循环，零依赖
-import lief
-binary = lief.parse("chall.wasm")                      # lief.Wasm.Binary
-print([(s.id, s.name, s.size) for s in binary.sections])  # 需实测
-```
+    wasm2wat --enable-all chall.wasm -o chall.wat
+    # 手工编辑 chall.wat 里的一处 i32.const 后:
+    wat2wasm chall.wat -o patch.wasm
+    wasmtime run --invoke check patch.wasm "test"
+    wasm-objdump -d patch.wasm | grep -c 'i32.const'   # 与原始计数对比
 
 ## 易错点与验证
 
-| 现象 | 原因 | 验证 / 修正 |
+| 易错点 | 现象 | 纠正 |
 | --- | --- | --- |
-| 解析在第二个段就错位 | 把段载荷长度当成固定 4 字节 | 长度是 uleb128；用 `xxd -l 32` 与脚本输出逐个对偏移 |
-| `call 5` 反汇编出完全不相关的签名 | 忘了导入函数占前若干个 funcidx | 用 `wasm-objdump -x` 的 import 条数先减掉 |
-| 手工反汇编后栈高度对不上 | 未按 type 段签名弹压操作数 | 先查 `type[funcidx]`，`call` 前后栈差 = 参数数 - 返回数 |
-| `wasm2wat` 报非法段序 | 文件被人工改过，段乱序或重复 | python 按 id/size 跳过即可，不必信任工具的顺序假设 |
-| 明明有 data 段却读不到字符串 | 载荷被压缩/异或，或偏移不是 `i32.const` | 打印全部 data 段的 offset 表达式与熵值，别只看首段 |
-| `name` 段解析出乱码 | 子段未按 `subid + size` 递进 | 段名先读 `vec<byte>` 长度，再进子段循环 |
+| 把段长度当固定 4 字节读 | 第二个段就错位，后续全是乱码 | 段长度是 uleb128，用 `xxd` 对偏移逐个核 |
+| `call N` 当成第 N 个本地函数 | 反汇编出的签名完全对不上 | 导入函数占 funcidx 前缀，先减去 import 条数 |
+| 把 `i32.load offset` 当绝对地址 | 取字符串错位或越界 | 真实地址 = 栈顶指针 + offset，offset 只是常量位移 |
+| 直接按行读栈机指令 | 栈高度算不清，`call` 后语义断裂 | 先按 block/end 重建块树，再折叠成表达式 |
+| 缓存 `new Uint8Array(memory.buffer)` | `memory.grow` 后视图失效，读到空或抛 detached | grow 之后重新从 `memory.buffer` 取视图 |
+| `wasm-opt -O3` 后逻辑变了 | 补丁或复现结果与原始不一致 | 优化可能利用未定义行为，退回 `-O2` 或单 pass |
 
 ## 进阶方向
 
-- **符号执行**：把 wat 的栈机语义写成转移函数，用 Z3 解 `i32.eq` 分支直接求逆 —— 对纯算术校验最省时间。
-- **结构化提升**：按 `block/loop/if` 嵌套深度重建 AST，把 `br` 深度翻成 `break/continue` 标签，产出接近 `wasm-decompile` 的伪代码。
-- **类型恢复**：从 `i32.load offset` 的偏移聚类推断结构体布局，配合 `dylink` 元数据还原 C 结构名 [仅推测]。
-- **混淆对抗**：识别 OLLVM 式 `br_table` 分发器与 MBA（mixed boolean-arithmetic）恒等式，先用 `wasm-opt -O3` 化简再读。
+- **自写结构化提升 pass**：用 `wasmparser` 遍历块树，把平坦化的 `br_table` 分发还原成 if/while 骨架，输出可读的 wat 或 C。
+- **符号执行**：把栈机语义写成解释器，交给 z3 直接解 `i32.eq` 分支，对纯算术校验比手读快一个量级。
+- **wasm2c 加 Unicorn**：在生成的 C 上插桩做指令级 trace，把内存读写序列导出，用来定位查表与自修改逻辑。
+- **DWARF 恢复**：带 `--debug` 编译的模块会保留 `.debug_*` 自定义段，能还原局部变量名与源码行号，先查 `wasm-objdump -h` 有无这些段。
+- **新特性面**：GC 提案的 struct/array 类型、component model 与 exception handling 都会引入新段与新指令，遇到解析失败先确认 wabt/Binaryen 版本是否跟得上。
 
 ## 参考来源
 
-1. [WebAssembly Specification — Binary Format](https://webassembly.github.io/spec/core/binary/index.html)
-2. [WebAssembly Specification — Binary Modules（段顺序与 id 表）](https://webassembly.github.io/spec/core/binary/modules.html)
-3. [WebAssembly Specification — Binary Instructions（操作码与立即数）](https://webassembly.github.io/spec/core/binary/instructions.html)
-4. [WebAssembly Specification — Custom Sections / Name Section](https://webassembly.github.io/spec/core/appendix/custom.html)
-5. [WebAssembly/wabt（wasm2wat / wasm-objdump / wasm2c / wasm-interp）](https://github.com/WebAssembly/wabt)
-6. [wabt decompiler 文档（wasm-decompile 输出语义）](https://github.com/WebAssembly/wabt/blob/main/docs/decompiler.md)
-7. [WebAssembly tool-conventions — Linking（dylink 元数据）](https://github.com/WebAssembly/tool-conventions/blob/main/Linking.md)
-8. [Emscripten — Compiling to WebAssembly](https://emscripten.org/docs/compiling/WebAssembly.html)
-9. [MDN — Understanding the WebAssembly text format](https://developer.mozilla.org/en-US/docs/WebAssembly/Understanding_the_text_format)
-
-访问于 2026-12-04
+1. [WebAssembly Core Specification（规范总入口）](https://webassembly.github.io/spec/core/) — 访问于 2026-12-10
+2. [WebAssembly Specification：Binary Format 章节](https://webassembly.github.io/spec/core/binary/index.html) — 访问于 2026-12-10
+3. [MDN：WebAssembly 文档](https://developer.mozilla.org/en-US/docs/WebAssembly) — 访问于 2026-12-10
+4. [WebAssembly/wabt（wasm2wat、wasm-objdump、wasm2c、wasm-interp）](https://github.com/WebAssembly/wabt) — 访问于 2026-12-10
+5. [WebAssembly/binaryen（wasm-opt、wasm-dis）](https://github.com/WebAssembly/binaryen) — 访问于 2026-12-10
+6. [V8 官方文档入口（WebAssembly 引擎侧行为）](https://v8.dev/docs) — 访问于 2026-12-10

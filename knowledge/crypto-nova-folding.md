@@ -24,7 +24,7 @@ load_when: "目标出现上述信号、需要判断利用路线时加载本文"
 > **覆盖**：folding scheme 原理、Nova/ Cyclefold 两条曲线结构、relaxed R1CS 与 cross term、IVC 验证逻辑、Fiat-Shamir 与跨曲线攻击面、CTF 题型
 > **参考**：Nova 论文（eprint 2021/370）、microsoft/Nova、sonobe（PSE）
 
-**与既有文章的分工**：`crypto-zk-snark-basics.md` 讲通用 zkSNARK 与电路编写；本文专攻 Nova 系 folding/IVC 实现中的攻击面：从折叠结构到伪造证明。
+**与既有文章的分工**：`crypto-zkp.md` 讲通用 zkSNARK 与电路编写；本文专攻 Nova 系 folding/IVC 实现中的攻击面：从折叠结构到伪造证明。
 
 **目录**
 

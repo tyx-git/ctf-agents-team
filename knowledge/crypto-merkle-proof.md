@@ -318,7 +318,7 @@ def verify_absent(key: int, siblings: list[bytes], root: bytes) -> bool:
 
 - **证明系统的批量验证**：把 `k` 条 audit path 聚合为一条 multiproof（Ethereum `eth_getProof` 的多账户版本），研究聚合后验证器的新失效模式——聚合通常会丢弃每条路径的 `tree_size`。
 - **MMR 与 FlyClient**：非交互式 PoW 轻客户端用 MMR 的峰做超轻证明，重点在 `bag_peaks` 的顺序与难度调整的绑定，可参考 Grin/Beam 的实现。
-- **Verkle 与 IPA**：把 `O(log n)` 哈希压成常数证明后，验证从"逐层哈希"变成"一次内积论证"，攻击面迁移到 transcript 与 opening 位置，建议对照 `crypto-zkp-groth16.md` 里的承诺方案一起读。
+- **Verkle 与 IPA**：把 `O(log n)` 哈希压成常数证明后，验证从"逐层哈希"变成"一次内积论证"，攻击面迁移到 transcript 与 opening 位置，建议对照 `crypto-zkp.md` 里的承诺方案一起读。
 - **符号执行求逆**：用 `z3` 把验证器编码成位向量约束，直接求解"存在哪些 `(leaf,index,siblings)` 使 `verify` 返回 True 且 `leaf != 期望值`"，比手工构造更快覆盖组合缺陷。
 - **CT 的 inclusion/consistency proof 区别**：一致性证明（consistency proof）连接两个不同 `tree_size` 的根，验证器若把 inclusion 的算法套到 consistency 上，会产生"历史被改写"类漏洞。
 

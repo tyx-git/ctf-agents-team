@@ -24,7 +24,7 @@ load_when: "目标出现上述信号、需要判断利用路线时加载本文"
 > **覆盖**：SS7 协议栈与攻击面、Diameter 与 IMS、GTP 隧道、身份标识隐私、空口嗅探思路、CTF 流量分析打法
 > **参考**：3GPP 规范、GSMA 与 3GPP 安全报告、公开的 SS7/核心网安全研究
 
-**与既有文章的分工**：`misc-pcap-forensics.md` 讲通用 pcap 分析，`misc-rf-lora.md` 讲无线物理层；本文专攻电信核心网信令协议（SS7/Diameter/GTP）这一层。
+**与既有文章的分工**：`misc-network-pentest.md` 讲通用 pcap 分析，`misc-zigbee-lora.md` 讲无线物理层；本文专攻电信核心网信令协议（SS7/Diameter/GTP）这一层。
 
 **目录**
 

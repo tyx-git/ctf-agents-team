@@ -24,7 +24,7 @@ load_when: "目标出现上述信号、需要判断利用路线时加载本文"
 > **覆盖**：Secure Boot 变量与信任链、shim/MOK 机制、固件卷解析、TPM PCR 度量、BootKit 持久化、取证与绕过路线
 > **参考**：UEFI Forum 规范、TCG TPM 2.0 规范、shim 官方仓库
 
-**与既有文章的分工**：`misc-bios-uefi-forensics.md` 讲 UEFI 取证基础，`reverse-uboot-iot.md` 讲嵌入式 bootloader 逆向；本文专攻 Secure Boot 信任链本身的攻防与取证。
+**与既有文章的分工**：`reverse-uefi-bios-firmware.md` 讲 UEFI 取证基础，`reverse-firmware-extraction.md` 讲嵌入式 bootloader 逆向；本文专攻 Secure Boot 信任链本身的攻防与取证。
 
 **目录**
 

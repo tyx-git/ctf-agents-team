@@ -24,7 +24,7 @@ load_when: "目标出现上述信号、需要判断利用路线时加载本文"
 > **覆盖**：USB 设备类别伪装、Thunderbolt/USB4 与 PCIe 链路、IOMMU 限制与绕过、DMA 读取内存路径、BadUSB/HID 注入、取证侧检测
 > **参考**：内核 Thunderbolt 文档、USB-IF 与 PCIe 规范、公开的 Thunderspy/硬件植入研究
 
-**与既有文章的分工**：`misc-usb-forensics.md` 讲 USB 存储取证视角，`pwn-hypervisor-qemu.md` 讲虚拟化；本文专攻"物理接入 + DMA/外设"这一硬件攻击面，补齐 misc 方向的物理入口。
+**与既有文章的分工**：`misc-usb-hid-traffic.md` 讲 USB 存储取证视角，`pwn-hypervisor-qemu.md` 讲虚拟化；本文专攻"物理接入 + DMA/外设"这一硬件攻击面，补齐 misc 方向的物理入口。
 
 **目录**
 

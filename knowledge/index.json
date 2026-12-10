@@ -6289,23 +6289,21 @@
   },
   {
     "file": "reverse-wasm-decompile.md",
-    "title": "WebAssembly 二进制逆向与反编译",
+    "title": "CTF Reverse - WebAssembly 模块：结构与逻辑还原",
     "categories": [
       "reverse"
     ],
     "topics": [
-      "wasm",
-      "binary-format",
-      "decompile",
-      "leb128",
-      "emscripten"
+      "wasm 二进制结构",
+      "wat 与反编译",
+      "内存与线性内存布局",
+      "混淆与自定义段"
     ],
     "signals": [
-      "\u0000asm",
-      "wasm2wat",
-      "call_indirect",
-      "name section",
-      "wasm-decompile"
+      "附件是 .wasm 或页面里 fetch 一个 .wasm",
+      "文件头是 00 61 73 6d，或 wasm-objdump 能识别",
+      "题面的校验发生在浏览器/Node 里",
+      "字符串表里有被拆碎的常量"
     ],
     "load_when": "拿到 .wasm 文件、前端校验被 WebAssembly 接管，或需要把 wasm 还原成可读伪代码时加载。"
   },
@@ -12244,6 +12242,1326 @@
       "挑战随机性由 Fiat-Shamir 本地生成且可复现",
       "题目要求伪造一个能通过 IVC 验证的新证明",
       "代码里两条曲线互相承诺（cycle of curves），或 MIMC/Poseidon 缺一轮常量"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-glibc-tunables-exploit.md",
+    "title": "CTF Pwn - GLIBC_TUNABLES 劫持：Looney Tunables 与 ld.so 环境变量攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "GLIBC_TUNABLES 解析与 ld.so 启动流程",
+      "CVE-2023-4911 Looney Tunables 栈缓冲区溢出",
+      "setuid 场景的环境变量清洗缺口",
+      "动态加载器利用脚本编写"
+    ],
+    "signals": [
+      "目标为 setuid 二进制，且 glibc 版本落在 2.34–2.38",
+      "程序启动瞬间崩在 ld.so，栈上有可控 TUNABLES 片段",
+      "环境变量可影响 malloc/arena 参数（tcache_count、mxfast）",
+      "题目提供任意环境变量注入点（env、systemd 单元、cron）"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-hyperv-xen.md",
+    "title": "CTF Pwn - Xen 与 KVM 虚拟化逃逸：设备模型与 hypercall 攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "QEMU 设备模型逃逸",
+      "Xen hypercall 与 grant table",
+      "KVM 的 ioctl 接口",
+      "嵌套虚拟化下的逃逸面"
+    ],
+    "signals": [
+      "题面给出 guest 内 root 与宿主机 flag 路径",
+      "允许访问 /dev/kvm 或 QEMU monitor",
+      "虚拟设备由 QEMU 用户态实现（virtio-blk/net/9p）",
+      "guest 内核可加载模块并改 PCI 配置"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-2024-primitives.md",
+    "title": "CTF Pwn - 2024–2025 内核堆新原语：SLUBStick、DirtyCred、StackRot、PageJack",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "SLUBStick 的时序侧信道",
+      "DirtyCred 的凭据替换",
+      "StackRot 的页表回收竞态",
+      "PageJack 的脏页复用"
+    ],
+    "signals": [
+      "内核 6.1+ 且开启 CONFIG_SLAB_FREELIST_RANDOM/HARDENED 与 init_on_free",
+      "常规 cross-cache 被页表隔离挡住",
+      "题目只给一次 UAF 读或一次写，没有二次分配机会",
+      "出题人明确禁用 msg_msg 路线"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-keyring-watchqueue.md",
+    "title": "CTF Pwn - keyring 与 watch_queue：少见的 socket/密钥环内核对象",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "add_key/keyctl 的对象生命周期",
+      "user_key_payload 的可控长度",
+      "watch_queue 管道与页引用",
+      "对象大小与 kmalloc 缓存落点"
+    ],
+    "signals": [
+      "目标是 unprivileged 容器或 user namespace 可用",
+      "题目禁止 unshare 但允许 syscall add_key/keyctl",
+      "内核版本 5.8–6.x 且开启了 CONFIG_KEYS/CONFIG_WATCH_QUEUE",
+      "需要一种不依赖 msg_msg 的跨缓存原语"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-slub-hardening.md",
+    "title": "CTF Pwn - SLUB freelist 加固与绕过（FREELIST_HARDENED/RANDOM）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "SLUB freelist 指针混淆",
+      "CONFIG_SLAB_FREELIST_RANDOM 的熵评估",
+      "double-free 检测与绕过",
+      "cross-cache 释放的时机"
+    ],
+    "signals": [
+      "目标内核开启 CONFIG_SLAB_FREELIST_HARDENED=y",
+      "堆溢出只能改到 freelist 指针低字节",
+      "多次 free 同一对象没有立刻 panic",
+      "需要把 kmalloc-32 的块搬到 kmalloc-1k"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-stack-pivot.md",
+    "title": "CTF Pwn - 内核栈溢出与栈迁移（stack pivot）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "内核栈布局与中断帧",
+      "canary 泄漏与绕过",
+      "xchg rsp 型 gadget 与 pivot",
+      "KPTI 下的 ret2usr 限制"
+    ],
+    "signals": [
+      "内核模块 copy_from_user 到固定大小栈缓冲区且长度可控",
+      "oops 日志显示栈帧里有可控字节序列",
+      "程序提供 /proc 接口读写或 ioctl 参数直接落到栈",
+      "题目给了 vmlinux 与启动脚本"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-vsock-sockets.md",
+    "title": "CTF Pwn - AF_VSOCK 与 socket 族内核对象利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "vsock 的 virtio 传输与对象分配",
+      "socket 族对象的 kmalloc 落点",
+      "setsockopt 可控长度字段",
+      "协议族缺失时的替代路径"
+    ],
+    "signals": [
+      "题目运行在 QEMU/云主机，内核含 CONFIG_VSOCKETS",
+      "允许 socket(AF_VSOCK, ...) 但禁用了其它协议族",
+      "漏洞点在 SO_* 选项或 sk_buff 处理",
+      "需要一条不依赖 user namespace 的触发路径"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-tcache-stashing-botcake.md",
+    "title": "CTF Pwn - tcache stashing、House of Botcake 与 2.31+ 堆加固绕过",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "tcache stashing 与 tcache 双重释放",
+      "House of Botcake 的合并技巧",
+      "safe-linking 的加解密与泄漏",
+      "tcache_key 与 2.34+ 的改动"
+    ],
+    "signals": [
+      "glibc 2.31/2.35/2.39 下 tcache 双自由直接报 double free detected",
+      "只能溢出到相邻 chunk 的 size 字段或 next 指针",
+      "程序可多次 malloc/free 且 chunk 大小集中在 tcache 范围",
+      "给了堆地址泄漏或可读 UAF 输出"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-windows-pool-overflow.md",
+    "title": "CTF Pwn - Windows 内核池溢出与 Pool 喷射",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Pool Header 与块大小对齐",
+      "Lookaside 与 Segment Heap 差异",
+      "Pool 喷射序列设计",
+      "地址泄漏与内核基址"
+    ],
+    "signals": [
+      "驱动 DeviceIoControl 把用户缓冲区直接 memcpy 到池分配",
+      "崩溃在 0xdeadbeef 或非规范地址，BugCheck 19/3B/C2",
+      "Windows 10 1903+ 且目标进程启用了 Segment Heap",
+      "题目提供驱动 .sys 与符号或调试输出"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-haskell-ocaml.md",
+    "title": "CTF Reverse - Haskell 与 OCaml 原生二进制逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "GHC 运行时与 STG 栈",
+      "闭包与 info table 布局",
+      "OCaml 的值表示与 caml 运行时",
+      "装箱/拆箱与惰性求值痕迹"
+    ],
+    "signals": [
+      "二进制里出现 rts_eval、stg_、ghc_、base_GHCzi 等符号",
+      "大量以闭包为单位的间接跳转，缺乏常规 call/ret 结构",
+      "字符串表里有 Haskell 模块名（Main_zdf、GHC.IO.Handle）",
+      "OCaml 程序里出现 caml_ 前缀与 63 位整数标记"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-julia-matlab.md",
+    "title": "CTF Reverse - Julia 与 MATLAB/MEX 程序逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Julia JIT 与 sysimage 特征",
+      "Multiple dispatch 方法表",
+      "MEX 动态库分析",
+      "MATLAB pcode 与 mcc 加密产物"
+    ],
+    "signals": [
+      "二进制出现 jl_ 前缀符号或依赖 libjulia",
+      "目录含 .ji 文件与 sysimage .so",
+      "MATLAB 产物含 .mexw64/.mexa64 与 mclmcrrt 依赖",
+      "运行时打印 MATLAB Runtime 版本横幅"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-jvm-languages.md",
+    "title": "CTF Reverse - JVM 多语言字节码：Scala、Kotlin、Groovy、Clojure 逆向特征",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Scala 伴生对象与 lambda 降级",
+      "Kotlin 顶层函数与命名混淆",
+      "Groovy 动态调用点",
+      "Clojure/ClojureScript 编译产物"
+    ],
+    "signals": [
+      "jar/class 中出现 scala/、kotlin/、groovy/、clojure/ 包名",
+      "大量 invokedynamic 与 LambdaMetafactory 引导方法",
+      "类名形如 Main$$anonfun$1、MainKt、Main$Companion",
+      "常量池出现 PersistentVector、IPersistentMap 等 Clojure 类型"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-labview.md",
+    "title": "CTF Reverse - LabVIEW 图形化程序与 VI 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "VI 文件结构与资源段",
+      "框图（block diagram）恢复",
+      "LabVIEW 运行时版本差异",
+      "打包 exe 的提取流程"
+    ],
+    "signals": [
+      "目录含 .vi/.ctl/.lvproj 或单一 .exe 带 lvrt.dll",
+      "字符串里出现 LabVIEW、National Instruments、niLV",
+      "PE 资源段有 LVSR/LVIN 标记",
+      "程序界面是仪器面板风格，参数以控件名暴露"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-playstation-firmware.md",
+    "title": "CTF Pwn - PlayStation 固件漏洞：FreeBSD 内核变体与用户态沙箱",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "FreeBSD 派生内核的攻击面",
+      "PS4 用户态沙箱与 GPU 通道",
+      "PS5 的 hypervisor 层",
+      "内核任意读写原语收尾"
+    ],
+    "signals": [
+      "题目给 .self/.prx/.pup 或内核转储，要求出 flag 或提权",
+      "代码里有 FreeBSD sysent/内核符号特征",
+      "存在 GPU 命令缓冲或 ioctl 设备节点",
+      "题面提到 jailbreak、hypervisor、Orbis"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-windows-ioctl-fuzz.md",
+    "title": "CTF Pwn - Windows 驱动 IOCTL 模糊测试与崩溃 triage",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "IO_STACK_LOCATION 与 CTL_CODE 解码",
+      "METHOD_BUFFERED/NEITHER 的缓冲区语义",
+      "基于 ioctlance 的枚举思路",
+      "BugCheck 代码定位根因"
+    ],
+    "signals": [
+      "题目给 .sys 驱动与一个用户态调用示例",
+      "驱动注册了 \\Device\\ 名称但无符号",
+      "调用返回 STATUS_INVALID_PARAMETER 但长度不同结果不同",
+      "需要先猜出 IOCTL 码才能触发漏洞"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-tpm-secure-chip.md",
+    "title": "CTF Pwn - TPM 与安全芯片：度量、密封与物理攻击",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "TPM 2.0 命令与 PCR 度量",
+      "Seal/Unseal 的 PCR 绑定绕过",
+      "总线嗅探与重放（LPC/SPI）",
+      "固件降级与字典攻击"
+    ],
+    "signals": [
+      "题目给 TPM 相关工具输出或 /dev/tpm0 可访问",
+      "固件里有 PCR 扩展或 NV 存储读取逻辑",
+      "附件含逻辑分析仪抓包（SPI/LPC）",
+      "题面提到 Secure Boot 度量或 BitLocker"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-console-rom.md",
+    "title": "CTF Reverse - 主机固件与 ROM：Switch NSO、PS4 PRX、Xbox XEX",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "NSO/NRO 的压缩与段布局",
+      "PS4 SELF/PRX 解密链",
+      "Xbox XEX/XBE 的 PE 变体",
+      "3DS CIA/CCI 与 ARM11"
+    ],
+    "signals": [
+      "附件是 .nso/.nro/.prx/.self/.xex/.cia",
+      "熵值接近 8，头部有 NSO0、SCE 或 XEX2 魔数",
+      "字符串出现 sce_module、nx_sdk、ExeFS、CIA",
+      "题目要求从固件里提取密钥或校验逻辑"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-flash-swf.md",
+    "title": "CTF Reverse - Flash SWF、AIR 与 Haxe 产物逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "SWF 标签结构与 ABC 字节码",
+      "DoABC/DoAction 的提取",
+      "Haxe/OpenFL 的编译特征",
+      "AIR 包的容器解包"
+    ],
+    "signals": [
+      "附件是 .swf/.swc/.air/.ane",
+      "文件头是 FWS/CWS/ZWS 三种之一",
+      "字符串出现 fl.*、flash.display.Sprite、haxe",
+      "题目提到 ActionScript 或 Flash Player"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-fpga-bitstream.md",
+    "title": "CTF Reverse - FPGA 比特流逆向与硬件逻辑恢复",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "比特流容器格式（.bit/.bin/.sof）",
+      "LUT 与布线资源的映射",
+      "开源工具链 prjxray/prjtrellis",
+      "从比特流恢复状态机"
+    ],
+    "signals": [
+      "题目给 .bit/.bin 文件且文件头有 Xilinx/Intel 魔数",
+      "字符串出现 part、design name、UserID",
+      "逻辑分析仪波形或时序图作为附件",
+      "题面提到 LUT、CLB、IOB、slice"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-luajit-jit.md",
+    "title": "CTF Pwn - LuaJIT 与 JIT 编译器攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "LuaJIT 的对象模型与 TValue",
+      "JIT trace 的生成与退出",
+      "内存破坏原语在解释器侧",
+      "从 Lua 脚本到任意代码执行"
+    ],
+    "signals": [
+      "题目提供 luajit 二进制或 libluajit 且接受脚本输入",
+      "存在 `ffi`、`setfenv`、`string.dump` 等关键字",
+      "崩溃点落在 `lj_*` 符号附近",
+      "题目要求执行 shell 或读 flag 文件而非直接给 shell"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-powerpc-s390.md",
+    "title": "CTF Pwn - PowerPC、s390x 与 SPARC：非 x86 架构利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "大端与小端的分歧",
+      "PowerPC 的 LR/CTR 与栈帧",
+      "s390x 的指令长度与 ABI",
+      "SPARC 的寄存器窗口"
+    ],
+    "signals": [
+      "附件是 ELF 但 file 显示 PowerPC/s390/SPARC",
+      "字节序为大端，字符串与立即数显示错位",
+      "调用约定寄存器陌生（r1/r15 或 g1/o0）",
+      "题目要求写出 ROP 或 shellcode"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-riscv-exploit.md",
+    "title": "CTF Pwn - RISC-V 漏洞利用：RV32/RV64 的栈与 gadget",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "RISC-V 调用约定与栈帧",
+      "压缩指令（C 扩展）对 gadget 的影响",
+      "ret2csu 式的多段调用",
+      "RISC-V 内核与嵌入式场景"
+    ],
+    "signals": [
+      "附件 ELF 的 e_machine 是 RISC-V（243）",
+      "反汇编里 `ra`/`sp`/`a0-a7` 寄存器",
+      "题目跑在 qemu-riscv64 或 FPGA 软核上",
+      "存在 `jalr` 间接跳转与 `auipc` 取址"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-android-oat-vdex.md",
+    "title": "CTF Reverse - Android OAT/VDEX 与 ART 运行时产物逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "OAT 文件结构与 Quick 代码",
+      "VDEX 的 dex 提取",
+      "ART 内联导致的方法丢失",
+      "多 dex 与 CompactDex"
+    ],
+    "signals": [
+      "附件是 .oat/.vdex/.odex 或整个 app 目录",
+      "APK 里 dex 明显被抽空（stub）或数量对不上",
+      "字符串出现 art::、oatdata、dex2oat",
+      "题目要求还原被内联/去符号的真实逻辑"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-drm-anti-tamper.md",
+    "title": "CTF Reverse - 商业保护壳与反篡改：VMProtect、Denuvo 与 Steam DRM",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "VMProtect/Themida 的虚拟化段识别",
+      "Denuvo 的触发与校验点",
+      "Steam Stub 的入口还原",
+      "反调试与完整性自校验"
+    ],
+    "signals": [
+      "节名异常（.vmp0/.themida/.bind）或熵值极高",
+      "入口点跳到只有 push/大型 switch 的\"虚拟机\"代码",
+      "存在 .text 校验和与 CRC 循环",
+      "程序在调试器下直接退出或变慢"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-smm-smi-handler.md",
+    "title": "CTF Pwn - SMM 与 SMI Handler：Ring -2 的漏洞利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "SMRAM 与 SMI 入口（0x80/0xB2）",
+      "SMI handler 的参数校验缺口",
+      "SMM 内的任意读写原语",
+      "SMM 逃逸到 OS 的收尾"
+    ],
+    "signals": [
+      "题目给 UEFI 固件镜像并要求在 OS 内提权到 SMM",
+      "SMM 驱动通过 SMI 暴露功能（SwSMI 或 ACPI）",
+      "内存中存在 0xA0000 段或 TSEG 映射",
+      "提供 UEFITool 可解析的 DXE/SMM 驱动"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-jvm-runtime.md",
+    "title": "CTF Pwn - JVM 运行时漏洞：HotSpot 内存破坏与解释器逃逸",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "JVM 对象头与 Klass 指针",
+      "数组长度与类型混淆",
+      "JIT 代码缓存与 RWX",
+      "从 Java 层到原生执行"
+    ],
+    "signals": [
+      "题目给 JAR/class 并要求内存破坏或命令执行",
+      "允许加载自定义 class 或使用 Unsafe/反射",
+      "崩溃落在 libjvm.so 符号附近",
+      "题目提供 JDK 版本与启动参数"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-cuda-gpu.md",
+    "title": "CTF Reverse - CUDA 与 GPU kernel 逆向：PTX、SASS 与 fatbin",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "fatbin/cubin 容器结构",
+      "PTX 与 SASS 的对应",
+      "kernel 参数与内存模型",
+      "反编译到伪 C"
+    ],
+    "signals": [
+      "附件是 .cubin/.fatbin 或 ELF 里含 .nv_fatbin 段",
+      "字符串出现 .version/.target/.entry 或 sm_86 等架构",
+      "题目要求还原 GPU 上的校验逻辑",
+      "存在 cudaMalloc/cudaMemcpy 调用"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-ebpf-bytecode.md",
+    "title": "CTF Reverse - eBPF 字节码与验证器：从指令流还原逻辑",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "eBPF 指令集与寄存器约定",
+      "map 与 helper 调用",
+      "验证器的路径收敛",
+      "从字节码反推过滤/校验逻辑"
+    ],
+    "signals": [
+      "附件是 .o 且含 .text 段的 eBPF 重定位",
+      "反汇编里出现 r1-r5/r10 与 call 辅助函数号",
+      "题目提到 seccomp、XDP、tracepoint 或 socket filter",
+      "存在 BTF 或 map 定义（.maps 段）"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-macos-kext.md",
+    "title": "CTF Reverse - macOS 内核扩展与 KDK：kext、System Extension 与 IOKit",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "kext 的 Mach-O 与 Info.plist",
+      "IOKit 的 C++ 对象与 API",
+      "System Extension 的新形态",
+      "KDK 与符号还原"
+    ],
+    "signals": [
+      "附件是 .kext 目录或 Info.plist + 可执行文件",
+      "存在 com.apple.iokit 或 IOKit 相关的类名/OSMetaClass 字符串",
+      "题目提到 macOS 驱动或签名校验",
+      "可执行文件是 arm64/x86_64 通用二进制"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-clr-dotnet.md",
+    "title": "CTF Pwn - .NET CLR 运行时漏洞与托管堆利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "CLR 对象布局与 GC 堆",
+      "类型混淆与 MethodTable 伪造",
+      "JIT 代码页与 precode",
+      "从托管代码到原生执行"
+    ],
+    "signals": [
+      "题目给 .NET 程序并要求内存破坏或出 shell",
+      "存在 unsafe/P/Invoke/反射与用户可控字节",
+      "崩溃落在 coreclr/clrjit 符号附近",
+      "题目允许提交 C# 或 PowerShell 脚本作为输入"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-container-escape.md",
+    "title": "CTF Pwn - 容器逃逸与命名空间边界",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "namespace/cgroup 隔离面",
+      "capability 与 seccomp",
+      "runc 与容器运行时缺陷",
+      "从容器到宿主的内核原语"
+    ],
+    "signals": [
+      "题目给了 shell 且在容器内（/.dockerenv 或 /run/.containerenv）",
+      "提示逃逸到宿主读 /flag 或 /root",
+      "capsh --print 出现非默认 capability",
+      "/proc/1/root 或挂载点异常"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-go-runtime.md",
+    "title": "CTF Pwn - Go 运行时内存布局与逃逸分析",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Go 对象与 span 分配器",
+      "goroutine 栈与更多栈",
+      "slice/string/map 的内存表示",
+      "GC 与 write barrier"
+    ],
+    "signals": [
+      "二进制带着巨大的 Go 符号与 .gopclntab",
+      "崩溃栈出现 runtime.morestack / runtime.newobject",
+      "题目是 Go 写的服务且允许越界读写",
+      "类型断言 panic 消息泄露类型名"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-ml-model-rce.md",
+    "title": "CTF Pwn - 模型加载面：pickle 反序列化与推理服务 RCE",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "pickle 与 __reduce__ 执行链",
+      "模型格式的原生加载器",
+      "推理服务与算子里程碑",
+      "沙箱化加载的绕过"
+    ],
+    "signals": [
+      "服务提供模型上传或 URL 拉取",
+      "存在 .pkl/.pt/.joblib/.onnx/.safetensors 上传点",
+      "题面提到 AI/模型推理/自动训练",
+      "容器内可写目录与网络出站"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-rust-unsafe.md",
+    "title": "CTF Pwn - Rust 安全边界：unsafe、trait object 与 panic 展开",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Vec/String 的裸布局",
+      "trait object 与 vtable 伪造",
+      "drop 与 panic=abort",
+      "LLVM 优化下的 UB 现实"
+    ],
+    "signals": [
+      "二进制含大量 Rust 符号（_ZN...17h<hash>E）",
+      "题目源码里出现 unsafe/unchecked/transmute",
+      "崩溃信息是 Rust panic 且带 backtrace",
+      "有 Box<dyn Trait> 或 fat pointer 交互"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-tls-openssl.md",
+    "title": "CTF Pwn - TLS 栈与 OpenSSL 内存破坏",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "TLS 记录层与握手报文解析",
+      "Heartbleed 一类越界读",
+      "证书/ASN.1 解析器缺陷",
+      "OpenSSL 对象与 BIO 链"
+    ],
+    "signals": [
+      "题目给 TLS 服务或 .pcap/.pem/.der 附件",
+      "提示 Heartbleed、Bleichenbacher 或 CCS 注入",
+      "二进制静态链接 libssl/libcrypto（符号 SSL_*/ASN1_*）",
+      "服务端接受自定义 ClientHello"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-ios-trustzone.md",
+    "title": "CTF Reverse - iOS 固件与 TrustZone：iBoot、SEP 与内核缓存",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "iBoot 与 IMG4 容器",
+      "kernelcache 的解压与 KEXT 拆分",
+      "SEP 固件的可达性",
+      "设备树与启动参数"
+    ],
+    "signals": [
+      "附件是 .im4p/.img4/iBoot/kernelcache",
+      "存在 IMG4 的 ASN.1 头与 4 字节标签",
+      "kernelcache 熵高或含 LZSS/LZFSE 压缩标记",
+      "题面提到 SEP、Secure Enclave、BootROM"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-ml-weights.md",
+    "title": "CTF Reverse - 机器学习模型逆向：权重提取、图结构与后门分析",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "模型容器格式与序列化",
+      "计算图还原成伪代码",
+      "权重里藏数据的提取",
+      "后门与触发条件定位"
+    ],
+    "signals": [
+      "附件是 .pt/.pth/.onnx/.h5/.tflite/.pkl",
+      "题目提到神经网络、分类器或推理",
+      "模型文件体积异常大或权重分布怪异",
+      "存在自定义算子或 pickle 反序列化"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-powerbuilder.md",
+    "title": "CTF Reverse - PowerBuilder 与老旧企业客户端逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "PBD/PBL 与编译后对象",
+      "DataWindow 与嵌入式 SQL",
+      "PBVM 调用约定与导出",
+      "经典 VB/Delphi 的对照"
+    ],
+    "signals": [
+      "二进制含 'PowerBuilder' 或 PBVM 版本串",
+      "存在 .pbl/.pbd/.pbw 文件",
+      "导入表出现 PBVM*.dll 或 wsprintf 系老 API",
+      "文件名带 .pbt/.srw/.srf 源码后缀"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-source-vpk.md",
+    "title": "CTF Reverse - Source 引擎资源：VPK、BSP 与 VScript",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "VPK 目录树与哈希",
+      "BSP 关卡与实体 lump",
+      "VScript 与逻辑实体",
+      "地图里藏数据的提取"
+    ],
+    "signals": [
+      "附件是 .vpk/.bsp/.vdf/.nut",
+      "BSP 头是 'VBSP' 或 VPK 头 0x55AA1234",
+      "能搜到 entity lump 与 logic_relay",
+      "题面提到 CS/GMod/L4D/起源引擎"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-uboot.md",
+    "title": "CTF Reverse - U-Boot 与嵌入式 bootloader 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "U-Boot 镜像格式与加载地址",
+      "设备树 DTB 解析",
+      "启动脚本与环境变量",
+      "裸机固件的符号恢复"
+    ],
+    "signals": [
+      "附件是 u-boot.bin/uImage/Image.itb/boot.scr",
+      "存在 0x27051956（uImage）或 0xD00DFEED（DTB）魔数",
+      "固件中能搜到 U-Boot 版本串与 bootcmd",
+      "题面提到路由器/摄像头/IoT 设备"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-unreal-pak.md",
+    "title": "CTF Reverse - 虚幻引擎资源逆向：Pak、UAsset 与蓝图",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Pak 索引与加密/AES",
+      "UAsset 的名字表与导出表",
+      "蓝图字节码与 Kismet",
+      "IoStore 与 UE5 变化"
+    ],
+    "signals": [
+      "附件是 .pak/.utoc/.ucas 或整个 Content 目录",
+      "文件尾部有 0x5A6F12E1 魔数",
+      "UAsset 头是 0xC1832A9E 或类似 tag",
+      "题面提到蓝图、关卡逻辑、游戏资源"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-tcp-stack.md",
+    "title": "CTF Pwn - 网络栈攻击面：TCP/协议解析与 sk_buff 生命周期",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "sk_buff 与分片重组",
+      "套接字选项与队列",
+      "报文解析器的历史缺陷模式",
+      "无连接协议的可达性"
+    ],
+    "signals": [
+      "题目只给一个远程端口，无二进制",
+      "内核版本出现在提示或 banner 里",
+      "需要 root shell 而非仅仅读 flag",
+      "存在自定义协议解析或 UDP 服务"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-media-codec.md",
+    "title": "CTF Pwn - 媒体编解码器：图片/音视频解析面与容器畸形",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "常见容器与码流的解析顺序",
+      "尺寸/步长/子采样算术",
+      "越界读写的典型触发点",
+      "从解析到执行"
+    ],
+    "signals": [
+      "题目是图片/音频/视频上传或转换服务",
+      "给的是畸形 PNG/JPEG/GIF/BMP/TIFF/WAV/MP4",
+      "崩溃落在图像库或编解码符号中",
+      "服务返回缩略图或转换结果"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-rowhammer-fault.md",
+    "title": "CTF Pwn - Rowhammer 与 DRAM 故障注入：从位翻转到位翻转",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "DRAM 行缓冲与激活攻击",
+      "位翻转到页表篡改",
+      "Thunderclap/TRRespass 类变体",
+      "CTF 里的模拟环境"
+    ],
+    "signals": [
+      "题面提到内存翻转、物理地址、页表或 DRAM",
+      "给了自定义内存控制器或模拟器接口",
+      "要求把只读页改成可写或改 PTE",
+      "存在大页映射与非常高带宽的访存"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-cet-shadow-stack.md",
+    "title": "CTF Pwn - CET 与影子栈：控制流保护下的 ROP 突围",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "shadow stack 与 IBT 机制",
+      "SSP 页与 WRSS 指令",
+      "禁用与检测判据",
+      "绕过面与降级路线"
+    ],
+    "signals": [
+      "二进制含 `endbr64` 且 ret 触发 #CP 崩溃",
+      "崩溃地址正常但进程被 SIGSEGV/SIGILL 杀掉",
+      "题目说明启用了 CET/shadow stack",
+      "ldd 能看到 libc 里 `__libc_start_call_main` 带 endbr"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-chrome-sandbox-ipc.md",
+    "title": "CTF Pwn - Chromium 沙箱与 Mojo IPC：渲染器到浏览器进程",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "进程模型与 Mojo 消息",
+      "Mojo 反序列化与句柄",
+      "Site Isolation 与 sandbox 策略",
+      "CTF 里常见的裁剪"
+    ],
+    "signals": [
+      "目标含 chrome/renderer 或 .mojom 相关符号",
+      "题面提到 Mojo、IPC、sandbox escape",
+      "二进制里有大量 Component 与 interface 名",
+      "提供了 fuzz harness 或消息注入点"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-cortexm-firmware.md",
+    "title": "CTF Pwn - Cortex-M 固件利用：向量表、MPU 与裸机栈溢出",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "向量表与启动流程",
+      "Thumb 与栈帧",
+      "MPU/SAU 与权限边界",
+      "QEMU 与真机调试"
+    ],
+    "signals": [
+      "附件是 .bin/.hex/.elf 的 MCU 固件或给了 qemu 启动脚本",
+      "入口地址是奇数（Thumb 位）",
+      "题面提到 MPU、SAU、TrustZone-M 或 NVIC",
+      "崩溃落在地址 0x0800xxxx 或 0x2000xxxx"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-ruby-mri.md",
+    "title": "CTF Pwn - Ruby MRI 内部结构：VALUE、RVALUE 与 C 扩展面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "VALUE 与 RVALUE 布局",
+      "String/Array 缓冲区",
+      "C 扩展与 rb_* API 边界",
+      "GC mark 与悬垂"
+    ],
+    "signals": [
+      "题目给 Ruby 脚本或 gem，允许加载原生扩展",
+      "二进制链接 libruby 或含 rb_* 符号",
+      "题面提到 Marshal/YAML/JSON 反序列化",
+      "崩溃落在 libruby 或 .so 扩展里"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-uefi-dxe-exploit.md",
+    "title": "CTF Pwn - UEFI DXE 驱动漏洞与固件信任链利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "DXE 阶段与 Protocol 模型",
+      "Boot Service 与变量接口",
+      "Secure Boot 状态与校验点",
+      "OVMF 与 CTF 模拟"
+    ],
+    "signals": [
+      "附件是 UEFI 驱动 .efi 或整块固件",
+      "题面提到 DXE、Boot Service、SetVariable",
+      "目标是让安全启动失效或改 boot 流程",
+      "给了 OVMF/qemu 的启动脚本"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-cpp-exceptions.md",
+    "title": "CTF Reverse - C++ 异常与 RTTI：LSDA、虚表与控制流混淆",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "LSDA 与 landing pad",
+      "type_info 与虚表布局",
+      "MSVC 与 Itanium 的差异",
+      "用异常做混淆"
+    ],
+    "signals": [
+      "二进制有 `__gxx_personality_v0` 但看不到明显的 try/catch 逻辑",
+      "大量 `__cxa_throw`/`__cxa_begin_catch` 调用",
+      "`.gcc_except_table` 或 `.pdata` 段异常大",
+      "反编译器把函数识别成不可达或跳转错乱"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-mainframe-rpg.md",
+    "title": "CTF Reverse - 大型机逆向：RPG、COBOL 与 EBCDIC 数据集",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "EBCDIC 与 zoned/packed decimal",
+      "RPG 计算与指示器",
+      "COBOL 记录布局与 COMP-3",
+      "模拟环境与 CTF 载体"
+    ],
+    "signals": [
+      "附件是 .txt 定长记录或 .xmit/.aws 数据集",
+      "出现 `HERC01`/`SYS1` 之类数据集名或 JCL 的 `//EXEC`",
+      "字节解码是 EBCDIC 而非 ASCII",
+      "题面提到 RPG、COBOL、CICS 或 z/OS"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-objc-runtime.md",
+    "title": "CTF Reverse - Objective-C 运行时：msgSend、类结构与 Block",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "objc_msgSend 与方法查找",
+      "类/元类与 method_list",
+      "Block 与 IMP 调用",
+      "剥离符号后的恢复"
+    ],
+    "signals": [
+      "Mach-O 里有 `__objc_classlist`/`__objc_methname` 段",
+      "符号名形如 `-[Class sel:]`",
+      "大量 `objc_msgSend` 调用与 selector 字符串",
+      "题面是 iOS/macOS App 或 dylib"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-solana-bpf.md",
+    "title": "CTF Reverse - Solana BPF 程序逆向：eBPF 变体与账户模型",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "SBF/eBPF 指令集",
+      "账户与指令数据布局",
+      "Anchor 框架特征",
+      "反编译与验证"
+    ],
+    "signals": [
+      "附件是 .so 的 Solana program 或 .json 部署产物",
+      "反汇编里是 eBPF 指令（`ldxdw`/`call`/`exit`）",
+      "题面提到 Anchor、IDL、account、instruction data",
+      "符号里出现 `entrypoint` 或 `sol_log`"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-unix-legacy.md",
+    "title": "CTF Reverse - 古老 Unix 二进制：a.out、SVR4 与 Solaris/AIX 目标",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "a.out 与 COFF 格式",
+      "SVR4 ELF 与动态链接差异",
+      "架构与 ABI 变体",
+      "反编译器识别与移植"
+    ],
+    "signals": [
+      "file 显示 `a.out`、`Solaris`、`AIX`、`HP-UX` 或 `SVR4`",
+      "ELF 但 `readelf` 报奇怪的版本或 ABI",
+      "符号名带 `.symtab` 之外的私有段",
+      "题目给了古老架构（SPARC/PA-RISC/PowerPC 32）"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-dbus-systemd-privesc.md",
+    "title": "CTF Pwn - D-Bus 与 systemd：从总线策略到本地提权",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "D-Bus 消息与总线策略",
+      "systemd 的 unit 与 Polyfill",
+      "polkit/NAME 与特权的边界",
+      "容器内可达的总线"
+    ],
+    "signals": [
+      "环境里有 `systemctl`、`busctl`、`dbus-send` 且被授予某种服务",
+      "`/etc/dbus-1/system.d/` 里有可写的策略文件",
+      "题面提到 systemd、unit、polkit 或 user bus",
+      "容器里挂了 `/run/dbus` 或宿主 `/var/run`"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-game-trainer.md",
+    "title": "CTF Reverse - 游戏内存与修改器视角：指针扫描、结构体还原与反调试",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "内存扫描与指针链",
+      "结构体还原与特征码",
+      "反调试与完整性校验",
+      "把游戏当 CTF 靶场"
+    ],
+    "signals": [
+      "题面带游戏客户端，要求定位某个值的内存地址",
+      "给了 .exe/.dll 且关键逻辑运行时才出现",
+      "题面提到指针扫描、特征码、内存修改",
+      "有反调试导致静态分析看不出逻辑"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-move-aptos.md",
+    "title": "CTF Reverse - Move 与 Aptos 合约：字节码、资源模型与反编译",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Move 字节码结构",
+      "资源与能力模型",
+      "反编译工具链",
+      "CTF 里的链上题目"
+    ],
+    "signals": [
+      "附件是 .mv 字节码或 Move 源码片段",
+      "题面提到 Aptos、Sui、Move、account、resource",
+      "给了 `aptos` CLI 或 devnet 脚本",
+      "常量池里出现 `0x1::` 开头的模块名"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-qt-qml.md",
+    "title": "CTF Reverse - Qt 与 QML 应用：qrc 资源、信号槽与 JS 逻辑",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "qrc 与 rcc 资源打包",
+      "MOC 元对象与信号槽",
+      "QML/JS 逻辑还原",
+      "Qt 版本与工具链判据"
+    ],
+    "signals": [
+      "二进制里出现 `qrc:/` 或 Qt 相关字符串",
+      "有 .qml/.js 被编进 exe",
+      "符号里有 `qt_metacall`/`QMetaObject`/`QQmlEngine`",
+      "题面是桌面 GUI 程序且逻辑不在主函数"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-tauri-rust.md",
+    "title": "CTF Reverse - Tauri 与 Rust 桌面壳：前端资源、IPC 与二进制剥离",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "前端资源嵌入方式",
+      "Tauri IPC 与 command",
+      "Rust 二进制剥离与符号",
+      "与 Electron 的差异"
+    ],
+    "signals": [
+      "二进制里有 `tauri`、`wry`、`webview2` 相关字符串",
+      "有 `assets/` 或压缩过的前端产物",
+      "题面是桌面程序但逻辑在前端 JS 里",
+      "二进制是 Rust 编译且符号被 strip"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-spidermonkey-ff.md",
+    "title": "CTF Pwn - SpiderMonkey 与 Firefox：内置对象与 IDB 的利用面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "SpiderMonkey 对象模型",
+      "JSArrayBuffer 与 DataView",
+      "JIT 与 IC 的不在路径",
+      "沙箱与内容进程边界"
+    ],
+    "signals": [
+      "目标进程是 firefox 或 js shell",
+      "题面给了 JS 文件与 wasm/asm.js 入口",
+      "崩溃栈里有 `js::` 前缀符号",
+      "有 `--enable-ctypes` 或 `js -d` 类启动参数"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-firmware-ota.md",
+    "title": "CTF Reverse - 固件 OTA 包：镜像头、差分与签名校验",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "镜像头与分区布局",
+      "压缩/加密容器",
+      "差分升级格式",
+      "签名与回滚保护"
+    ],
+    "signals": [
+      "附件是 .bin/.img/.ota/.zip 且含多个分区",
+      "题面提到 OTA、差分、A/B 分区或回滚",
+      "头部有 magic 与 CRC/哈希字段",
+      "设备侧只有校验函数、解密逻辑在 bootloader"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-ghidra-pcode.md",
+    "title": "CTF Reverse - Ghidra P-Code：从反编译文本回到语义",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "P-Code 中间表示",
+      "HighFunction 与 varnode",
+      "脚本化批量反编译",
+      "反编译器失效时的兜底"
+    ],
+    "signals": [
+      "Ghidra 反编译结果明显错误或变量丢失",
+      "需要在大量函数里批量抽取语义",
+      "题面是多架构/自定义 ISA 的固件",
+      "需要把反编译结果喂给求解器"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-react-native.md",
+    "title": "CTF Reverse - React Native 应用：Hermes 字节码与原生桥",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Hermes 字节码格式",
+      "JS bundle 提取",
+      "原生桥与 NativeModule",
+      "移动端资源容器"
+    ],
+    "signals": [
+      "APK/IPA 里出现 `index.android.bundle` 或 Hermes 魔数",
+      "字符串里有 `NativeModules`/`__turboModuleProxy`",
+      "题面是手机 App 但逻辑不在 Java/Kotlin 层",
+      "有 `libhermes.so` 或 `libjsc.so`"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-satcom-arinc.md",
+    "title": "CTF Reverse - 航电与卫星总线：ARINC 429 与 CCSDS 报文还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "ARINC 429 字格式",
+      "CCSDS 空间包与 TM/TC",
+      "位域与标签解码",
+      "载荷/固件里的协议表"
+    ],
+    "signals": [
+      "附件含 .bin 抓包或串行日志",
+      "题面出现 ARINC/CCSDS/1553/A429 字样",
+      "数据是 32 位字或定长包、有明显同步头",
+      "固件里有字段表和位运算表"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-webkit-safari.md",
+    "title": "CTF Pwn - WebKit 与 Safari：bmalloc/Gigacage 与进程模型",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "bmalloc 与 Gigacage",
+      "WebKit 进程模型",
+      "JSC 之外的利用面",
+      "Safari 沙箱边界"
+    ],
+    "signals": [
+      "目标是 Safari、MiniBrowser 或 jsc",
+      "崩溃栈里有 `bmalloc::`/`Gigacage::` 符号",
+      "题面提到 pragmatic or IsoHeap",
+      "给了 .dSYM 或自定义 build"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-plc-codesys.md",
+    "title": "CTF Reverse - PLC 与 CODESYS 工程：程序组织单元与在线逻辑",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "CODESYS 工程与编译产物",
+      "IEC 61131-3 程序结构",
+      "在线下载与运行时",
+      "逻辑还原与校验点"
+    ],
+    "signals": [
+      "附件是 .project/.library/.app 或 PLC 导出的 xml",
+      "题面提到 PLC/工业控制/IEC 61131",
+      "有 ST/LD/FBD 源码片段或梯形图截图",
+      "二进制里有 `CODESYS`/`3S` 相关字符串"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   }
