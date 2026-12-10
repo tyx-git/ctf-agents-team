@@ -13564,5 +13564,1101 @@
       "二进制里有 `CODESYS`/`3S` 相关字符串"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-calling-convention.md",
+    "title": "CTF Reverse - 调用约定与栈帧识别：从寄存器到 thunk",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "调用约定",
+      "栈帧布局",
+      "可变参数",
+      "thunk 与尾调用"
+    ],
+    "signals": [
+      "rdi/rsi/rdx/rcx 顺序取参，典型序言 55 48 89 E5 48 83 EC",
+      "ecx 传 this 且函数体出现 [rcx+0x8] 解引用",
+      "32 位 __fastcall/__stdcall 尾部 ret 0Ch 清栈",
+      "va_start 附近 movaps 保存 xmm0-7 到影子空间",
+      "函数尾是 jmp 而非 ret"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-checksum-crc.md",
+    "title": "CTF Reverse - 自校验与修复：CRC、哈希与完整性检查",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "完整性校验",
+      "CRC 重算",
+      "补丁后修复",
+      "校验点定位"
+    ],
+    "signals": [
+      "程序用 /proc/self/exe、argv[0] 或 GetModuleFileName 打开自身镜像后循环读字节",
+      "改动任一字节后启动即退出，报 file corrupted、checksum mismatch 或 tampered",
+      "常量里出现 0xEDB88320（CRC32 反射多项式）或 0x04C11DB7，或 256 项 32 位常量表",
+      "IDA/Ghidra 里有一段只含 xor、shr 与查表的大循环，循环次数等于文件大小",
+      "二进制里能搜到 integrity、adler、fnv 字样，或 16/20/32 字节摘要常量"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-compiler-fingerprint.md",
+    "title": "CTF Reverse - 编译器与优化级别指纹：从函数序言到异常表",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "编译器指纹",
+      "优化级别识别",
+      "函数边界恢复",
+      "库函数去重"
+    ],
+    "signals": [
+      "`.comment` 段含 `GCC: (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0`",
+      "函数序言是 `push rbp; mov rbp,rsp` 且保留帧指针",
+      "`.eh_frame` 与 `.gcc_except_table` 成对出现",
+      "`/GS` 与 `__security_cookie` 出现在初始化代码",
+      "二进制里出现 `clang version` 或 `Apple LLVM` 字符串"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-constant-db.md",
+    "title": "CTF Reverse - 常量表与魔数提取：S 盒、CRC 表与大整数",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "常量表识别",
+      "S 盒提取",
+      "魔数指纹",
+      "数据结构还原"
+    ],
+    "signals": [
+      ".rodata 出现 256 字节、每字节唯一且在 0–255 内排列的块",
+      "出现连续 32 位 0x77073096、0xEE0E612C 开头的表",
+      "出现 64 字节疑似大整数（RSA 模数）且首字节非零",
+      "二进制里连续 8 个 32 位常量形如 0x428A2F98、0x71374491",
+      "代码里用 and eax,0FFh 后紧跟 movzx 查表"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-encoding-layers.md",
+    "title": "CTF Reverse - 多层编码与压缩壳：识别顺序与剥离路线",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "编码链识别",
+      "压缩容器魔数",
+      "壳特征与 OEP",
+      "自动剥离串联"
+    ],
+    "signals": [
+      "解出的数据以 1F 8B（gzip）或 78 9C（zlib）开头",
+      "字符串里出现 ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+      ".rdata 里有非 ASCII 但长度规整的块",
+      "节名是 UPX0/UPX1、.aspack、.nsp0/.nsp1、PELOCKnt",
+      "入口点落在最后一个节且该节可写可执行"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-flirt-signatures.md",
+    "title": "CTF Reverse - FLIRT 签名与库函数识别：静态库函数的自动化认领",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "库函数签名",
+      "静态链接去膨胀",
+      "模式生成",
+      "误匹配控制"
+    ],
+    "signals": [
+      "二进制里出现 __libc_csu_init、__gcc_reg_tm_clones、frame_dummy 等 CRT 残留符号",
+      "成千上万个 sub_XXXX 中大量是 10–20 字节、mov/test/jmp 结构的短函数且被数十处调用",
+      ".comment 段显示静态链接的工具链版本串，如 GCC: (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0",
+      "strings 命中 /usr/lib/gcc/x86_64-linux-gnu/11/libstdc++.a 或 /usr/lib/x86_64-linux-gnu/libc.a 路径",
+      "ar t 列出的静态库成员名与二进制里的函数体形状一一对应"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-gdb-python.md",
+    "title": "CTF Reverse - GDB 脚本化调试：断点自动化与内存取证",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "gdb Python API",
+      "断点自动化",
+      "内存 dump",
+      "反调试绕过",
+      "批量求解"
+    ],
+    "signals": [
+      "手动单步数万次仍未到关键比较点",
+      "ptrace: Operation not permitted",
+      "strcmp@plt 调用点密集",
+      "/proc/self/status 中的 TracerPid 被检查",
+      "gdb -q -x 批处理无输出或抛 gdb.error"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-junk-code.md",
+    "title": "CTF Reverse - 垃圾代码与控制流混淆：去噪与真实路径还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "不透明谓词",
+      "死代码注入",
+      "控制流平坦化",
+      "符号执行去混淆",
+      "trace 归约"
+    ],
+    "signals": [
+      "mov rax, rax",
+      "add rsp, 0",
+      "xchg eax, eax",
+      "state 分发变量",
+      "x*(x+1) % 2 == 0"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-string-decryption.md",
+    "title": "CTF Reverse - 运行时字符串解密：从静态密文到明文恢复",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "字符串加密",
+      "解密桩识别",
+      "自动化 dump",
+      "密钥恢复"
+    ],
+    "signals": [
+      ".rodata 里成片高熵数据，长度都是 16 的倍数",
+      "初始化函数里出现 xor byte ptr [rax+i], cl 之类的逐字节循环",
+      "静态 strings 抓不到敏感串，gdb 断下来时内存里却有明文",
+      "程序启动后堆上出现 flag{ 或 URL 片段",
+      "符号表残留 decrypt/decode/rc4/xtea 之类名字"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-decompiler-repair.md",
+    "title": "CTF Reverse - 反编译器输出修复：类型、栈与调用约定误判",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "反编译失真",
+      "类型系统修复",
+      "栈平衡",
+      "函数边界"
+    ],
+    "signals": [
+      "伪代码里出现 `__asm { jmp }` 或 `JUMPOUT(0x401000)`",
+      "同一局部变量既按 `int` 参与算术又按指针解引用",
+      "反编译出的函数参数个数与调用点实参个数不符",
+      "Ghidra 输出 `undefined4 uVar1` 且各分支对它的赋值类型互相矛盾",
+      "栈变量被识别成 `char v3[4]`，代码却用 `mov eax, dword ptr [rbp-0x10]` 四字节访问"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-lldb-debugging.md",
+    "title": "CTF Reverse - LLDB 调试实战：Mach-O、脚本与反调试",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "LLDB 命令集",
+      "LLDB Python 脚本",
+      "Mach-O 调试",
+      "反调试对抗",
+      "debugserver 远程调试"
+    ],
+    "signals": [
+      "file 输出 Mach-O 64-bit executable arm64，头部字节 cf fa ed fe",
+      "gdb 报 not in executable format 或 unable to find Mach task port",
+      "strings 命中 PT_DENY_ATTACH、P_TRACED、sysctl.proc_trace",
+      "题目只给 macOS 会话或 lldb-server/debugserver 端点",
+      "需要读写 __DATA 段或在 objc_msgSend 上打条件断点"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-msp430-pic.md",
+    "title": "CTF Reverse - MSP430 与 PIC：单片机固件逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "MSP430 16 位架构与指令编码",
+      "PIC 14 位指令字与 bank 切换",
+      "Intel HEX / SREC 固件格式",
+      "GPIO/UART/ADC 外设模型"
+    ],
+    "signals": [
+      "文件尾以 80 00、FE FF 之类的中断向量收尾（MSP430 复位向量在 0xFFFE）",
+      "出现 0x0210、0x0022、0x3FFF 这类既非代码也非栈的绝对地址操作数",
+      "Intel HEX 首行是 :020000040000FA 这类扩展线性地址记录",
+      "PIC 固件反复出现 MOVLW/MOVWF，查表处是 CALL + ADDWF PCL,F + RETLW",
+      "反汇编对齐落在 2 字节（MSP430）或 14 位指令字（PIC）边界上"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-powerpc-sparc.md",
+    "title": "CTF Reverse - PowerPC 与 SPARC：大端 RISC 的读法",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "PowerPC 指令集",
+      "SPARC 寄存器窗口",
+      "大端数据",
+      "调用约定"
+    ],
+    "signals": [
+      "文件头前 6 字节为 7F 45 4C 46 01 02，紧随的 e_machine 为 20/21（PowerPC/PPC64）或 2/18/43（SPARC 系）",
+      "Mach-O fat 头以 CA FE BA BE 开头，且其后不是 Java class 的 minor/major 版本对",
+      "反汇编出现 mflr r0、stw r0,4(r1)、stwu r1,-N(r1) 或 bl 后跟 mtctr/bctrl",
+      "反汇编出现 save %sp,-96,%sp、retl、restore 三件套",
+      "同一 4 字节常量在十六进制视图里显示成 01 00 00 00，按小端读才得到 1"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-rizin-workflow.md",
+    "title": "CTF Reverse - rizin 工作流：命令行逆向与批量分析",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "rizin 命令",
+      "自动分析",
+      "符号与结构",
+      "脚本化"
+    ],
+    "signals": [
+      "样本目录一次列出上百个 ELF/PE 或固件文件，逐个开 GUI 已不现实，只能脚本循环分析",
+      "远程主机报 cannot open display、X11 forwarding 被拒，只剩 ssh 会话，无法启动 IDA 或 Ghidra",
+      "文件头是 7f 45 4c 46 或 4d 5a 但符号被剥离，afl 只能看到 fcn.0040xxxx 这类自动名",
+      "题目文件被 file 判为 data，段名缺失，需要手工指定 -a/-b/-m",
+      "二进制里硬编码 \"Correct!\"、\"wrong\"、\"flag{\" 之类字符串，需要配合交叉引用定位校验分支"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-s390x.md",
+    "title": "CTF Reverse - s390x 与 EBCDIC：大机架构逆向入门",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "s390x 指令集",
+      "EBCDIC 编码转换",
+      "packed decimal 解包",
+      "z/Architecture 调用约定",
+      "COBOL 数值字段"
+    ],
+    "signals": [
+      "readelf -h 的 Machine 字段显示 IBM S/390 或 e_machine 值为 22",
+      "字节流里连续出现 C1 C2 C3 且可用 cp037 解成 ABC",
+      "数据区出现 F1 F2 F3 等 EBCDIC 数字区而非 31 32 33",
+      "出现 0x4B 作小数点、0x5C 作乘号 * 的 EBCDIC 标点分布",
+      "反汇编中出现 brasl、stmg、lmg、lgr、agfi 指令"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-68000-amiga.md",
+    "title": "CTF Reverse - 68000 与复古平台：Amiga/Atari 二进制逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "68k 指令集",
+      "Amiga hunk 格式",
+      "寄存器模型",
+      "模拟器调试"
+    ],
+    "signals": [
+      "文件头 00 00 03 F3（Amiga HUNK_HEADER）",
+      "大端字节序，反汇编出现 move.l a7,-(sp)、lea $dff000,a6、dbra d0",
+      "数据或立即数中出现 $DFF180 等自定义芯片地址",
+      "无 ELF/PE 头但长度规整、按 4 字节对齐",
+      "Atari ST 的 .PRG 头 60 1A 与 GEMDOS trap #1（4E 41）"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-playstation-legacy.md",
+    "title": "CTF Reverse - PlayStation 1/2 与 PSP：MIPS 主机二进制逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "PS-EXE 格式",
+      "MIPS R5900",
+      "PSP ELF",
+      "模拟器调试"
+    ],
+    "signals": [
+      "文件头 8 字节是 PS-X EXE，且文件总长度是 2048 的倍数（CD 扇区对齐）",
+      "反汇编出现 lui $v0,0x8001、jal、jr $ra，跳转后跟 nop 延迟槽",
+      "PS2 ELF 的 e_machine 是 EM_MIPS(8) 且 e_flags 含 EF_MIPS_ABI_EABI32(0x3000)",
+      "PBP 容器头魔术 \\0PBP（字节序列 00 50 42 50）",
+      "ISO9660 扇区 16 出现 CD001，SYSTEM.CNF 内有 BOOT = cdrom:"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-wii-gamecube.md",
+    "title": "CTF Reverse - Wii 与 GameCube：PowerPC 主机二进制逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "DOL/ELF 容器",
+      "PowerPC 代码",
+      "资源格式",
+      "模拟器调试"
+    ],
+    "signals": [
+      "文件头 00 00 01 00 且 0xE0 处是非零入口点（DOL），或 7F 45 4C 46 的 ELF 头里 e_machine=20 即 Machine: PowerPC",
+      "二进制里残留 __start、OSInit、__OSThreadInit、DVDRead 等 SDK 符号名",
+      "数据区出现 RARC、55 AA 38 2D（U8）或 BRRES 魔数",
+      "GCM 镜像 0x18 处是 4 字节 Wii 魔术 5D 1C 9E A3，0x00 起是 6 字节 game code，0x1C 处是 C2 33 9F 3D",
+      "反汇编出现 lis/ori 拼 0x8xxxxxxx 地址、lwz/stw 与 bctrl 间接调用"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-z80-spectrum.md",
+    "title": "CTF Reverse - Z80 与 8 位平台：Spectrum/Game Boy 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Z80 寄存器与指令编码",
+      "Spectrum/Game Boy/MSX 内存映射",
+      "TAP/TZX/SNA/Z80/GB 容器格式",
+      "模拟器断点与调试",
+      "屏幕位图与图块数据还原"
+    ],
+    "signals": [
+      ".tap/.tzx/.sna/.z80 后缀",
+      "GB 头 0x104 处 CE ED 66 66",
+      "反汇编出现 LD A,(HL)、LDIR、OUT (0FEh),A",
+      "数据区出现 0x4000/0x5800/0x8000/0xC000 常量",
+      "RST 10h 打印序列"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-filesystem-ubifs.md",
+    "title": "CTF Reverse - 嵌入式文件系统：UBIFS、JFFS2 与 squashfs 解包",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "固件文件系统层次",
+      "UBI 卷表与 UBIFS 节点",
+      "JFFS2 节点结构与 jefferson",
+      "squashfs 压缩器与块表",
+      "解包链与分析入口"
+    ],
+    "signals": [
+      "binwalk 只报 UBI# 或 JFFS2 而没有文件列表",
+      "hexdump 看到 UBI#、hsqs、sqsh 或 0x1985 魔数",
+      "0x800 偏移处出现 73 71 73 68",
+      "固件里大量 -108、-9 之类压缩参数残留",
+      "ubiformat 与 mtdram 才认得的 UBI 卷表"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-nds-3ds.md",
+    "title": "CTF Reverse - NDS 与 3DS：掌机 ROM 与 ARM 双核逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "NDS ROM 头、FNT/FAT 与 overlay 表",
+      "3DS NCSD/NCCH/ExHeader 与 CIA 容器",
+      "ARM9/ARM11 双核、ARM/Thumb 与 CP15",
+      "NCCH 加密标志、CTR 计数与密钥来源"
+    ],
+    "signals": [
+      "头部 0x0C 起 4 字节 gamecode，0x15C 处 u16 为 0xCF56（Nintendo logo CRC16）",
+      "0x20 是 ARM9 ROM 偏移、0x24 是入口；0x100 落在 156 字节 logo 里，常被误当入口",
+      ".3ds/.cia 中出现 NCSD、NCCH、exheader 字符串或 ExeFS 文件名",
+      "二进制出现 0x1FF80000（3DS 的 AXI WRAM/配置内存窗口，不是 NDS 地址）或 0x03000000（NDS 共享 WRAM）",
+      "NCCH 头 0x18F 的 0x04 位（NoCrypto）：置位即明文，清零才是被加密"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-soc-bootrom.md",
+    "title": "CTF Reverse - SoC BootROM 与启动链：从掩膜 ROM 到 U-Boot",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "BootROM",
+      "启动链",
+      "镜像头",
+      "签名校验"
+    ],
+    "signals": [
+      "固件开头是 eGON.BT0 / BootStrap / BOOT 一类启动魔术串",
+      "0x00000000 处有栈指针 + 复位向量，按裸机镜像加载才对得上",
+      "strings 出现 sunxi / rk33 / imx / brom / maskrom",
+      "出现 U-Boot SPL 或 U-Boot 20xx.xx 版本串",
+      "镜像头为 magic + 长度 + 校验和；签名块含 RSA 公钥或 SHA-256 摘要"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-tee-optee.md",
+    "title": "CTF Reverse - TEE 与 TrustZone：安全世界固件与 TA 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "TrustZone 分区与异常级",
+      "OP-TEE 组件架构",
+      "TA 二进制格式",
+      "SMC 调用与共享内存"
+    ],
+    "signals": [
+      "字符串出现 optee、OPTEE、tee-supplicant、libteec、/dev/tee0",
+      "地址常量 0xBF000000 作为共享内存基址出现",
+      "ELF 段名带 .ta_ 前缀（.ta_text/.ta_rodata/.ta_data）或文件头 48 41 54 41",
+      "反汇编出现 smc #0（AArch64 字节 03 00 00 D4）或 hvc #0（02 00 00 D4）",
+      "TA 头 0x08 偏移处有 16 字节 UUID，其后是栈大小字段"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-bmc-ipmi.md",
+    "title": "CTF Reverse - BMC 与 IPMI：带外管理固件逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "BMC 固件",
+      "IPMI 协议",
+      "Web 管理面",
+      "固件更新校验"
+    ],
+    "signals": [
+      "固件里出现 IPMI、ipmitool、OpenBMC、AMI MegaRAC、RomPager 等字符串",
+      "623/udp 相关字符串与 RMCP 头 06 00 FF 07",
+      "squashfs/jffs2 解包后 /usr/local/bin/ 下出现 ipmid、webs、lighttpd",
+      "Web 目录出现 index.html 与 /cgi/、.cgi 脚本",
+      "更新包内出现 image.bin 与紧随其后的签名/校验块"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-router-firmware.md",
+    "title": "CTF Reverse - 路由器固件逆向：Web 服务、NVRAM 与加密包",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "固件容器与加密包解包",
+      "Web 服务二进制与 CGI 分发",
+      "NVRAM 键表与启动脚本",
+      "QEMU 模拟与重打包验证"
+    ],
+    "signals": [
+      "固件首字节为 HDR0（TRX）或 0x2A23245E 头，字符串中有 TP-LINK、D-Link、NETGEAR",
+      "binwalk 报 TRX firmware header、uImage、squashfs 或 CramFS 签名",
+      "解包后存在 /etc/nvram.default、/sbin/rc、/usr/sbin/httpd、/www/",
+      "/bin/busybox 是 MIPS32 小端 ELF，file 报 MIPS32 LSB executable",
+      "固件尾部有 0x100 字节高熵 blob、CS 签名头或 encrpted_img 字样"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-apk-signing.md",
+    "title": "CTF Reverse - APK 签名：v1/v2/v3 校验与重打包绕过",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "v1 JAR 签名与三层摘要",
+      "v2/v3 签名块与三段摘要",
+      "安装期与运行期校验落点",
+      "重打包与签名链重建",
+      "降级与 hook 绕过"
+    ],
+    "signals": [
+      "META-INF/ 下同时出现 MANIFEST.MF、CERT.SF、CERT.RSA 三件套（v1 签名特征）",
+      "中央目录之前出现 16 字节 magic 41 50 4B 20 53 69 67 20 42 6C 6F 63 6B 20 34 32（APK Sig Block 42）",
+      "代码调用 PackageManager.getPackageInfo(..., GET_SIGNATURES) 或 getInstallSourceInfo，并读取 signatures[0]",
+      "strings 命中 signatures、CERT.RSA、SHA-256、INSTALL_PARSE_FAILED_NO_CERTIFICATES",
+      "重打包后启动即闪退，logcat 出现“签名校验失败”或 PackageParser 相关报错"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-automotive-ecu.md",
+    "title": "CTF Reverse - 汽车 ECU 固件：CAN、UDS 与刷写包",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "ECU 固件",
+      "CAN 报文",
+      "UDS 诊断",
+      "刷写与校验"
+    ],
+    "signals": [
+      "固件 strings 出现 `UDS`、`ISO 14229`、`AUTOSAR`、`Dcm_`、`ProgrammingSession`",
+      "镜像头部有 `BOOT`/`APP` 分区标记，或 `0x5A 0xA5`、AURIX `0xB359` 一类魔数",
+      "CAN 抓包里 `0x7E0` 请求与 `0x7E8` 响应成对出现，DLC 8 且首字节是 ISO-TP PCI",
+      "`strings` 出现 `SecurityAccess`、`seed`、`key`，或反汇编里有 `0x27` 服务分发表",
+      "固件尾部或刷写包尾有 4 字节 CRC32 与一段高熵签名块，且头部长度字段小于文件实际大小"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-ios-resign.md",
+    "title": "CTF Reverse - iOS 重签名：entitlements 与签名校验",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "IPA 结构与重打包",
+      "代码签名超块与 cdhash",
+      "描述文件与设备授权",
+      "entitlements 提权与越狱检测"
+    ],
+    "signals": [
+      "目标为 .ipa，Payload/*.app/ 内含 embedded.mobileprovision 与 _CodeSignature/CodeResources",
+      "Mach-O 有 LC_CODE_SIGNATURE（0x1D），__LINKEDIT 尾部出现 CodeDirectory 魔术 0xfade0c02",
+      "strings 出现 get-task-allow、application-identifier、com.apple.security.application-groups",
+      "启动即闪退，控制台有 invalid signature 或 killed: 9"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-font-glyph.md",
+    "title": "CTF Reverse - 字体文件：字形表、隐藏数据与混淆字体",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "TTF/OTF 结构",
+      "字形轮廓",
+      "隐藏数据",
+      "混淆字体"
+    ],
+    "signals": [
+      "目标文件以 .ttf/.otf/.woff/.woff2 结尾，或扩展名伪装成图片/文档",
+      "文件头为 00 01 00 00（TrueType）、OTTO（CFF）、ttcf（集合）、wOFF/wOF2",
+      "ttx 能 dump 出异常大的 glyf/cmap/post 表",
+      "渲染时有字符显示为方块/错位，或文本提取得到乱码"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-game-save-format.md",
+    "title": "CTF Reverse - 游戏存档：序列化结构与校验",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "存档容器与序列化语义",
+      "完整性校验与校验字段定位",
+      "已知值定位与离线编辑",
+      "反制手段与常见题型"
+    ],
+    "signals": [
+      "附件是小体积 .sav/.dat/profile，改值后读档报存档损坏或回滚",
+      "文件头出现 GVAS、SAV、bplist00 或 0x00000000 后跟版本号",
+      "strings/xxd 能 grep 到角色名、日期、金币等已知字段",
+      "存档由多个 chunk 组成，chunk 头带长度或 CRC"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-ipcamera-firmware.md",
+    "title": "CTF Reverse - 网络摄像头固件：私有协议与 P2P 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "IPC 固件",
+      "私有协议",
+      "P2P 穿透",
+      "固件解密"
+    ],
+    "signals": [
+      "strings 命中 dvrdvs、hikvision、dahua、IPC、DVRIP、DHIP 或 onvif 等字符串",
+      "配置或 httpd 常量中出现 37777、34567、8000 端口",
+      "解包后 /usr/bin/ 下有 dvr、Sofia、netsurveillance 等私有守护进程",
+      "固件尾部有 0x100 字节 CS 签名段，或头部出现 0x04030201 标记",
+      "binwalk 只切出高熵加密块、没有 squashfs 签名，熵曲线贴近 8.0"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-mobile-game-assets.md",
+    "title": "CTF Reverse - 移动游戏资源包：AssetBundle 与 Cocos 加密",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "AssetBundle",
+      "Cocos 资源",
+      "加密资源",
+      "提取"
+    ],
+    "signals": [
+      "APK 的 assets/ 下出现 bin/Data/、*.assets、*.unity3d、*.ab、*.bundle",
+      "资源头是 ASCII UnityFS，磁盘字节 55 6E 69 74 79 46 53",
+      "存在 libcocos2djs.so、libil2cpp.so 或 libmonobdwgc-2.0.so",
+      "Cocos 布局：assets/ 加 src/ 加 jsb-link，或成片的 *.jsc"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-android-aab-split.md",
+    "title": "CTF Reverse - Android AAB 与 Split APK：分发形态逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "App Bundle 结构",
+      "split APK 命名与装载",
+      "bundletool 分发形态",
+      "动态特性按需下发",
+      "多包合并分析"
+    ],
+    "signals": [
+      "目标是 .aab，unzip -l 里同时出现 BundleConfig.pb 与 base/manifest/AndroidManifest.xml",
+      "样本是 base.apk 加 split_config.arm64_v8a.apk、split_feature_x.apk 的多文件安装包",
+      "AndroidManifest.xml 的 <manifest> 上带 split、android:isFeatureSplit 或 configForSplit 属性",
+      "strings 命中 SplitInstallManager、com.google.android.play.core 或 com.android.dynamic_feature",
+      "代码里出现 splitSourceDirs、splitNames、InMemoryDexClassLoader 等分包相关调用"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-custom-protocol.md",
+    "title": "CTF Reverse - 自定义协议：从流量到字段语义",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "协议逆向",
+      "流量分析",
+      "字段推断",
+      "加密层"
+    ],
+    "signals": [
+      "给了 .pcap/.pcapng 抓包，或一对 client/server 二进制",
+      "报文长度固定，或首部有明显长度前缀（1/2/4 字节）",
+      "strings 命中 LOGIN / OK / ERR / GET 等命令名与错误串",
+      "首字节为同一常数，或按 1 递增的序列号",
+      "payload 高熵（ent 7.9+）但前 4–16 字节明文可读"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-document-ooxml.md",
+    "title": "CTF Reverse - Office 文档：OOXML、CFB 与宏分析",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "OOXML 包结构与关系图",
+      "CFB 复合文档：扇区、FAT 与目录项",
+      "VBA 宏：dir 流与模块源码",
+      "隐藏数据、嵌入对象与文档保护"
+    ],
+    "signals": [
+      "附件是 .docx/.xlsx/.pptx 或 .doc/.xls，要求找 flag 或分析宏",
+      "zip 内含 [Content_Types].xml、word/document.xml、xl/workbook.xml",
+      "文件头为 D0 CF 11 E0 A1 B1 1A E1 的 CFB 头",
+      "strings 命中 AutoOpen、Document_Open、Shell、powershell",
+      "文档体积异常大且含 word/media/ 或 word/embeddings/"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-embedded-lib.md",
+    "title": "CTF Reverse - 嵌入式固件：静态链接库与符号恢复",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "静态链接",
+      "符号恢复",
+      "库识别",
+      "跨架构"
+    ],
+    "signals": [
+      "`readelf -SW` 只剩 .text/.rodata/.data/.bss，没有 .symtab；`readelf -h` 的 Machine 是 MIPS 或 ARM、Class 是 ELF32",
+      "`strings -a` 命中 uClibc、musl、BusyBox、OpenSSL 1.0.2、libcurl/7、deflate 1.2.11 一类库版本串",
+      "函数序言是固定字节序列，如 MIPS 小端的 27 bd ff e0（addiu sp,sp,-0x20）、Thumb 的 b5 10（push {r4,lr}）",
+      "Entry point 指向的函数没有名字，反汇编里却把参数装进 a0/r0 后 jal/bl 到 __uClibc_main 或 __libc_start_main",
+      "满屏 jalr t9、lw v0,xxx(gp) 或 ldr pc,[pc,#imm] 的间接调用与跳板，符号表里对应的名字全空"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-hash-algorithm-id.md",
+    "title": "CTF Reverse - 算法识别：哈希常量与加密特征",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "哈希 IV 与轮常量表",
+      "分组密码 S 盒与密钥扩展",
+      "流密码与 AEAD 常量",
+      "常量扫描与识别流程",
+      "魔改变体判据"
+    ],
+    "signals": [
+      "二进制里出现 67452301 EFCDAB89 98BADCFE 10325476 或 6A09E667 BB67AE85",
+      "有 256 字节或 1024 字节的高熵查表，值域铺满 0x00–0xFF",
+      "strings 命中 AES、RC4、ChaCha20、SM4、bcrypt、crc32",
+      "输入按 16 或 8 字节定长块处理，输出定长摘要",
+      "出现 0x9E3779B9 或 0x61C88647"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-license-key.md",
+    "title": "CTF Reverse - 授权码校验：序列号算法与机器绑定",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "序列号算法",
+      "签名校验",
+      "机器绑定",
+      "patch"
+    ],
+    "signals": [
+      "程序启动或功能入口要求输入 serial / license key / activation code",
+      "字符串中出现 Invalid license、Trial expired、HWID、MachineGuid",
+      "注册表或配置文件中存在 LicenseKey、ExpireDate 字段",
+      "校验失败与成功走同一分支但返回码不同，且有 IsLicensed 全局标志",
+      "程序读取网卡 MAC、磁盘卷序列号、CPU ID 或 /etc/machine-id"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-node-addon.md",
+    "title": "CTF Reverse - Node.js 原生模块：.node 与 V8 API",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Node addon 与 .node 加载链",
+      "N-API 与 nan（V8 绑定）",
+      "binding.gyp 构建与 ABI",
+      "导出函数与调用链还原"
+    ],
+    "signals": [
+      "目录里有 binding.gyp、*.node 与 node_modules/<pkg>/build/Release/，JS 侧 require('./build/Release/xxx.node') 或 process.dlopen(module, path)",
+      "file 报 ELF 64-bit LSB shared object 或 PE32+ DLL，nm -D 里出现 napi_register_module_v1、napi_create_function、node_module_register",
+      "strings 命中 NODE_MODULE、napi_create_function、napi_get_value_string_utf8、v8::FunctionCallbackInfo、Nan::SetMethod",
+      "加载时报 was compiled against a different Node.js version using NODE_MODULE_VERSION",
+      "readelf -d 的 NEEDED 只有 libc/libstdc++ 而没有 libnode，.init_array 里有指向 node_module_register 的构造函数"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-php-extension.md",
+    "title": "CTF Reverse - PHP 扩展：Zend 内核与 opcode 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "PHP 扩展 ABI（zend_module_entry / ZEND_GET_MODULE）",
+      "Zend 引擎执行模型与 opcode",
+      "zend_execute_ex / zend_compile_string hook",
+      "php.ini 加载链与扩展后门"
+    ],
+    "signals": [
+      "目标是 .so 且 nm -D 导出 get_module / zend_module_entry / zif_ 前缀符号",
+      "php -m 或 phpinfo() 里出现可疑模块名，与文件名、目录对不上",
+      "strings 命中 zend_compile_string、ZEND_ECHO、execute_ex、zif_",
+      "二进制里 dlsym 了 zend_execute_ex 或 zend_compile_string",
+      "目录里有 php.ini 且 extension= / extension_dir 指向非官方路径"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-dump-repair.md",
+    "title": "CTF Reverse - 内存 Dump 修复：PE 重建与 IAT 还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "内存 dump",
+      "PE 重建",
+      "IAT 还原",
+      "重打包"
+    ],
+    "signals": [
+      "文件以 4d 5a 开头但 0x3c 处 e_lfanew 指向的偏移没有 50 45 00 00",
+      "pefile 报 Unable to read the import directory",
+      "IAT 项是 0x7FF 或 0x77 开头的模块绝对地址",
+      "SizeOfImage 与文件实际长度差一个 SizeOfHeaders",
+      "OEP 首字节为 60（pushad）"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-emulation-unpack.md",
+    "title": "CTF Reverse - 模拟执行脱壳：Unicorn 与 OEP 定位",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "模拟执行",
+      "Unicorn/Qiling",
+      "脱壳",
+      "OEP"
+    ],
+    "signals": [
+      "VirtualAlloc/VirtualProtect 之后向新页写入并跳转（push reg + ret 或 call [reg]），导入表只剩 VirtualAlloc、VirtualProtect、LoadLibrary",
+      "可执行段熵接近 8.0，入口点反汇编出现大量 add byte ptr [eax],al（机器码 00 00）类垃圾指令",
+      "EntryPoint 代码量极少且以解密循环开头：mov ecx, imm 后紧跟 xor byte ptr [reg], imm",
+      "节表 SizeOfRawData 为 0 或远小于 VirtualSize，重定位目录 RVA/Size 被清零"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-hook-detour.md",
+    "title": "CTF Reverse - Hook 与 Detour：识别、还原与对抗",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "inline hook",
+      "IAT hook",
+      "syscall hook",
+      "trampoline",
+      "还原"
+    ],
+    "signals": [
+      "函数开头字节为 E9 xx xx xx xx、FF 25 xx xx xx xx、68 xx xx xx xx C3 或 EB xx",
+      "函数前 5 字节与符号表中该函数的原始序言不符",
+      "内存出现 rwxp 匿名段，或 /proc/self/maps 中 .text 被标成可写",
+      "strings 命中 DetourAttach、MH_EnableHook、frida、xposed、Substrate",
+      "调用栈缺少 ntdll 帧，或 syscall 指令落在非 ntdll 模块"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-macos-codesign.md",
+    "title": "CTF Reverse - macOS 代码签名：Mach-O 签名与 Gatekeeper",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "代码签名",
+      "entitlements",
+      "Gatekeeper",
+      "notarization"
+    ],
+    "signals": [
+      "目标是 macOS .app 包或 Mach-O 可执行文件（0xfeedfacf / 0xcafebabe）",
+      "codesign -dvvv 输出 Authority、TeamIdentifier、CDHash 或 Signature=adhoc",
+      "otool -l 出现 LC_CODE_SIGNATURE 与 LC_BUILD_VERSION",
+      "二进制含 0xfade0c02 / 0xfade0cc0 的 SuperBlob magic",
+      "spctl -a -vv 报 rejected，strings 出现 com.apple.security.cs.disable-library-validation"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-plc-ladder.md",
+    "title": "CTF Reverse - PLC 程序：梯形图与工程文件逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "PLC 梯形图与结构化文本",
+      "IEC 61131-3 语言与数据模型",
+      "TIA Portal/RSLogix/CODESYS 工程文件",
+      "逻辑还原与寄存器映射"
+    ],
+    "signals": [
+      "附件后缀为 .ap16/.acd/.project/.gxw/.pou/.scl/.st/.ld",
+      "解包后目录里有 POU、DataBlock、OB1 命名的条目",
+      "strings 命中 TON、CTU、MOVE、CONV、S7、Modbus 等助记符或协议字样",
+      "zip 内是 XML 或 SQLite：XML 含 PlcProgram/AddNetwork，SQLite 头为 `SQLite format 3`",
+      "题面给寄存器映射表、I/O 时序，或要求改写某个 M 位解锁"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-bluetooth-firmware.md",
+    "title": "CTF Reverse - 蓝牙固件：BLE 协议栈与特征值逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "BLE",
+      "GATT",
+      "配对加密",
+      "固件提取"
+    ],
+    "signals": [
+      "目标为 BLE 设备或 *.bin、*.hex 固件，strings 命中 BlueZ、NimBLE、Zephyr、ESP-IDF、nRF 之一",
+      "抓包中 0x2800 服务声明与 0x2803 特征声明成对出现，ATT 操作码集中在 0x0A / 0x12 / 0x1B / 0x1D",
+      "固件里出现 0x0000xxxx 形式的 16 位 UUID 段，并伴随 0x180F 电量与 0x180A 设备信息标准服务",
+      "配对流程日志出现 Just Works、Passkey、LESC、LTK 等字样",
+      "镜像首字节为 0xE9，或偏移 0 处出现 MCUboot 头 0x96F3B83D"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-pattern-matching.md",
+    "title": "CTF Reverse - 模式匹配：YARA 规则与 capa 能力识别",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "YARA",
+      "capa",
+      "签名匹配",
+      "自动化 triage"
+    ],
+    "signals": [
+      "一次交付大量样本，需要先按文件类型、加壳状态、家族归属快速分桶",
+      "样本含已知家族特征串：DOS 桩 `This program cannot be run in DOS mode` 之后紧跟异常节，或出现 `.upx0`、`.themida`、`.vmp0` 等节名",
+      "题目要求按「是否具备联网、加密、反调试能力」从样本集中筛选",
+      "目录中存在 `*.yar` 或 `*.yara` 规则文件需要补写或修误报",
+      "`floss` 或 `strings` 输出里出现大量编码串、UTF-16 串与疑似 base64 长块"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-sdr-firmware.md",
+    "title": "CTF Reverse - SDR 信号：IQ 采样与帧还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "软件无线电",
+      "IQ 采样",
+      "调制识别",
+      "帧同步"
+    ],
+    "signals": [
+      "附件是 .wav / .iq / .cu8 / .cs16 / .complex 裸采样，或 hackrf_transfer / rtl_sdr 直接抓下来的原始数据",
+      "WAV 头前 4 字节为 52 49 46 46（RIFF），fmt 块 channels=2、bits=16，左右声道分别对应 I 与 Q",
+      "文件大小恰为每样本字节数的整数倍，cu8 的字节直方图峰值落在 127 附近，cs16 落在 0 附近",
+      "strings 命中 433 / 315 / 868 / 2400 / 1090 等频点，或出现 gnuradio-companion 的 .grc 流程图与 rtl_433 设备名",
+      "频谱里一根明显载波叠加周期性突发，瀑布图呈等间隔竖条，包络有稳定节拍"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-dbi-dynamorio.md",
+    "title": "CTF Reverse - 动态插桩：DynamoRIO 与指令级跟踪",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "动态插桩",
+      "指令跟踪",
+      "DynamoRIO",
+      "Intel PT"
+    ],
+    "signals": [
+      "附件含 *.pt / *.trace / trace.txt / perf.data 之类执行轨迹，二进制本身很薄",
+      "轨迹以 PSB 包开头，即字节 02 82 02 82 重复 8 次；perf.data 中存在 intel_pt 事件",
+      "strings 命中 dr_client_main / dr_register_bb_event / drrun / libdynamorio.so / pinsim",
+      "maps 出现匿名可执行 code cache 段，进程无法再被 ptrace 附加",
+      "二进制对 cpuid / rdtsc 敏感，静态反编译出大量 jmp 块与不可达 call"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-smart-tv-firmware.md",
+    "title": "CTF Reverse - 智能电视固件：OTA 包与系统镜像",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "智能电视",
+      "OTA 升级包",
+      "系统镜像",
+      "签名校验"
+    ],
+    "signals": [
+      "目标为 update.zip、*.pkg 或 boot.img/system.img/recovery.img 等分区镜像",
+      "zip 清单含 META-INF/com/google/android/updater-script、payload.bin、care_map",
+      "strings 输出出现 amlogic、rockchip、mtk、ab_partition、bootloader",
+      "头部魔术字节为 AVB0、CrAU、ANDROID! 或稀疏镜像 0xED26FF3A"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-android-native-so.md",
+    "title": "CTF Reverse - Android 原生层：JNI 注册与 SO 加固",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "JNI 动态注册与静态注册的符号结构",
+      "armeabi-v7a / arm64-v8a / x86_64 调用约定",
+      "OLLVM 控制流平坦化与指令替换",
+      "init_array、DT_INIT 等 SO 初始化结构"
+    ],
+    "signals": [
+      "APK 内 lib/arm64-v8a/*.so 体积远大于 Java 层逻辑",
+      "System.loadLibrary 之后 Java 侧没有可疑校验代码",
+      "JNI_OnLoad 或 .init_array 中出现 RegisterNatives",
+      ".text 段熵高、函数尾部密集 b/cbz 跳转（OLLVM 平坦化）",
+      "strings 看不到 flag 常量，运行时内存才出现明文"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-relocation-rewrite.md",
+    "title": "CTF Reverse - 重定位修复：代码注入与段搬移",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "重定位",
+      "代码注入",
+      "段搬移",
+      "ELF/PE 修补"
+    ],
+    "signals": [
+      "改完 ELF 启动即崩，gdb 回栈停在 _dl_relocate_object；readelf -r 可见 R_X86_64_PC32 / R_X86_64_PLT32 项，新指令里存在 0x400000 一类硬编码绝对地址",
+      "重链接时报 relocation truncated to fit: R_X86_64_PC32 against symbol，或 PIE 下报 can not be used when making a PIE object",
+      "e_phnum 加一后 PT_LOAD 的 p_filesz/p_memsz 未同步，readelf -l 中段尾与下一段 VirtualAddress 重叠",
+      "PE 加节后 IMAGE_DIRECTORY_ENTRY_BASERELOC 的 Size 为 0，或 reloc 块里找不到 TypeOffset 高 4 位为 10（IMAGE_REL_BASED_DIR64）的项",
+      "strings 命中 Cannot find section .dynamic、not a dynamic executable，或 x64dbg 加载时报 0xC000007B / 0xC0000142"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   }
 ]
