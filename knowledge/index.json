@@ -11662,5 +11662,589 @@
       "mimikatz"
     ],
     "load_when": "拿到 Windows 低权 shell，需要提权到 Administrator/SYSTEM 或找 flag。"
+  },
+  {
+    "file": "pwn-pipe-page-cache.md",
+    "title": "CTF Pwn - 管道缓冲区与页缓存攻击（Dirty Pipe 家族）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "pipe_buffer 结构与 CAN_MERGE",
+      "splice 与页缓存页",
+      "Dirty Pipe",
+      "只读文件覆写",
+      "页缓存污染",
+      "FSOP 之外的 fd 利用"
+    ],
+    "signals": [
+      "题目给内核模块或要求提权，kernel 版本在 5.8–5.16.11 之间",
+      "程序使用 pipe/splice 且能控制写入偏移",
+      "要求改写只读文件（/etc/passwd、setuid 二进制、flag 文件）",
+      "存在 fd 泄漏或可观察的页缓存行为差异",
+      "seccomp 允许 pipe/splice 但禁止 open 写入"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-wow64-heavens-gate.md",
+    "title": "CTF Pwn - WoW64 与 Heaven's Gate 跨架构利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "WoW64 子系统",
+      "Heaven's Gate",
+      "32/64 位切换",
+      "PEB 与 TEB",
+      "syscall 号与 SSDT",
+      "跨架构 ROP"
+    ],
+    "signals": [
+      "题目是 32 位 PE，但运行在 64 位 Windows 上，需要调用 64 位 API",
+      "存在 `syscall; ret` 或 `call qword ptr fs:[0xC0]` 类 gadget",
+      "内存里有 64 位代码段或可写可执行页，需要从 32 位跳过去执行",
+      "题面出现 WoW64、Heaven's Gate、far return、0x33 段选择子等术语",
+      "32 位进程拿不到某些 64 位 API，或需要绕过 32 位 hook"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-cpython-object-hijack.md",
+    "title": "CTF Pwn - CPython 对象模型劫持与解释器内存破坏",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "PyObject 布局",
+      "ob_type 伪造",
+      "refcount 破坏",
+      "pymalloc arena",
+      "C 扩展 UAF",
+      "_PyRuntime"
+    ],
+    "signals": [
+      "题目运行环境是 CPython，附件包含 .so C 扩展或 Python 源码",
+      "崩溃栈里出现 PyObject_Malloc / _PyObject_GC_New / gc_collect",
+      "题面提到 refcount、INCREF、borrowed reference 等字眼",
+      "Python 版本在 3.9-3.13 之间且由题面明确给出",
+      "需要从 Python 层构造 ctypes 对象或伪造 buffer 拿到任意读写"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-multithread-tls-arena.md",
+    "title": "CTF Pwn - 多线程堆、TLS 与 per-thread arena 利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "pthread TLS",
+      "fs:0 TCB",
+      "per-thread arena",
+      "heap_info",
+      "tcache 多线程",
+      "PTR_MANGLE"
+    ],
+    "signals": [
+      "题目 binary 调用 pthread_create，存在并发路径",
+      "malloc 返回地址在不同线程差异巨大，与主堆不连续",
+      "崩溃栈里出现 arena_get / _int_malloc 的 arena 竞争路径",
+      "题面要求两个线程配合做堆喷或 UAF",
+      "需要覆盖退出路径的 __exit_funcs 或 stack_guard 值"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-gpu-driver-attack.md",
+    "title": "CTF Pwn - GPU 与计算驱动攻击面（NVIDIA / AMD / DRM）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "DRM ioctl",
+      "GEM 对象",
+      "NVIDIA UVM",
+      "dma-buf",
+      "GPU 容器逃逸",
+      "VRAM 侧信道"
+    ],
+    "signals": [
+      "容器或主机内出现 /dev/nvidia*、/dev/dri/renderD128、/dev/kfd 设备节点",
+      "nvidia-smi 可执行且能枚举 GPU，或题面提到 vGPU、共享 GPU 租户",
+      "程序走 NVRM/cuda driver API 直接 ioctl 而非 cuda runtime",
+      "需要判断能否从容器内触达宿主机驱动或 VRAM 残留",
+      "附件含内核态驱动模块或 DRM 子系统相关源码"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-erlang-beam.md",
+    "title": "CTF Reverse - Erlang/Elixir BEAM 字节码与 OTP 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "BEAM 文件格式（FOR1/BEAM chunk）",
+      "beam_disasm 反汇编",
+      "BEAM 寄存器机指令编码",
+      "dbgi / abstract_code 反编译",
+      "Elixir elixir_v1 与宏展开",
+      "escript 与 release 打包",
+      "gen_server 状态机还原",
+      "Erlang distribution cookie"
+    ],
+    "signals": [
+      "46 4F 52 31 后跟 42 45 41 4D（FOR1 + BEAM）",
+      "文件后缀 .beam / .escript / .ez / .app",
+      "目录里出现 _build、ebin、releases、sys.config",
+      "脚本首行 #! /usr/bin/env escript",
+      "反汇编里出现 func_info、select_val、call_ext",
+      "模块名带 Elixir. 前缀或出现 __info__",
+      "配置或启动脚本里出现 -setcookie / .erlang.cookie"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-php-opcache.md",
+    "title": "CTF Reverse - PHP OPcache 字节码与二进制字符串还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "OPcache file cache（.php.bin）",
+      "zend_file_cache_metainfo 头",
+      "zend_persistent_script 序列化布局",
+      "op_array 与 literals 还原",
+      "zend_op 与操作数编码",
+      "opcode 编号与 PHP 7/8 差异",
+      "控制流重建",
+      "webshell 取证"
+    ],
+    "signals": [
+      "文件头 4F 50 43 41 43 48 45 00（OPCACHE + NUL）",
+      "后缀 .php.bin，或 cache 目录下有 32 位十六进制子目录",
+      "配置里出现 opcache.file_cache / opcache.file_cache_only",
+      "现场只有 opcache 缓存目录，源码已被删除",
+      "文件里能读到 /var/www 之类的绝对路径但看不到 <?php 源码",
+      "同时存在 opcache.so 与 php-fpm，但 web 目录为空"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-javaagent-jvmti.md",
+    "title": "CTF Reverse - Java Agent/JVMTI/插桩对抗",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "java",
+      "agent",
+      "jvmti",
+      "instrumentation",
+      "crackme",
+      "anti-instrumentation"
+    ],
+    "signals": [
+      "MANIFEST 出现 Premain-Class/Agent-Class",
+      "jar 作为 -javaagent 启动参数",
+      "进程被 attach 后 stderr 出现动态加载警告",
+      "运行时才出现的解密类或解密方法体",
+      "crackme 检测 sun.java.command 或遍历类加载器"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-anticheat-kernel.md",
+    "title": "CTF Reverse - 游戏反作弊与内核保护逆向（EAC / BattlEye / Vanguard）",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "windows",
+      "kernel-driver",
+      "anticheat",
+      "eac",
+      "battleeye",
+      "vanguard",
+      "ppl",
+      "objcb"
+    ],
+    "signals": [
+      "存在内核驱动与用户态服务进程组",
+      "目录下有 EasyAntiCheat/EasyAntiCheat_x64.sys 或 BEService/BEDaisy.sys",
+      "进程无法用常规方式打开或句柄被剥离",
+      "测试模式下单步即被检测",
+      "题目给了 .sys 驱动要求还原校验结构"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-simd-vector.md",
+    "title": "CTF Reverse - SIMD/AVX 向量化代码还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "AVX2 lane 模型",
+      "vpshufb 查表",
+      "movemask 分支",
+      "Unicorn lane 差分",
+      "AES-NI 识别",
+      "NEON 对照"
+    ],
+    "signals": [
+      "反编译结果里出现成片的 vpadd/vpmulld/vpshufb 与 vmovdqu 循环",
+      "校验函数一次处理 8 或 16 个候选字符，最后用 vmovmskps 汇总",
+      "找不到明显的逐字节比较，输入却需要一次性满足多个等式",
+      "程序要求 CPU 支持 AVX2/AVX-512，或在启动时做 CPUID 特性检测",
+      "二进制里有 vaesenc/vpclmulqdq 等密码学向量指令"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "misc-telecom-signaling.md",
+    "title": "CTF Misc - 电信信令与核心网攻防（SS7/Diameter/GTP）",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "SS7 信令",
+      "Diameter",
+      "GTP/GTP-C 与 GTP-U",
+      "核心网节点与漫游",
+      "IMSI/TMSI 与用户隐私",
+      "SDR 嗅探"
+    ],
+    "signals": [
+      "附件是 pcap，包含 TCAP/SCCP/MSU 或 SCTP Diameter、GTP 协议",
+      "题面出现 HSS/HLR/MME/SGSN 等核心网节点名词",
+      "流量中出现 IMSI、TMSI、IMEI 明文或弱编码",
+      "需要还原注册/漫游/短信下发流程或定位用户",
+      "出现 baseband/GSM 空口参数（LAC、CID、定时提前）"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "misc-emv-payment-card.md",
+    "title": "CTF Misc - 银行卡与 EMV/ICCD 交易数据攻防",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "EMV TLV",
+      "ARQC",
+      "CAPK 校验",
+      "PBOC 与 ICCD",
+      "磁条与降级交易",
+      "ISO 8583 报文"
+    ],
+    "signals": [
+      "附件是 ICCD 数据文件，或 .emv/.tlv 二进制块",
+      "题面出现 AID、PAN、ARQC、ATC、IAD、TVR 等 EMV 字段名",
+      "给出卡片交易日志、USSD/OTA 短信或银联 8583 报文",
+      "要求验证卡片真伪、还原被篡改的金额或伪造交易凭证",
+      "仅有磁条轨道数据（Track1/Track2）而无芯片数据"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "misc-hardware-implant-dma.md",
+    "title": "CTF Misc - 物理入口与 DMA/外设植入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Thunderbolt/USB4 攻击面",
+      "IOMMU 与 DMA",
+      "PCIe 设备枚举",
+      "BadUSB/HID 注入",
+      "DMA 内存读取",
+      "固件级植入检测"
+    ],
+    "signals": [
+      "题目给出笔记本电脑/工作站与未知外设或扩展坞，要求还原攻击",
+      "出现 Thunderbolt/USB4 控制器 Drom、PCIe 配置空间 dump",
+      "日志中出现 IOMMU/DMAR fault、未知 PCIe 设备 BDF 枚举记录",
+      "需要判断某 USB 设备是存储、网卡还是伪装的 HID",
+      "内存 dump 中出现 DMA 通道写入的异常区域"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "misc-object-storage-forensics.md",
+    "title": "CTF Misc - 对象存储取证与预签名 URL 滥用（S3 / OSS / MinIO）",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "S3 对象枚举",
+      "预签名 URL",
+      "MinIO 元数据",
+      "版本与删除标记",
+      "桶策略",
+      "STS 临时凭证"
+    ],
+    "signals": [
+      "题目给出 s3 兼容端点、access key 或一条 presigned 链接",
+      "需要从桶里枚举对象、绕过 403 或恢复被删除的对象",
+      "附件是 MinIO/OSS 的 .minio.sys 目录或对象存储的元数据文件",
+      "题面出现 bucket policy、ACL、STS、ListObjectsV2 等字眼",
+      "网页前端直接引用对象存储域名，签名过期或被篡改"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "web-rsc-server-actions.md",
+    "title": "CTF Web - React Server Components 与 Server Actions 攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "RSC payload",
+      "Server Actions",
+      "next server action id",
+      "RSC 反序列化",
+      "表单直调越权",
+      "middleware 鉴权差"
+    ],
+    "signals": [
+      "响应头出现 RSC/Next-Action 相关字段或内容类型为 text/x-component",
+      "HTML 里有 self.__next_f.push 的 RSC 流式 payload",
+      "表单 action 指向服务端函数，前端无对应 JS 实现",
+      "鉴权在 middleware/edge 做，而 Server Action 路由不走同一套检查",
+      "Next.js 13+/React 18.3+ App Router 项目，且暴露了 API 路由或 Server Action"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "web-service-worker-hijack.md",
+    "title": "CTF Web - Service Worker 劫持与持久化",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Service Worker 注册与作用域",
+      "持久化控制",
+      "Cache Storage 投毒",
+      "Clients API",
+      "importScripts",
+      "Navigation Preload"
+    ],
+    "signals": [
+      "题目要求上传任意 JS 或存在 XSS，且需要跨页面持久化",
+      "响应头出现 Service-Worker-Allowed 或路径下可控 /sw.js",
+      "站点有注册过 Service Worker 的痕迹（caches 有内容）",
+      "目标利用后关掉标签页仍要生效，或要求绕过 CSP 持续执行",
+      "题面出现 navigator.serviceWorker、caches、fetch 事件等前端 API"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "web-mcp-server-attack.md",
+    "title": "CTF Web - MCP 服务器与 Agent 工具面攻击",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "MCP 协议",
+      "工具投毒",
+      "参数注入",
+      "Streamable HTTP 与 SSE",
+      "工具影子化",
+      "Line Jumping"
+    ],
+    "signals": [
+      "题面出现 Model Context Protocol、MCP server、stdio/SSE transport 等术语",
+      "目标是暴露 MCP 端点的服务，路径含 /sse 或 /mcp",
+      "AI agent 的工具配置 mcpServers JSON 可控或可投毒",
+      "需要伪造或越权调用工具，或从工具描述里读出隐藏指令",
+      "给出 MCP 服务器源码（Python 或 TypeScript SDK）要求找鉴权与注入缺陷"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "web-browser-extension-abuse.md",
+    "title": "CTF Web - 浏览器扩展攻击面（Chrome MV3 / Native Messaging）",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Manifest V3",
+      "content script 隔离",
+      "externally_connectable",
+      "Native Messaging",
+      "chrome.storage",
+      "web accessible resources"
+    ],
+    "signals": [
+      "附件是 .crx/.zip 的浏览器扩展，或题目要求审计 manifest.json",
+      "manifest.json 出现 all_urls、tabs、cookies、nativeMessaging 等高危权限",
+      "页面源码调用 chrome.runtime.sendMessage 或与扩展通过 postMessage 通信",
+      "题面要求从网页触发扩展高权限 API 或窃取扩展存储的数据",
+      "出现 native messaging host 的 manifest 与本地可执行文件"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "web-webtransport-quic.md",
+    "title": "CTF Web - WebTransport 与 QUIC 服务攻击面",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "WebTransport over HTTP/3",
+      "QUIC 握手与 0-RTT",
+      "datagram 与 stream",
+      "会话恢复攻击",
+      "HTTP/3 部署指纹",
+      "连接池与会话固定"
+    ],
+    "signals": [
+      "目标只开放 UDP 且服务是 HTTP/3 或 WebTransport",
+      "页面 JS 中出现 WebTransport、quic、datagram 字样",
+      "Alt-Svc 头宣告 h3 端点",
+      "要求绕过基于 TCP 特征的 WAF/频率限制",
+      "题目后端出现 aioquic、quic-go、nghttp3 等实现"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "crypto-sidh-isogeny-key-recovery.md",
+    "title": "CTF Crypto - SIDH 同源密钥恢复攻击",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "SIDH/SIKE",
+      "同源图与超奇异同源",
+      "Castryck-Decru 攻击",
+      "GPST 自适应攻击",
+      "扭变点与 Kerber-Declercq 硬化",
+      "同原像问题"
+    ],
+    "signals": [
+      "题目参数是两条超奇异椭圆曲线 E_A、E_B 与两个映射 phi_A、phi_B 的像点",
+      "素数 p 形如 2^a * 3^b ± 1（SIDH/SIKE 特征）",
+      "题面出现 isogeny、supersingular、torsion point 等词",
+      "存在 oracle 只回答同源像是否满足某性质（自适应攻击特征）",
+      "要求在多项式时间内恢复 Alice 的秘密同源或私钥"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "crypto-multivariate-coppersmith.md",
+    "title": "CTF Crypto - 多元 Coppersmith 与格基小根求解",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "Coppersmith 小根",
+      "Howgrave-Graham 定理",
+      "多元多项式格构造",
+      "resultant 与 Gröbner",
+      "Coron 方法",
+      "部分密钥泄露"
+    ],
+    "signals": [
+      "已知明文满足 f(x) ≡ 0 mod N 且 x 有界（x < N^(1/d)）",
+      "RSA 题给出 p 或 q 的高位/低位比特、或 e 很大/很小",
+      "出现两个及以上未知量构成的方程组，且各自有独立上界",
+      "题面提示 stereotyped message、related message 或 shared prime",
+      "单变量 Coppersmith 脚本跑不出解，需要换成多元构造"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "crypto-milp-differential-search.md",
+    "title": "CTF Crypto - MILP/SAT 自动差分轨迹搜索",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "MILP 建模",
+      "活跃 S 盒计数",
+      "差分轨迹",
+      "SAT/SMT 求解器",
+      "截断差分",
+      "轮数缩减"
+    ],
+    "signals": [
+      "题目给出自定义分组密码/轻量密码，要求评估差分安全性",
+      "题面出现 active S-box、differential trail、MILP、SAT 等术语",
+      "要求找出 N 轮高概率差分对或证明某轮数无有效轨迹",
+      "给了密码规范却没给实现，需要自建模型",
+      "要求计算最小活跃 S 盒数下界"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "crypto-uov-multivariate.md",
+    "title": "CTF Crypto - UOV 与多变量签名攻击",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "多变量公钥（MQ）",
+      "UOV 油醋结构",
+      "Kipnis-Shamir 攻击",
+      "公钥结构泄露",
+      "欠定系统求解",
+      "签名伪造"
+    ],
+    "signals": [
+      "公钥是一组有限域上的二次多项式方程组 P_i(x)",
+      "题面出现 Oil、Vinegar、UOV、Rainbow、MQ 等字样",
+      "要求伪造签名或从公钥恢复等价的油醋分解",
+      "变量个数与方程数比例异常（欠定或油空间可探测）",
+      "给出若干 (msg, sig) 对要求分析签名结构"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "misc-secureboot-firmware-trust.md",
+    "title": "CTF Misc - Secure Boot 与固件信任链",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "UEFI Secure Boot",
+      "db/dbx/MOK",
+      "TPM 度量",
+      "BootKit",
+      "固件卷解析",
+      "信任链取证"
+    ],
+    "signals": [
+      "附件是 UEFI 固件镜像或 uefi-firmware-parser 输出",
+      "题面要求分析 db/dbx/PK/MOK 变量或 shim/grub2 信任链",
+      "目标机器存在 BootKit 类持久化，需还原植入位置",
+      "要求伪造或绕过 Secure Boot 校验（测试模式、MOK 导入）",
+      "TPM PCR 度量序列与实际启动组件对不上"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "crypto-nova-folding.md",
+    "title": "CTF Crypto - Nova Folding 与递归证明攻击",
+    "categories": [
+      "crypto"
+    ],
+    "topics": [
+      "folding scheme",
+      "Nova / Cyclefold",
+      "R1CS 与 Relaxed R1CS",
+      "IVC（增量计算验证）",
+      "承诺与随机性",
+      "跨曲线攻击"
+    ],
+    "signals": [
+      "题目给出 Nova/Supernova/SuperNova 或 folding 相关实现代码",
+      "出现 relaxed R1CS、commitment、cross term 等结构体",
+      "挑战随机性由 Fiat-Shamir 本地生成且可复现",
+      "题目要求伪造一个能通过 IVC 验证的新证明",
+      "代码里两条曲线互相承诺（cycle of curves），或 MIMC/Poseidon 缺一轮常量"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   }
 ]

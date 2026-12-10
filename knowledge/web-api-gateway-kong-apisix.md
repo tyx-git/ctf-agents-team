@@ -8,7 +8,7 @@ topics:
   - 网关插件滥用
 signals:
   - 8001/9180/9901 端口开放
-  - 响应头含 X-Kong- / Server: APISIX / server: envoy
+  - "响应头含 X-Kong- / Server: APISIX / server: envoy"
   - /apisix/admin 或 /config_dump 可访问
   - 404 页面带有网关特有的 JSON 结构
 load_when: 目标疑似部署了 API 网关、需要判断管理面暴露与插件滥用时加载本文

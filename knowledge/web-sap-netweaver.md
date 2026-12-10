@@ -11,7 +11,7 @@ signals:
   - URL 形如 /sap/bc/soap/rfc、/sap/public/info、/irj/portal
   - 响应含 "sap-system-login"、"SAP Web Application Server"
   - 页面 base 路径含 /sap/bc/gui/sap/its/webgui
-  - 响应头 Server: SAP NetWeaver Application Server / ICM
+  - "响应头 Server: SAP NetWeaver Application Server / ICM"
   - XML 里出现 release="7xx" kernel="7xx" 字段
   - 端口 3200/3300/3900 开放且 nmap sap NSE 命中
   - 错误页泄露 com.sap.engine 或 sap.com/~ 命名空间

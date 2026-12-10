@@ -9,7 +9,7 @@ topics:
   - Apache Superset SECRET_KEY 伪造
 signals:
   - 8123 端口返回 "Ok." 或 X-ClickHouse-Summary 响应头
-  - 报错含 Code: 62/81/516 等 ClickHouse 错误码
+  - "报错含 Code: 62/81/516 等 ClickHouse 错误码"
   - 响应体出现 DuckDB Binder Error 或 Presto Query failed
   - /druid/indexer/v1/sampler 返回 JSON 且无鉴权
   - Superset 登录页 cookie 可被 SECRET_KEY 重签

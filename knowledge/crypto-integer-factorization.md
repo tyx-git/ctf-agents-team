@@ -12,7 +12,7 @@ signals:
   - 多个 n 出现在同一题里（可能共享素因子）
   - p 与 q 的差很小，或 n 接近某个完全平方数
   - 附件里 mi 很小、e 很大（Wiener 场景），或给了 dp、dq 的部分位
-  - `factor(n)` 在 Sage 里跑了十分钟没有输出
+  - "factor(n) 在 Sage 里跑了十分钟没有输出"
   - 题目提示 n 是「两个相近素数之积」或「p-1 很光滑」
 load_when: 需要分解大整数 n、或判断该用 rho/p-1/ECM/QS/NFS 中的哪一个时加载本文；RSA 的攻击面全景（padding、广播、共模）请走 crypto-rsa
 ---
