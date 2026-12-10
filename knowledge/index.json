@@ -667,7 +667,7 @@
       "多个 n 出现在同一题里（可能共享素因子）",
       "p 与 q 的差很小，或 n 接近某个完全平方数",
       "附件里 mi 很小、e 很大（Wiener 场景），或给了 dp、dq 的部分位",
-      "`factor(n)` 在 Sage 里跑了十分钟没有输出",
+      "factor(n) 在 Sage 里跑了十分钟没有输出",
       "题目提示 n 是「两个相近素数之积」或「p-1 很光滑」"
     ],
     "load_when": "需要分解大整数 n、或判断该用 rho/p-1/ECM/QS/NFS 中的哪一个时加载本文；RSA 的攻击面全景（padding、广播、共模）请走 crypto-rsa"
@@ -3211,26 +3211,23 @@
   },
   {
     "file": "pwn-arm64-pac-mte.md",
-    "title": "ARM64 PAC / MTE / BTI 利用与绕过",
+    "title": "CTF Pwn - ARM64 指针认证与内存标记：PAC/BTI/MTE 绕过",
     "categories": [
       "pwn"
     ],
     "topics": [
-      "ARMv8.3 PAC 指令与 key 体系",
-      "签名 gadget 与签名指针复用",
-      "PACMAN 推测执行绕过",
-      "ARMv8.5 MTE 标签与同步/异步检查",
-      "BTI 与间接跳转约束",
-      "Apple arm64e 与 Linux 内核差异",
-      "QEMU 验证环境搭建"
+      "PAC 编码与签名范围",
+      "PAC 的已知绕过面",
+      "MTE 标签与同步异常",
+      "BTI 与面向跳转的 ROP"
     ],
     "signals": [
-      "目标架构为 aarch64 且存在 pacibsp/autibsp/pacia",
-      "程序入口有 bti c，或 GNU property 标注 BTI",
-      "指针高字节带非零 tag，或崩溃报 Tag Check Fault",
-      "题目要求 arm64e / iPhone / Android MTE 环境"
+      "目标二进制含 paciasp/autiasp/retab 指令",
+      "崩溃日志出现 Pointer authentication failure 或 EXC_BAD_ACCESS (code=2)",
+      "系统页大小 16KB、堆上地址带 tag",
+      "安卓 12+/iOS 15+ 的二进制"
     ],
-    "load_when": "在 AArch64 目标上遇到 PAC 签名返回地址、MTE 标签检查或 BTI 限制，需要判断能否 ROP、如何绕签名与标签时加载。"
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
     "file": "pwn-browser-jsc.md",
@@ -4630,10 +4627,8 @@
       "arm32",
       "thumb",
       "armv7",
-      "ldr r3",
-      "[pc",
-      "push {r4",
-      "lr}",
+      "ldr r3, [pc",
+      "push {r4, lr}",
       "cpsr",
       "beq",
       "bx lr",
@@ -4689,33 +4684,24 @@
   },
   {
     "file": "reverse-binary-diffing.md",
-    "title": "CTF Reverse - 二进制差分与补丁分析",
+    "title": "CTF Reverse - 二进制对比：patch diff 与 1-day 定位",
     "categories": [
       "reverse"
     ],
     "topics": [
-      "binary diff",
-      "BinDiff",
-      "Diaphora",
-      "radiff2",
-      "patch analysis",
-      "CVE diff",
-      "version tracking",
-      "keygen"
+      "二进制对比",
+      "patch diff",
+      "1-day",
+      "符号对齐"
     ],
     "signals": [
-      "binary diff",
-      "BinDiff",
-      "Diaphora",
-      "radiff2",
-      "patch analysis",
-      "CVE diff",
-      "version tracking",
-      "vbindiff",
-      "one-day",
-      "fixed/vulnerable"
+      "题目同时给出 old / new 或 v1 / v2 两个可执行文件",
+      "两版 .text 段只差几十字节，例如 0x11a3–0x11f2 这 79 字节区间",
+      "有公开 patch 提交或 OTA 更新包，但拿不到源码",
+      "需要从「修了什么」反推「漏洞在哪、怎么触发」",
+      "strings 输出里两版的差异集中在同一个功能模块"
     ],
-    "load_when": "题目给出两个版本（v1/v2、fixed/vulnerable、one-day 复现）或一个官方补丁，需要从差异定位校验逻辑、漏洞点或密钥生成路径。"
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
     "file": "reverse-binary-ninja-qiling.md",
@@ -4768,26 +4754,23 @@
   },
   {
     "file": "reverse-cpp-templates.md",
-    "title": "CTF Reverse - C++ 模板与运行时结构",
+    "title": "CTF Reverse - C++ 模板与 STL：从符号到算法还原",
     "categories": [
       "reverse"
     ],
     "topics": [
-      "Itanium ABI",
-      "name mangling",
-      "vtable",
-      "RTTI",
-      "std::string SSO",
-      "STL 容器布局"
+      "Itanium 与 MSVC 的模板实例化符号解码",
+      "std::string/vector 的内存布局与小字符串优化",
+      "STL 算法（sort/hash/map）的图结构与常量特征",
+      "模板元编程与 constexpr 造成的编译期常量混淆",
+      "异常、RTTI 与虚表在还原中的作用"
     ],
     "signals": [
-      "_Z 开头符号",
-      "vtable",
-      "typeinfo",
-      "std::string",
-      "模板实例化"
+      "符号里出现 _ZNSt、$ 或 ?$ 开头的修饰名",
+      "二进制含大量相似但长度不同的函数（模板实例化）",
+      "题目算法明显是某种容器/排序但控制流被折叠"
     ],
-    "load_when": "题目是 C++ 二进制，符号被剥离但仍有 RTTI/vtable，或需要恢复类布局与模板实例。"
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
     "file": "reverse-crypto-formats.md",
@@ -5518,8 +5501,7 @@
       "mips64",
       "branch delay slot",
       "jr ra",
-      "addiu sp",
-      "sp",
+      "addiu sp,sp",
       "lui gp",
       "0x03e00008",
       "0x27bd"
@@ -6305,7 +6287,7 @@
       "题面的校验发生在浏览器/Node 里",
       "字符串表里有被拆碎的常量"
     ],
-    "load_when": "拿到 .wasm 文件、前端校验被 WebAssembly 接管，或需要把 wasm 还原成可读伪代码时加载。"
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
     "file": "reverse-wasm-js.md",
@@ -6378,7 +6360,7 @@
       "IRP_MJ_DEVICE_CONTROL",
       "METHOD_BUFFERED",
       "IoCreateDevice",
-      "\\\\Device\\\\",
+      "\\Device\\",
       "DosDevices"
     ],
     "load_when": "分析 Windows 内核驱动暴露的攻击面，或对用户态程序调用 DeviceIoControl 的流程与 IOCTL 码做还原和漏洞判断。"
@@ -8677,7 +8659,7 @@
       "ObjectId 与 $regex 盲注"
     ],
     "signals": [
-      "?id[$ne]=1 或 {\\\"$ne\\\":null}",
+      "?id[$ne]=1 或 {\"$ne\":null}",
       "MongoError / CastError / BSONTypeError",
       "E11000 duplicate key error",
       "?id=1&id=2 被当成数组",
@@ -10779,7 +10761,7 @@
     ],
     "signals": [
       "sort= 或 orderby= 参数",
-      "Unknown column in 'order clause",
+      "Unknown column in 'order clause'",
       "ORDER BY position N is not in select list",
       "ids[]=1 数组参数",
       "LIMIT 1 procedure analyse",
@@ -11218,7 +11200,7 @@
       "应用信任 X-Forwarded-Client-Cert 一类头部",
       "495/496/497 状态码或其对应错误页",
       "同一 IP 上多个域名行为不一致",
-      "题目要求\"必须持证书才能访问",
+      "题目要求\"必须持证书才能访问\"",
       "后端 http 而前端 https（TLS 终止在代理）"
     ],
     "load_when": "题目出现客户端证书、双向 TLS、\"只有通过网关才能访问内网\"，或多域名共用同一 IP 时，用本卡判断信任边界被谁持有并绕过。"
@@ -13812,8 +13794,8 @@
       "GPIO/UART/ADC 外设模型"
     ],
     "signals": [
-      "文件尾以 80 00、FE FF 之类的中断向量收尾（MSP430 复位向量在 0xFFFE）",
-      "出现 0x0210、0x0022、0x3FFF 这类既非代码也非栈的绝对地址操作数",
+      "文件尾以 80 00、00 C0 之类的 16 位小端地址收尾（MSP430 复位向量在 0xFFFE）",
+      "出现 0x0022、0x0160 这类 0x03FF 以内的外设绝对地址操作数；0x3FFF 这类高值常量多半是 14 位掩码，不是端口",
       "Intel HEX 首行是 :020000040000FA 这类扩展线性地址记录",
       "PIC 固件反复出现 MOVLW/MOVWF，查表处是 CALL + ADDWF PCL,F + RETLW",
       "反汇编对齐落在 2 字节（MSP430）或 14 位指令字（PIC）边界上"
@@ -14319,7 +14301,7 @@
     "signals": [
       "`readelf -SW` 只剩 .text/.rodata/.data/.bss，没有 .symtab；`readelf -h` 的 Machine 是 MIPS 或 ARM、Class 是 ELF32",
       "`strings -a` 命中 uClibc、musl、BusyBox、OpenSSL 1.0.2、libcurl/7、deflate 1.2.11 一类库版本串",
-      "函数序言是固定字节序列，如 MIPS 小端的 27 bd ff e0（addiu sp,sp,-0x20）、Thumb 的 b5 10（push {r4,lr}）",
+      "函数序言是固定字节序列，如 MIPS 小端的 e0 ff bd 27（addiu sp,sp,-0x20）、Thumb 的 10 b5（push {r4,lr} 的半字 0xB510）",
       "Entry point 指向的函数没有名字，反汇编里却把参数装进 a0/r0 后 jal/bl 到 __uClibc_main 或 __libc_start_main",
       "满屏 jalr t9、lw v0,xxx(gp) 或 ldr pc,[pc,#imm] 的间接调用与跳板，符号表里对应的名字全空"
     ],
@@ -14658,6 +14640,1441 @@
       "e_phnum 加一后 PT_LOAD 的 p_filesz/p_memsz 未同步，readelf -l 中段尾与下一段 VirtualAddress 重叠",
       "PE 加节后 IMAGE_DIRECTORY_ENTRY_BASERELOC 的 Size 为 0，或 reloc 块里找不到 TypeOffset 高 4 位为 10（IMAGE_REL_BASED_DIR64）的项",
       "strings 命中 Cannot find section .dynamic、not a dynamic executable，或 x64dbg 加载时报 0xC000007B / 0xC0000142"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-android-scudo-heap.md",
+    "title": "CTF Pwn - Android Scudo：分配器一侧的利用面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Scudo 分配器",
+      "Android 堆",
+      "元数据破坏",
+      "隔离区"
+    ],
+    "signals": [
+      "目标为 Android native/JNI，libc.so 符号表里能查到 scudo_malloc、scudo_free、SCUDO_ALLOCATOR",
+      "/proc/<pid>/maps 出现多段 [anon:scudo:primary] rw-p，或 [anon:scudo:secondary] 紧跟一段 ---p 守护页",
+      "崩溃栈落在 scudo::Allocator::allocate/deallocate 或 Chunk::loadHeader，文案为 header corruption、invalid chunk state",
+      "用户指针前 8 字节的 u64 高 16 位随机、低 32 位形如 0x00010101 / 0x00020202（classid、state、size 位域）",
+      "malloc_usable_size 返回 class 大小而非请求大小，且 free 后不进入 tcache 那套链表"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-dirty-pagetable.md",
+    "title": "CTF Pwn - Dirty Pagetable：PTE 覆写与物理内存任意读写",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Dirty Pagetable",
+      "PTE 覆写与页表页复用",
+      "物理内存任意读写",
+      "内核 UAF 堆风水"
+    ],
+    "signals": [
+      "UAF 受害对象大小恰为 0x1000，落在 kmalloc-4k（objsize 4096、8 obj/slab、order-3），对象天然页对齐",
+      "释放后 /proc/slabinfo 的 kmalloc-4k slabs 数下降，同时 /proc/meminfo 的 PageTables 上涨",
+      "题目 hint 出现 pgtable/PTE，或 /proc/kallsyms 里能查到 init_top_pgt、swapper_pg_dir",
+      "PTE 物理地址掩码为 0x000FFFFFFFFFF000，泄漏值的低 12 位呈 0x067（P|RW|US|A|D）",
+      "CONFIG_PAGE_TABLE_ISOLATION=y 与 CONFIG_RANDOMIZE_MEMORY=y 同时打开，ret2usr 与 __va() 两条老路都被堵死"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-epoll-waitqueue.md",
+    "title": "CTF Pwn - epoll 与等待队列：epitem 生命周期与嵌套攻击",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "eventpoll、epitem、eppoll_entry 三层对象的所有权",
+      "ep_poll_callback 与 ep_remove 的并发窗口",
+      "dup 语义下 file 与 epitem 的错位",
+      "嵌套 epoll 的环检测与递归边界",
+      "epitem UAF 的跨 cache 复用与任意写"
+    ],
+    "signals": [
+      "目标内核 5.10–6.6 且题目附带 fs/eventpoll.c 的补丁",
+      "题目出现 epoll_ctl(EPOLL_CTL_ADD/EPOLL_CTL_MOD) 与 EPOLLEXCLUSIVE",
+      "崩溃栈含 ep_poll_callback、ep_remove 或 ep_unregister_pollwait",
+      "可用系统调用含 eventfd/timerfd/signalfd，且放行 dup 或 clone",
+      "KASAN 报告的 slab 名为 eventpoll_epi 或 eventpoll_pwq，对象 0x80 与 0x60"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-fd-primitives.md",
+    "title": "CTF Pwn - 描述符原语：signalfd/timerfd/pidfd/eventfd",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "signalfd4：sigmask 的强制位与 8 字节写入点",
+      "timerfd：内嵌 hrtimer 与回调时序",
+      "pidfd：struct pid 引用与 CLONE_PIDFD",
+      "eventfd：count 边界与等待队列",
+      "五种描述符对象的 kmalloc 堆风水"
+    ],
+    "signals": [
+      "seccomp 白名单只剩 signalfd4(282)、timerfd_create(283)、pidfd_open(434) 一类描述符调用",
+      "需要不依赖 open/read 的泄漏或写入，/proc/self/fd 里堆满 anon_inode 匿名 inode",
+      "连续开 eventfd 后 /proc/slabinfo 的 kmalloc-64 或 kmalloc-128 active 线性上涨",
+      "kmalloc-* 的分配点附近出现 hrtimer 回调或 wait_queue_head，对象在中断上下文被访问",
+      "题目放行 clone3(435) 或 CLONE_PIDFD，或 fdinfo 里能看到 eventfd-count 字段"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-kprobe-ftrace.md",
+    "title": "CTF Pwn - kprobe 与 ftrace：内核可观测点作为攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "kprobe 动态插桩（register_kprobe / kprobe_events）",
+      "ftrace 与 function_graph tracer；tracefs 文件系统与权限模型",
+      "uprobe 与 perf_event_open",
+      "eBPF kprobe 程序的关系与差异",
+      "可观测点被滥用做信息泄露/写原语的路径"
+    ],
+    "signals": [
+      "/sys/kernel/tracing/kprobe_events 存在且属主为 root，或 /sys/kernel/debug/tracing 可挂载",
+      "dmesg 出现 kprobe: 前缀行，或 trace 中出现 function_graph 的 a) 5.2 us | 输出",
+      "内核开启 CONFIG_KPROBES=y、CONFIG_KPROBE_EVENTS=y，且 available_filter_functions 非空",
+      "perf_event_paranoid 为 -1/0/1，且 tracefs 下存在 events/kprobes 目录",
+      "/proc/kallsyms 全为 0，但 set_ftrace_filter 仍能匹配到 commit_creds 等符号名"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-netlink-route.md",
+    "title": "CTF Pwn - Netlink 与 rtnetlink：用户态直通内核的配置通道",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "nlmsghdr/nlattr 报文布局与对齐（NLA_ALIGN）",
+      "NETLINK_ROUTE 与 rtnetlink 常用 RTM_* 消息",
+      "netlink_kernel_cfg 与内核侧接收回调",
+      "nla_parse/nla_parse_nested 的属性解析漏洞",
+      "netfilter 表替换与 nftables 的 netlink 面；自定义 netlink 协议族的越界与 UAF"
+    ],
+    "signals": [
+      "socket(AF_NETLINK, SOCK_RAW, NETLINK_ROUTE) 返回 >=0，且 /proc/net/netlink 可读",
+      "报文头 nlmsg_len 与实际字节数不一致时回包 nlmsgerr.error = -22（-EINVAL）",
+      "请求置 NLM_F_DUMP（0x300）后内核 kzalloc 约 112 字节的 netlink_callback，落 kmalloc-128",
+      "nfnetlink 报文 nlmsg_type = 0x0a00，即 (NFNL_SUBSYS_NFTABLES << 8) | NFT_MSG_NEWTABLE",
+      "模块里出现 netlink_kernel_create，用其它协议号建 socket 返回 -EPROTONOSUPPORT"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-vmalloc-user-map.md",
+    "title": "CTF Pwn - vmalloc 与用户映射：内核页暴露面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "vmalloc 区语义与 vmalloc_to_page",
+      "remap_pfn_range 的 pfn 越界与 vm_pgoff 校验",
+      "vm_insert_page / remap_vmalloc_range 的引用计数",
+      "DMA 一致性映射与 IOMMU 下的 dma_addr",
+      "物理页双映射与内核代码页改写"
+    ],
+    "signals": [
+      "驱动 mmap 把 vma->vm_pgoff 左移 12 位后直送 remap_pfn_range，未见与设备长度比较",
+      "源码出现 vmalloc_user 或 dma_mmap_coherent，mmap 回调缺 VM_DONTEXPAND",
+      "x86_64 四级页表下 vmalloc 地址形如 0xffffc900xxxxxxxx，与直接映射 0xffff8880 起明显分离",
+      "/proc/iomem 非零可读，首段 System RAM 从 00000000 起大段连续",
+      "题目只给一个 /dev/xxx 字符设备，ioctl 走 copy_from_user，mmap 用同一结构体的 phys 与 size"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-frida-stalker.md",
+    "title": "CTF Reverse - Frida Stalker：指令级追踪与执行流还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Stalker",
+      "指令追踪",
+      "动态插桩",
+      "执行流"
+    ],
+    "signals": [
+      "静态反编译只剩 sub_xxx，关键校验函数没有任何导出名可挂",
+      "换成全 A 输入就走进另一条分支，正确路径只在特定字节下出现",
+      "需要逐条记录指令执行时的寄存器与内存读，静态看不出算法入口",
+      "目标是 Android arm64-v8a 的 so、iOS Mach-O 或 Linux x86_64 用户态 ELF",
+      "设备上 frida-server 为 16.7/17.x，/proc/net/tcp 里能看到 69A2 端口（27042）在听"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-af-packet-ring.md",
+    "title": "CTF Pwn - AF_PACKET：tpacket 环形缓冲区利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "AF_PACKET 环形缓冲的 pg_vec 分层、块分配与帧布局",
+      "tpacket V1/V2/V3 帧头字段、16 字节对齐与 TP_STATUS 状态机",
+      "packet_set_ring 的校验、alloc_pg_vec 分配与 mmap 映射生命周期",
+      "帧头被内核信任后形成的越界读写与零拷贝引用原语",
+      "ring 整页释放后复用为 cred、tty_struct 的 UAF 路线"
+    ],
+    "signals": [
+      "补丁只改 net/packet/af_packet.c 的 packet_set_ring 或 alloc_pg_vec，diff 只有几行校验",
+      "题目调用 setsockopt(SOL_PACKET, PACKET_VERSION, TPACKET_V2) 后再设 PACKET_RX_RING/PACKET_TX_RING",
+      "ring 参数出现 tp_block_size=0x8000、tp_frame_size=0x800、tp_block_nr=4、tp_frame_nr=128 一类整数组合",
+      "帧头偏移可对照：V2 的 tp_status 在 0x00、tp_mac 在 0x0c，V3 的 tp_status 在 0x14、tp_mac 在 0x18",
+      "/proc/net/packet 可读，题目给了 veth/tun 设备或要求用 AF_PACKET 收发自定义帧"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-lsm-escape.md",
+    "title": "CTF Pwn - LSM 与安全模块：策略绕过与提权路径",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "LSM hook 框架与 security_* 调用点",
+      "SELinux 策略加载与 enforcing 切换；AppArmor profile 与 /proc/self/attr",
+      "Landlock 规则集与 ABI 版本",
+      "capability 与 no_new_privs 的组合语义",
+      "BPF LSM 程序类型与常见策略绕过"
+    ],
+    "signals": [
+      "/sys/kernel/security/lsm 列出 capability,yama,landlock，说明 LSM 栈已注册且可按名定位模块",
+      "存在 /sys/fs/selinux 或 /sys/module/apparmor，说明对应 LSM 在运行并带策略",
+      "/proc/sys/kernel/unprivileged_bpf_disabled 为 0，且 /sys/kernel/security/lsm 含 bpf，可挂 LSM 程序"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-tty-ldisc.md",
+    "title": "CTF Pwn - TTY 线路规程与 N_TTY：缓冲区与竞态攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "tty_struct/tty_port/ldisc 三层结构与分配来源",
+      "N_TTY 的 read_buf 与 echo 缓冲区生命周期",
+      "TIOCSETD/TIOCGETD 切换 ldisc 的校验缺口",
+      "LDISC_IOCTL 钩子与 n_tty_ioctl_helper",
+      "伪终端 pty 对与 pty_unix98 的引用计数；tty 关闭竞态与 UAF 的经典窗口"
+    ],
+    "signals": [
+      "目标有 /dev/ptmx 且可 open 成功",
+      "存在 ioctl(TIOCSETD) 调用或 ldisc 名字字符串",
+      "dmesg 出现 tty 相关 KASAN 或 warn"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-usb-gadget.md",
+    "title": "CTF Pwn - USB gadget 与 raw-gadget：设备侧注入面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "gadget 侧 UDC/复合设备模型与 configfs 接口",
+      "raw-gadget 的 ioctl 协议与 USB_RAW_IOCTL_* 编号",
+      "端点缓冲与 request 生命周期（usb_request 回收）；描述符解析与 f_fs 的 functionfs 接口",
+      "host 侧 usb 驱动与 gadget 联动的越界点",
+      "syzkaller 的 usb 描述符模糊与复现要点"
+    ],
+    "signals": [
+      "/dev/raw-gadget 存在且 open 成功",
+      "/sys/kernel/config/usb_gadget 可写，说明 configfs gadget 可用",
+      "DWC2/UDC 控制器名字出现在 /sys/class/udc",
+      "内核 ≥ 5.7 且 USB_RAW_IOCTL_INIT 返回 0，说明 UDC 可绑定"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-vhost-vdpa.md",
+    "title": "CTF Pwn - vhost/vDPA：虚拟化数据面的内核攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "vhost-net 与 virtqueue 的职责划分",
+      "vring 描述符链（desc/avail/used）与 iov 构造",
+      "VHOST_SET_VRING_* 系列 ioctl 的参数校验",
+      "vDPA 设备模型与 vdpa_map/vdpa_unmap",
+      "DMA 与 IOMMU 映射下的越界读写、guest 可控描述符导致的宿主内核越界链"
+    ],
+    "signals": [
+      "宿主内 /dev/vhost-net 或 /dev/vhost-vdpa-0 存在且 open 成功",
+      "QEMU 命令行含 vhost=on、vhost-vdpa 或 -device vhost-vdpa-pci",
+      "VHOST_GET_FEATURES(0x8008af00) 返回非零，且与 virtio 特性位（如 VIRTIO_F_ACCESS_PLATFORM=33）对应",
+      "lsmod 可见 vhost_net、vhost_vdpa、vduse 或 vdpa_sim，dmesg 有 vhost: 前缀"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-mobile-dynamic-tools.md",
+    "title": "CTF Reverse - 移动端动态分析：Frida/Objection 与运行时插桩",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "注入通道（frida-server / gadget / ptrace spawn）与反调试对抗",
+      "Java 层 hook（Java.perform/overload/implementation）与 native 层 Interceptor",
+      "Objection 常用动作与 iOS/Android 差异",
+      "SSL Pinning 与 root 检测绕过",
+      "内存搜索与 dump（Memory.scan / dump 已解密 dex）；Frida 脚本工程化与在 CTF 中的最小可用套路"
+    ],
+    "signals": [
+      "libmsaoaidsec.so 或 libfrida-gadget.so 出现在 /proc/self/maps 的映射列表里",
+      "应用启动即闪退，logcat 或 dmesg 出现 ptrace: Operation not permitted",
+      "存在 /data/local/tmp/frida-server，或 27042 端口处于监听状态",
+      "assets 里有 libjiagu.so 等加固特征，classes.dex 不足 1 KB 且搜不到 64 65 78 0a 魔数",
+      "logcat 报 SSLHandshakeException，且 Java 层找不到自定义 TrustManager"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-retdec-snowman.md",
+    "title": "CTF Reverse - 多反编译器交叉：RetDec/Snowman/Boomerang 的取舍",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "反编译器前端（lifting 到 IR）与后端（结构化控制流）的分工",
+      "RetDec 的 LLVM IR 路线与 --backend 选项",
+      "Snowman 的 C++ 输出风格与对 Ghidra 的取舍场景",
+      "Boomerang（Qatar）中间语言与再编译",
+      "多编译器输出交叉印证语义，反编译失败时回退到反汇编的判据"
+    ],
+    "signals": [
+      "Ghidra 反编译输出满屏 goto LAB_00401000，或报 WARNING: Could not recover jumptable",
+      "二进制是 ARM64/MIPS 裸固件，Ghidra 结构化失败并报 bad instruction 或栈帧异常",
+      "符号表被剥离只剩 .dynsym，函数边界要靠 .eh_frame 或字节扫描恢复",
+      "RetDec 5.0 的输出里出现 __decompiler_undefined() 或 function_401000 这类保留名",
+      "同一函数在三份反编译结果里的全局变量偏移互不相同"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-pipe-vmsplice.md",
+    "title": "CTF Pwn - vmsplice 与管道：用户页固定与脏页写回面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "vmsplice 的 SPLICE_F_GIFT 与 get_user_pages 语义",
+      "pipe_buffer 结构与页引用计数生命周期",
+      "splice 到文件时的页缓存复用与写回时序",
+      "MSG_SPLICE_PAGES 与 sendfile 的现代路径",
+      "页 cache 页被用户态持有的攻击面与 pinned page 泄漏观测（Dirty Pipe 仅作对照）"
+    ],
+    "signals": [
+      "内核能 splice/vmsplice 且 /proc/sys/fs/pipe-max-size 可写",
+      "目标二进制有 splice、vmsplice、tee 调用链",
+      "page cache 与管道交互出现异常 dirty 页或数据回写",
+      "内核 5.15–6.12 且 /proc/kallsyms 可见 splice_to_pipe、iter_file_splice_write、splice_to_socket"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-process-vm.md",
+    "title": "CTF Pwn - process_vm_readv/writev：跨进程内存原语与 ptrace 边角",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "process_vm_readv/writev 的 syscall 实现与 iovec 校验",
+      "access_process_vm 与 get_user_pages_remote 的权限门",
+      "ptrace 的 PTRACE_PEEK/POKE 与 PTRACE_SEIZE 差异",
+      "/proc/pid/mem 的 open 权限与 ptrace_may_access、yama ptrace_scope 与 dumpable 位",
+      "跨进程原语在容器与 userns 里的边界"
+    ],
+    "signals": [
+      "/proc/sys/kernel/yama/ptrace_scope 为 1 或 2，说明 ptrace 受血缘限制",
+      "/proc/self/status 里 Dumpable 为 0，导致 /proc/pid/mem 打不开",
+      "process_vm_readv 返回 -EPERM 或 -EFAULT，需要先判 ptrace_may_access 失败原因"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-thp-zram.md",
+    "title": "CTF Pwn - 透明大页与 zram：内存压缩侧的页生命周期",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "THP 的 huge zero page 与 split 语义（MADV_HUGEPAGE/NOHUGEPAGE）",
+      "folio 与 compound page 的引用计数差异",
+      "zram 的 zsmalloc 池与压缩/解压路径",
+      "swap 与 zram 下页回收的时序窗口",
+      "页表与 huge page 的 PTE/PMD 混用错误；由页回收触发的 UAF 与 double free 观测"
+    ],
+    "signals": [
+      "/sys/kernel/mm/transparent_hugepage/enabled 为 always 或 madvise",
+      "/dev/zram0 存在且 /sys/block/zram0/disksize 可写",
+      "目标用 mmap(MADV_HUGEPAGE) 或 swapon zram",
+      "内核 uname -r 为 5.16 以上，/proc/meminfo 的 AnonHugePages 非零、/sys/block/zram0/mm_stat 首列 orig_data_size 为次列 compr_data_size 的 2–4 倍",
+      "dmesg 出现 split_huge_page、Bad page state 或 refcount_t 下溢的输出"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-windows-byovd.md",
+    "title": "CTF Pwn - BYOVD：自带易受攻击驱动与被吊销的黑名单",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "驱动加载门槛：签名、WHQL、微软黑名单与 Vulnerable Driver Blocklist",
+      "IOCTL 通信模型：METHOD_BUFFERED / IN/OUT_DIRECT 与 SYSTEM_BUFFER",
+      "任意物理内存读写驱动的典型实现与指针校验缺口；从驱动原语到内核任意读写：MmMapIoSpace / \\Device\\PhysicalMemory",
+      "关闭 DSE 与 pgm 的目标内核差异",
+      "EDR 检测面：驱动加载审计与 IOCTL 行为特征"
+    ],
+    "signals": [
+      "目标机上有第三方驱动 .sys 且服务 ImagePath 可写",
+      "存在 \\Device\\ 或 \\DosDevices\\ 设备对象名可被 CreateFile 打开",
+      "驱动版本号落在已知易受攻击驱动清单区间"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-map-file-linker.md",
+    "title": "CTF Reverse - MAP/PDB 与链接器产物：从符号表还原结构",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "MSVC MAP 文件格式（Publics/Line numbers/Segment 段）与 /MAPINFO",
+      "GNU ld 的 -Map 输出与 linker script 的段落布局",
+      "PDB 的 MSF 容器、流结构与 Guid/Age 匹配规则",
+      "符号修饰（name mangling）解码与函数原型重建",
+      "段地址、RVA 与镜像基址的换算陷阱"
+    ],
+    "signals": [
+      "输入目录含 .map 文件或 .pdb 与二进制同名",
+      "二进制保留 COFF symbol table 或 .debug_* 段",
+      "崩溃地址需要换算成 模块+RVA+函数名"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-posix-mq.md",
+    "title": "CTF Pwn - POSIX 消息队列：mqueue 对象生命周期与优先级堆",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "mq_open/mq_send/mq_receive 的对象模型与 syscall 号",
+      "mqueue inode 与 mqueue_filesystem 的 superblock 交互",
+      "msg 优先级堆与 mqueue_insert 的边界",
+      "SIGEV_THREAD 通知与 mq_notify 的竞态",
+      "mqueue 与 user namespace 的 quota/root 校验，以及对象的 UAF 与引用计数观测"
+    ],
+    "signals": [
+      "/dev/mqueue 存在或 mq_open 成功返回非负",
+      "目标导入 mq_notify 且参数含 sigevent 结构",
+      "dmesg 出现 mqueue 相关 KASAN 报告"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-option-rom.md",
+    "title": "CTF Pwn - Option ROM 与 PCI 扩展：固件初始化期的执行面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "PCI Option ROM 的 0x55AA 签名、PCIR 结构与 image 链",
+      "UEFI 下的 option ROM 加载（EFI_PCI_IO 与 LoadImage）",
+      "legacy BIOS 的 PnP 初始化向量与 F000 段映射",
+      "ROM 内容校验缺口与签名强制策略",
+      "虚拟机/QEMU 的 option ROM 注入面"
+    ],
+    "signals": [
+      "PCI 配置空间 0x30 处为 Expansion ROM BAR 且非零",
+      "dump 出的 ROM 前两字节是 55 AA 且 0x18 处 PCIR 签名",
+      "QEMU 启动参数含 -device ...,romfile= 或 rombar=1"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-windows-cfg-bypass.md",
+    "title": "CTF Pwn - Windows CFG/CET：控制流保护的实际边界与绕过",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "CFG 的间接调用校验表与 GuardCFCheckFunctionPointer",
+      "CFG 的局限：只校验目标地址是否为有效函数入口",
+      "CET 影子栈与 IBT 在 Windows 上的实施",
+      "XFG 的 call 类型哈希与失效场景",
+      "编译开关与 Load Config 目录字段"
+    ],
+    "signals": [
+      "PE 的 Load Config 目录含 GuardFlags 或 GuardCFCheckFunctionPointer",
+      "被 CFG 拦截时进程 fail fast，事件日志给出 STATUS_STACK_BUFFER_OVERRUN",
+      "Windows 10 2004+ 且 /guard:cf 与 /guard:xfg 同时开启"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-windows-kernel-token.md",
+    "title": "CTF Pwn - Windows 内核令牌窃取：EPROCESS 遍历与原语构造",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "EPROCESS/Token 的结构偏移与版本差异定位",
+      "从任意读写到令牌替换：ActiveProcessLinks 遍历",
+      "SeDebugPrivilege、SeAssignPrimaryToken 与提权路径",
+      "受保护进程（PPL）与 Credential Guard 的阻断点",
+      "令牌替换后的稳定性问题与恢复手法"
+    ],
+    "signals": [
+      "拿到内核任意读写但无执行：需要靠改数据完成提权",
+      "目标为 Windows 10/11 x64，EPROCESS 偏移随版本变化",
+      "题目提供的符号表含 PsInitialSystemProcess 或 nt! 前缀",
+      "x64 上 Token 字段在 0x358–0x4b8 区间漂移，1903 约 0x360、22H2 约 0x4b8"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-windows-seh-overwrite.md",
+    "title": "CTF Pwn - Windows 异常处理：SEH 链、安全 cookie 与 x64 unwind",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "x86 的 EXCEPTION_REGISTRATION_RECORD 链与 SafeSEH 校验",
+      "SEHOP 的链完整性检查与绕过条件",
+      "x64 的 unwind 信息与 .pdata/.xdata 结构",
+      "C++ 异常（MSVC EH）与 funclet、catch 分发",
+      "异常路径上的栈劫持与 context 恢复点"
+    ],
+    "signals": [
+      "PE 的 Load Config 含 SEHandlerTable/SEHandlerCount（SafeSEH 开启）",
+      "存在 .pdata 与 .xdata 段，说明 x64 exception directory 已注册",
+      "崩溃转储里 ExceptionAddress 落在 ntdll!RtlpExecuteHandlerForException 附近",
+      "x86 上 FS:[0] 链尾节点的 Next 恒为 0xFFFFFFFF，链首地址落在栈区"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-acpi-table-abuse.md",
+    "title": "CTF Pwn - ACPI 表与 AML：解释器、SMM 与固件数据面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "RSDP/XSDT/DSDT/SSDT 的发现链与校验和",
+      "AML 命名空间、OperationRegion 与 Field 的任意 I/O 表达",
+      "从 ACPI 表到 SMM 调用（SMI 命令码与 SMM 侧分发）",
+      "ACPI 表注入面：OVMF 变量、initrd 覆盖、QEMU -acpitable",
+      "NVRAM 变量与 S3 恢复路径上的持久化"
+    ],
+    "signals": [
+      "固件 dump 里出现 RSD PTR 签名或 XSDT 且指向非常规地址",
+      "QEMU 启动参数含 -acpitable 或 -global ICH9-LPC.disable_s3=0",
+      "题目要求从 ACPI 侧触发 SMI 或改写 SMM 行为"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-pxe-boot-implant.md",
+    "title": "CTF Pwn - PXE 与网络引导：DHCP/TFTP 链上的固件入口",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "DHCP/PXE 选项（66/67/43）与 boot server 发现",
+      "TFTP 传输的 block 编号与窗口大小（RFC 1350/2347）",
+      "UEFI HTTP Boot 与 grub 的链式加载",
+      "initrd/kernel 命令行的注入面",
+      "PXE 引导期的信任缺口与持久化"
+    ],
+    "signals": [
+      "网络抓包出现 DHCP Discover 且 option 60 为 PXEClient",
+      "TFTP 目录里存在 grubx64.efi 或 pxelinux.0",
+      "启动日志出现 'Start PXE over IPv4' 或卡在 DHCP...",
+      "DHCP 重传间隔为 4/8/16/32 秒，TFTP 首包 DATA 块号为 1、默认 512 字节"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-emmc-nand-dump.md",
+    "title": "CTF Reverse - eMMC/NAND 镜像：从裸 dump 还原文件系统",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "eMMC 分区（boot1/boot2/RPMB/user）与 EXT_CSD 字段",
+      "NAND 的 OOB/spare 区、ECC 与坏块标记",
+      "UBI/UBIFS、YAFFS2、F2FS 的识别与挂载",
+      "GPT/MBR 与 Android 的 super 动态分区",
+      "镜像拼接、稀疏镜像（sparse image）还原"
+    ],
+    "signals": [
+      "dump 大小不是 2 的幂或含大量 0xFF 空洞",
+      "偏移 0x400 出现 EFI PART 或分区表签名",
+      "文件开头是 0x3AFF26ED 的 Android sparse 魔数"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-gdb-stub-remote.md",
+    "title": "CTF Reverse - GDB stub 与远程调试协议：自研靶机与模拟器接入",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "GDB Remote Serial Protocol 的包格式、校验与 ack",
+      "qXfer/memory map 与 target description 的协商",
+      "断点实现：Z0 软件断点与 Z1 硬件断点",
+      "在 QEMU/Unicorn/自研 VM 上实现 stub",
+      "多线程、寄存器组与 stop reply 语义"
+    ],
+    "signals": [
+      "题目给了自定义 CPU 或模拟器，需要接 gdb",
+      "网络端口按 RSP 协议应答 '+' 与 $...#xx",
+      "需要单步/断点但没有现成调试器支持",
+      "抓包见 5 字节的 $g#67 或 $?#3f，校验和为载荷字节和的低 8 位"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-openwrt-firmware.md",
+    "title": "CTF Reverse - OpenWrt 固件：镜像格式、启动脚本与漏洞面",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "OpenWrt 镜像族：squashfs、jffs2、UBI 与 sysupgrade 包",
+      "固件头（uImage/FIT/TRX）与校验和",
+      "/etc/config、rc.local 与 procd 的启动链",
+      "dropbear、uhttpd、luci 的配置与默认凭据",
+      "从固件到模拟：qemu-system 跑 MIPS/ARM rootfs"
+    ],
+    "signals": [
+      "镜像含 'OpenWrt' 字符串或 0x27051956 的 uImage 魔数",
+      "文件系统里有 /etc/openwrt_release 与 opkg 数据库",
+      "题目要求找到后门脚本或默认口令"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-rust-demangle.md",
+    "title": "CTF Reverse - Rust 符号与运行时：demangle、panic 与字符串布局",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Rust legacy 与 v0 两套 mangling 方案的解码",
+      "core::panicking 路径与 Location 结构",
+      "Vec/String/Option 的内存布局与 niche 优化",
+      "async 状态机与 generator 的判别式布局",
+      "Cargo 构建指纹与 crate 元数据残留"
+    ],
+    "signals": [
+      "符号含 _ZN..17h<64 位十六进制>E 或 _R 前缀",
+      "二进制出现 'panicked at' 或 location 字符串",
+      "调用了 rust_begin_unwind / rust_panic"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-valgrind-dynamic.md",
+    "title": "CTF Reverse - Valgrind 系工具：Memcheck 之外的动态分析面",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Valgrind 的 IR（VEX）与工具插桩机制",
+      "Callgrind/Cachegrind 的调用图与计数精度",
+      "Memcheck 的 undefined value 传播与误报",
+      "Helgrind/DRD 的锁序分析与数据竞争判据",
+      "在 CTF 里用 massif/dhat 反推数据结构"
+    ],
+    "signals": [
+      "程序行为依赖未初始化内存或越界读",
+      "需要还原分配大小分布或访问计数",
+      "题目给了多线程且要求判断竞争窗口",
+      "Memcheck 报 Invalid read of size 8、地址落在 16 字节块的 0x8 偏移处"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-coreboot-firmware.md",
+    "title": "CTF Reverse - coreboot 与 LinuxBoot：开源固件的启动链还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "coreboot 的 romstage/ramstage/payload 三段结构",
+      "CBFS 容器格式与 master header 字段",
+      "FSP、ME/TXE 与 blobs 的边界识别",
+      "LinuxBoot 的 u-root initramfs 与 kexec 链",
+      "SPI 布局（IFD）、flashmap 与写保护的绕过面"
+    ],
+    "signals": [
+      "镜像开头是 0x4C4C4142（'BALL'）或 CBFS master header",
+      "含 coreboot 版本串或 build.h 信息",
+      "SPI dump 里存在 IFD 的 0x5AA5F00F 签名"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-type-recovery.md",
+    "title": "CTF Reverse - 类型与结构还原：从访问模式到结构体定义",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "指针算术与偏移访问的结构推断",
+      "字段对齐、padding 与联合体判别",
+      "数组边界与循环归纳推断长度",
+      "函数原型还原：参数个数与寄存器/栈位的对应",
+      "还原结果落地：IDA 结构体导入与 DWARF 重建"
+    ],
+    "signals": [
+      "大量 [reg+0xNN] 访问且常量呈固定间距",
+      "程序解析外部二进制格式但无符号",
+      "题目要求给出结构体字段或某字段的语义",
+      "同一批位移的差值恒为 0x28、0x18 这类 sizeof，暗示结构体数组"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-v8-heap-sandbox.md",
+    "title": "CTF Pwn - V8 堆沙箱：指针压缩与外部指针表",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "指针压缩与 cage 基址（isolate root）语义",
+      "ExternalPointerTable 与间接指针访问",
+      "CodePointerTable 与 JIT 代码指针",
+      "Trusted Space 隔离的对象与越界后果",
+      "沙箱逃逸的典型原语：任意读写 → 外部指针改写"
+    ],
+    "signals": [
+      "目标为 Chrome/V8 且启用了 pointer compression cage",
+      "漏洞给出的原语只覆盖 4GB 范围",
+      "版本号含 sandbox 字段或 --sandbox-testing 开关"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-device-tree-dtb.md",
+    "title": "CTF Reverse - 设备树 DTB：结构块、strings 与固件里的硬件描述",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "FDT 头（magic 0xD00DFEED）与三个块的布局",
+      "structure block 的 token 编码（BEGIN_NODE/PROP/END）",
+      "strings block 与属性名复用",
+      "/chosen、/memory 与 bootargs 的注入面",
+      "DTB overlay（.dtbo）与 U-Boot 的 fdt 命令"
+    ],
+    "signals": [
+      "文件以 D0 0D FE ED 大端魔数开头",
+      "固件里出现 /soc/ 或 compatible = 字符串",
+      "题目要求从硬件描述里取出地址或中断号",
+      "结构块首 4 字节为 00 00 00 01，头偏移 0x14 处 version 为 17"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-docker-image-layer.md",
+    "title": "CTF Reverse - 容器镜像层：manifest、diff 与隐藏文件",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "OCI/Docker manifest 与 config 的 digest 链",
+      "layer tar 的白化文件（.wh.）与删除语义",
+      "多架构 manifest list 与 platform 选择",
+      "镜像历史（history）与构建命令泄漏",
+      "从镜像到运行环境：entrypoint、环境变量与挂载"
+    ],
+    "signals": [
+      "目录里有 manifest.json、oci-layout 或 index.json",
+      "layer 里出现 .wh..wh..opq 或 .wh.<name> 条目",
+      "题目要求找到被删除的凭据或后门",
+      "镜像只有 1 层但 history 有 20 条以上记录"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-psvita.md",
+    "title": "CTF Reverse - PS Vita：VPK、SELF 与模块加载链",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "VPK 的 zip 结构与 sce_sys 元数据",
+      "SELF 容器：SCE header、段表与签名块",
+      "ELF 变体与 reloc 的还原",
+      "SELF 解密后的模块导入表（NID 解析）",
+      "PUP 固件包与分区镜像"
+    ],
+    "signals": [
+      "文件魔数为 SCE\\0 或 PK\\x03\\x04 且含 sce_sys/param.sfo",
+      "出现 0x2F7D0001 等 NID 常量或 taiHEN 字符串",
+      "题目要求找到模块导出或补丁点"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-dos-mz.md",
+    "title": "CTF Reverse - DOS MZ/COM：16 位实模式与 DOS 中断",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "MZ 头字段（e_cblp/e_cp/e_cparhdr）与重定位表",
+      "COM 程序的 0x100 装载地址与段前缀 PSP",
+      "INT 21h/INT 10h 的常用功能与寄存器约定",
+      "16 位实模式寻址（segment:offset）与远调用",
+      "自修改代码与解包在 DOS 时代的形态"
+    ],
+    "signals": [
+      "文件以 4D 5A 开头且 e_lfanew 不指向 PE",
+      "全程 16 位反汇编，出现 int 21h / int 10h",
+      "程序访问 0x100 起始的代码或使用 PSP 偏移 0x80"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-dreamcast-saturn.md",
+    "title": "CTF Reverse - Dreamcast/Saturn：GD-ROM、SH-4 与 IP.BIN",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "GD-ROM 的 TOC 与 ISO9660/多会话布局",
+      "IP.BIN 的 0x00 处 'SEGA SEGAKATANA' 与元数据字段",
+      "SH-4 指令集与延迟槽、FPU 模式",
+      "Saturn 的双 SH-2 与 SMPC 通信",
+      "1ST_READ.BIN 的 SCSI 引导与重定位"
+    ],
+    "signals": [
+      "镜像偏移 0x00 含 'SEGA SEGAKATANA' 或 'SEGA SEGASATURN'",
+      "二进制为 SH-4（0xE0 起始的 mov 立即数）或 SH-2",
+      "目录里有 1ST_READ.BIN 或 0WINCEOS.BIN"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-gamemaker-gml.md",
+    "title": "CTF Reverse - GameMaker 与 GML：data.win 字节码还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "data.win 的 FORM 容器与 chunk 布局",
+      "STRG/TXTR/VAR 与资源表结构",
+      "GML 字节码（CODE）的指令编码与栈机",
+      "版本差异：Undertale 时代与 2022+ 的 chunk 变化",
+      "从字节码到可读逻辑：反编译器与手工还原"
+    ],
+    "signals": [
+      "文件以 'FORM' 开头且含 'GEN8' 或 'GMS2'",
+      "出现 data.win / game.ios / game.unx 文件名",
+      "字符串里有 gml_Object_ 或 gml_Script_ 前缀",
+      "GEN8 首 4 字节右移 8 位落在 12–17 的 WAD 版本号"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-squirrel-script.md",
+    "title": "CTF Reverse - Squirrel 脚本：字节码、闭包与嵌入宿主",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Squirrel 的 SQObject 与引用计数",
+      "字节码格式（_OP_ 指令集）与常量表",
+      "闭包/自由变量与 upvalue 布局",
+      "宿主绑定（sq_newclosure、table 注册）",
+      "嵌入游戏中的脚本解密与提取"
+    ],
+    "signals": [
+      "二进制含 'Squirrel' 版本串或 sq_open 符号",
+      "文件里有 0xFA FA 之类的字节码魔数或 nut 脚本",
+      "题目给的是游戏资源包且逻辑在脚本里"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-confidential-compute-tdx.md",
+    "title": "CTF Pwn - 机密计算 TDX/SEV：客户机到 VMM 的攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "TDX 的 TDCS/SEAMCALL 与 TDG.VP.VMCALL 接口",
+      "SEV-SNP 的 VMSA 加密、RMP 与 #VC 异常",
+      "共享页 vs 私有页：GPA 与 bounce buffer 的语义",
+      "设备直通与 MMIO 模拟中的注入点",
+      "侧信道与拒绝服务面：页错误、指令模拟"
+    ],
+    "signals": [
+      "dmesg 含 'SEV-ES' / 'SEV-SNP' / 'TDX guest' 或 /dev/tdx_guest",
+      "题目要求从 guest 打 host，且 CPUID 0x21 存在",
+      "二进制里出现 vmcall/vmmcall 指令或 #VC 处理函数"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-quickjs-engine.md",
+    "title": "CTF Pwn - QuickJS 引擎：值表示、GC 与字节码",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "JSValue 的 NaN-boxing 与 tag 编码",
+      "JSObject/Shape 的属性存储与原型链",
+      "引用计数 + 循环 GC 的释放时机",
+      "字节码执行（quickjs.c 的 dispatch）与栈布局",
+      "常见原语：越界读写到任意地址"
+    ],
+    "signals": [
+      "二进制含 'QuickJS' 版本串或 qjs 二进制名",
+      "题目给 JS 脚本接口且暴露了内存相关内建",
+      "版本号在 2021-03-27 / 2024-01-13 等发布点附近"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-box64-fex.md",
+    "title": "CTF Reverse - 二进制翻译层：Box64/FEX/QEMU 用户态",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "x86-64 → ARM64 的翻译单元与 block 缓存",
+      "Box64 的 dynarec 与 native 库直通（wrapper）",
+      "FEX 的 JIT、IR 与 thunk 机制",
+      "qemu-user 的 ld.so 替换与 syscall 转发",
+      "在翻译层里做逆向：如何区分宿主码与 guest 码"
+    ],
+    "signals": [
+      "进程 maps 含 libx86_64 / FEXCore / qemu-x86_64",
+      "程序是 x86-64 ELF 却运行在 ARM 设备上",
+      "崩溃栈里出现 DynaRec / JIT 相关帧",
+      "readelf -h 的 e_machine 为 0x3e（EM_X86_64），但 uname -m 返回 aarch64"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-initramfs-cpio.md",
+    "title": "CTF Reverse - initramfs 与 cpio：从启动镜像还原用户态",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "newc/crc 格式头（070701 / 070702）与对齐规则",
+      "压缩格式串联：gzip/xz/zstd/lz4 的识别与解包",
+      "init 脚本、procd 与 systemd 在 initramfs 里的差异",
+      "内核自带 initramfs 与外部 initrd 的拼接位置",
+      "重建与回封：保留权限、符号链接与设备节点"
+    ],
+    "signals": [
+      "文件头是 070701 或 gzip 后解出 cpio 魔数",
+      "内核镜像尾部含 TRAILER!!! 字符串",
+      "题目要求从启动镜像里取脚本或密钥"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-xamarin-mono.md",
+    "title": "CTF Reverse - Xamarin/Mono：AOT 镜像与托管的混合分析",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "APK/IPA 里 assemblies.blob 与 libmonodroid.so 的分工",
+      "托管 DLL 的提取、加密与运行时解密",
+      "Mono AOT（libaot-*.so）与 JIT trampoline",
+      "IL 与机器码的对应：如何找回方法边界",
+      "dllstore、typemap 与注册的 native 方法"
+    ],
+    "signals": [
+      "lib 目录含 libmonodroid.so / libmonosgen-2.0.so",
+      "APK 含 assemblies.blob 或 Unknown/ 下的 .dll",
+      "字符串出现 'mono_' 或 'Xamarin'",
+      "assemblies.blob 首 4 字节为 58 41 42 41（0x41424158，XABA）"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-glibc-version-matrix.md",
+    "title": "CTF Pwn - glibc 版本矩阵：从 2.23 到 2.41 的堆与 IO 利用差异",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "按版本判定可用 hook 与 FSOP 路线",
+      "tcache 引入后的 2.26–2.31 分水岭",
+      "safe-linking 与 2.32+ 的指针保护",
+      "2.34+ 的 hook 移除与 exit_funcs 替代",
+      "2.35–2.41 的 malloc 与 IO 结构调整"
+    ],
+    "signals": [
+      "题目附件带 libc.so.6，需要先跑 --version 或读 .comment",
+      "泄漏地址高位形态与目标版本不符（如 0x55/0x56/0x7f 前缀异常）",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-iovec-msghdr-overflow.md",
+    "title": "CTF Pwn - iovec/msghdr 越界与 SCM_RIGHTS 文件描述符原语",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "readv/writev 的 iov 数组与页边界",
+      "msghdr 控制消息长度与 SCM_RIGHTS 传递",
+      "sendmsg 越界读与堆风水",
+      "unix socket 的 peek 语义与引用计数",
+      "结构体字段对齐与内核/用户态长度校验"
+    ],
+    "signals": [
+      "程序使用 readv/writev/recvmsg/sendmsg 处理用户数据",
+      "存在 AF_UNIX socketpair 或 SCM_RIGHTS 传 fd 的逻辑",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-ld-audit-preload.md",
+    "title": "CTF Pwn - 动态链接器介入：LD_PRELOAD/LD_AUDIT 与 ld.so 命名空间",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "LD_PRELOAD 在 setuid 下的失效条件",
+      "LD_AUDIT 的 la_version 与审计回调表",
+      "DT_NEEDED 与 RPATH 搜索顺序劫持",
+      "dlmopen 命名空间隔离与符号解析",
+      "glibc 对 /etc/ld.so.preload 的处理"
+    ],
+    "signals": [
+      "题目给出了自定义 .so 或 ld.so，或环境变量被保留（env/execve 可影响）",
+      "目标二进制 setuid 但仍加载用户可控目录下的库",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-ptrace-injection.md",
+    "title": "CTF Pwn - ptrace 注入与跨进程内存改写",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "PTRACE_POKETEXT 与 PEEKDATA 原语",
+      "进程内存映射与 /proc/pid/mem",
+      "寄存器注入与 ROP 链移植",
+      "反调试与 ptrace 自身互斥",
+      "Linux 与 Windows 注入对照"
+    ],
+    "signals": [
+      "目标允许 fork/exec 子进程或提供了 pid 输入",
+      "出现了 /proc/self/mem 或 process_vm_writev 的调用",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-movfuscator.md",
+    "title": "CTF Reverse - MOVfuscator：单指令图灵完备与算术还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "只用 mov 指令的程序识别",
+      "mov 模拟算术的组合语义",
+      "movfuscator 的跳转表与查找表结构",
+      "把 mov 序列反编译回高级语义",
+      "符号执行与 SMT 求解的适配"
+    ],
+    "signals": [
+      "反汇编里几乎没有算术与跳转指令，几乎是清一色的 mov",
+      "存在巨型查找表（几十 KB 到数 MB）且索引由输入字节组成",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-nanomites-int3.md",
+    "title": "CTF Reverse - Nanomites：INT3 断点劫持与父进程接管还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "INT3 单步陷阱与父进程调试循环",
+      "CC 指令替换与原始字节还原",
+      "DR0–DR7 硬件断点与陷阱标志",
+      "父子进程通信与状态表重建",
+      "静态脱壳与 IDA 批量补丁"
+    ],
+    "signals": [
+      "二进制里出现大量孤立的 CC 字节或 int 3 指令",
+      "程序启动后立即 CreateProcess/execve 自身并带父进程调试逻辑",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-tigress-obfuscation.md",
+    "title": "CTF Reverse - Tigress 混淆：虚拟机、分派与不透明谓词识别",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Tigress 的 --Virtualize 与字节码解释器特征",
+      "opaque predicate 与虚假分支",
+      "函数拆分与内联变换",
+      "字符串加密与分支展平",
+      "针对 Tigress 的还原工作流"
+    ],
+    "signals": [
+      "反汇编里出现巨大的 switch 分派表，每 case 只做极短动作",
+      "存在大量永真/永假条件（如与 0x7 取模后比较固定值）",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-fsop-wide-vtable.md",
+    "title": "CTF Pwn - wide-oriented FSOP：_IO_wfile_jumps 家族与 Apple 链",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "wide vtable 的取用路径与 _wide_data 结构",
+      "_IO_wfile_overflow 与 _IO_wdoallocbuf",
+      "house of apple 2/3 的链式构造",
+      "rcx/rbp 寄存器约束与 gadget 选择",
+      "2.35+ 上 stderr/stdout 的可用性"
+    ],
+    "signals": [
+      "题目环境 glibc ≥ 2.34 且 hook 已被移除",
+      "可覆写 _IO_FILE 或其 vtable 指针，且能控制 _wide_data",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-glibc-gconv-iconv.md",
+    "title": "CTF Pwn - glibc gconv/iconv 模块加载劫持与字符集转换利用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "GCONV_PATH 与 gconv 模块搜索顺序",
+      "iconv 转换导致的堆溢出（CVE-2024-2961 类）",
+      "gconv 缓存文件与缓存投毒",
+      "dlopen 路径注入与 setuid 场景",
+      "字符集转换表指针与可控输出长度"
+    ],
+    "signals": [
+      "程序调用 iconv_open/iconv 或 setlocale 处理用户输入",
+      "报错含 gconv 或 Conversion from ... is not supported",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-kernel-fuse-daemon.md",
+    "title": "CTF Pwn - FUSE 守护进程与用户态文件系统攻击面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "FUSE 请求通道与 /dev/fuse 语义",
+      "ioctl 与 mount 权限门槛",
+      "FUSE 请求结构体与越界",
+      "守护进程崩溃与内核侧状态",
+      "unprivileged fuse 与命名空间"
+    ],
+    "signals": [
+      "容器或 jail 内挂载了自定义文件系统，或出现 /dev/fuse",
+      "存在 mount/fusermount/uid/gid 相关的 setuid 助手",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-opaque-predicate.md",
+    "title": "CTF Reverse - 不透明谓词与分支混淆的识别与消解",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "恒真恒假表达式的代数形态",
+      "基于数论的谓词（平方剩余/模幂）",
+      "指针别名与未初始化变量的伪谓词",
+      "用 SMT 与符号执行判定可达性",
+      "动态 profile 与分支去平坦化"
+    ],
+    "signals": [
+      "条件表达式含大整数乘法/取模但结果只与最低位相关",
+      "存在大量不会被真正走入的 __asm 死块与伪造调用",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-section-entropy.md",
+    "title": "CTF Reverse - 段级熵与结构异常：加壳/加密区间的快速定位",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Shannon 熵与滑动窗口计算",
+      "PE/ELF 段权限与对齐异常",
+      "可执行段中的高熵块",
+      "入口点迁移与 OEP 判定",
+      "自动化扫描与可视化"
+    ],
+    "signals": [
+      "某段的熵接近 8.0 bit/byte 且体积很大",
+      "存在 RWX 段或 SectionAlignment/FileAlignment 不一致",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-wine-proton.md",
+    "title": "CTF Reverse - Wine/Proton 兼容层：Windows 程序在 Linux 上的逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "PE 加载与 ntdll 实现差异",
+      "Wine 的 syscall 转发与 unixlib",
+      "Proton 与 DXVK 的调用路径",
+      "在 Wine 下调 QEMU/调试器的取舍",
+      "跨平台反调试与真实行为差异"
+    ],
+    "signals": [
+      "样本是 Windows PE 但题目只给 Linux 环境或 Docker",
+      "依赖 DirectX/D3D 或 .NET，且存在 wine/proton 运行脚本",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-windows-veh-exception.md",
+    "title": "CTF Pwn - Windows VEH/SEH 异常链：异常接管与利用原语",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "VEH 链表与 AddVectoredExceptionHandler",
+      "SEH 链的栈布局与 SafeSEH",
+      "异常展开与 __except 过滤器",
+      "异常作为控制流原语",
+      "x64 的 unwind 与函数表"
+    ],
+    "signals": [
+      "程序注册了异常处理或在崩溃后仍能继续执行",
+      "存在 AddVectoredExceptionHandler / SetUnhandledExceptionFilter 调用",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-anti-vm-detection.md",
+    "title": "CTF Reverse - 反虚拟机与反沙箱检测的识别与绕过",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "CPUID 与硬件指纹检测",
+      "注册表与设备名特征",
+      "时间/指令计数侧信道检测",
+      "进程与模块枚举检测",
+      "绕过手段与 patch 点选择"
+    ],
+    "signals": [
+      "样本启动后立即退出、无输出，或只在真机上有正确行为",
+      "出现 cpuid、rdtsc、GetTickCount 差值判断等可疑序列",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-go-buildinfo.md",
+    "title": "CTF Reverse - Go 构建信息与 pclntab 之外的符号恢复",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      ".go.buildinfo 与模块依赖还原",
+      "pclntab 版本差异与函数名恢复",
+      "moduledata 遍历与类型信息",
+      "goroutine 栈与 channel 结构",
+      "Go 特有调用约定对反编译的影响"
+    ],
+    "signals": [
+      "二进制里有 go.buildinfo / go1.2x 版本串或 runtime.main",
+      "IDA 只识别出少量函数、大量函数边界错乱",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-android-jni-native.md",
+    "title": "CTF Reverse - Android 原生层：JNI 注册与 .so 逆向",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "JNI 静态注册与动态 RegisterNatives",
+      "System.loadLibrary 与 so 加载链",
+      "JNIEnv 函数表与参数传递 ABI",
+      "字符串与常量在 native 层的还原",
+      "Frida/IDA 对 so 的动静结合"
+    ],
+    "signals": [
+      "APK 内有 lib/*/*.so，或反编译只看到 native 方法",
+      "字符串出现 JNI_OnLoad / RegisterNatives / Java_ 前缀",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-build-id-provenance.md",
+    "title": "CTF Reverse - build-id 与出处追踪：从二进制回推到构建链",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "build-id 的生成与 .note.gnu.build-id 结构",
+      "调试符号服务器与 debuginfod 检索",
+      "编译器/链接器版本与指纹提取",
+      "嵌入路径与源码树还原",
+      "跨样本同源判定"
+    ],
+    "signals": [
+      "题目二进制未 strip，或带 .comment/.note 段",
+      "存在绝对路径字符串（/home/xxx/build/...）或构建机用户名",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-emulator-trace-diff.md",
+    "title": "CTF Reverse - 模拟执行与 trace 差分：黑盒逻辑还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Unicorn/Qiling 的 hook 点选择",
+      "指令/内存访问 trace 采集",
+      "差分输入与路径判定",
+      "符号执行与约束求解接入",
+      "反模拟与 trace 混淆对抗"
+    ],
+    "signals": [
+      "样本逻辑被 VMProtect/自定义虚拟机包裹，静态反编译不可读",
+      "输入到输出之间存在大量位运算与查表，需要黑盒求逆",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-harmony-arkts.md",
+    "title": "CTF Reverse - HarmonyOS 应用：.abc 字节码与 ArkTS 还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "HAP/HSP 包结构与 module.json",
+      ".abc 文件头与常量池布局",
+      "Panda/ArkCompiler 指令集",
+      "字符串与类名混淆",
+      "与 Android dex 的对照"
+    ],
+    "signals": [
+      "包内出现 .hap/.hsp 后缀或 ets/ 目录、module.json5",
+      "文件头为 .abc 魔术或 modules.abc / classes.abc",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-magisk-boot-image.md",
+    "title": "CTF Reverse - Android boot/vendor_boot 镜像：Magisk 与 ramdisk 还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "boot image header v0–v4 的字段演进",
+      "vendor_boot 与 recovery 分区",
+      "ramdisk cpio 与 fstab 解析",
+      "Magisk 的 patch 流程与 stub",
+      "AVB/dm-verity 与启动链校验"
+    ],
+    "signals": [
+      "题目给出 boot.img/vendor_boot.img 或 .img 中带 ANDROID! 魔术",
+      "需要判断镜像被 Magisk 或自定义 init 改造过",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-ue-blueprint.md",
+    "title": "CTF Reverse - Unreal Engine Blueprint：.uasset 与字节码还原",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "pak/ucas/utoc 容器与 IoStore",
+      ".uasset 头部与名字表",
+      "Kismet 字节码与 Blueprint 图",
+      "属性序列化与 UObject 布局",
+      "在引擎外反编译蓝图"
+    ],
+    "signals": [
+      "样本含 .pak/.utoc/.uasset 或 Content/ 目录、Shipping.exe",
+      "字符串里出现 BlueprintGeneratedClass / Kismet / /Game/",
+      "160000"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-tizen-kaios.md",
+    "title": "CTF Reverse - Tizen 与 KaiOS：非 Android 移动端固件与 JS 应用",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Tizen RPM 包与 rootfs 结构",
+      "KaiOS 的 B2G/Gecko 应用模型",
+      "Web app 打包与签名",
+      "原生 .so 与 smack/dbus 权限",
+      "固件提取与模拟运行"
+    ],
+    "signals": [
+      "样本含 .rpm/.tpk/.wgt 或 /usr/apps、/opt/usr 目录",
+      "字符串出现 tizen、smack、b2g、gaia、application.zip",
+      "160000"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   }
