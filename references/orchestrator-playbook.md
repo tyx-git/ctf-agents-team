@@ -791,6 +791,68 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | JSP/ASPX Webshell 免杀 | knowledge/web-webshell-jsp-aspx-av-bypass.md |
 | PHP Webshell 免杀与静态特征规避 | knowledge/web-webshell-php-av-bypass.md |
 | Webshell 静态特征与熵规避 | knowledge/web-webshell-static-signature-evasion.md |
+| NtCreateUserProcess 直接进程创建 | knowledge/reverse-ntcreateuserprocess-exec.md |
+| NtMapViewOfSection 跨进程节映射注入 | knowledge/reverse-section-map-injection.md |
+| ALPC 端口消息注入 | knowledge/reverse-alpc-injection.md |
+| rpcrt4 远程调用链注入 | knowledge/reverse-rpcrt4-injection.md |
+| AppInit_DLLs 与 IFEO 执行面 | knowledge/reverse-appinit-ifeo.md |
+| NtQueueApcThreadEx2 与 APC 调度家族 | knowledge/reverse-apc-ex2-scheduling.md |
+| Transacted Hollowing 事务镂空 | knowledge/reverse-transacted-hollowing.md |
+| Fiber 纤程本地执行转移 | knowledge/reverse-fiber-execution.md |
+| NtContinue 与 SetThreadContext 执行 | knowledge/reverse-thread-context-rop.md |
+| UUID Shellcode 编码 | knowledge/reverse-uuid-shellcode.md |
+| MAC 与 IPv6 Shellcode 编码 | knowledge/reverse-mac-ipv6-shellcode.md |
+| Donut PE 转 Shellcode 加载 | knowledge/reverse-donut-loader.md |
+| sRDI 反射 DLL 转 Shellcode | knowledge/reverse-srdi-loader.md |
+| COFF 与 BOF 加载 | knowledge/reverse-coff-bof-loader.md |
+| 栈加密与休眠期栈隐藏 | knowledge/reverse-stack-encryption.md |
+| Phantom DLL Hollowing | knowledge/reverse-phantom-dll-hollowing.md |
+| Module Overloading 模块重载 | knowledge/reverse-module-overloading.md |
+| Shellcode 隐写载体 | knowledge/reverse-shellcode-stego.md |
+| WMI 沙箱指纹探针 | knowledge/reverse-wmi-sandbox-probe.md |
+| 显示与设备指纹 | knowledge/reverse-display-fingerprint.md |
+| 音频与摄像头设备栈探测 | knowledge/reverse-device-stack-probe.md |
+| 用户画像痕迹检查 | knowledge/reverse-user-profile-triage.md |
+| 域加入与环境键控 | knowledge/reverse-domain-join-gating.md |
+| Locale 与地域键控 | knowledge/reverse-locale-geofencing.md |
+| EDR 进程与服务枚举 | knowledge/reverse-edr-process-enumeration.md |
+| 网络配置与 DC 发现 | knowledge/reverse-network-dc-discovery.md |
+| BYOI 安装器滥用与 EDR 击杀窗口 | knowledge/reverse-byoi-installer-abuse.md |
+| EDR 服务降级与回滚 | knowledge/reverse-edr-service-downgrade.md |
+| PPL 保护绕过 | knowledge/reverse-ppl-bypass.md |
+| SSDT 与 IDT Hook 对抗 | knowledge/reverse-ssdt-idt-hooks.md |
+| HVCI 与 PatchGuard 绕过面 | knowledge/reverse-hvci-patchguard-bypass.md |
+| CDN Fronting 前置 | knowledge/reverse-cdn-fronting.md |
+| Domain Fronting 与 SNI 分离 | knowledge/reverse-domain-fronting.md |
+| Malleable C2 Profile | knowledge/reverse-malleable-c2-profile.md |
+| DoH 与 DoT 隐蔽信道 | knowledge/reverse-doh-dot-c2.md |
+| DNS TXT 与 AAAA 隧道 | knowledge/reverse-dns-tunnel-c2.md |
+| SaaS 中继 C2 | knowledge/reverse-saas-c2-relay.md |
+| P2P C2 无中心节点 | knowledge/reverse-p2p-c2.md |
+| Dead Drop Resolver | knowledge/reverse-dead-drop-resolver.md |
+| HTML Smuggling 浏览器侧落地 | knowledge/reverse-html-smuggling.md |
+| SVG Smuggling 载荷投递 | knowledge/reverse-svg-smuggling.md |
+| OneNote 内嵌载荷投递 | knowledge/reverse-onenote-delivery.md |
+| search-ms URI 投递 | knowledge/reverse-search-ms-delivery.md |
+| library-ms 与 website 投递 | knowledge/reverse-library-ms-delivery.md |
+| XLL 与 Excel 4.0 执行 | knowledge/reverse-xll-excel4-delivery.md |
+| CHM 帮助文件投递 | knowledge/reverse-chm-delivery.md |
+| MSIX 与 AppX 信任链 | knowledge/reverse-msix-appx-trust.md |
+| macOS launchd 持久化 | knowledge/reverse-macos-launchd-persistence.md |
+| macOS XPC 服务滥用 | knowledge/reverse-macos-xpc-abuse.md |
+| macOS SIP 绕过 | knowledge/reverse-macos-sip-bypass.md |
+| Linux ptrace 注入 | knowledge/reverse-linux-ptrace-injection.md |
+| Linux userfaultfd 规避 | knowledge/reverse-linux-userfaultfd-evasion.md |
+| Linux io_uring 后门 | knowledge/reverse-linux-io-uring-rootkit.md |
+| Kubernetes 审计规避 | knowledge/reverse-k8s-audit-evasion.md |
+| Rust 静态 Loader | knowledge/reverse-rust-loader.md |
+| Go 静态 Loader | knowledge/reverse-go-loader.md |
+| Nim 与 Zig Loader | knowledge/reverse-nim-zig-loader.md |
+| .NET CLR Hosting 加载 | knowledge/reverse-clr-hosting-loader.md |
+| PowerShell Runspace 内存执行 | knowledge/reverse-powershell-runspace.md |
+| Electron ASAR 加载 | knowledge/reverse-electron-asar-loader.md |
+| 云日志规避 | knowledge/reverse-cloud-log-evasion.md |
+
 ### 读取策略
 
 1. 先读 specialist reference（~50 行技术速查）

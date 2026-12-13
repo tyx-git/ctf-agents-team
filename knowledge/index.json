@@ -11748,6 +11748,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-alpc-injection.md",
+    "title": "CTF Reverse - ALPC 端口消息注入",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "ALPC 对象模型与端口命名",
+      "PORT_MESSAGE 与属性块结构",
+      "复制已连接端口句柄",
+      "消息发送/接收的阻塞语义",
+      "会话与完整性级别的硬约束"
+    ],
+    "signals": [
+      "非安全产品进程大量枚举系统句柄",
+      "目标进程句柄表里出现成规模的 ALPC Port 类型句柄",
+      "对目标进程出现 PROCESS_DUP_HANDLE 权限的打开记录",
+      "`\\RPC Control\\` 命名空间下出现新增端口对象",
+      "目标线程阻塞在内核 ALPC 等待上且调用栈来自非预期模块",
+      "服务行为变化但缺少对应的 RPC 或网络事件",
+      "跨会话或跨完整性级别的端口连接一律返回拒绝访问"
+    ],
+    "load_when": "目标上出现对 ALPC 端口的句柄复制或消息投递迹象、需要判断本地消息面注入是否可行时加载本文"
+  },
+  {
     "file": "reverse-android-aab-split.md",
     "title": "CTF Reverse - Android AAB 与 Split APK：分发形态逆向",
     "categories": [
@@ -12018,6 +12042,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-apc-ex2-scheduling.md",
+    "title": "CTF Reverse - NtQueueApcThreadEx2 与 APC 调度家族",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "用户 APC 的队列模型与投递条件",
+      "QueueUserAPC/NtQueueApcThread/Ex/Ex2 的参数差异",
+      "SPECIAL_USER_APC 与早期注入",
+      "alertable 等待点与触发时机",
+      "APC 路径的遥测与检测面"
+    ],
+    "signals": [
+      "样本解析出 QueueUserAPC、NtQueueApcThread、NtQueueApcThreadEx2 等导出名或对应 syscall 号",
+      "目标线程从未进入 alertable 等待，却仍然执行了非模块页上的代码",
+      "以 CREATE_SUSPENDED 创建的进程在入口点之前就出现跨进程内存写入与执行",
+      "EDR 报 APC 注入类告警，但 Sysmon 里没有 EventID 8/10 的远程线程记录",
+      "线程调用栈上出现 KiUserApcDispatcher，返回地址指向非模块的私有可执行页",
+      "NtQueueApcThread 的调用来自刚写入过 PAGE_EXECUTE_READWRITE 页的进程",
+      "APC 排队后目标进程在 SleepEx/WaitForSingleObjectEx/MsgWaitForMultipleObjectsEx 边界集中触发",
+      "目标为 32 位进程，但注入方传入的 routine 地址落在 64 位地址空间"
+    ],
+    "load_when": "样本或内存现场出现 APC 排队、跨进程线程告警、KiUserApcDispatcher 栈帧，需要判断用的是哪一代 APC 原语、为什么没有 alertable 等待也能触发、以及当前构建上还剩哪些可用面时加载本文。"
+  },
+  {
     "file": "reverse-apk-signing.md",
     "title": "CTF Reverse - APK 签名：v1/v2/v3 校验与重打包绕过",
     "categories": [
@@ -12039,6 +12088,29 @@
       "重打包后启动即闪退，logcat 出现“签名校验失败”或 PackageParser 相关报错"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-appinit-ifeo.md",
+    "title": "CTF Reverse - AppInit_DLLs 与 IFEO 执行面",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "AppInit_DLLs 的加载点与签名门槛",
+      "IFEO Debugger 的进程创建期改写",
+      "VerifierDlls 与 Application Verifier 加载链",
+      "SilentProcessExit 的退出期触发",
+      "注册表执行面的遥测与取证"
+    ],
+    "signals": [
+      "样本字符串或导入表中出现 AppInit_DLLs、LoadAppInit_DLLs、Image File Execution Options",
+      "Sysmon 13 事件写入 Image File Execution Options 下的 Debugger 或 VerifierDlls",
+      "进程创建事件的父进程是 rundll32/cmd 等非预期宿主，命令行尾部带目标镜像路径",
+      "同一个 DLL 被大量互不相关的进程加载，且路径不在 System32",
+      "AppInit_DLLs 非空但 LoadAppInit_DLLs 为 0，或 RequireSignedAppInit_DLLs 与 Secure Boot 状态矛盾",
+      "GlobalFlag 出现 0x100 或 0x200，并伴随 VerifierDlls 列表或 SilentProcessExit 子键"
+    ],
+    "load_when": "在样本静态特征、主机注册表或 Sysmon 事件里看到 AppInit_DLLs、IFEO Debugger、VerifierDlls、SilentProcessExit 痕迹，需要判断该执行面在当前构建上是否仍然生效、如何复现与如何取证时加载本文。"
   },
   {
     "file": "reverse-arm32-thumb.md",
@@ -12372,6 +12444,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-byoi-installer-abuse.md",
+    "title": "CTF Reverse - BYOI 安装器滥用与 EDR 击杀窗口",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "合法安全软件安装器为何被自保护白名单放过",
+      "升级、修复、卸载三种模式分别停掉什么",
+      "卸载授权码与代码完整性策略构成的前置条件",
+      "击杀窗口的时间线与 7045/4697 事件面",
+      "2024–2026 从 BYOVD 到 BYOI 的演化与厂商响应"
+    ],
+    "signals": [
+      "安全厂商安装器进程的父进程是 cmd.exe 或 powershell.exe，而不是 explorer.exe",
+      "安装器命令行同时出现卸载/修复动作与静默开关（/qn、/quiet、-s、--silent）",
+      "安装器签名主体是安全厂商，但镜像路径落在 %TEMP% 或 ProgramData 下的随机目录",
+      "System 日志 7045 出现新服务，ImagePath 指向临时目录而非 Program Files",
+      "EDR 服务进入 STOP_PENDING 且 MsMpEng 一类进程随后消失",
+      "Get-MpComputerStatus 的 IsTamperProtected 由 True 变为 False",
+      "安装器日志落在 %TEMP%，含 uninstall/removed 关键字且退出码为 0",
+      "同一分钟内出现安全服务停止、安装器退出、外联下载三段行为"
+    ],
+    "load_when": "需要判断目标上的 EDR 能否被「合法签名安装器」这条路径停掉、评估前置条件与检测面，或要解释一次安装器活动为什么可疑时加载本文。"
+  },
+  {
     "file": "reverse-calling-convention.md",
     "title": "CTF Reverse - 调用约定与栈帧识别：从寄存器到 thunk",
     "categories": [
@@ -12391,6 +12488,31 @@
       "函数尾是 jmp 而非 ret"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-cdn-fronting.md",
+    "title": "CTF Reverse - CDN Fronting 前置",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "CDN Fronting 与 Domain Fronting 的分界",
+      "域名、证书、DNS、源站四件套",
+      "SNI 与 Host 的可见性差异",
+      "回源规则与源站暴露面",
+      "证书透明度与 JA4 检测面"
+    ],
+    "signals": [
+      "域名解析到 CDN 网段且 SNI 等于域名本身",
+      "证书签发者是 CDN 常用的公共 CA",
+      "HTTP Host 与 TLS SNI 不一致",
+      "响应头出现 cf-ray 或 x-amz-cf-id",
+      "crt.sh 上同名证书覆盖多个子域",
+      "ClientHello 的 JA4 不是浏览器指纹",
+      "历史 DNS 记录里出现过源站 IP",
+      "HTTPS RR 里带 ech 参数"
+    ],
+    "load_when": "抓到可疑 TLS 流量、需要判断 C2 是否藏在 CDN 后面、或要评估前置域名与源站暴露面时加载本文"
   },
   {
     "file": "reverse-cef-apps.md",
@@ -12431,6 +12553,32 @@
       "二进制里能搜到 integrity、adler、fnv 字样，或 16/20/32 字节摘要常量"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-chm-delivery.md",
+    "title": "CTF Reverse - CHM 帮助文件投递",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "CHM/ITSF 容器的目录块与压缩存储结构",
+      "hh.exe 的解析路径与 ms-its/mk:@MSITStore 协议",
+      "hhctrl.ocx Shortcut 对象与 MSHTML 内容执行面",
+      "MOTW 与附件管理器对 CHM 的拦截点",
+      "hh.exe 进程树与镜像加载的检测规则",
+      "下载阻断增强后的残余场景验证"
+    ],
+    "signals": [
+      "文件头偏移 0 处为 ITSF（49 54 53 46），版本字段为 2 或 3",
+      "解包后出现 ::DataSpace/Storage/MSCompressed/Content 存储",
+      "hh.exe 命令行带 .chm 路径且父进程是 explorer.exe",
+      "hh.exe 拉起 cmd.exe、powershell.exe、mshta.exe 或 rundll32.exe",
+      "命令行或网页文本中出现 ms-its:、mk:@MSITStore:、its: 前缀",
+      "文件存在 Zone.Identifier 且 ZoneId=3，来源为邮件或浏览器",
+      "hh.exe 会话中出现 hhctrl.ocx 镜像加载",
+      "打开时弹出「打开文件 - 安全警告」且发布者显示为未知"
+    ],
+    "load_when": "遇到 .chm 附件或 hh.exe 相关进程活动时加载本文，用于解析 ITSF 结构、判断当前 Windows 的打开与拦截行为，并设计可验证的检测规则。"
   },
   {
     "file": "reverse-chrome-extension-crx.md",
@@ -12482,6 +12630,56 @@
     "load_when": "目标出现上述信号、需要判断 ClickOnce 载荷位置与校验路线时加载本文"
   },
   {
+    "file": "reverse-cloud-log-evasion.md",
+    "title": "CTF Reverse - 云日志规避",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "CloudTrail 管理事件与数据事件覆盖差异",
+      "GuardDuty 的检测源与区域覆盖",
+      "停用、改区域、改角色的可见性",
+      "S3 访问日志与 VPC Flow 的缺口",
+      "配置变更事件自身的检测面"
+    ],
+    "signals": [
+      "账号只有单区域 trail，其他区域的管理事件只剩 Event history",
+      "trail 状态为 logging，但 get-trail-status 出现 LatestDeliveryError",
+      "get-event-selectors 只有 ManagementEvents，没有数据事件选择器",
+      "某区域 guardduty list-detectors 为空，但该区域仍有资源活动",
+      "lookup-events 能查到 StopLogging，而 trail 已停止记录",
+      "目标桶未开启 server access logging，数据面读取无第二来源",
+      "VPC Flow 只有五元组，DNS 查询与 HTTPS 内容均不可见",
+      "GuardDuty 出现 Stealth:IAMUser/CloudTrailLoggingDisabled 类发现"
+    ],
+    "load_when": "需要判断云上哪些操作会被 CloudTrail/GuardDuty 记录、哪些区域与数据面仍有缺口，或要解释停用日志为何仍被发现时加载本文。"
+  },
+  {
+    "file": "reverse-clr-hosting-loader.md",
+    "title": "CTF Reverse - .NET CLR Hosting 加载",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "CLR Hosting 接口链与运行时启动",
+      "托管程序集的内存加载路径",
+      "与原生 loader 的内存和模块差异",
+      "CLR ETW、AMSI 与镜像加载检测面",
+      "AppDomainManager 与环境变量旁路"
+    ],
+    "signals": [
+      "原生 PE 导入 mscoree.dll，或进程里出现 clr.dll/clrjit.dll 但没有托管主模块",
+      "内存中发现 MZ 头与 BSJB 元数据签名，磁盘上找不到对应文件",
+      "ETW 出现 AssemblyLoad/ModuleLoad，而 Sysmon 事件 7 没有对应镜像加载",
+      "EXE 同目录出现 app.exe.config，含 appDomainManagerAssembly/appDomainManagerType",
+      "命令行或环境变量出现 COMPLUS_Version、COR_PROFILER 等 CLR 相关键",
+      "进程主模块的入口跳转到 mscoree!_CorExeMain（托管 PE 的 native stub）",
+      "32 位宿主进程加载 AnyCPU/64 位程序集失败并报 BadImageFormatException",
+      "Defender 事件 1116/1117 与某次 Assembly.Load 时间点重合"
+    ],
+    "load_when": "样本是原生 EXE 却加载 CLR、内存里出现 BSJB/MZ 但无落盘程序集，或需要判断 CLR Hosting 与 AppDomainManager 路径的检测面时加载本文。"
+  },
+  {
     "file": "reverse-cocos2d-x.md",
     "title": "CTF Reverse - Cocos2d-x 游戏资源与脚本",
     "categories": [
@@ -12504,6 +12702,31 @@
       "so 字符串中出现 cocos2d-x v3.17 之类版本标记"
     ],
     "load_when": "目标是手游/桌面游戏包，命中上述引擎或脚本特征、需要判断解包与解密路线时加载本文"
+  },
+  {
+    "file": "reverse-coff-bof-loader.md",
+    "title": "CTF Reverse - COFF 与 BOF 加载",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "COFF 目标文件结构与 PE 映像的结构差异",
+      "内存内链接：节布局、复制与 .bss 清零",
+      "重定位类型与 REL32 系列的 +4+N 偏移算术",
+      "BOF 约定：go 入口、参数包格式与宿主符号",
+      "未解析符号的失败形态与定位方法"
+    ],
+    "signals": [
+      "输入文件偏移 0 直接是 IMAGE_FILE_HEADER，没有 MZ 与 PE 签名",
+      "加载器按 NumberOfSections 循环，用 PointerToRawData 逐节复制",
+      "反汇编中密集出现 0x0004 至 0x0009 的重定位类型比较分支",
+      "符号表里同时出现 go 与 BeaconOutput/BeaconDataParse 这类名字",
+      "崩溃点停在 go 入口，且某个寄存器里是 0x1 或明显非地址值",
+      "加载器输出 failed to resolve symbol 后直接退出，不产生进程崩溃",
+      "私有内存里出现无 MZ 的连续代码页，线程起始地址落在其中",
+      "参数缓冲区头 4 字节呈网络序长度，后续字段长度递增排列"
+    ],
+    "load_when": "样本或题目给出 .obj/COFF 目标文件、出现 go 入口与 Beacon 系列符号，或加载器在做手工节复制与符号解析时，加载本文确认内存内链接细节与失败分支。"
   },
   {
     "file": "reverse-compiler-fingerprint.md",
@@ -12828,6 +13051,30 @@
     "load_when": "题目给出 RTPS 抓包、ROS 2 节点或 DDS 服务端二进制，需要判断发现流程、CDR 载荷解析与订阅重放时加载本文"
   },
   {
+    "file": "reverse-dead-drop-resolver.md",
+    "title": "CTF Reverse - Dead Drop Resolver",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "公开内容取址模型",
+      "内容指纹与签名校验",
+      "平台接口与 raw 路径差异",
+      "访问行为暴露面",
+      "回退链与内容轮换"
+    ],
+    "signals": [
+      "样本对 gist.githubusercontent.com、pastebin.com/raw、reddit.com/.../.json 一类只读端点发起偶发请求",
+      "请求频率极低（小时级或天级），与常规 C2 心跳节奏明显不同",
+      "配置里只有平台 URL、签名公钥或哈希，没有直接 C2 域名",
+      "取回的文本里含第二跳 URL 或配置块，并带 HMAC/签名校验逻辑",
+      "请求带固定 User-Agent/Referer，且与宿主平台客户端不符",
+      "主机先访问博客或社交页面，随后才出现后续外联",
+      "同一账号、页面或 gist 在多个样本中被重复引用"
+    ],
+    "load_when": "当样本只含公开平台 URL 与校验材料、以极低频率读取外部文本，或需要判断 dead drop 取址在当前平台政策下是否仍可读、会留下哪些访问痕迹时加载本文。"
+  },
+  {
     "file": "reverse-decompiler-microcode.md",
     "title": "CTF Reverse - Hex-Rays Microcode 与反混淆自动化",
     "categories": [
@@ -12897,6 +13144,30 @@
     "load_when": "目标为 Delphi / C++Builder / VB6 编译的老式 Windows PE，或想从 VMT/RTTI/DFM 恢复符号与校验逻辑时加载"
   },
   {
+    "file": "reverse-device-stack-probe.md",
+    "title": "CTF Reverse - 音频与摄像头设备栈探测",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "MMDevice API 音频端点枚举",
+      "DirectShow 与 Media Foundation 摄像头枚举",
+      "设备栈的注册表与 PnP 侧写",
+      "虚拟机与沙箱的设备栈缺口判据",
+      "设备枚举的导入表与 ETW 检测面"
+    ],
+    "signals": [
+      "导入表出现 ole32!CoCreateInstance，且二进制内含 CLSID_MMDeviceEnumerator 的 GUID",
+      "非多媒体进程在启动早期加载 mfplat.dll / mfreadwrite.dll / mf.dll",
+      "二进制内含 CLSID_VideoInputDeviceCategory 或 CLSID_SystemDeviceEnum 常量",
+      "启动数秒内查询 Win32_SoundDevice / Win32_PnPEntity，之后没有其它业务行为",
+      "EnumAudioEndpoints 返回 0x80070490（ERROR_NOT_FOUND）后立刻以固定退出码结束",
+      "同一函数内组合 EnumAudioEndpoints、GetSystemMetrics(SM_CMONITORS) 与 GetTickCount64",
+      "样本功能与多媒体无关，却导入 strmiids 相关 IID 常量或 mfapi!MFCreateAttributes"
+    ],
+    "load_when": "样本启动早期枚举音频端点或摄像头、在缺少设备的机器上静默退出，或需要判断设备栈缺失究竟是无交互沙箱特征还是真实主机配置时加载本文。"
+  },
+  {
     "file": "reverse-device-tree-dtb.md",
     "title": "CTF Reverse - 设备树 DTB：结构块、strings 与固件里的硬件描述",
     "categories": [
@@ -12916,6 +13187,53 @@
       "结构块首 4 字节为 00 00 00 01，头偏移 0x14 处 version 为 17"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-display-fingerprint.md",
+    "title": "CTF Reverse - 显示与设备指纹",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "分辨率与显示器数量的取值路径",
+      "EnumDisplayDevices 与 GetSystemMetrics 的差异",
+      "DPI 虚拟化对像素值的改写",
+      "远程桌面会话与无交互沙箱的判别"
+    ],
+    "signals": [
+      "SM_CXSCREEN/SM_CYSCREEN 固定在 1024x768 或 800x600",
+      "SM_CMONITORS 恒为 1 且虚拟屏尺寸等于主屏",
+      "GetLastInputInfo 的输入时间戳长期不变",
+      "EnumDisplayDevices 返回 RDPUDD 或带 REMOTE 标志",
+      "GetDeviceCaps(LOGPIXELSX) 恒为 96 无缩放",
+      "GraphicsDrivers\\Configuration 里只有单条配置"
+    ],
+    "load_when": "样本在启动阶段读取屏幕参数、显示器数量、DPI 或输入空闲时间，或需要在沙箱里解释一条显示面判据为何成立时加载本文"
+  },
+  {
+    "file": "reverse-dns-tunnel-c2.md",
+    "title": "CTF Reverse - DNS TXT 与 AAAA 隧道",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "TXT/AAAA/CNAME 的载荷上限与编码选择",
+      "label 63 与 FQDN 253 的分片边界",
+      "递归解析器缓存、否定缓存与速率限制",
+      "权威侧最小实现与 NS 委派",
+      "检测面：长度、熵、唯一子域比与 NXDOMAIN"
+    ],
+    "signals": [
+      "同一父域下唯一子域比接近 1，几乎每个查询名都不同",
+      "label 长度集中在 40–63，字符集为 base32 或 base64url",
+      "TXT 查询占比异常高，A/AAAA 与 TXT 比例失衡",
+      "响应 TTL 固定为极小值，或答案被截断后立即改用 TCP 53",
+      "单一客户端对同一权威域的 QPS 稳定且与业务无关",
+      "内网转发器日志出现集中指向同一组 NS 记录的密集查询",
+      "NXDOMAIN 比例出现两个极端（接近 0 或接近 1）",
+      "同一父域下出现大量三段及以上、层级固定的长名字"
+    ],
+    "load_when": "抓到密集的 TXT/AAAA 查询、需要从 pcap 还原隧道载荷与序号，或要判断某条 DNS 信道在目标网络是否仍可达时加载本文"
   },
   {
     "file": "reverse-docker-image-layer.md",
@@ -12958,6 +13276,103 @@
       "文档体积异常大且含 word/media/ 或 word/embeddings/"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-doh-dot-c2.md",
+    "title": "CTF Reverse - DoH 与 DoT 隐蔽信道",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "RFC 8484 的两种请求形态与报文结构",
+      "RFC 7858 的帧结构与 853 端口画像",
+      "借公共解析器出网的可达性与策略面",
+      "查询名与响应体承载数据的分片约束",
+      "本地 DNS 日志缺口与解析器白名单检测"
+    ],
+    "signals": [
+      "进程直连 853/tcp，或对已知解析器域名发起 443 连接且无对应明文 DNS 查询",
+      "Sysmon EventID 22 无记录，但进程随后访问了外部域名",
+      "HTTPS 请求的 Content-Type 为 application/dns-message，或 GET 带 ?dns= 参数",
+      "TLS 证书 CN 属于公共解析器，SNI 与访问的业务域名无关",
+      "内网 DNS 转发器日志出现按客户端维度的查询缺口",
+      "固定周期的小请求且响应体长度稳定，呈轮询形态",
+      "UDP 53 流量归零但仍能解析外部域名"
+    ],
+    "load_when": "发现主机绕过本地 DNS 直接向公共解析器发起 HTTPS/853 连接、或用 DoH/DoT 承载非 DNS 数据时，需要判断信道可达性、分片上限与检测缺口时加载本文"
+  },
+  {
+    "file": "reverse-domain-fronting.md",
+    "title": "CTF Reverse - Domain Fronting 与 SNI 分离",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "TLS SNI 与 HTTP Host/:authority 的三处分离点",
+      "CDN 回源决策与 SNI-Host 一致性校验的位置差异",
+      "TLS 1.3 与 ECH 对可见性的重排",
+      "边缘残留形态：空 SNI、连接复用、缓存键",
+      "pcap 与代理日志上的判定字段与配对基线"
+    ],
+    "signals": [
+      "ClientHello 的 SNI 与随后的 Host/:authority 指向不同注册域",
+      "响应证书 SAN 只覆盖前置域，但请求的 Host 是真实域",
+      "DNS 只解析到 CDN 边缘，真实域名从未出现在任何 DNS 查询里",
+      "同一边缘 IP 上多个 SNI 回落同一 Host，或反之",
+      "边缘返回 421 Misdirected Request 或厂商自定义 4xx，换 Host 后恢复",
+      "JA4/JA3 与客户端声明的 User-Agent 不匹配",
+      "ECH 生效后 ClientHello 只剩 outer SNI，内层域名不可见"
+    ],
+    "load_when": "在流量样本里看到 SNI 与 Host 不一致、边缘返回 421 或证书只覆盖前置域，需要判断这是历史 Domain Fronting 残留、CDN 一致性校验变更，还是应改走自有域名接 CDN 时加载本文"
+  },
+  {
+    "file": "reverse-domain-join-gating.md",
+    "title": "CTF Reverse - 域加入与环境键控",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "NetGetJoinInformation 三态判定",
+      "DsGetDcName 与域控可达性",
+      "LDAP rootDSE 与 DNS SRV 探测",
+      "计算机名/DNS 后缀/组策略线索",
+      "离线加域与 Entra 加入造成的漏判"
+    ],
+    "signals": [
+      "导入表出现 netapi32!NetGetJoinInformation 与 NetApiBufferFree 成对出现",
+      "导入 netapi32!DsGetDcNameW，或二进制内含 DS_DIRECTORY_SERVICE_REQUIRED 常量",
+      "字符串区出现 LDAP://、DC=、GC:// 或 _ldap._tcp.dc._msdcs",
+      "启动早期启动 nltest/dsregcmd/systeminfo 子进程且不读取输出做业务",
+      "非域环境下以固定退出码结束，域内主机上则继续执行",
+      "读取 HKLM\\SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters 的 Domain/NV Domain",
+      "查询 COMPUTER_NAME_FORMAT 的 ComputerNameDnsDomain 后与硬编码字符串比较"
+    ],
+    "load_when": "样本在启动早期判断是否加入域、探测域控是否可达，或在非域主机上静默退出；需要区分域门控、环境键控与单纯的环境探测时加载本文。"
+  },
+  {
+    "file": "reverse-donut-loader.md",
+    "title": "CTF Reverse - Donut PE 转 Shellcode 加载",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Donut 的模块选择与入口参数",
+      "AMSI 与 WLDP 绕过参数",
+      "内存中手工映射的 PE 结构",
+      "CLR 托管载荷的加载路径",
+      "Donut 产物的检测面"
+    ],
+    "signals": [
+      "私有内存页首为 MZ/PE 头，但进程模块列表中不存在该映像",
+      "线程起始地址落在 MEM_PRIVATE 且可执行的内存区域",
+      "进程加载 clr.dll / mscoree.dll，随后出现无磁盘路径的程序集",
+      "导入表同时出现 VirtualAlloc、VirtualProtect 与 LoadLibraryA/GetProcAddress",
+      "二进制尾部存在高熵数据块，偏移与 PE 载荷长度呈固定关系",
+      ".NET 进程中出现 Assembly.Load(byte[]) 产生的动态程序集",
+      "命令行或配置中出现 Donut 的 -a/-b/-e/-z/-f/-o/-p 参数形态",
+      "Sysmon EventID 7 记录到 clr.dll 被非 .NET 宿主进程加载"
+    ],
+    "load_when": "在样本或题目中遇到内存里出现完整 PE 头却不在模块列表、或需要把 PE/.NET 程序集转成位置无关 shellcode 时加载本文。"
   },
   {
     "file": "reverse-dos-mz.md",
@@ -13281,6 +13696,81 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-edr-process-enumeration.md",
+    "title": "CTF Reverse - EDR 进程与服务枚举",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "EDR 宿主进程、服务与驱动的三层枚举面",
+      "受保护进程（PPL）句柄被拒后的替代判定",
+      "SCM 与 Services 注册表双源交叉及服务错误码语义",
+      "minifilter、内核模块与签名主体推断安全产品",
+      "枚举行为自身的 ETW/Sysmon 遥测与时序指纹"
+    ],
+    "signals": [
+      "进程名命中厂商 agent：MsMpEng.exe、CSFalconService.exe、SentinelAgent.exe、ekrn.exe、CylanceSvc.exe",
+      "sc query 目标服务返回 5（拒绝访问）而不是 1060（服务不存在）",
+      "对存在的 PID 用 PROCESS_VM_READ 打开返回 ERROR_ACCESS_DENIED，但 PROCESS_QUERY_LIMITED_INFORMATION 成功",
+      "fltmc filters 里出现 WdFilter、eamonm、SymEFA 一类反病毒 minifilter",
+      "Services 注册表键下存在 Start=0 或 Start=1 的厂商驱动，且 ImagePath 指向厂商安装目录",
+      "进程镜像的 Authenticode 签名主体是安全厂商而非 Microsoft",
+      "单个进程在数秒内连续做进程枚举、服务枚举与服务键读取",
+      "Sysmon EventID 1 记录 tasklist、sc query、Get-CimInstance 的命令行与父进程链"
+    ],
+    "load_when": "需要在目标主机上判断装了哪家 EDR、评估其保护强度与可打击面，或要解释「为什么我的枚举被拦/被记录」时加载本文，按场景直接跳到对应小节取命令。"
+  },
+  {
+    "file": "reverse-edr-service-downgrade.md",
+    "title": "CTF Reverse - EDR 服务降级与回滚",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "服务停止、禁用、删除的三道权限门",
+      "驱动卸载与 minifilter 实例的额外约束",
+      "版本回滚到旧分支的可行性与代价",
+      "配置降级：云查、扫描计划与排除项",
+      "7045/4697/1102/5007 事件面与字段级取证"
+    ],
+    "signals": [
+      "sc query 目标服务返回 5（拒绝访问），而 1060 才是服务不存在",
+      "sc config <svc> start= disabled 同样返回 5",
+      "服务键已删除，但 fltmc filters 仍能看到该厂商过滤器",
+      "Security 日志出现 1102（审计日志被清空）",
+      "7045 的 ImagePath 指向旧版本目录，而非当前版本安装路径",
+      "Get-MpComputerStatus 的 AMEngineVersion 比补丁基线更小",
+      "Get-MpPreference 的 DisableRealtimeMonitoring 为 True、ScanScheduleDay 为 8（从不扫描）",
+      "排除项注册表键下新增了路径或进程条目"
+    ],
+    "load_when": "需要判断 EDR 的服务能否被停止、禁用或删除，评估版本回滚与配置降级的残余面，或要为一次服务变更做字段级取证时加载本文。"
+  },
+  {
+    "file": "reverse-electron-asar-loader.md",
+    "title": "CTF Reverse - Electron ASAR 加载",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "ASAR 物理结构与头部解析",
+      "Electron 应用的加载顺序与入口",
+      "改包路径与 fuses 约束",
+      "Windows 签名与 macOS 公证的差异",
+      "ASAR 哈希、fuse 与运行时检测面"
+    ],
+    "signals": [
+      "安装目录存在 resources/app.asar，旁边是同名主程序",
+      "resources/app 目录与 app.asar 同时存在",
+      "ASAR 头部 JSON 可读，但 package.json 的 main 指向异常路径",
+      "app.asar 的修改时间晚于主程序签名时间",
+      "文件大小大于头部计算出的最大 offset，尾部有多余数据",
+      "macOS 包内 _CodeSignature/CodeResources 与 asar 内容不符",
+      "fuse 显示 EnableEmbeddedAsarIntegrityValidation 已开启",
+      "app.asar.unpacked 中出现新增的 .node 或脚本文件"
+    ],
+    "load_when": "样本是 Electron 应用、app.asar 被改过或需要判断改包后签名与 fuses 是否仍然成立时加载本文。"
+  },
+  {
     "file": "reverse-electron-js.md",
     "title": "CTF Reverse - Electron 应用逆向与 JS 解混淆",
     "categories": [
@@ -13481,6 +13971,31 @@
       "partition-table"
     ],
     "load_when": "拿到 ESP32 固件（.bin/.elf）或含 esp_image/ESP-IDF 特征的文件，需要提取 flag、反汇编 Xtensa 代码或解析 NVS 时"
+  },
+  {
+    "file": "reverse-fiber-execution.md",
+    "title": "CTF Reverse - Fiber 纤程本地执行转移",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "ConvertThreadToFiber/CreateFiber/SwitchToFiber 三件套",
+      "同一线程内的执行转移与栈切换",
+      "纤程栈、TLS 与 FLS 的约束",
+      "与回调式执行（EnumFonts）的对比",
+      "ETW 线程事件缺口与检测面"
+    ],
+    "signals": [
+      "样本导入 ConvertThreadToFiber、CreateFiber、SwitchToFiber 或 IsThreadAFiber",
+      "导入表中同时出现 VirtualAlloc/VirtualProtect 与纤程三件套",
+      "CreateRemoteThread 的起始地址是一小段 stub，而不是载荷主体",
+      "目标线程数不增加，但线程的栈基址在运行中发生变化",
+      "内存里出现一块不带线程栈标记的私有可执行内存",
+      "ETW 的 Kernel-Process 提供者没有任何线程创建事件，进程却开始执行新代码",
+      "调试器里 k 栈回溯只看到载荷帧，下面没有宿主调用链",
+      "样本在自身主线程上先转换再切换，用于重置栈或隐藏返回地址"
+    ],
+    "load_when": "遇到导入纤程 API 的样本、需要解释“没有新建线程却执行了新代码”的现场、分析栈回溯断裂或线程栈基址变化的异常，以及要把纤程执行与 APC、回调注入、线程劫持区分开时加载本文。"
   },
   {
     "file": "reverse-filesystem-ubifs.md",
@@ -13913,6 +14428,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-go-loader.md",
+    "title": "CTF Reverse - Go 静态 Loader",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Go 产物特征：gopclntab、buildinfo 与符号恢复",
+      "goroutine 调度器与线程形态",
+      "小导入表 + rodata API 名的动态解析",
+      "garble 混淆后的可辨识点",
+      "SyscallN 直调与加载载荷的 syscall 面"
+    ],
+    "signals": [
+      "PE 中存在 .gopclntab 节",
+      "文件里出现 \\xff Go buildinf: 魔数",
+      "strings 命中 go1.x 版本串",
+      "导入表极小但 rodata 有 kernel32.dll 与 VirtualAlloc",
+      "线程数远高于业务需要且都从同一起点启动",
+      "符号被 strip 但 strings .gopclntab 仍能读到 runtime.main",
+      "函数名呈 main.aBcDeF 形式的随机短名",
+      "go version -m 输出 vcs.revision 与 -ldflags 构建设置"
+    ],
+    "load_when": "当样本出现 Go 运行时痕迹（gopclntab、buildinfo、goroutine 调度线程）并需要判断静态 loader 的载荷入口、混淆程度与 syscall 路径时加载本文"
+  },
+  {
     "file": "reverse-go-plugin-cshared.md",
     "title": "CTF Reverse - Go plugin 与 c-shared 库分析",
     "categories": [
@@ -14195,6 +14735,55 @@
       "脚本里出现 ActiveXObject、WScript.Shell、exec 拼接"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-html-smuggling.md",
+    "title": "CTF Reverse - HTML Smuggling 浏览器侧落地",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Blob 与 createObjectURL 下载原语",
+      "base64 分片与字节流还原",
+      "MOTW 与 SmartScreen 拦截点",
+      "邮件网关与代理的内容检查边界",
+      "页面 JS 特征与下载链检测"
+    ],
+    "signals": [
+      "HTML 中出现 new Blob、URL.createObjectURL、a.download 三件套",
+      "页面里有大段 base64 字符串与 atob 解码循环",
+      "下载由浏览器进程发起，文件名与页面主题不符，且响应无 Content-Disposition",
+      "邮件网关判定附件为纯 HTML，落地却是可执行文件或归档",
+      "下载文件带 Zone.Identifier 且 ZoneId=3，HostUrl 指向陌生站点",
+      "页面托管在免费空间或被入侵站点，JS 高度混淆并含自动点击",
+      "同一页面在沙箱中产生多个下载，或触发浏览器自动下载拦截"
+    ],
+    "load_when": "当邮件或网页只交付 HTML、却出现浏览器侧生成文件的行为，或需要判断 HTML Smuggling 在当前浏览器与网关策略下是否仍能落地、会留下哪些 MOTW 与下载链证据时加载本文。"
+  },
+  {
+    "file": "reverse-hvci-patchguard-bypass.md",
+    "title": "CTF Reverse - HVCI 与 PatchGuard 绕过面",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "HVCI 的 W^X 与 CI 策略强制",
+      "PatchGuard 检查项与 0x109 参数",
+      "已公开绕过路线的现状",
+      "数据面替代与内核缓解",
+      "HVCI/VBS 状态取证"
+    ],
+    "signals": [
+      "Win32_DeviceGuard 的 SecurityServicesRunning 含 2",
+      "msinfo32 显示基于虚拟化的安全性正在运行",
+      "CodeIntegrity 事件 3033 拒绝驱动加载",
+      "蓝屏 0x109 且 Param1 指向结构类型",
+      "蓝屏 0x139 且落在内核数据结构写入",
+      "hypervisorlaunchtype 为 Auto",
+      "chkimg 报内核代码页 mismatch",
+      "驱动服务存在但镜像加载失败"
+    ],
+    "load_when": "需要判断目标机器的 HVCI/VBS 档位、评估 PatchGuard 对某条内核路线的可行性、或分析 0x109 蓝屏 dump 时加载本文"
   },
   {
     "file": "reverse-ida-ghidra-automation.md",
@@ -14586,6 +15175,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-k8s-audit-evasion.md",
+    "title": "CTF Reverse - Kubernetes 审计规避",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "apiserver audit policy 的级别与规则匹配",
+      "exec/attach/ephemeral 子资源的可见性",
+      "托管集群审计类别与日志路由差异",
+      "kubelet、etcd、CRI 的旁路访问面",
+      "审计缺口检测与 admission 侧补证"
+    ],
+    "signals": [
+      "audit 日志里 pods/exec 只有 Metadata，没有 command",
+      "同一 Pod 有 ephemeralcontainers patch 但无对应 exec 事件",
+      "apiserver_audit_event_total 增长而日志行数不增",
+      "kubelet 10250/10255 有直连流量而 apiserver 无 exec 记录",
+      "托管集群只开启了 kube-audit-admin 类别",
+      "审计策略把某类资源整体设为 level: None",
+      "CloudTrail 出现 UpdateClusterConfig 关闭 audit 日志",
+      "节点上出现 crictl exec 而无对应 apiserver 请求"
+    ],
+    "load_when": "当需要判断 Kubernetes 集群里某次 exec、attach、临时容器或 etcd 直连操作是否会被 apiserver 审计记录，或需要定位审计策略、日志路由与旁路访问留下的缺口时加载本文"
+  },
+  {
     "file": "reverse-keyboard-qmk.md",
     "title": "CTF Reverse - 键盘固件与 QMK/VIA 配置还原",
     "categories": [
@@ -14649,6 +15263,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-library-ms-delivery.md",
+    "title": "CTF Reverse - library-ms 与 website 投递",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      ".library-ms 的 XML 结构与库语义",
+      ".website 的 INI 结构与关联行为",
+      "Explorer 解析链与远程访问",
+      "与 LNK/URL 的差异与选型",
+      "检测面与默认打开行为"
+    ],
+    "signals": [
+      "附件为 .library-ms、.searchConnector-ms 或 .website",
+      ".library-ms 是 XML 且含 searchConnectorDescription 指向远程路径",
+      ".website 是纯文本且含 [InternetShortcut] 与 URL=",
+      "双击后资源管理器把远程位置加入「库」并直接打开窗口",
+      "explorer.exe 发起 445/443 连接或触发 WebDAV 认证提示",
+      "打开 .website 后默认浏览器跳到陌生域名或本地 file:// 路径",
+      "文件图标被伪装成文件夹、PDF 或盘符",
+      "打开时出现「此位置可能不安全」类安全警告"
+    ],
+    "load_when": "收到 .library-ms/.website 附件、Explorer 打开后出现远程库或跳转浏览器，需要判断能否二次落地与如何检测时加载本文"
+  },
+  {
     "file": "reverse-license-key.md",
     "title": "CTF Reverse - 授权码校验：序列号算法与机器绑定",
     "categories": [
@@ -14693,6 +15332,78 @@
       ".init"
     ],
     "load_when": "分析 Linux ELF 中在 main 之前执行的解密/反调试逻辑，或遇到 .init_array/预初始化数组/ifunc 解析异常时加载。"
+  },
+  {
+    "file": "reverse-linux-io-uring-rootkit.md",
+    "title": "CTF Reverse - Linux io_uring 后门",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "io_uring 提交/完成队列与操作下发路径",
+      "io-wq worker 线程与 syscall 审计错位",
+      "auditd、seccomp 与 LSM 的可见性边界",
+      "内核版本窗口与 io_uring_disabled 策略",
+      "fdinfo、tracepoint 与 /proc 侧检测"
+    ],
+    "signals": [
+      "进程 fd 表里出现 anon_inode:[io_uring]",
+      "fdinfo 含 SqHead/SqTail/CqHead 等环游标字段",
+      "进程树外出现 iou-wrk-<pid> 或 iou-sqp-<pid> 内核线程",
+      "auditd 有 io_uring_setup 但缺对应 openat/connect 记录",
+      "容器内 io_uring_setup(425) 未被 seccomp 拦截",
+      "同一进程高频 setup/close 短生命周期 ring",
+      "路径 watch 命中而 -S syscall 规则无记录"
+    ],
+    "load_when": "当目标 Linux 主机或容器出现 io_uring fd、iou-wrk 线程、auditd syscall 规则缺口，或需要判断 io_uring 能否作为绕开 syscall 级审计的后门通道时加载本文"
+  },
+  {
+    "file": "reverse-linux-ptrace-injection.md",
+    "title": "CTF Reverse - Linux ptrace 注入",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "PTRACE_ATTACH 与寄存器/内存原语",
+      "process_vm_writev 与 /proc/pid/mem 变体",
+      "Yama ptrace_scope 权限矩阵",
+      "已运行进程的写保护与架构差异",
+      "auditd 与 eBPF 检测面"
+    ],
+    "signals": [
+      "目标进程 /proc/pid/status 的 TracerPid 非 0",
+      "注入后进程状态出现 t 或 T（group-stop）",
+      "maps 里出现 rwx 匿名段或与 ELF 不符的可执行页",
+      "ptrace attach 返回 EPERM 且 ptrace_scope 为 1",
+      "process_vm_writev 返回 EFAULT 或 EPERM",
+      "auditd 出现 ptrace 系统调用规则命中 record",
+      "容器内 ptrace 失败但裸机相同 uid 成功"
+    ],
+    "load_when": "当需要向已运行的 Linux 进程写入数据或劫持控制流、而 attach 被拒或进程带反调试时加载本文，用于按 Yama/能力/写保护分层定位拒绝原因并选择检测与验证手段"
+  },
+  {
+    "file": "reverse-linux-userfaultfd-evasion.md",
+    "title": "CTF Reverse - Linux userfaultfd 规避",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "userfaultfd 注册与事件环",
+      "缺页窗口的利用与规避两方向",
+      "vm.unprivileged_userfaultfd 门槛",
+      "seccomp 与容器拦截面",
+      "syscall 审计与内存异常检测"
+    ],
+    "signals": [
+      "syscall userfaultfd 返回 EPERM 而进程以普通用户运行",
+      "/proc/sys/vm/unprivileged_userfaultfd 为 0",
+      "进程有线程长期阻塞在 poll 且 maps 存在匿名缺页区",
+      "UFFDIO_API 返回 EINVAL（features 超出内核支持）",
+      "UFFDIO_REGISTER 返回 EPERM 或 EINVAL（模式或权限不足）",
+      "auditd 出现 key=uffd 的 userfaultfd 记录",
+      "同一 uid 在裸机可用、容器内 EPERM"
+    ],
+    "load_when": "当目标出现被外部暂停的缺页、竞争窗口异常稳定，或需要判断 userfaultfd 在这台机器上是否可用时加载本文，用于区分 sysctl 门槛、seccomp 拦截与 ioctl 参数错误并选择验证命令"
   },
   {
     "file": "reverse-lldb-debugging.md",
@@ -14762,6 +15473,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-locale-geofencing.md",
+    "title": "CTF Reverse - Locale 与地域键控",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "安装语言、UI 语言与区域格式的分层",
+      "LCID、BCP-47 与 GEOID 三套编码",
+      "时区与键盘布局作为地域信号",
+      "GeoIP 门控的网络可见性",
+      "英文企业镜像与多语言主机的误伤面"
+    ],
+    "signals": [
+      "导入表出现 GetUserDefaultUILanguage / GetUserDefaultLocaleName / GetLocaleInfoEx",
+      "二进制内含 0x0419、0x0422、0x0423 一类 LCID 立即数，或 ru-RU/uk-UA/be-BY 字符串",
+      "启动早期调用 GetTimeZoneInformation / GetDynamicTimeZoneInformation 并比较 TimeZoneKeyName",
+      "调用 GetKeyboardLayoutList 后只取 LOWORD 语言 ID 做集合判断",
+      "读 HKCU\\Control Panel\\International\\Geo 的 Nation 值或调用 GetUserGeoID",
+      "非目标语言环境下固定退出码结束，切到目标语言后继续",
+      "启动后向外发起 GeoIP 查询再决定行为（伴随 DNS/HTTP 出站）"
+    ],
+    "load_when": "样本按语言、区域、时区或键盘布局决定是否执行，或在英文系统上静默退出；需要判断这类地域键控的编码语义、误伤面与可复现的绕过路径时加载本文。"
+  },
+  {
     "file": "reverse-love2d.md",
     "title": "CTF Reverse - LÖVE2D 游戏：.love 包、LuaJIT 字节码与 fused 可执行",
     "categories": [
@@ -14813,6 +15548,31 @@
       "loadstring"
     ],
     "load_when": "附件或游戏资源里出现 .luac、\\x1bLua/\\x1bLJ 魔数或 Roblox 的 Luau 脚本，需要解析版本头、还原常量与指令、或在没有源码时反编译校验逻辑。"
+  },
+  {
+    "file": "reverse-mac-ipv6-shellcode.md",
+    "title": "CTF Reverse - MAC 与 IPv6 Shellcode 编码",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "inet_pton 的族语义与返回值",
+      "MAC 冒号分隔与 sscanf 返回值",
+      "IPv6 双冒号与段数陷阱",
+      "字符串常量的静态可见性",
+      "执行前的 RW→RX 切换"
+    ],
+    "signals": [
+      ".rdata 中出现成片的 aa:bb:cc:dd:ee:ff 形态字符串",
+      ".rdata 中出现成片的 IPv6 字面量，含 :: 压缩或全 8 组两种形态",
+      "导入 ws2_32.dll!inet_pton，且伴随 WSAStartup 调用",
+      "导入 ntdll!RtlIpv6StringToAddressA 或 RtlEthernetStringToAddressA",
+      "解码循环对目标指针做 +6 或 +16 的固定步进",
+      ".rdata 中出现 %2x:%2x:%2x:%2x:%2x:%2x 一类 sscanf 格式串",
+      "进程出现 MEM_PRIVATE 可执行页，且页内偏移与字符串表段数吻合",
+      "字符串表中混有非法段（5 位十六进制组、双冒号），提示解析器有失败回退分支"
+    ],
+    "load_when": "在样本或题目里看到成片 MAC/IPv6 字面量、inet_pton 或 Rtl*StringToAddress 系列调用、以及 6/16 字节步进的解码循环时加载本文。"
   },
   {
     "file": "reverse-macos-codesign-evasion.md",
@@ -14883,6 +15643,32 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-macos-launchd-persistence.md",
+    "title": "CTF Reverse - macOS launchd 持久化",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "LaunchAgents 与 LaunchDaemons 的位置与权限模型",
+      "RunAtLoad / KeepAlive / StartInterval 的调度语义",
+      "launchctl bootstrap 的域语义与生命周期",
+      "BTM（后台任务管理）在 Sequoia 后的可见性",
+      "统一日志与 sfltool 的检测与取证",
+      "SMAppService 与 legacy plist 的差别"
+    ],
+    "signals": [
+      "~/Library/LaunchAgents 或 /Library/LaunchDaemons 出现近期创建的 plist",
+      "launchctl print 的输出里出现非 Apple 的 Label 且 state=running",
+      "plist 中 Program 指向 /tmp、~/Downloads、~/.local 等非常规路径",
+      "plist 含 KeepAlive=true 且进程反复重启、runs 计数快速增长",
+      "统一日志出现 Path had bad ownership/permissions 或只跑 0 秒的记录",
+      "系统设置「登录项与扩展」出现未预期的后台项并弹过通知",
+      "sfltool dumpbtm 的条目里 url 指向用户可写目录",
+      "进程父 PID 为 1（launchd）但可执行文件不在 /Applications 或 /usr"
+    ],
+    "load_when": "怀疑 macOS 样本用 launchd 建立持久化、需要判断某条目在当前系统上能否加载与是否会被用户看见时加载本文，按域、权限、调度语义逐层验证。"
+  },
+  {
     "file": "reverse-macos-macho.md",
     "title": "CTF Reverse - macOS Mach-O 与 Swift/ObjC 逆向",
     "categories": [
@@ -14916,6 +15702,30 @@
     "load_when": "附件是 Mach-O/universal binary 或 IPA 内的可执行文件，需要切 fat 架构、恢复 ObjC/Swift 符号、处理签名与 arm64e PAC，或在 Linux 上完成静态分析。"
   },
   {
+    "file": "reverse-macos-sip-bypass.md",
+    "title": "CTF Reverse - macOS SIP 绕过",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "SIP 保护面与 csrutil 状态位",
+      "封印系统卷与可写旁路",
+      "加固运行时与代码签名约束",
+      "已公开绕过的代际分类",
+      "SIP 与 TCC 的交互面"
+    ],
+    "signals": [
+      "目标要求改 /System 或 /bin 下的文件但写入失败于只读卷",
+      "csrutil status 显示 enabled 且 authenticated-root 为 sealed",
+      "二进制存在 __RESTRICT 段或带 CS_RUNTIME 加固运行时标志",
+      "task_for_pid 返回 KERN_FAILURE 5 而目标确实存在",
+      "kext 加载被拒并提示需要在恢复模式降低安全性",
+      "TCC.db 写入被拒但同目录其他文件可读",
+      "安装器或更新器以 root 身份写入受保护路径"
+    ],
+    "load_when": "当目标需要写系统路径、注入系统进程或加载内核扩展却被拒绝时加载本文，用于分层判断是 SIP、封印系统卷、签名策略还是 TCC 在生效，并选择对应的验证命令与替代面"
+  },
+  {
     "file": "reverse-macos-universal.md",
     "title": "CTF Reverse - macOS Universal 二进制与 dyld 缓存",
     "categories": [
@@ -14939,6 +15749,30 @@
       "反汇编出现 pacibsp/autibsp/braa 等 arm64e 指令"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-macos-xpc-abuse.md",
+    "title": "CTF Reverse - macOS XPC 服务滥用",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "mach service 注册与 bootstrap 命名空间",
+      "NSXPC 接口暴露与类白名单",
+      "audit token 与代码签名校验缺口",
+      "XPC 提权与沙箱逃逸路径",
+      "统一日志与 launchd 检测面"
+    ],
+    "signals": [
+      "launchctl print 输出里出现 mach-services 与 privileged helper 路径",
+      "二进制字符串含 NSXPCConnection 或 xpc_connection_create_mach_service",
+      "客户端连接返回 XPC_ERROR_CONNECTION_INVALID 或 NSCocoaErrorDomain 4099",
+      "服务端 shouldAcceptNewConnection: 校验失败后静默断开",
+      "codesign 显示 helper 带 app-sandbox、get-task-allow 或 mach-lookup 例外",
+      "统一日志出现 com.apple.xpc 子系统的 service 崩溃与反复重启",
+      "SIP 开启时 /System 不可写而 /Library/LaunchDaemons 仍可写"
+    ],
+    "load_when": "当目标出现注册了 mach service 的 helper、沙箱应用跨进程调用或连接后立即断开的现象时加载本文，用于判断信任校验缺口、构造最小客户端复现并选择日志检测面"
   },
   {
     "file": "reverse-magisk-boot-image.md",
@@ -14979,6 +15813,30 @@
       "题面提到 RPG、COBOL、CICS 或 z/OS"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-malleable-c2-profile.md",
+    "title": "CTF Reverse - Malleable C2 Profile",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "http-get/http-post 块的 client/server 方向语义",
+      "transform 链顺序与 metadata/output 的落点",
+      "sleep/jitter 与心跳节律的可测性",
+      "profile 校验期报错与常见语法错",
+      "HTTP 层伪装与 TLS 层指纹的边界"
+    ],
+    "signals": [
+      "请求头顺序与大小写和所声明浏览器不一致，缺 sec-ch-ua 一类新头",
+      "URI 呈固定前缀加定长随机段，且方法只有 GET/POST 两种",
+      "回调间隔呈强周期加均匀抖动，间隔直方图有尖锐峰",
+      "请求或响应体是 base64/base64url 片段，解码后为高熵二进制",
+      "Cookie 或自定义头携带 base64，长度随会话稳定变化",
+      "TLS 证书自签或与域名不匹配，JA3S/JA4S 与常见 CDN 不一致",
+      "任意不存在的路径都返回同一份兜底响应，4xx 形态单一"
+    ],
+    "load_when": "抓到疑似 profile 驱动的 HTTP 回调、需要从样本或内存里还原请求/响应形态、或要判断某份 profile 能否通过校验时加载本文"
   },
   {
     "file": "reverse-malware-pe-tricks.md",
@@ -15133,6 +15991,28 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-module-overloading.md",
+    "title": "CTF Reverse - Module Overloading 模块重载",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "SEC_IMAGE 节映射与节内容覆盖",
+      "Module Stomping / Overloading / Phantom 的时序差异",
+      "节窗口计算与宿主 DLL 选择",
+      "模块信息残留分层与内存取证"
+    ],
+    "signals": [
+      "Sysmon 25 报 Image is replaced",
+      "MEM_MAPPED 页内容与磁盘 DLL 哈希不一致",
+      "合法 DLL 内出现非导出的线程起点",
+      "目标进程多出不可解释的 image 映射",
+      "跨进程句柄含 PROCESS_VM_WRITE 与 VM_OPERATION",
+      "GetMappedFileName 返回系统 DLL 路径但节内容不符"
+    ],
+    "load_when": "在目标进程里看到合法签名 DLL 的节内容与磁盘不一致，或需要判断这属于模块重载、节覆盖还是幽灵映射时加载本文"
+  },
+  {
     "file": "reverse-monogame-xna.md",
     "title": "CTF Reverse - MonoGame/XNA 游戏：Content 管线、xnb 资源与托管游戏逻辑",
     "categories": [
@@ -15213,6 +16093,32 @@
       "signtool verify 报签名无效或 MsiDigitalSignatureEx 缺失"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-msix-appx-trust.md",
+    "title": "CTF Reverse - MSIX 与 AppX 信任链",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "MSIX 的 OPC 结构与 AppxSignature 信封",
+      "证书链、Publisher 一致性与自签信任判定",
+      "sparse package 的清单在包内、可执行在包外",
+      "AppLocker / WDAC / Smart App Control 的策略差异",
+      "AppXDeploymentServer 日志与包注册检测",
+      "ms-appinstaller 协议默认禁用后的残余面"
+    ],
+    "signals": [
+      "文件头为 PK，扩展名是 .msix、.appx 或 .msixbundle",
+      "包内存在 AppxManifest.xml 与 AppxBlockMap.xml，但没有任何 .exe",
+      "清单 Identity 的 Publisher 与签名证书 Subject 不一致",
+      "Application 的 Executable 指向包外相对路径，配合 -ExternalLocation 安装",
+      "安装报 0x800B0109（证书链不受信任）或 0x80073CF 族错误",
+      "AppXDeploymentServer 日志出现非商店来源的 PackageFullName",
+      "清单声明 windows.startupTask 或 windows.fullTrustProcess 扩展",
+      "命令行出现 ms-appinstaller: 前缀或 Add-AppxPackage -Register"
+    ],
+    "load_when": "分析 .msix/.appx 包、判断某台机器为何能装或装不上、需要区分签名问题与策略问题时加载本文，按层定位到证书、清单、部署策略或协议处理器。"
   },
   {
     "file": "reverse-msp430-pic.md",
@@ -15323,6 +16229,56 @@
     "load_when": "附件是 .nes 卡带镜像或 8 位主机 ROM，需要解析 16 字节头、定位 reset 向量、反汇编 6502 并还原校验逻辑时。"
   },
   {
+    "file": "reverse-network-dc-discovery.md",
+    "title": "CTF Reverse - 网络配置与 DC 发现",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "网卡、路由与 DNS 后缀判定企业内网",
+      "NetGetJoinInformation 与 DsGetDcName 的判定链",
+      "代理、PAC 与 WPAD 作为企业网旁证",
+      "沙箱 NAT 与虚拟网卡的稳定指纹",
+      "探测行为在 DNS 与流量侧的暴露"
+    ],
+    "signals": [
+      "ipconfig /all 的 Connection-specific DNS Suffix 为空，Primary Dns Suffix 只有 .local 或 localdomain",
+      "NetGetJoinInformation 返回 2（NetSetupWorkgroupName），而不是 3（NetSetupDomainName）",
+      "默认网关 10.0.2.2、DNS 10.0.2.3，网卡 MAC 以 08:00:27 开头",
+      "MAC 前缀为 52:54:00、00:0C:29、00:50:56 或 00:15:5D",
+      "nltest /dsgetdc 返回 1355（域不存在）或 1722（RPC 服务器不可用）",
+      "DNS 服务器直接是 8.8.8.8、1.1.1.1 或 9.9.9.9，内网段无解析记录",
+      "路由表只有一条默认路由加一个 192.168.x 段，没有 10/8 或 172.16/12 的企业网段",
+      "dsregcmd /status 显示 AzureAdJoined 为 YES 而 DomainJoined 为 NO"
+    ],
+    "load_when": "需要判断目标是否在企业内网、是否加入域、能不能解析到域控，或者要解释「为什么 DC 发现失败」时加载本文，直接取对应小节的判定链与命令。"
+  },
+  {
+    "file": "reverse-nim-zig-loader.md",
+    "title": "CTF Reverse - Nim 与 Zig Loader",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Nim 编译产物指纹与运行时符号",
+      "Zig 静态链接与 panic 文案特征",
+      "入口与运行时初始化链",
+      "体积、签名与元数据取舍",
+      "编译器指纹的静态与动态检测面"
+    ],
+    "signals": [
+      "PE 导入表极小，只有 KERNEL32/ntdll，没有 ucrtbase 或 msvcrt",
+      "字符串出现 NimMain、NimMainModule 或 nim-2.x/lib/system 路径",
+      "字符串出现 __zig_probe_stack、reached unreachable code 等 Zig panic 文案",
+      "PE 没有 MSVC Rich 头，链接器版本字段为 0 或异常小",
+      "节表含 .pdata/.xdata 且文件体积落在 10–300KB 的极端区间",
+      "TimeDateStamp 为 0 或与文件系统时间明显不符",
+      "资源段缺少 VS_VERSION_INFO，签名状态为 NotSigned",
+      "启动后立即出现网络或文件行为，但导入表里没有 CRT 初始化痕迹"
+    ],
+    "load_when": "样本 PE 出现 Nim/Zig 运行时符号、静态链接导入表或无 Rich 头等编译器指纹，需要判定 loader 来源、恢复配置并解释检测面时加载本文。"
+  },
+  {
     "file": "reverse-nim-zig.md",
     "title": "CTF Reverse - Nim 与 Zig 二进制逆向",
     "categories": [
@@ -15409,6 +16365,30 @@
       "安装目录写入后残留 uninst.exe 与 uninst.dat"
     ],
     "load_when": "目标出现上述信号、需要判断 NSIS 版本、解包路径或脚本还原方式时加载本文"
+  },
+  {
+    "file": "reverse-ntcreateuserprocess-exec.md",
+    "title": "CTF Reverse - NtCreateUserProcess 直接进程创建",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "NtCreateUserProcess 参数与 PS_ATTRIBUTE_LIST",
+      "RTL_USER_PROCESS_PARAMETERS 手工构造",
+      "父进程句柄伪造与令牌继承",
+      "CreateProcess 与原生创建的遥测差异",
+      "内核回调与 ETW 进程创建可见面"
+    ],
+    "signals": [
+      "Sysmon Event ID 1 里 ParentImage 与子进程语义不匹配、CommandLine 缺失或只有镜像名",
+      "4688 无 CommandLine 字段但进程确实启动（审计策略未开命令行）",
+      "父进程启动时间晚于子进程，或 ParentProcessId 指向已退出进程",
+      "镜像落在 %TEMP%/ProgramData 且没有 Zone.Identifier 标记",
+      "用户态 API hook 日志查不到 CreateProcessInternalW，但进程确实出现",
+      "子进程完整性级别高于父进程",
+      "IFEO 下出现 Debugger 值指向无关镜像"
+    ],
+    "load_when": "目标样本出现进程创建但用户态 CreateProcess 日志缺失、父子关系可疑、需要判断是否走原生 NtCreateUserProcess 时加载本文"
   },
   {
     "file": "reverse-nuitka-cython.md",
@@ -15506,6 +16486,31 @@
     "load_when": "遇到 IDA 里 main 变成 while(1) switch 大循环、函数里满是 var_xx 状态赋值、无法读出分支逻辑时"
   },
   {
+    "file": "reverse-onenote-delivery.md",
+    "title": "CTF Reverse - OneNote 内嵌载荷投递",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      ".one 文件格式与对象存储",
+      "FileDataStoreObject 嵌入载荷",
+      "2023-04 默认阻止策略",
+      "旧文件与旧客户端的残余面",
+      "打开链取证与事件检测"
+    ],
+    "signals": [
+      "附件为 .one/.onepkg/.onetoc2，文件名带发票、会议纪要、简历等诱导词",
+      "文件头 16 字节是 GUID 而非 PK 或 D0CF11E0",
+      "strings 中出现 MZ 头附近的 cmd.exe/powershell.exe 或嵌入对象路径",
+      "文件体积与页面数明显不匹配，正文只有一张附件图标",
+      "双击后 OneNote 提示文件包含不安全内容或无法打开嵌入文件",
+      "进程树 ONENOTE.EXE → cmd.exe/wscript.exe/mshta.exe",
+      ".one 带 Zone.Identifier 且 ZoneId=3，OneNote 进入受保护视图",
+      "OneNote 临时目录在打开瞬间出现可疑可执行文件"
+    ],
+    "load_when": "收到 .one/.onepkg 附件、需要判断 OneNote 内嵌对象能否落地执行、为何被默认阻止、残余面与取证点在哪一层时加载本文"
+  },
+  {
     "file": "reverse-opaque-predicate.md",
     "title": "CTF Reverse - 不透明谓词与分支混淆的识别与消解",
     "categories": [
@@ -15568,6 +16573,30 @@
       "题目要求找到后门脚本或默认口令"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-p2p-c2.md",
+    "title": "CTF Reverse - P2P C2 无中心节点",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "P2P 节点发现与种子",
+      "Kademlia DHT 与 KRPC",
+      "指令传播、签名与去重",
+      "NAT 穿透与可达性",
+      "连接图检测与抗打击性"
+    ],
+    "signals": [
+      "样本配置含多个硬编码 IP:端口，或 router.bittorrent.com 一类 bootstrap 域名",
+      "主机出现 UDP 6881 或任意高位 UDP 端口的持续双向流量",
+      "抓包可见 bencode 消息串，如 d1:ad2:id20:、find_node、get_peers、announce_peer",
+      "无对应业务 DNS 请求，却持续与大量随机 IPv4 建立短连接，连接图呈网状",
+      "进程同时监听 UDP 端口并向外 fan-out，且不属于浏览器、游戏或更新服务",
+      "防火墙日志中同一主机对上百个目的地址的高频 UDP 会话",
+      "指令延迟随在线节点数增长，且不存在固定服务器域名"
+    ],
+    "load_when": "当样本或流量出现硬编码种子节点、bencode/KRPC 串、UDP 6881 或网状连接图，或需要判断无中心节点信道在当前出口策略与 NAT 环境下是否可行、会留下哪些可枚举痕迹时加载本文。"
   },
   {
     "file": "reverse-packer-crypter-engineering.md",
@@ -15734,6 +16763,30 @@
       "手动映射"
     ],
     "load_when": "当样本是 Windows PE 且需要从加载器视角还原节映射、导入修复、重定位或 TLS 回调时加载。"
+  },
+  {
+    "file": "reverse-phantom-dll-hollowing.md",
+    "title": "CTF Reverse - Phantom DLL Hollowing",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "幽灵映像：映射进进程却不进模块链表",
+      "MEM_IMAGE 与 GetMappedFileName 证据的分裂",
+      "镂空后的内存与磁盘文件差异定位",
+      "SEC_IMAGE 映射、写时复制与页保护时序",
+      "与模块 Stomping、Process Hollowing 的区分"
+    ],
+    "signals": [
+      "内存区域 Type 为 MEM_IMAGE，但基址不在 EnumProcessModules 的返回里",
+      "GetMappedFileName 返回一个合法系统 DLL 路径，该区域内容却与磁盘文件不同",
+      "pe-sieve 报告 phantom 或 replaced，而模块列表看起来完全干净",
+      "映像页在休眠或等待期间被改成 RW，之后跳入该映像执行",
+      "节表里某节的 VirtualSize 小于内存实际使用量，尾部出现额外代码",
+      "进程里出现 NtCreateSection + NtMapViewOfSection 的动态解析痕迹",
+      "同一 DLL 路径在 VAD 中出现两份独立映射，其中一份没有模块记录"
+    ],
+    "load_when": "样本里出现无法从模块列表解释的 MEM_IMAGE 区域、pe-sieve 报 phantom 而模块列表干净、或需要判断内存中的 DLL 是否被就地镂空替换时，加载本文做证据归因与转储重建。"
   },
   {
     "file": "reverse-php-extension.md",
@@ -15937,6 +16990,55 @@
       "事件日志 4104 里有大段 ScriptBlock 明文"
     ],
     "load_when": "拿到 .ps1/.bat/命令行片段或 4104 日志，内容被编码、拼接、压缩或 AST 改写，需要还原出真实 payload 时。"
+  },
+  {
+    "file": "reverse-powershell-runspace.md",
+    "title": "CTF Reverse - PowerShell Runspace 内存执行",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Runspace 与 Pipeline 的对象模型",
+      "4104 脚本块日志的捕获边界",
+      "AMSI 对内存执行的可见性",
+      "Add-Type 与反射加载的落地差异",
+      "宿主选择与语言模式约束"
+    ],
+    "signals": [
+      "非 powershell.exe/pwsh 进程加载了 System.Management.Automation.dll",
+      "Microsoft-Windows-PowerShell/Operational 出现 4104，但 400/403 引擎事件缺失",
+      "进程加载 amsi.dll 却没有任何命令行或脚本文件痕迹",
+      "PowerShell 进程拉起 csc.exe，或 %TEMP% 出现随机命名的 .cs/.dll",
+      "命令行含 -EncodedCommand，而 4104 记录的是解码后的脚本文本",
+      "4103 模块日志显示 Import-Module，但没有交互式会话或转录文件",
+      "powershell.exe 的父进程是 Office/浏览器/服务宿主等异常父进程",
+      "存在 Enter-PSHostProcess 的命名管道连接，跨进程复用 Runspace"
+    ],
+    "load_when": "目标出现无文件的 PowerShell 执行、4104/AMSI 事件与进程模块不一致，或需要判断 Runspace/Add-Type 路径在目标版本上的检测面时加载本文。"
+  },
+  {
+    "file": "reverse-ppl-bypass.md",
+    "title": "CTF Reverse - PPL 保护绕过",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "PS_PROTECTION 位域与 Signer 等级",
+      "受保护进程的句柄权限矩阵",
+      "内核任意写改写 EPROCESS.Protection",
+      "WerFault 反射加载与 PPL 上下文",
+      "ELAM 驱动回调与签名链约束"
+    ],
+    "signals": [
+      "OpenProcess 打 lsass 返回 5 且 SeDebugPrivilege 已启用",
+      "驱动 IOCTL 里出现 EPROCESS.Protection 偏移写",
+      "WerFaultSecure.exe 被非系统进程拉起",
+      "Sysmon 10 对 PPL 进程的 GrantedAccess 请求被拒",
+      "RunAsPPL 注册表值被改写",
+      "ELAM 回调阻断第三方驱动加载",
+      "同一进程的 Token 与 Protection 字段不匹配"
+    ],
+    "load_when": "目标上出现受保护进程拒绝访问、驱动具备任意写、或需要判断 PPL 绕过路线在当前构建是否仍有效时加载本文"
   },
   {
     "file": "reverse-protobuf-grpc.md",
@@ -16247,6 +17349,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-rpcrt4-injection.md",
+    "title": "CTF Reverse - rpcrt4 远程调用链注入",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "MSRPC 接口与端点模型",
+      "RpcMgmtInqIfIds 枚举边界",
+      "server stub 落进程的五个条件",
+      "DCOM 与 MSRPC 的差别",
+      "RPC 事件日志与 ETW 可见性"
+    ],
+    "signals": [
+      "目标进程加载 rpcrt4.dll 但未注册任何可见服务",
+      "出现对 135 端口与随后高位动态端口的绑定流量",
+      "端点映射表被反复查询且来源是普通用户进程",
+      "同一接口 UUID 在短时间被多次绑定失败后成功",
+      "本地出现 ncalrpc 端点名而非网络端口的调用记录",
+      "RPC 日志通道未启用却有人以它为空作为「没发生」的证据",
+      "DCOM 激活结果落到了非预期的宿主进程"
+    ],
+    "load_when": "需要对 Windows 上的 RPC 接口做枚举、判断某个接口的调用到底在哪个进程执行、或区分 MSRPC 与 DCOM 两条链路时加载本文"
+  },
+  {
     "file": "reverse-rpgmaker-rgss.md",
     "title": "RPG Maker RGSSAD/RGSS2A/RGSS3A 加密档案与数据解析",
     "categories": [
@@ -16353,6 +17479,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-rust-loader.md",
+    "title": "CTF Reverse - Rust 静态 Loader",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "Rust 静态产物的符号与 panic 字符串特征",
+      "PE 节表、异常目录与导入表的可辨识点",
+      "strip/panic=abort/LTO 对特征的削减",
+      "与 C loader 的 API 与 syscall 序列差异",
+      "单文件加载器结构与内存权限切换"
+    ],
+    "signals": [
+      "二进制含 rust_eh_personality 或 __rust_alloc 符号",
+      ".pdata/.xdata 存在且体积远大于同功能 C 程序",
+      "字符串里出现 library/std/src/panicking.rs",
+      "导入表含 bcryptprimitives.dll!ProcessPrng",
+      "导入表极小但 rodata 中有 kernel32.dll 字样",
+      "存在 called `Option::unwrap()` on a `None` value 类 panic 文案",
+      "PDB 路径里出现 .cargo\\registry 或 rustc 构建目录",
+      "最小功能程序体积超过 300KB 且 .rdata 占比高"
+    ],
+    "load_when": "当样本呈现 Rust 编译产物特征（panic 字符串、__rust_ 符号、异常目录异常膨胀）并需要判断静态 loader 的加载路径、剥离程度与检测面时加载本文"
+  },
+  {
     "file": "reverse-s390x.md",
     "title": "CTF Reverse - s390x 与 EBCDIC：大机架构逆向入门",
     "categories": [
@@ -16373,6 +17524,29 @@
       "反汇编中出现 brasl、stmg、lmg、lgr、agfi 指令"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-saas-c2-relay.md",
+    "title": "CTF Reverse - SaaS 中继 C2",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "SaaS 中继信道模型",
+      "Telegram Bot API 轮询",
+      "Slack 与 Discord Web API",
+      "令牌最小权限与撤销",
+      "SaaS 审计日志与出口策略"
+    ],
+    "signals": [
+      "样本字符串中出现 api.telegram.org、slack.com/api、discord.com/api 等固定 SaaS 端点",
+      "进程以固定间隔发起短 HTTPS 请求，且无用户交互或业务定时器理由",
+      "配置或内存中出现 bot token 形态字符串（数字 ID 加冒号长串、xoxb- 前缀、Bot 前缀头）",
+      "主机只对少数 SaaS 域名放行出站，其余连接被代理拒绝",
+      "代理日志中同一 User-Agent 反复访问 getUpdates、conversations.history 一类只读方法",
+      "企业 Slack/Discord 审计日志出现新建 bot、incoming webhook 或异常频次消息"
+    ],
+    "load_when": "当样本、配置或流量中出现 SaaS 平台端点、bot token、固定间隔轮询，或需要判断 SaaS 中继信道在当前网络与套餐下是否仍可用、会留下哪些审计痕迹时加载本文。"
   },
   {
     "file": "reverse-satcom-arinc.md",
@@ -16435,6 +17609,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-search-ms-delivery.md",
+    "title": "CTF Reverse - search-ms URI 投递",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "search-ms 协议处理器与参数",
+      "远程 scope 与 UNC/WebDAV 指向",
+      ".search-ms 文件的 AQS 结构",
+      "Explorer 打开链与安全警告",
+      "网络侧暴露与检测面"
+    ],
+    "signals": [
+      "邮件或压缩包里出现 .search-ms 文件或 search-ms: 链接",
+      "URI 带 query= 与 crumb=location: 且指向远程主机",
+      "打开后资源管理器显示远程目录，路径以 \\\\ 或 DavWWWRoot 开头",
+      "explorer.exe 首次向外部 445/80/443 发起连接",
+      "弹出「打开文件 - 安全警告」且发布者未知",
+      "双击远程目录里的文件后子进程命令行指向 UNC 路径",
+      "WebClient 服务被临时启动，出现 WebDAV 认证提示",
+      "同一 .search-ms 在浏览器里点击无反应，需先复制到本地"
+    ],
+    "load_when": "收到 .search-ms 附件或 search-ms: 链接、Explorer 出现远程目录视图、需要判断能否二次落地与如何检测时加载本文"
+  },
+  {
     "file": "reverse-section-entropy.md",
     "title": "CTF Reverse - 段级熵与结构异常：加壳/加密区间的快速定位",
     "categories": [
@@ -16453,6 +17652,30 @@
       "160000"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-section-map-injection.md",
+    "title": "CTF Reverse - NtMapViewOfSection 跨进程节映射注入",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "节对象与跨进程视图映射",
+      "SEC_IMAGE 与普通节的语义差",
+      "两步映射与无 WriteProcessMemory 路径",
+      "重定位与导入表修补",
+      "MEM_IMAGE 痕迹与内存扫描面"
+    ],
+    "signals": [
+      "目标进程出现不在模块链表里的 MEM_IMAGE 区域",
+      "目标进程出现基址与模块表不匹配的可执行私有内存",
+      "Sysmon EventID 7 与 EDR 的 image-load 遥测里找不到对应加载记录",
+      "线程起始地址落在任何已加载模块之外",
+      "对目标进程出现 PROCESS_VM_OPERATION 句柄打开记录",
+      "短时间窗口内出现 NtCreateSection + NtMapViewOfSection + 线程创建",
+      "映射区 backing file 指向临时目录或用户可写路径"
+    ],
+    "load_when": "样本对目标进程没有 WriteProcessMemory/CreateRemoteThread 但仍出现可执行内存，需要判断是否走节映射路线时加载本文"
   },
   {
     "file": "reverse-shader-dxbc-spirv.md",
@@ -16479,6 +17702,28 @@
       "3dmigoto"
     ],
     "load_when": "题目给 .cso/.dxbc/.dxil/.spv/.vert/.frag 或游戏目录里的 ShaderFixes，或需要在 RenderDoc 抓帧里找 flag 时使用。"
+  },
+  {
+    "file": "reverse-shellcode-stego.md",
+    "title": "CTF Reverse - Shellcode 隐写载体",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "PE 内四类非常规数据载体",
+      "资源段与证书表的写入边界",
+      "保持字节分布的编码选型",
+      "从载体到可执行内存的还原链"
+    ],
+    "signals": [
+      "文件尾部长度超出最后节结束位置",
+      "证书表长度与 PKCS#7 实际长度不符",
+      "SizeOfRawData 大于 VirtualSize 出现节内空洞",
+      "资源段里出现非资源结构的自定义头",
+      "调试目录 PointerToRawData 指向节外",
+      ".rsrc 熵正常但内部条目熵极度不均"
+    ],
+    "load_when": "拿到一个体积异常、签名可疑或资源段数据密度不对的样本，需要判断载荷藏在哪个载体并还原读取链时加载本文"
   },
   {
     "file": "reverse-shockwave-director.md",
@@ -16719,6 +17964,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-srdi-loader.md",
+    "title": "CTF Reverse - sRDI 反射 DLL 转 Shellcode",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "sRDI 桩的三段式结构：自定位、映射、调用",
+      "PE 映像的节映射与基址重定位算术",
+      "字符串导入与哈希化导入的解析差别",
+      "导出哈希、user_data 与 DllMain 的调用约定",
+      "sRDI 与 Donut 的适用边界及产物特征"
+    ],
+    "signals": [
+      "样本用 call/pop 或 PEB 遍历取自身基址，按页回退比对 PE 签名",
+      "进程私有提交区出现带节表且权限为 RX 的映像，模块列表里却没有它",
+      "CreateRemoteThread / QueueUserAPC 的起始地址落在无模块背书的可执行内存",
+      "映像头部被清零但 0x100 之后仍有规整的 IMAGE_SECTION_HEADER",
+      "样本内没有 GetProcAddress 明文字符串却完成 API 解析",
+      "Sysmon EID 7 的 ImageLoad 记录缺少内存中实际存在的模块名",
+      "线程起始地址用 NtQueryInformationThread 取回后不落在任何模块区间"
+    ],
+    "load_when": "样本出现反射加载桩、私有内存中的 PE 映像或哈希化 API 解析迹象，需要判断是否 sRDI 产物并规划导出调用复现与内存取证时加载本文。"
+  },
+  {
     "file": "reverse-ssd-controller-firmware.md",
     "title": "CTF Reverse - SSD 主控固件与 FTL 逆向",
     "categories": [
@@ -16736,6 +18005,55 @@
       "设备暴露 NVMe/UFS 厂商命令或调试串口"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-ssdt-idt-hooks.md",
+    "title": "CTF Reverse - SSDT 与 IDT Hook 对抗",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "SSDT 布局与 x64 相对偏移编码",
+      "CR0.WP、MDL 与 HVCI 三层写保护",
+      "IDT 门描述符与 IRP 分发表定位",
+      "PatchGuard 检查项与 0x109 取证",
+      "minifilter 与内核回调的替代路径"
+    ],
+    "signals": [
+      "ServiceTableBase 落在 nt 镜像范围之外",
+      "LSTAR 指向的地址与符号表不符",
+      "KiSystemCall64 开头出现 e9 或 ff 25",
+      "sidt 取出的 IDT 基址不等于 nt!KiIdt",
+      "cr0 的 WP 位被清零",
+      "MajorFunction 指向驱动镜像之外",
+      "蓝屏 0x109 的 Param1 指向服务表",
+      "KiServiceTable 项指向分页池地址"
+    ],
+    "load_when": "目标出现系统调用行为异常、内核代码页校验不一致、或需要判断 SSDT/IDT hook 在 HVCI 与 PatchGuard 下是否还可行时加载本文"
+  },
+  {
+    "file": "reverse-stack-encryption.md",
+    "title": "CTF Reverse - 栈加密与休眠期栈隐藏",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "休眠期线程栈上的返回地址链与参数残留",
+      "改写返回地址与栈区加密的时序与代价",
+      "Ekko 式 timer 队列配合 NtContinue 的上下文切换",
+      "栈加密与映像加密的配合边界",
+      "栈回溯视角下的检测证据与稳定性风险"
+    ],
+    "signals": [
+      "样本动态解析 CreateTimerQueueTimer / RtlCaptureContext / NtContinue",
+      "Sleep 前后同一线程栈内存的熵值明显不同，出现不可读的随机字节",
+      "挂起线程的栈回溯只剩 ntdll 少数帧，返回地址被改成 0 或模块外地址",
+      "休眠窗口内映像页被改成 RW，醒来又改回 RX，找不到对应的写入源",
+      "线程池回调线程 TppWorkerThread 中执行了加密循环",
+      "SystemFunction032/040 或 BCryptEncrypt 紧邻 Sleep 调用出现",
+      "调试器单步跨过 Sleep 后栈帧错乱或直接访问违例"
+    ],
+    "load_when": "样本在休眠期对线程栈或自有映像做加密/改写、栈回溯异常干净或调试器跨过 Sleep 就崩时，加载本文判断属于哪一类休眠期隐藏并规划明文恢复路径。"
   },
   {
     "file": "reverse-static-analysis.md",
@@ -16832,6 +18150,31 @@
       "sizeof"
     ],
     "load_when": "只看到一连串 `[reg+disp]` 访存，需要还原结构体字段偏移、sizeof 或位域分布时。"
+  },
+  {
+    "file": "reverse-svg-smuggling.md",
+    "title": "CTF Reverse - SVG Smuggling 载荷投递",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "SVG 文档脚本执行上下文",
+      "foreignObject 与 data URI 构造",
+      "Blob 分片还原与下载落盘",
+      "邮件网关 MIME 检查盲区",
+      "浏览器策略与 MOTW 检测面"
+    ],
+    "signals": [
+      "附件或下载链接返回 Content-Type: image/svg+xml，正文是 XML 文本",
+      "SVG 中出现 script 标签、onload= 或 javascript: 属性",
+      "SVG 中出现 foreignObject 与 XHTML 命名空间声明",
+      "出现 xlink:href 指向 data: 或以 a download 组合触发保存",
+      "脚本从 desc/metadata 节点读出长 base64 串并拼接成 Blob",
+      "浏览器落盘无签名的 exe/lnk/iso，下载来源显示 blob: 或 file://",
+      "同一封邮件里 exe 附件被拦而 svg 附件放行",
+      "落盘文件带 Zone.Identifier，ZoneId=3"
+    ],
+    "load_when": "邮件或 Web 投递出现 image/svg+xml 附件、SVG 内嵌 script/foreignObject/data: 构造，需要判断能否在浏览器落地、为何被拦、检测面落在哪一层时加载本文"
   },
   {
     "file": "reverse-swift-demangle.md",
@@ -16970,6 +18313,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-thread-context-rop.md",
+    "title": "CTF Reverse - NtContinue 与 SetThreadContext 执行",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "CONTEXT 结构与 Rip/Rsp/参数寄存器改写",
+      "NtContinue 的调用契约与主线程复用",
+      "SetThreadContext 的挂起时序与句柄权限",
+      "ROP gadget 选点、栈迁移与 16 字节对齐",
+      "APC/VEH 与上下文改写的组合",
+      "CFG/XFG 与 CET 影栈的拦截边界"
+    ],
+    "signals": [
+      "样本引用 CONTEXT 尺寸 0x4D0 或 ContextFlags 常量 0x0010000B/0x0010001F",
+      "Sysmon EID 10 中 GrantedAccess 同时含 0x0008 与 0x0010（GET/SET_CONTEXT），SourceImage 却不是调试器",
+      "线程在短窗口内反复 SuspendThread/ResumeThread，期间进程写入匿名内存",
+      "线程 Rip 落在 MEM_PRIVATE 的可执行页，模块列表中不存在对应映像",
+      "导入表没有 CreateRemoteThread，却出现 NtContinue/ZwContinue/RtlRestoreContext 的解析或 syscall 桩",
+      "Rsp 被改成堆地址或刚写入的缓冲区，栈回溯在 ntdll 帧处断裂"
+    ],
+    "load_when": "在样本或题目里发现线程被挂起后改写 Rip/Rsp、解析 NtContinue、或需要判断 CFG/XFG 与 CET 影栈是否会让上下文转移失败时加载本文。"
+  },
+  {
     "file": "reverse-tigress-obfuscation.md",
     "title": "CTF Reverse - Tigress 混淆：虚拟机、分派与不透明谓词识别",
     "categories": [
@@ -17031,6 +18398,31 @@
       "160000"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-transacted-hollowing.md",
+    "title": "CTF Reverse - Transacted Hollowing 事务镂空",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "TxF 事务与事务化文件",
+      "SEC_IMAGE 映射与加载器时序",
+      "镂空、映射与回滚的顺序",
+      "与 Process Hollowing/Herpaderping 的差异",
+      "事务与节的检测面"
+    ],
+    "signals": [
+      "样本导入 CreateTransaction、CreateFileTransactedW、RollbackTransaction 与 NtCreateSection/NtMapViewOfSection",
+      "进程以 CREATE_SUSPENDED 创建后原映像被 NtUnmapViewOfSection 卸载",
+      "内存中 MEM_IMAGE 类型的区域带有映射文件名，但该路径在磁盘上打不开",
+      "PEB 模块列表里没有该映像，base 处却有完整 PE 头与节",
+      "ETW 的 Kernel-TransactionManager 提供者出现事务创建与回滚事件",
+      "卷根 $TxfLog 目录的访问时间变化，但找不到对应载荷文件",
+      "Procmon 中文件操作带事务化标志，且随后同一路径不再存在",
+      "Sysmon 7 里缺少该映像的 image load 事件，但进程内确实有它的代码"
+    ],
+    "load_when": "样本导入 TxF 与节映射 API，或内存现场出现“映像文件名打不开、模块列表缺失”的异常时，需要还原事务镂空的完整时序、判断当前构建上 TxF 是否仍可用、以及如何取证与验证时加载本文。"
   },
   {
     "file": "reverse-type-recovery.md",
@@ -17281,6 +18673,55 @@
       "Themida"
     ],
     "load_when": "拿到一个体积异常、节区名可疑或入口点位于非常规节的 PE，怀疑被 UPX/ASPack/Themida 等壳保护时加载。"
+  },
+  {
+    "file": "reverse-user-profile-triage.md",
+    "title": "CTF Reverse - 用户画像痕迹检查",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "UserAssist 与 RecentDocs 的存储结构",
+      "TypedPaths、RunMRU 与 Jump List 的互补痕迹",
+      "下载目录/桌面的文件计数与熵",
+      "账户创建时间与登录次数",
+      "企业域机痕迹与画像过新的判据"
+    ],
+    "signals": [
+      "导入表出现 shell32!SHGetKnownFolderPath / SHGetFolderPathW 且紧随文件遍历调用",
+      "字符串区出现 UserAssist、RecentDocs、TypedPaths、RunMRU 等注册表路径（或 ROT13 形态）",
+      "进程启动早期调用 NetUserGetInfo / NetUserEnum 枚举本机账户",
+      "对 %USERPROFILE%\\Downloads 与 Desktop 做 FindFirstFileW 计数但无业务写入",
+      "读取 SAM\\Domains\\Account\\Users 失败后继续读 ProfileList",
+      "GetUserNameW 之后拼接路径并做 IsDirectoryEmpty 类判断",
+      "启动 3 秒内读取 Explorer\\Shell\\BagMRU 或 Recent\\AutomaticDestinations"
+    ],
+    "load_when": "样本在启动早期检查用户目录、最近打开记录或账户登录次数，或在干净账户上直接退出；需要判断这类画像判据的含义、误报面与复现路径时加载本文。"
+  },
+  {
+    "file": "reverse-uuid-shellcode.md",
+    "title": "CTF Reverse - UUID Shellcode 编码",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "UuidFromStringA 的 16 字节落点",
+      "UUID 三段小端字节序换算",
+      "堆分配与执行权限切换时机",
+      "API 调用序列的检测面",
+      "与 MAC/IPv6/IPv4 编码的差异"
+    ],
+    "signals": [
+      ".rdata 中出现成片 36 字符、仅由十六进制与连字符组成的字符串",
+      "导入表出现 rpcrt4.dll!UuidFromStringA 或 UuidFromStringW",
+      "HeapCreate 的参数含 0x00040000（HEAP_CREATE_ENABLE_EXECUTE）",
+      "解码循环对写指针做固定 +0x10 步进",
+      "进程出现 MEM_PRIVATE 且 RWX 的堆区，内容熵接近 6.5 以上",
+      "字符串数量与载荷长度呈约 37:16 的比例膨胀",
+      "解码后紧接 EnumSystemLocalesA/CreateFiber/CreateThread 一类回调执行",
+      "UUID 字符串大小写混排或带花括号，用于绕开固定正则"
+    ],
+    "load_when": "在样本或题目里看到大量 UUID 形态字符串、UuidFromStringA 导入或 16 字节步进的解码循环，需要还原载荷字节或判断当前检测面时加载本文。"
   },
   {
     "file": "reverse-valgrind-dynamic.md",
@@ -17584,6 +19025,28 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "reverse-wmi-sandbox-probe.md",
+    "title": "CTF Reverse - WMI 沙箱指纹探针",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "root\\cimv2 关键类与字段语义",
+      "wmic 移除后的 CIM 替代路径",
+      "WMI 查询在 ETW 与进程侧的可见性",
+      "沙箱返回值的强弱特征与交叉验证"
+    ],
+    "signals": [
+      "样本里出现 Win32_ComputerSystem 之类的类名常量",
+      "导入表含 wbemuuid 或使用 IWbemLocator 的 CLSID",
+      "运行期 wmiprvse.exe 首次被拉起",
+      "wmic.exe 调用在 24H2 上直接失败",
+      "ETW 出现 WMI-Activity 5859/5860 成对事件",
+      "GetSystemFirmwareTable 以 RSMB 签名读取原始 SMBIOS"
+    ],
+    "load_when": "样本在启动阶段读取硬件与系统信息、或需要在沙箱里解释一条 WMI 查询链为什么被记录时加载本文"
+  },
+  {
     "file": "reverse-x64dbg-scripting.md",
     "title": "x64dbg 脚本自动化：条件断点、Trace 与脱壳",
     "categories": [
@@ -17624,6 +19087,32 @@
       "assemblies.blob 首 4 字节为 58 41 42 41（0x41424158，XABA）"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "reverse-xll-excel4-delivery.md",
+    "title": "CTF Reverse - XLL 与 Excel 4.0 执行",
+    "categories": [
+      "reverse"
+    ],
+    "topics": [
+      "XLL 的 xlAutoOpen 导出契约与加载路径",
+      "Excel 加载项信任位置、签名与注册表自启",
+      "Excel 4.0 宏表（XLM）的存储结构与执行原语",
+      "MOTW 与 Protected View 对加载项的作用边界",
+      "Sysmon/ETW 下的 Excel 子进程与镜像加载检测",
+      "XLM 默认封堵后的残余面与版本验证"
+    ],
+    "signals": [
+      "文件头为 MZ 但扩展名为 .xll，dumpbin 报告为 DLL 而非 EXE",
+      "工作簿 zip 内出现 xl/macrosheets/ 目录或 Microsoft Excel 4.0 Macro 表",
+      "EXCEL.EXE 拉起 cmd.exe、powershell.exe、mshta.exe 等子进程",
+      "注册表 Excel\\Options 下出现 OPEN/OPEN1 字符串值指向用户目录",
+      "Addins 键出现 LoadBehavior 与非常规 ProgID 组合",
+      "单元格或定义名中残留 =EXEC( / =CALL( / =REGISTER( 字面量",
+      "样本带 Zone.Identifier 且 ZoneId=3，却仍被受信任位置加载",
+      "Excel 启动时弹出加载项被禁用或签名不受信任的黄色警告条"
+    ],
+    "load_when": "分析带 .xll、.xlam 或 Excel 4.0 宏表的工作簿时加载本文，用于判断加载项信任路径、复现最小执行原语，并解释当前 Excel 版本为何封堵或放行。"
   },
   {
     "file": "reverse-z3-crackme.md",
