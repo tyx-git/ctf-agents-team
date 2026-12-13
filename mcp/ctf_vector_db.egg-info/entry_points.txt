@@ -1,2 +1,0 @@
-[console_scripts]
-ctf-vector-db = ctf_vector_db.cli:main

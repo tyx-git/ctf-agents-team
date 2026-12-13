@@ -138,3 +138,28 @@ def test_search_records_deduplicates(tmp_path: Path) -> None:
 
     assert len(records) == 1
     assert records[0]["record_id"] == "knowledge:demo"
+
+
+def test_build_where_supports_multiple_values() -> None:
+    assert build_where({"challenge": ["web", "Web"]}) == "challenge IN ('Web', 'web')"
+    # 去重后只剩一个值，退回等号写法。
+    assert build_where({"kind": ["fail", "fail"]}) == "kind = 'fail'"
+    assert (
+        build_where({"challenge": ["Web", "web"], "source_type": "exp"})
+        == "challenge IN ('Web', 'web') and source_type = 'exp'"
+    )
+
+
+def test_build_where_rejects_empty_or_non_string_values() -> None:
+    with pytest.raises(ValueError, match="空序列"):
+        build_where({"kind": []})
+    with pytest.raises(ValueError, match="非空字符串"):
+        build_where({"kind": ["fail", 1]})  # type: ignore[list-item]
+
+
+def test_retriever_filters_by_multiple_challenge_values(tmp_path: Path) -> None:
+    index_dir, manifest_path = _make_index(tmp_path)
+    retriever = DenseRetriever(index_dir, manifest_path, StubEmbeddingProvider(dim=16))
+
+    assert len(retriever.search("ret2libc", filters={"challenge": ["Web", "web"]})) == 2
+    assert retriever.search("ret2libc", filters={"challenge": ["Web"]}) == []

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 import lancedb
 import pyarrow as pa
@@ -37,10 +37,30 @@ class LanceChunkStore:
     def count_rows(self, table_name: str) -> int:
         return self._db.open_table(table_name).count_rows()
 
-    def read_rows(self, table_name: str) -> list[dict[str, Any]]:
+    def read_arrow(
+        self,
+        table_name: str,
+        *,
+        columns: Sequence[str] | None = None,
+    ) -> pa.Table:
+        """读取整表为 Arrow Table；columns 用于跳过 vector 等大列。"""
+
+        table = self._db.open_table(table_name).to_arrow()
+        if columns is not None:
+            table = table.select(
+                [name for name in columns if name in table.column_names]
+            )
+        return table
+
+    def read_rows(
+        self,
+        table_name: str,
+        *,
+        columns: Sequence[str] | None = None,
+    ) -> list[dict[str, Any]]:
         """读取整表为 dict 行；增量更新用它复用旧向量。"""
 
-        return self._db.open_table(table_name).to_arrow().to_pylist()
+        return self.read_arrow(table_name, columns=columns).to_pylist()
 
     def close(self) -> None:
         """释放连接，供 Windows 下切换索引目录前调用。"""

@@ -145,6 +145,12 @@ jobs:
           cd rag
           python3 -m pytest -q
 
+      - name: Run MCP test suite
+        run: |
+          python3 -m pip install "mcp>=1.0"
+          cd mcp
+          python3 -m pytest -q
+
       - name: Validate exp/ JSONL strict schema
         run: |
           python3 scripts/CheckFiles.py . --exp-dir exp --json

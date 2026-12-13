@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from embeddings.base import EmbeddingProvider
 from retrieval.dense import DenseRetriever
@@ -78,7 +78,7 @@ class HybridRetriever:
     def _fuse(
         self,
         query: str,
-        filters: Mapping[str, str] | None,
+        filters: Mapping[str, str | Sequence[str]] | None,
     ) -> tuple[list[FusedChunk], int, int]:
         dense_hits = self.dense.search(
             query,
@@ -113,7 +113,7 @@ class HybridRetriever:
         query: str,
         *,
         limit: int = 50,
-        filters: Mapping[str, str] | None = None,
+        filters: Mapping[str, str | Sequence[str]] | None = None,
     ) -> list[FusedChunk]:
         """返回融合并加权的 chunk 列表。"""
 
@@ -127,7 +127,7 @@ class HybridRetriever:
         query: str,
         *,
         limit: int = 10,
-        filters: Mapping[str, str] | None = None,
+        filters: Mapping[str, str | Sequence[str]] | None = None,
     ) -> list[RecordHit]:
         fused = self.search(query, limit=self.candidate_limit, filters=filters)
         return aggregate_records(fused, limit=limit)
@@ -137,7 +137,7 @@ class HybridRetriever:
         query: str,
         *,
         limit: int = 10,
-        filters: Mapping[str, str] | None = None,
+        filters: Mapping[str, str | Sequence[str]] | None = None,
     ) -> RetrievalResult:
         fused, dense_count, fts_count = self._fuse(query, filters)
         records = [

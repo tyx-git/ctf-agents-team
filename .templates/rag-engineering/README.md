@@ -1,5 +1,7 @@
 # RAG 工程文档
 
+> 历史存档：这组文档写于旧 MCP 链路（`mcp/ctf_vector_db` 的 loader/chunker/embedding/store/tools/server）时期，记录的是当时的问题、踩坑与改造清单。旧包已被删除，当前架构是 `rag/src/api`（唯一对外 API，含 status/facets/search/get_record/update）+ `mcp/ctfrag_mcp`（只做 MCP 暴露）。文中的文件路径与“现状”描述仅作回溯，不要再照着改代码。
+
 这组文档服务于本仓库的个人 CTF 经验知识库。它不是 RAG 入门教程，而是把开发过程中最容易失真的环节拆开：数据进入索引后发生了什么、为什么召回看似相关但不能用、为什么模型会把失败路径当成成功路径、以及怎样让最终输出稳定满足格式和引用约束。
 
 ## 适用范围

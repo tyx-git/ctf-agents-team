@@ -1,240 +1,172 @@
-import json
-import shutil
+"""工具层测试：不依赖 MCP SDK，直接调用五个 handler。
+
+夹具用 ``rag/tests/support.py`` 造一个 2 记录 / 5 chunk 的临时索引，
+并把 api 的 provider 换成 stub，避免加载 2GB 模型。
+"""
+
+from __future__ import annotations
+
+import importlib
 from pathlib import Path
 
-from ctf_vector_db.config import Settings
-from ctf_vector_db.embeddings import DeterministicEmbeddingProvider
-from ctf_vector_db.tools import (
-    build_exp_index,
-    get_exp_record,
-    index_status,
-    list_exp_filters,
-    search_exp,
-    search_failures,
-    search_success,
-    update_exp_index,
-)
+import pytest
+
+from ctfrag_mcp import tools
+from support import build_tiny_index
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-EXP_DIR = REPO_ROOT / "exp"
+@pytest.fixture()
+def tiny(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """建临时索引并让 api 默认配置指向它。"""
+
+    index_dir, manifest_path, provider = build_tiny_index(tmp_path, created_at=None)
+    _use_env(monkeypatch, tmp_path, index_dir=index_dir, manifest_path=manifest_path)
+    api_module = importlib.import_module("api.api")
+    monkeypatch.setattr(api_module, "_provider", lambda config: provider)
+    api_module._invalidate(close=True)
+    yield tmp_path
+    api_module._invalidate(close=True)
 
 
-def make_settings(tmp_path):
-    return Settings(
-        exp_dir=EXP_DIR,
-        index_dir=tmp_path / "lancedb",
-        manifest_path=tmp_path / "index_manifest.json",
-        embedding_model_path=tmp_path / "embedding_model" / "bge-m3",
-        embedding_model_name="BAAI/bge-m3",
-        chunker_version=1,
+def _use_env(
+    monkeypatch: pytest.MonkeyPatch,
+    root: Path,
+    *,
+    index_dir: Path,
+    manifest_path: Path,
+) -> None:
+    monkeypatch.setenv("CTFRAG_INDEX_DIR", str(index_dir))
+    monkeypatch.setenv("CTFRAG_MANIFEST", str(manifest_path))
+    monkeypatch.setenv("CTFRAG_EXP_DIR", str(root / "exp"))
+    monkeypatch.setenv("CTFRAG_KNOWLEDGE_DIR", str(root / "knowledge"))
+    monkeypatch.setenv("CTFRAG_MODEL", str(root / "bge-m3"))
+
+
+def test_status_reports_index_and_freshness(tiny: Path) -> None:
+    payload = tools.rag_status()
+
+    assert payload["ok"] is True
+    assert payload["index"]["record_count"] == 2
+    assert payload["index"]["chunk_count"] == 5
+    assert payload["index"]["by_kind"] == {
+        "access": 2,
+        "fail": 1,
+        "record": 1,
+        "section": 1,
+    }
+    assert payload["freshness"]["stale"] is False
+
+
+def test_facets_lists_filter_values(tiny: Path) -> None:
+    payload = tools.rag_facets()
+
+    assert payload["ok"] is True
+    assert payload["record_count"] == 2
+    assert payload["challenges"] == [
+        {"value": "Pwn", "count": 1, "source_types": ["exp"]},
+        {"value": "web", "count": 1, "source_types": ["knowledge"]},
+    ]
+    assert payload["statuses"] == [
+        {"value": "", "count": 1},
+        {"value": "solved", "count": 1},
+    ]
+    assert [item["value"] for item in payload["kinds"]] == [
+        "access",
+        "fail",
+        "record",
+        "section",
+    ]
+
+
+def test_search_returns_grounded_record(tiny: Path) -> None:
+    payload = tools.rag_search("Demo ROP")
+
+    assert payload["ok"] is True
+    assert payload["state"] == "grounded"
+    top = payload["records"][0]
+    assert top["record_id"] == "exp:pwn:demo-rop"
+    assert top["exact_name"] is True
+    assert top["source_path"] == "exp/pwn/pwn.jsonl"
+
+
+def test_search_failures_returns_attempts(tiny: Path) -> None:
+    payload = tools.rag_search("libc 基址", failures=True)
+
+    assert payload["ok"] is True
+    assert payload["mode"] == "failures"
+    assert "state" not in payload
+    attempt = payload["records"][0]["attempts"][0]
+    assert "没有泄露 libc 基址" in attempt["content"]
+    assert attempt["sources"]
+
+
+def test_search_rejects_kind_with_failures(tiny: Path) -> None:
+    payload = tools.rag_search("libc", kind="access", failures=True)
+
+    assert payload["ok"] is False
+    assert payload["error"]["code"] == "invalid_argument"
+
+
+def test_get_record_by_name_exposes_attempts(tiny: Path) -> None:
+    payload = tools.rag_get_record(name="demo rop")
+
+    assert payload["ok"] is True
+    assert payload["found"] is True
+    record = payload["record"]
+    assert record["record_id"] == "exp:pwn:demo-rop"
+    assert [chunk["kind"] for chunk in record["chunks"]] == [
+        "record",
+        "access",
+        "access",
+        "fail",
+    ]
+    failed = record["chunks"][3]
+    assert failed["approach"] == "直接覆盖返回地址"
+    assert failed["why_failed"] == "没有泄露 libc 基址"
+    assert failed["lesson"] == "先泄露再覆盖"
+
+
+def test_get_record_without_selector_is_structured_error(tiny: Path) -> None:
+    payload = tools.rag_get_record()
+
+    assert payload["ok"] is False
+    assert payload["error"]["code"] == "invalid_argument"
+    assert "至少给一个" in payload["error"]["message"]
+
+
+def test_update_dry_run_reports_no_changes(tiny: Path) -> None:
+    payload = tools.rag_update()
+
+    assert payload["ok"] is True
+    assert payload["dry_run"] is True
+    assert payload["changed"] is False
+    assert payload["promoted"] is False
+    assert payload["record_count"] == 2
+
+
+def test_missing_index_error_is_returned_as_dict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _use_env(
+        monkeypatch,
+        tmp_path,
+        index_dir=tmp_path / "absent" / "lancedb",
+        manifest_path=tmp_path / "absent" / "manifest.json",
     )
 
+    payload = tools.rag_search("jwt")
 
-class FakeStore:
-    def __init__(self):
-        self.rows = []
-        self.deleted = []
-
-    def replace_all(self, rows):
-        self.rows = list(rows)
-        return len(rows)
-
-    def add_rows(self, rows):
-        self.rows.extend(rows)
-        return len(rows)
-
-    def delete_ids(self, ids):
-        self.deleted.extend(ids)
-        id_set = set(ids)
-        self.rows = [row for row in self.rows if row["id"] not in id_set]
-        return len(ids)
-
-    def count_rows(self):
-        return len(self.rows)
-
-    def all_rows(self):
-        return list(self.rows)
+    assert payload["ok"] is False
+    assert payload["error"]["code"] == "index_missing"
 
 
-def test_build_exp_index_dry_run_reports_expected_counts(tmp_path):
-    result = build_exp_index(dry_run=True, settings=make_settings(tmp_path))
+def test_bootstrap_failure_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CTFRAG_SRC", str(tmp_path / "nowhere"))
 
-    assert result["dry_run"] is True
-    assert result["record_count"] == 34
-    assert result["chunk_count"] == 274
-    assert result["chunks_by_kind"] == {"record": 34, "access": 188, "fail": 52}
-    assert result["embedding_model"] == "BAAI/bge-m3"
+    payload = tools.rag_status()
 
-
-def test_index_status_reports_missing_manifest(tmp_path):
-    result = index_status(settings=make_settings(tmp_path))
-
-    assert result["exists"] is False
-
-
-def test_index_status_check_exp_reports_pending_adds_without_manifest(tmp_path):
-    result = index_status(check_exp=True, settings=make_settings(tmp_path))
-
-    assert result["exists"] is False
-    assert result["stale"] is True
-    assert result["pending"]["added"] == 34
-    assert result["pending"]["updated"] == 0
-    assert result["pending"]["deleted"] == 0
-
-
-def test_update_exp_index_dry_run_reports_initial_adds(tmp_path):
-    result = update_exp_index(dry_run=True, settings=make_settings(tmp_path))
-
-    assert result["dry_run"] is True
-    assert result["changed_count"] == 34
-    assert len(result["added"]) == 34
-    assert not result["requires_rebuild"]
-
-
-def test_update_exp_index_writes_manifest_when_not_dry_run(tmp_path):
-    settings = make_settings(tmp_path)
-    store = FakeStore()
-    provider = DeterministicEmbeddingProvider(dim=32)
-
-    first = update_exp_index(dry_run=False, settings=settings, embedding_provider=provider, store=store)
-    second = update_exp_index(dry_run=True, settings=settings, embedding_provider=provider)
-
-    assert first["changed_count"] == 34
-    assert settings.manifest_path.exists()
-    assert second["changed_count"] == 0
-    assert second["unchanged_count"] == 34
-
-
-def test_build_exp_index_writes_rows_with_injected_store_and_provider(tmp_path):
-    store = FakeStore()
-    provider = DeterministicEmbeddingProvider(dim=32)
-
-    result = build_exp_index(
-        dry_run=False,
-        settings=make_settings(tmp_path),
-        embedding_provider=provider,
-        store=store,
-    )
-
-    assert result["rows_written"] == 274
-    assert result["embedding_dim"] == 32
-    assert store.count_rows() == 274
-    assert store.rows[0]["vector"]
-
-
-def test_update_exp_index_initial_apply_writes_rows_with_injected_store_and_provider(tmp_path):
-    store = FakeStore()
-    provider = DeterministicEmbeddingProvider(dim=32)
-
-    result = update_exp_index(
-        dry_run=False,
-        settings=make_settings(tmp_path),
-        embedding_provider=provider,
-        store=store,
-    )
-
-    assert result["changed_count"] == 34
-    assert result["rows_written"] == 274
-    assert result["rows_deleted"] == 0
-    assert store.count_rows() == 274
-
-
-def test_search_tools_use_injected_store_and_provider(tmp_path):
-    settings = make_settings(tmp_path)
-    store = FakeStore()
-    provider = DeterministicEmbeddingProvider(dim=32)
-    build_exp_index(dry_run=False, settings=settings, embedding_provider=provider, store=store)
-
-    all_results = search_exp(query="canary", challenge="Pwn", settings=settings, embedding_provider=provider, store=store)
-    success_results = search_success(query="canary", challenge="Pwn", settings=settings, embedding_provider=provider, store=store)
-    failure_results = search_failures(query="失败", settings=settings, embedding_provider=provider, store=store)
-
-    assert all_results["count"] > 0
-    assert success_results["count"] > 0
-    assert all(result["kind"] == "access" for result in success_results["results"])
-    assert failure_results["count"] > 0
-    assert all(result["kind"] == "fail" for result in failure_results["results"])
-
-
-def test_list_exp_filters_aggregates_store_rows(tmp_path):
-    settings = make_settings(tmp_path)
-    store = FakeStore()
-    provider = DeterministicEmbeddingProvider(dim=32)
-    build_exp_index(dry_run=False, settings=settings, embedding_provider=provider, store=store)
-
-    filters = list_exp_filters(store=store, settings=settings)
-
-    assert "Pwn" in filters["challenge"]
-    assert "solved" in filters["status"]
-    assert filters["kind"] == ["access", "fail", "record"]
-    assert filters["name_count"] == 34
-
-
-def test_get_exp_record_by_id_and_name(tmp_path):
-    settings = make_settings(tmp_path)
-    store = FakeStore()
-    provider = DeterministicEmbeddingProvider(dim=32)
-    build_exp_index(dry_run=False, settings=settings, embedding_provider=provider, store=store)
-
-    by_id = get_exp_record(id="exp:pwn:deepvoid", store=store, settings=settings)
-    by_name = get_exp_record(name="DeepVoid", challenge="Pwn", store=store, settings=settings)
-
-    assert by_id["count"] == 1
-    assert by_id["records"][0]["name"] == "DeepVoid"
-    assert by_name["count"] == 1
-    assert by_name["records"][0]["id"] == "exp:pwn:deepvoid"
-
-
-def test_update_exp_index_deletes_removed_record_chunks(tmp_path):
-    settings = make_settings(tmp_path)
-    store = FakeStore()
-    provider = DeterministicEmbeddingProvider(dim=32)
-    build_exp_index(dry_run=False, settings=settings, embedding_provider=provider, store=store)
-
-    exp_copy = tmp_path / "exp_copy"
-    shutil.copytree(EXP_DIR, exp_copy)
-    pwn_path = exp_copy / "pwn" / "pwn.jsonl"
-    lines = pwn_path.read_text(encoding="utf-8").splitlines()
-    pwn_path.write_text("\n".join(line for line in lines if '"name": "DeepVoid"' not in line) + "\n", encoding="utf-8")
-
-    result = update_exp_index(
-        exp_dir=exp_copy,
-        dry_run=False,
-        settings=settings,
-        embedding_provider=provider,
-        store=store,
-    )
-
-    assert "exp:pwn:deepvoid" in result["deleted"]
-    assert result["rows_deleted"] == 9
-    assert store.count_rows() == 265
-    assert not any(row["id"].startswith("exp:pwn:deepvoid") for row in store.rows)
-
-
-def test_update_exp_index_replaces_modified_record_chunks(tmp_path):
-    settings = make_settings(tmp_path)
-    store = FakeStore()
-    provider = DeterministicEmbeddingProvider(dim=32)
-    build_exp_index(dry_run=False, settings=settings, embedding_provider=provider, store=store)
-
-    exp_copy = tmp_path / "exp_copy"
-    shutil.copytree(EXP_DIR, exp_copy)
-    crypto_path = exp_copy / "crypto" / "crypto.jsonl"
-    record = json.loads(crypto_path.read_text(encoding="utf-8").splitlines()[0])
-    record["experience"][0] = record["experience"][0] + " 增量更新测试。"
-    crypto_path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
-
-    result = update_exp_index(
-        exp_dir=exp_copy,
-        dry_run=False,
-        settings=settings,
-        embedding_provider=provider,
-        store=store,
-    )
-
-    assert result["updated"] == ["exp:crypto:maybeeasyrsa"]
-    assert result["rows_deleted"] == 5
-    assert result["rows_written"] == 5
-    assert store.count_rows() == 274
-    assert any("增量更新测试" in row["content"] for row in store.rows if row["id"] == "exp:crypto:maybeeasyrsa")
+    assert payload["ok"] is False
+    assert payload["error"]["code"] == "bootstrap_failed"
+    assert "CTFRAG_SRC" in payload["error"]["message"]

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping
+from typing import Mapping, Sequence
 
 import lancedb
 
@@ -45,8 +45,27 @@ def _quote(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
-def build_where(filters: Mapping[str, str] | None) -> str:
-    """把受控 filter 拼成 LanceDB where 子句。"""
+def _filter_values(key: str, value: str | Sequence[str]) -> list[str]:
+    """把一个 filter 的取值规范成非空、去重、有序的字符串列表。"""
+
+    raw = [value] if isinstance(value, str) else list(value)
+    if not raw:
+        raise ValueError(f"filter {key} 不能是空序列")
+    values: list[str] = []
+    for item in raw:
+        if not isinstance(item, str) or not item:
+            raise ValueError(f"filter {key} 的每个值都必须是非空字符串")
+        if item not in values:
+            values.append(item)
+    return sorted(values)
+
+
+def build_where(filters: Mapping[str, str | Sequence[str]] | None) -> str:
+    """把受控 filter 拼成 LanceDB where 子句。
+
+    单值生成 ``key = 'value'``；多值生成 ``key IN ('a','b')``，供 challenge
+    别名（exp 的 ``Web`` 与 knowledge 的 ``web``）共用一条过滤条件。
+    """
 
     if not filters:
         return ""
@@ -57,10 +76,12 @@ def build_where(filters: Mapping[str, str] | None) -> str:
         )
     clauses = []
     for key in sorted(filters):
-        value = filters[key]
-        if not isinstance(value, str) or not value:
-            raise ValueError(f"filter {key} 必须是非空字符串")
-        clauses.append(f"{key} = {_quote(value)}")
+        values = _filter_values(key, filters[key])
+        if len(values) == 1:
+            clauses.append(f"{key} = {_quote(values[0])}")
+        else:
+            joined = ", ".join(_quote(value) for value in values)
+            clauses.append(f"{key} IN ({joined})")
     return " and ".join(clauses)
 
 
@@ -94,6 +115,8 @@ class DenseRetriever:
         db = lancedb.connect(str(self.index_dir))
         if not db.table_exists([table_name]):
             raise IndexMismatchError(f"索引表不存在: {self.index_dir / table_name}")
+        self._db = db
+        self._closed = False
         self._table = db.open_table(table_name)
         vector_dim = self._table.schema.field("vector").type.list_size
         if vector_dim != provider.dim:
@@ -107,12 +130,22 @@ class DenseRetriever:
                 f"manifest chunk_count {expected_rows} 与表行数 {actual_rows} 不一致"
             )
 
+    def close(self) -> None:
+        """释放 LanceDB 连接；增量更新替换索引目录前必须调用（Windows 句柄）。"""
+
+        if self._closed:
+            return
+        self._closed = True
+        close = getattr(self._db, "close", None)
+        if close is not None:
+            close()
+
     def search(
         self,
         query: str,
         *,
         limit: int = 50,
-        filters: Mapping[str, str] | None = None,
+        filters: Mapping[str, str | Sequence[str]] | None = None,
     ) -> list[RetrievedChunk]:
         if limit <= 0:
             raise ValueError("limit must be positive")
@@ -151,7 +184,7 @@ class DenseRetriever:
         query: str,
         *,
         limit: int = 10,
-        filters: Mapping[str, str] | None = None,
+        filters: Mapping[str, str | Sequence[str]] | None = None,
         candidate_limit: int = 200,
     ) -> list[dict[str, object]]:
         """按 record 聚合：每个 record 取最高分 chunk，再排序取 top-limit。"""

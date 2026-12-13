@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import Mapping
+from typing import Mapping, Sequence
 
 import lancedb
 
@@ -44,6 +44,8 @@ class FtsRetriever:
         db = lancedb.connect(str(self.index_dir))
         if not db.table_exists([table_name]):
             raise IndexMismatchError(f"索引表不存在: {self.index_dir / table_name}")
+        self._db = db
+        self._closed = False
         self._table = db.open_table(table_name)
         expected_rows = int(self.manifest.counts.get("chunk_count", -1))
         actual_rows = self._table.count_rows()
@@ -62,12 +64,22 @@ class FtsRetriever:
                 f"表 {table_name!r} 上找不到 FTS 索引 {index_name!r}"
             )
 
+    def close(self) -> None:
+        """释放 LanceDB 连接；增量更新替换索引目录前必须调用（Windows 句柄）。"""
+
+        if self._closed:
+            return
+        self._closed = True
+        close = getattr(self._db, "close", None)
+        if close is not None:
+            close()
+
     def search(
         self,
         query: str,
         *,
         limit: int = 50,
-        filters: Mapping[str, str] | None = None,
+        filters: Mapping[str, str | Sequence[str]] | None = None,
     ) -> list[RetrievedChunk]:
         """按 BM25 分数降序返回 chunk。"""
 

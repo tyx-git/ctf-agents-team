@@ -1,31 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "ctf-vector-db"
-version = "0.1.0"
-description = "Local MCP vector database for reusable CTF experience records"
+name = "ctfrag-mcp"
+version = "1.0.0"
+description = "把 ctfrag 的 RAG API 暴露为 MCP 工具的薄服务器"
 requires-python = ">=3.10"
 dependencies = [
-  "pydantic>=2.0",
+  "mcp>=1.0",
 ]
 
 [project.scripts]
-ctf-vector-db = "ctf_vector_db.cli:main"
-
-[tool.setuptools.packages.find]
-include = ["ctf_vector_db*"]
-exclude = ["data*", "embedding_model*", "tests*"]
+ctfrag-mcp = "ctfrag_mcp.__main__:main"
 
 [project.optional-dependencies]
-vector = [
-  "lancedb>=0.17",
-  "FlagEmbedding>=1.2",
-]
-mcp = [
-  "mcp>=1.0",
-]
 test = [
   "pytest>=8.0",
 ]
 
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["ctfrag_mcp*"]
+
 [tool.pytest.ini_options]
-pythonpath = ["."]
 testpaths = ["tests"]
+# src 让 ctfrag_mcp 可导入；rag/src 供 bootstrap 之外直接 import，rag/tests 提供 support 夹具
+pythonpath = ["src", "../rag/src", "../rag/tests"]

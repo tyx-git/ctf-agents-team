@@ -86,6 +86,7 @@ def build_tiny_index(
     *,
     dim: int = 8,
     create_fts: bool = True,
+    created_at: str | None = "2026-12-05T00:00:00+00:00",
 ) -> tuple[Path, Path, StubEmbeddingProvider]:
     """建一个带 FTS 的临时索引，供 retrieval 测试复用。"""
 
@@ -106,7 +107,7 @@ def build_tiny_index(
         index_dir=index_dir,
         manifest_path=manifest_path,
         provider=provider,
-        created_at="2026-12-05T00:00:00+00:00",
+        created_at=created_at,
         create_fts=create_fts,
     )
     return index_dir, manifest_path, provider

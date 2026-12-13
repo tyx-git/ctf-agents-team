@@ -1,8 +1,5 @@
-embedding_model/*
-!embedding_model/.gitkeep
-data/*
-!data/.gitkeep
 .venv/
 __pycache__/
 .pytest_cache/
 *.pyc
+*.egg-info/
