@@ -1,4 +1,4 @@
-"""工具层测试：不依赖 MCP SDK，直接调用五个 handler。
+"""工具层测试：不依赖 MCP SDK，直接调用六个 handler。
 
 夹具用 ``rag/tests/support.py`` 造一个 2 记录 / 5 chunk 的临时索引，
 并把 api 的 provider 换成 stub，避免加载 2GB 模型。
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from ctfrag_mcp import tools
+from src import tools
 from support import build_tiny_index
 
 
@@ -43,7 +43,7 @@ def _use_env(
 
 
 def test_status_reports_index_and_freshness(tiny: Path) -> None:
-    payload = tools.rag_status()
+    payload = tools.status()
 
     assert payload["ok"] is True
     assert payload["index"]["record_count"] == 2
@@ -58,7 +58,7 @@ def test_status_reports_index_and_freshness(tiny: Path) -> None:
 
 
 def test_facets_lists_filter_values(tiny: Path) -> None:
-    payload = tools.rag_facets()
+    payload = tools.facets()
 
     assert payload["ok"] is True
     assert payload["record_count"] == 2
@@ -79,7 +79,7 @@ def test_facets_lists_filter_values(tiny: Path) -> None:
 
 
 def test_search_returns_grounded_record(tiny: Path) -> None:
-    payload = tools.rag_search("Demo ROP")
+    payload = tools.search("Demo ROP")
 
     assert payload["ok"] is True
     assert payload["state"] == "grounded"
@@ -89,8 +89,17 @@ def test_search_returns_grounded_record(tiny: Path) -> None:
     assert top["source_path"] == "exp/pwn/pwn.jsonl"
 
 
+def test_search_status_filter(tiny: Path) -> None:
+    """search 的 status 过滤参数仍叫 status，不能因同名函数而改名。"""
+
+    payload = tools.search("Demo ROP", status="solved")
+
+    assert payload["ok"] is True
+    assert payload["filters"] == {"status": "solved"}
+
+
 def test_search_failures_returns_attempts(tiny: Path) -> None:
-    payload = tools.rag_search("libc 基址", failures=True)
+    payload = tools.search("libc 基址", failures=True)
 
     assert payload["ok"] is True
     assert payload["mode"] == "failures"
@@ -101,14 +110,14 @@ def test_search_failures_returns_attempts(tiny: Path) -> None:
 
 
 def test_search_rejects_kind_with_failures(tiny: Path) -> None:
-    payload = tools.rag_search("libc", kind="access", failures=True)
+    payload = tools.search("libc", kind="access", failures=True)
 
     assert payload["ok"] is False
     assert payload["error"]["code"] == "invalid_argument"
 
 
 def test_get_record_by_name_exposes_attempts(tiny: Path) -> None:
-    payload = tools.rag_get_record(name="demo rop")
+    payload = tools.get_record(name="demo rop")
 
     assert payload["ok"] is True
     assert payload["found"] is True
@@ -127,21 +136,31 @@ def test_get_record_by_name_exposes_attempts(tiny: Path) -> None:
 
 
 def test_get_record_without_selector_is_structured_error(tiny: Path) -> None:
-    payload = tools.rag_get_record()
+    payload = tools.get_record()
 
     assert payload["ok"] is False
     assert payload["error"]["code"] == "invalid_argument"
     assert "至少给一个" in payload["error"]["message"]
 
 
-def test_update_dry_run_reports_no_changes(tiny: Path) -> None:
-    payload = tools.rag_update()
+def test_check_reports_no_changes(tiny: Path) -> None:
+    payload = tools.check()
 
     assert payload["ok"] is True
-    assert payload["dry_run"] is True
+    assert payload["changed"] is False
+    assert payload["pending_embed_chunks"] == 0
+    assert payload["record_count"] == 2
+    assert "promoted" not in payload
+
+
+def test_update_writes_without_arguments(tiny: Path) -> None:
+    payload = tools.update()
+
+    assert payload["ok"] is True
     assert payload["changed"] is False
     assert payload["promoted"] is False
     assert payload["record_count"] == 2
+    assert "dry_run" not in payload
 
 
 def test_missing_index_error_is_returned_as_dict(
@@ -154,7 +173,7 @@ def test_missing_index_error_is_returned_as_dict(
         manifest_path=tmp_path / "absent" / "manifest.json",
     )
 
-    payload = tools.rag_search("jwt")
+    payload = tools.search("jwt")
 
     assert payload["ok"] is False
     assert payload["error"]["code"] == "index_missing"
@@ -165,7 +184,7 @@ def test_bootstrap_failure_is_reported(
 ) -> None:
     monkeypatch.setenv("CTFRAG_SRC", str(tmp_path / "nowhere"))
 
-    payload = tools.rag_status()
+    payload = tools.status()
 
     assert payload["ok"] is False
     assert payload["error"]["code"] == "bootstrap_failed"

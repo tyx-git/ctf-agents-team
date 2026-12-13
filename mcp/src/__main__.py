@@ -1,4 +1,4 @@
-"""``python -m ctfrag_mcp`` 入口：默认启动 stdio 服务器，``--check`` 只做自检。"""
+"""``python -m src`` 入口：默认启动 stdio 服务器，``--check`` 只做自检。"""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from ctfrag_mcp import SERVER_NAME, __version__
-from ctfrag_mcp.bootstrap import ensure_rag_src, rag_api
+from . import SERVER_NAME, __version__
+from .bootstrap import ensure_rag_src, rag_api
 
 
 def _check() -> int:
@@ -23,7 +23,7 @@ def _check() -> int:
 
     try:
         # 与 server.py 用同一套探测，避免 2.x（只有 MCPServer）被误报未安装
-        from ctfrag_mcp.server import _server_class
+        from .server import _server_class
 
         _server_class()
     except ImportError:
@@ -52,6 +52,20 @@ def _check() -> int:
         f"{corpus['indexed_exp_records']} 条记录；knowledge "
         f"{corpus['knowledge_files']} 篇 / {corpus['indexed_knowledge_records']} 篇入库"
     )
+    # 顺手跑一次只读 check，提示索引是否落后（不写盘、不加载模型）。
+    try:
+        diff = api.check()
+    except api.RagApiError as exc:
+        print(f"[!] 无法检查增量差异：{exc.code}: {exc.message}")
+    else:
+        if diff["changed"]:
+            print(
+                f"[!] 索引落后于语料：records +{diff['added_records']} "
+                f"~{diff['updated_records']} -{diff['deleted_records']}，"
+                f"待嵌入 chunk {diff['pending_embed_chunks']}；可运行 update"
+            )
+        else:
+            print("[ok] 索引与语料一致（无增量差异）")
     for warning in payload["warnings"]:
         print(f"[!] {warning}")
     return 0
@@ -59,7 +73,7 @@ def _check() -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="ctfrag-mcp", description="把 ctfrag RAG API 暴露为 MCP 工具"
+        prog="python -m src", description="把 ctfrag RAG API 暴露为 MCP 工具"
     )
     parser.add_argument(
         "--check", action="store_true", help="只做自检（路径/SDK/索引），不启动服务器"
@@ -69,7 +83,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.check:
         return _check()
 
-    from ctfrag_mcp.server import main as serve
+    from .server import main as serve
 
     try:
         serve()

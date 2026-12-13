@@ -11,15 +11,16 @@ import pytest
 
 pytest.importorskip("mcp.server")
 
-from ctfrag_mcp import server  # noqa: E402
+from src import server  # noqa: E402
 
 
 EXPECTED_TOOLS = [
-    "rag_status",
-    "rag_facets",
-    "rag_search",
-    "rag_get_record",
-    "rag_update",
+    "status",
+    "facets",
+    "search",
+    "get_record",
+    "check",
+    "update",
 ]
 
 
@@ -40,7 +41,7 @@ def _properties(schema: dict) -> dict:
     return {}
 
 
-def test_server_registers_five_tools() -> None:
+def test_server_registers_six_tools() -> None:
     instance = server.create_server()
     tools = asyncio.run(instance.list_tools())
     names = [tool.name for tool in tools]
@@ -56,7 +57,7 @@ def test_search_tool_schema() -> None:
     instance = server.create_server()
     by_name = {tool.name: tool for tool in asyncio.run(instance.list_tools())}
 
-    schema = _schema(by_name["rag_search"])
+    schema = _schema(by_name["search"])
     properties = _properties(schema)
     assert set(properties) == {
         "query",
@@ -69,6 +70,16 @@ def test_search_tool_schema() -> None:
     }
     assert properties["limit"]["default"] == 5
     assert properties["failures"]["default"] is False
+
+
+def test_check_and_update_take_no_arguments() -> None:
+    """check/update 语义独立，不接受参数，避免用开关切换行为。"""
+
+    instance = server.create_server()
+    by_name = {tool.name: tool for tool in asyncio.run(instance.list_tools())}
+
+    assert _properties(_schema(by_name["check"])) == {}
+    assert _properties(_schema(by_name["update"])) == {}
 
 
 def test_tool_descriptions_are_chinese() -> None:

@@ -24,8 +24,8 @@ def rag_src_dir() -> Path:
     override = os.environ.get(SRC_ENV)
     if override:
         return Path(override).expanduser().resolve()
-    # ctfrag_mcp/bootstrap.py -> ctfrag_mcp -> src -> mcp -> 仓库根 -> rag/src
-    return Path(__file__).resolve().parents[3] / "rag" / "src"
+    # src/bootstrap.py -> src -> mcp -> 仓库根 -> rag/src
+    return Path(__file__).resolve().parents[2] / "rag" / "src"
 
 
 def ensure_rag_src() -> Path:

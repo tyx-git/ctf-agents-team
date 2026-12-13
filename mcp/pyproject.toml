@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-ctfrag-mcp = "ctfrag_mcp.__main__:main"
+ctfrag-mcp = "src.__main__:main"
 
 [project.optional-dependencies]
 test = [
@@ -20,13 +20,12 @@ test = [
 ]
 
 [tool.setuptools]
-package-dir = { "" = "src" }
-
-[tool.setuptools.packages.find]
-where = ["src"]
-include = ["ctfrag_mcp*"]
+# src 不是合法包名（目录名即包名），find/packages 都不会识别它；用 package-dir
+# 把默认包 ``src`` 映射到 ``src/`` 根，wheel 才会包含这些模块。
+package-dir = { "src" = "src" }
+packages = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# src 让 ctfrag_mcp 可导入；rag/src 供 bootstrap 之外直接 import，rag/tests 提供 support 夹具
+# src 让顶层包 ``src`` 可导入；../rag/src 提供 api 包；../rag/tests 提供 support 夹具
 pythonpath = ["src", "../rag/src", "../rag/tests"]
