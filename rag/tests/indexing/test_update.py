@@ -8,7 +8,7 @@ import lancedb
 import pytest
 
 from indexing.manifest import load_manifest
-from indexing.update import update_index
+from indexing.update import check_index, update_index
 from retrieval.fts import FtsRetriever
 from stores.lance import LanceChunkStore
 from support import StubEmbeddingProvider, build_tiny_index
@@ -46,6 +46,18 @@ def _update(root: Path, provider, **kwargs):
         manifest_path=root / "data" / "index_manifest.json",
         provider=provider,
         batch_size=8,
+        created_at="2026-12-06T00:00:00+00:00",
+        **kwargs,
+    )
+
+
+def _check(root: Path, provider, **kwargs):
+    return check_index(
+        exp_dir=root / "exp",
+        knowledge_dir=root / "knowledge",
+        index_dir=root / "data" / "lancedb",
+        manifest_path=root / "data" / "index_manifest.json",
+        provider=provider,
         created_at="2026-12-06T00:00:00+00:00",
         **kwargs,
     )
@@ -141,7 +153,7 @@ def test_update_line_shift_reuses_vector_but_refreshes_source_line(tmp_path: Pat
     assert new_rows["exp:pwn:demo-rop:access-0"]["source_line"] == 2
 
 
-def test_update_dry_run_does_not_encode_or_write(tmp_path: Path) -> None:
+def test_check_does_not_encode_or_write(tmp_path: Path) -> None:
     index_dir, manifest_path, _ = build_tiny_index(tmp_path)
     old_manifest = load_manifest(manifest_path)
     exp = _exp_path(tmp_path)
@@ -151,15 +163,28 @@ def test_update_dry_run_does_not_encode_or_write(tmp_path: Path) -> None:
     )
 
     provider = TrackingStubProvider(dim=8)
-    result = _update(tmp_path, provider, dry_run=True)
+    result = _check(tmp_path, provider)
 
     assert result.changed is True
-    assert result.embedded_chunks == 1
-    assert result.staging_dir is None
-    assert result.promoted is False
+    assert result.pending_embed_chunks == 1
+    assert result.reused_chunks == old_manifest.counts["chunk_count"] - 1
     assert provider.texts == []
     assert result.index_hash != old_manifest.index_hash
     assert load_manifest(manifest_path).index_hash == old_manifest.index_hash
+    assert len(_read_rows(index_dir)) == old_manifest.counts["chunk_count"]
+
+
+def test_check_no_changes_is_noop(tmp_path: Path) -> None:
+    index_dir, manifest_path, _ = build_tiny_index(tmp_path)
+    old_manifest = load_manifest(manifest_path)
+    provider = TrackingStubProvider(dim=8)
+
+    result = _check(tmp_path, provider)
+
+    assert result.changed is False
+    assert result.pending_embed_chunks == 0
+    assert provider.texts == []
+    assert result.index_hash == old_manifest.index_hash
     assert len(_read_rows(index_dir)) == old_manifest.counts["chunk_count"]
 
 

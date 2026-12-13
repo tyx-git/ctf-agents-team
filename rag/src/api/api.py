@@ -27,7 +27,7 @@ from embeddings.base import EmbeddingProvider
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
 from indexing.build import build_index
 from indexing.manifest import IndexManifest, load_manifest
-from indexing.update import update_index
+from indexing.update import check_index, update_index
 from log import log_operation
 from retrieval.dense import IndexMismatchError
 from retrieval.hybrid import HybridRetriever, Thresholds
@@ -957,9 +957,65 @@ def _record_payload(
     }
 
 
+@log_operation("api.check")
+def check(*, config: ApiConfig | None = None) -> dict[str, Any]:
+    """只检查增量差异，不写盘、不嵌入。
+
+    回答“索引相对最新语料落后多少”：新增/修改/删除多少 record 与 chunk、
+    真正 update 时需要重新嵌入多少 chunk。需要索引 manifest 存在（首次仍须
+    build），但只读 manifest，不打开 LanceDB 表、不加载模型，毫秒级返回。
+    """
+
+    config = config or default_config()
+    if not config.manifest_path.is_file():
+        raise RagApiError(
+            "index_missing",
+            f"索引 manifest 不存在: {config.manifest_path}；首次使用请先 build",
+        )
+
+    provider = _provider(config)
+    _invalidate(close=True)
+    try:
+        result = check_index(
+            exp_dir=config.exp_dir,
+            knowledge_dir=config.knowledge_dir,
+            index_dir=config.index_dir,
+            manifest_path=config.manifest_path,
+            provider=provider,
+        )
+    except FileNotFoundError as exc:
+        raise RagApiError("index_missing", f"索引或语料目录不存在: {exc}") from exc
+    except ValueError as exc:
+        raise RagApiError("update_failed", str(exc)) from exc
+
+    return {
+        "ok": True,
+        "changed": result.changed,
+        "table": result.table,
+        "record_count": result.record_count,
+        "chunk_count": result.chunk_count,
+        "added_records": result.added_records,
+        "updated_records": result.updated_records,
+        "deleted_records": result.deleted_records,
+        "unchanged_records": result.unchanged_records,
+        "added_chunks": result.added_chunks,
+        "updated_chunks": result.updated_chunks,
+        "deleted_chunks": result.deleted_chunks,
+        "unchanged_chunks": result.unchanged_chunks,
+        "pending_embed_chunks": result.pending_embed_chunks,
+        "reused_chunks": result.reused_chunks,
+        "index_hash": result.index_hash,
+        "warnings": list(result.warnings),
+    }
+
+
 @log_operation("api.update")
-def update(*, dry_run: bool = True, config: ApiConfig | None = None) -> dict[str, Any]:
-    """增量刷新索引；默认 dry-run，只报告新增/修改/删除。"""
+def update(*, config: ApiConfig | None = None) -> dict[str, Any]:
+    """增量刷新索引并写盘（staging → promote）。
+
+    只重嵌新增/变化的 chunk。默认首期由 ``check`` 报告差异，确认后再执行
+    本函数；它不再接受 dry-run 开关，预演语义统一走 ``check``。
+    """
 
     config = config or default_config()
     if not config.manifest_path.is_file():
@@ -978,19 +1034,17 @@ def update(*, dry_run: bool = True, config: ApiConfig | None = None) -> dict[str
             index_dir=config.index_dir,
             manifest_path=config.manifest_path,
             provider=provider,
-            dry_run=dry_run,
         )
     except FileNotFoundError as exc:
         raise RagApiError("index_missing", f"索引或语料目录不存在: {exc}") from exc
     except ValueError as exc:
         raise RagApiError("update_failed", str(exc)) from exc
 
-    if result.changed and not dry_run:
+    if result.changed:
         _invalidate(close=True)
 
     return {
         "ok": True,
-        "dry_run": dry_run,
         "changed": result.changed,
         "promoted": result.promoted,
         "table": result.table,

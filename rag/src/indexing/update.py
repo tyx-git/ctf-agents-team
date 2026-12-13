@@ -1,7 +1,8 @@
 """按 record/chunk hash 增量更新索引。
 
-未变的 chunk 直接复用旧向量，只对新增或内容变化的 chunk 重新 embedding；
-新表先写到 staging，验收通过后再切换索引目录和 manifest。
+``check_index`` 只计算差异并报告，不写盘、不嵌入；``update_index`` 复用同一份
+分析结果，只重嵌入新增/变化的 chunk，先写到 staging，验收通过后再切换索引
+目录和 manifest。两者共用 ``_analyze_update``，避免两套 diff 逻辑走偏。
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from embeddings.base import EmbeddingProvider
 from indexing.build import _validate_vectors
 from indexing.manifest import (
     FtsInfo,
+    IndexManifest,
     build_manifest,
     load_manifest,
     write_manifest,
@@ -63,6 +65,67 @@ class UpdateResult:
     backup_index_dir: str | None
     backup_manifest_path: str | None
     warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class UpdateCheck:
+    """一次增量检查（不写盘）的可打印结果；路径由调用方已知，不进结果。"""
+
+    table: str
+    record_count: int
+    chunk_count: int
+    added_records: int
+    updated_records: int
+    deleted_records: int
+    unchanged_records: int
+    added_chunks: int
+    updated_chunks: int
+    deleted_chunks: int
+    unchanged_chunks: int
+    pending_embed_chunks: int
+    reused_chunks: int
+    changed: bool
+    index_hash: str
+    warnings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class _UpdatePlan:
+    """解析、切块与 diff 的中间结果；check 与 update 共用。"""
+
+    table: str
+    records: list[Any]
+    chunks: list[Chunk]
+    manifest: IndexManifest
+    reused: dict[str, list[float]]
+    texts_to_embed: list[str]
+    chunks_to_embed: list[Chunk]
+    added_records: set[str]
+    updated_records: set[str]
+    deleted_records: set[str]
+    unchanged_records: set[str]
+    added_chunk_ids: set[str]
+    updated_chunk_ids: set[str]
+    deleted_chunk_ids: set[str]
+    unchanged_chunk_ids: set[str]
+    metadata_changed: bool
+    fts_present: bool
+    warnings: tuple[str, ...]
+
+    @property
+    def changed(self) -> bool:
+        """任何记录/chunk 差异、元数据变化或 FTS 缺失都需要重写索引。"""
+
+        return bool(
+            self.added_records
+            or self.updated_records
+            or self.deleted_records
+            or self.added_chunk_ids
+            or self.updated_chunk_ids
+            or self.deleted_chunk_ids
+            or self.metadata_changed
+            or not self.fts_present
+        )
 
 
 def _timestamp() -> str:
@@ -116,8 +179,7 @@ def _validate_staging_path(staging: Path, index_dir: Path) -> None:
             raise ValueError(f"staging 目录非空: {staging}")
 
 
-@log_operation("index.update")
-def update_index(
+def _analyze_update(
     *,
     exp_dir: str | Path,
     knowledge_dir: str | Path,
@@ -125,13 +187,12 @@ def update_index(
     manifest_path: str | Path,
     provider: EmbeddingProvider,
     table_name: str | None = None,
-    batch_size: int = 32,
-    created_at: str | None = None,
-    dry_run: bool = False,
-    promote: bool = True,
-    staging_dir: str | Path | None = None,
-) -> UpdateResult:
-    """增量更新已有索引；只重嵌新增/变化的 chunk。"""
+) -> _UpdatePlan:
+    """读取现状与最新语料，算出记录/chunk 级 diff 与待嵌入清单。
+
+    只做校验和分类，不嵌入、不写盘。维度/fingerprint/表计数不一致时抛
+    ``ValueError``，提示需要全量重建。
+    """
 
     index_dir = Path(index_dir)
     manifest_path = Path(manifest_path)
@@ -153,28 +214,29 @@ def update_index(
         raise ValueError("embedding fingerprint 不一致；请全量重建")
 
     store = LanceChunkStore(index_dir)
-    if not store.table_exists(table_name):
-        raise ValueError(f"索引表不存在: {index_dir / table_name}")
-    row_count = store.count_rows(table_name)
-    expected_rows = int(manifest.counts.get("chunk_count", -1))
-    if row_count != expected_rows:
-        raise ValueError(
-            f"manifest chunk_count {expected_rows} 与表行数 {row_count} 不一致"
-        )
-    existing_dim = store.vector_dim(table_name)
-    if existing_dim != provider.dim:
-        raise ValueError(
-            f"表 vector 维度 {existing_dim} 与 provider.dim {provider.dim} 不一致"
-        )
+    try:
+        if not store.table_exists(table_name):
+            raise ValueError(f"索引表不存在: {index_dir / table_name}")
+        row_count = store.count_rows(table_name)
+        expected_rows = int(manifest.counts.get("chunk_count", -1))
+        if row_count != expected_rows:
+            raise ValueError(
+                f"manifest chunk_count {expected_rows} 与表行数 {row_count} 不一致"
+            )
+        existing_dim = store.vector_dim(table_name)
+        if existing_dim != provider.dim:
+            raise ValueError(
+                f"表 vector 维度 {existing_dim} 与 provider.dim {provider.dim} 不一致"
+            )
 
-    old_rows = store.read_rows(table_name)
-    old_names = manifest.fts.index_name if manifest.fts is not None else "fts_content"
-    fts_present = (
-        manifest.fts is not None
-        and store.has_fts_index(table_name, name=old_names)
-    )
-    store.close()
-    del store
+        old_rows = store.read_rows(table_name)
+        old_names = manifest.fts.index_name if manifest.fts is not None else "fts_content"
+        fts_present = (
+            manifest.fts is not None
+            and store.has_fts_index(table_name, name=old_names)
+        )
+    finally:
+        store.close()
     gc.collect()
 
     old_by_id: dict[str, dict[str, Any]] = {}
@@ -248,32 +310,132 @@ def update_index(
             texts_to_embed.append(embed_text(chunk))
             chunks_to_embed.append(chunk)
 
-    changed = bool(
-        added_records
-        or updated_records
-        or deleted_records
-        or added_chunk_ids
-        or updated_chunk_ids
-        or deleted_chunk_ids
-        or metadata_changed
-        or not fts_present
+    return _UpdatePlan(
+        table=table_name,
+        records=records,
+        chunks=chunks,
+        manifest=manifest,
+        reused=reused,
+        texts_to_embed=texts_to_embed,
+        chunks_to_embed=chunks_to_embed,
+        added_records=added_records,
+        updated_records=updated_records,
+        deleted_records=deleted_records,
+        unchanged_records=unchanged_records,
+        added_chunk_ids=added_chunk_ids,
+        updated_chunk_ids=updated_chunk_ids,
+        deleted_chunk_ids=deleted_chunk_ids,
+        unchanged_chunk_ids=unchanged_chunk_ids,
+        metadata_changed=metadata_changed,
+        fts_present=fts_present,
+        warnings=tuple(exp_warnings + knowledge_warnings),
     )
 
+
+@log_operation("index.check")
+def check_index(
+    *,
+    exp_dir: str | Path,
+    knowledge_dir: str | Path,
+    index_dir: str | Path,
+    manifest_path: str | Path,
+    provider: EmbeddingProvider,
+    table_name: str | None = None,
+    created_at: str | None = None,
+) -> UpdateCheck:
+    """只报告增量差异：不嵌入、不写盘、不切换索引。"""
+
+    plan = _analyze_update(
+        exp_dir=exp_dir,
+        knowledge_dir=knowledge_dir,
+        index_dir=index_dir,
+        manifest_path=manifest_path,
+        provider=provider,
+        table_name=table_name,
+    )
+
+    index_hash = plan.manifest.index_hash
+    if plan.changed:
+        # 预览 manifest 的 index_hash 与真正 update 后的值一致，便于比对。
+        preview = build_manifest(
+            plan.chunks,
+            provider=provider,
+            table=plan.table,
+            created_at=created_at,
+        )
+        index_hash = preview.index_hash
+
+    logger.info(
+        "event=index.check records=%d chunks=%d changed=%s pending_embed=%d reused=%d",
+        len(plan.records),
+        len(plan.chunks),
+        plan.changed,
+        len(plan.texts_to_embed),
+        len(plan.reused),
+    )
+    return UpdateCheck(
+        table=plan.table,
+        record_count=len(plan.records),
+        chunk_count=len(plan.chunks),
+        added_records=len(plan.added_records),
+        updated_records=len(plan.updated_records),
+        deleted_records=len(plan.deleted_records),
+        unchanged_records=len(plan.unchanged_records),
+        added_chunks=len(plan.added_chunk_ids),
+        updated_chunks=len(plan.updated_chunk_ids),
+        deleted_chunks=len(plan.deleted_chunk_ids),
+        unchanged_chunks=len(plan.unchanged_chunk_ids),
+        pending_embed_chunks=len(plan.texts_to_embed),
+        reused_chunks=len(plan.reused),
+        changed=plan.changed,
+        index_hash=index_hash,
+        warnings=plan.warnings,
+    )
+
+
+@log_operation("index.update")
+def update_index(
+    *,
+    exp_dir: str | Path,
+    knowledge_dir: str | Path,
+    index_dir: str | Path,
+    manifest_path: str | Path,
+    provider: EmbeddingProvider,
+    table_name: str | None = None,
+    batch_size: int = 32,
+    created_at: str | None = None,
+    promote: bool = True,
+    staging_dir: str | Path | None = None,
+) -> UpdateResult:
+    """增量更新已有索引；只重嵌新增/变化的 chunk，写盘后提升为正式索引。"""
+
+    plan = _analyze_update(
+        exp_dir=exp_dir,
+        knowledge_dir=knowledge_dir,
+        index_dir=index_dir,
+        manifest_path=manifest_path,
+        provider=provider,
+        table_name=table_name,
+    )
+    index_dir = Path(index_dir)
+    manifest_path = Path(manifest_path)
+    manifest = plan.manifest
+
     result_counts = dict(
-        table=table_name,
-        record_count=len(records),
-        chunk_count=len(chunks),
-        added_records=len(added_records),
-        updated_records=len(updated_records),
-        deleted_records=len(deleted_records),
-        unchanged_records=len(unchanged_records),
-        added_chunks=len(added_chunk_ids),
-        updated_chunks=len(updated_chunk_ids),
-        deleted_chunks=len(deleted_chunk_ids),
-        unchanged_chunks=len(unchanged_chunk_ids),
-        embedded_chunks=len(texts_to_embed),
-        reused_chunks=len(reused),
-        changed=changed,
+        table=plan.table,
+        record_count=len(plan.records),
+        chunk_count=len(plan.chunks),
+        added_records=len(plan.added_records),
+        updated_records=len(plan.updated_records),
+        deleted_records=len(plan.deleted_records),
+        unchanged_records=len(plan.unchanged_records),
+        added_chunks=len(plan.added_chunk_ids),
+        updated_chunks=len(plan.updated_chunk_ids),
+        deleted_chunks=len(plan.deleted_chunk_ids),
+        unchanged_chunks=len(plan.unchanged_chunk_ids),
+        embedded_chunks=len(plan.texts_to_embed),
+        reused_chunks=len(plan.reused),
+        changed=plan.changed,
         promoted=False,
         index_hash=manifest.index_hash,
         index_dir=str(index_dir),
@@ -282,56 +444,39 @@ def update_index(
         staged_manifest_path=None,
         backup_index_dir=None,
         backup_manifest_path=None,
-        warnings=tuple(exp_warnings + knowledge_warnings),
+        warnings=plan.warnings,
     )
 
-    if not changed:
+    if not plan.changed:
         logger.info(
             "event=index.update.no_changes records=%d chunks=%d",
-            len(records),
-            len(chunks),
-        )
-        return UpdateResult(**result_counts)
-
-    if dry_run:
-        preview = build_manifest(
-            chunks,
-            provider=provider,
-            table=table_name,
-            created_at=created_at,
-        )
-        result_counts["index_hash"] = preview.index_hash
-        logger.info(
-            "event=index.update.dry_run records=%d chunks=%d embed=%d reused=%d",
-            len(records),
-            len(chunks),
-            len(texts_to_embed),
-            len(reused),
+            len(plan.records),
+            len(plan.chunks),
         )
         return UpdateResult(**result_counts)
 
     new_vectors: dict[str, list[float]] = {}
-    if texts_to_embed:
+    if plan.texts_to_embed:
         started = perf_counter()
-        vectors = provider.encode(texts_to_embed, batch_size=batch_size)
+        vectors = provider.encode(plan.texts_to_embed, batch_size=batch_size)
         _validate_vectors(
             vectors,
-            expected_count=len(texts_to_embed),
+            expected_count=len(plan.texts_to_embed),
             dim=provider.dim,
         )
         new_vectors = {
             chunk.chunk_id: [float(value) for value in vector]
-            for chunk, vector in zip(chunks_to_embed, vectors)
+            for chunk, vector in zip(plan.chunks_to_embed, vectors)
         }
         logger.info(
             "event=index.update.embedding.completed chunks=%d duration_ms=%.1f",
-            len(texts_to_embed),
+            len(plan.texts_to_embed),
             (perf_counter() - started) * 1000,
         )
 
     rows: list[dict[str, Any]] = []
-    for chunk in chunks:
-        vector = reused.get(chunk.chunk_id) or new_vectors.get(chunk.chunk_id)
+    for chunk in plan.chunks:
+        vector = plan.reused.get(chunk.chunk_id) or new_vectors.get(chunk.chunk_id)
         if vector is None:
             raise RuntimeError(f"chunk {chunk.chunk_id} 没有可用向量")
         rows.append(chunk_to_row(chunk, vector))
@@ -344,8 +489,8 @@ def update_index(
     staging_store = LanceChunkStore(staging)
     try:
         started = perf_counter()
-        staging_store.write_table(table_name, rows, chunk_schema(provider.dim))
-        written = staging_store.count_rows(table_name)
+        staging_store.write_table(plan.table, rows, chunk_schema(provider.dim))
+        written = staging_store.count_rows(plan.table)
         if written != len(rows):
             raise RuntimeError(f"staging 写入 {written} 行，期望 {len(rows)} 行")
 
@@ -354,13 +499,13 @@ def update_index(
         fts_tokenizer = manifest.fts.tokenizer if manifest.fts is not None else "icu"
         fts_language = manifest.fts.language if manifest.fts is not None else "English"
         staging_store.create_fts_index(
-            table_name,
+            plan.table,
             fts_field,
             name=fts_name,
             tokenizer=fts_tokenizer,
             language=fts_language,
         )
-        if not staging_store.has_fts_index(table_name, name=fts_name):
+        if not staging_store.has_fts_index(plan.table, name=fts_name):
             raise RuntimeError(f"staging 上找不到 FTS 索引 {fts_name}")
         fts = FtsInfo(
             field=fts_field,
@@ -378,9 +523,9 @@ def update_index(
         staging_store.close()
 
     new_manifest = build_manifest(
-        chunks,
+        plan.chunks,
         provider=provider,
-        table=table_name,
+        table=plan.table,
         created_at=created_at,
         fts=fts,
     )
@@ -398,8 +543,8 @@ def update_index(
     if not promote:
         logger.info(
             "event=index.update.staged records=%d chunks=%d staging=%s manifest=%s",
-            len(records),
-            len(chunks),
+            len(plan.records),
+            len(plan.chunks),
             staging,
             staged_manifest_path,
         )
@@ -443,10 +588,10 @@ def update_index(
     )
     logger.info(
         "event=index.update.promoted records=%d chunks=%d embedded=%d reused=%d backup=%s",
-        len(records),
-        len(chunks),
-        len(texts_to_embed),
-        len(reused),
+        len(plan.records),
+        len(plan.chunks),
+        len(plan.texts_to_embed),
+        len(plan.reused),
         backup_index,
     )
     return UpdateResult(**result_counts)
@@ -482,7 +627,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--staging-dir", default=None)
-    parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--no-promote", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -500,7 +644,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         manifest_path=args.manifest,
         provider=provider,
         batch_size=args.batch_size,
-        dry_run=args.dry_run,
         promote=not args.no_promote,
         staging_dir=args.staging_dir,
     )

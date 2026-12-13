@@ -1,7 +1,8 @@
 """统一 CLI：``python -m api <command>``。
 
-五个对外命令与 API 一一对应：``status`` / ``facets`` / ``search`` /
-``get`` / ``update``；``build`` 只给人用，需要显式 ``--yes``。
+六个对外命令与 API 一一对应：``status`` / ``facets`` / ``search`` /
+``get`` / ``check`` / ``update``；``build`` 只给人用，需要显式 ``--yes``。
+``check`` 只报告增量差异、``update`` 真正写盘，两者语义独立、不靠开关切换。
 
 默认输出人类可读摘要，``--json`` 输出与 API 返回完全一致的 JSON，便于脚本
 消费。日志进 ``rag/log/rag.log``，stdout 只留给结果本身。
@@ -19,6 +20,7 @@ from typing import Any, Sequence
 from api import (
     ApiConfig,
     RagApiError,
+    check,
     default_config,
     facets,
     get_record,
@@ -88,11 +90,13 @@ def _parser() -> argparse.ArgumentParser:
     get_parser.add_argument("--challenge", default=None, help="配合 --name 缩小范围")
     _add_common(get_parser)
 
-    update_parser = subparsers.add_parser("update", help="增量刷新索引（默认写盘）")
-    update_parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="只报告差异，不写盘（真跑约 1 小时，建议先预演）",
+    check_parser = subparsers.add_parser(
+        "check", help="检查索引相对语料落后多少（只报告差异，不写盘、不嵌入）"
+    )
+    _add_common(check_parser)
+
+    update_parser = subparsers.add_parser(
+        "update", help="增量刷新索引（真正写盘；预演请用 check）"
     )
     _add_common(update_parser)
 
@@ -192,11 +196,30 @@ def _print_record(payload: dict[str, Any]) -> None:
         print(f"- [{chunk['kind']}] {_snippet(chunk['content'], 160)}")
 
 
-def _print_update(payload: dict[str, Any]) -> None:
+def _print_check(payload: dict[str, Any]) -> None:
+    if not payload["changed"]:
+        print("索引已是最新（无差异）")
+        for warning in payload["warnings"]:
+            print(f"! {warning}")
+        return
     print(
-        f"dry_run={payload['dry_run']} changed={payload['changed']} "
-        f"promoted={payload['promoted']}"
+        f"存在待更新差异  records {payload['record_count']} chunks {payload['chunk_count']}"
     )
+    print(
+        f"records +{payload['added_records']} ~{payload['updated_records']} "
+        f"-{payload['deleted_records']} ={payload['unchanged_records']}"
+    )
+    print(
+        f"chunks +{payload['added_chunks']} ~{payload['updated_chunks']} "
+        f"-{payload['deleted_chunks']} ={payload['unchanged_chunks']} "
+        f"待嵌入={payload['pending_embed_chunks']} 可复用={payload['reused_chunks']}"
+    )
+    for warning in payload["warnings"]:
+        print(f"! {warning}")
+
+
+def _print_update(payload: dict[str, Any]) -> None:
+    print(f"changed={payload['changed']} promoted={payload['promoted']}")
     print(
         f"records {payload['record_count']} chunks {payload['chunk_count']} | "
         f"+{payload['added_records']} ~{payload['updated_records']} "
@@ -250,15 +273,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 config=_config(args),
             )
             printer = _print_record
+        elif args.command == "check":
+            payload = check(config=_config(args))
+            printer = _print_check
         elif args.command == "update":
-            if not args.dry_run and not args.json:
+            if not args.json:
                 print(
                     "增量更新开始（写盘在最后的 promote 阶段）；"
                     "首次/大版本更新可能需要数十分钟，进度见 rag/log/rag.log",
                     file=sys.stderr,
                     flush=True,
                 )
-            payload = update(dry_run=args.dry_run, config=_config(args))
+            payload = update(config=_config(args))
             printer = _print_update
         else:
             if not args.yes:

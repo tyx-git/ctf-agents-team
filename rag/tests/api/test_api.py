@@ -200,7 +200,7 @@ def test_get_record_reports_ambiguous_names(tiny) -> None:
     misc_dir = tiny.root / "exp" / "misc"
     misc_dir.mkdir()
     (misc_dir / "misc.jsonl").write_text(_MISC_RECORD, encoding="utf-8")
-    tiny.api.update(dry_run=False, config=tiny.config)
+    tiny.api.update(config=tiny.config)
 
     payload = tiny.api.get_record(name="Demo ROP", config=tiny.config)
 
@@ -212,21 +212,39 @@ def test_get_record_reports_ambiguous_names(tiny) -> None:
     }
 
 
-def test_update_dry_run_then_apply(tiny) -> None:
+def test_check_reports_pending_changes_without_writing(tiny) -> None:
     (tiny.root / "knowledge" / "extra.md").write_text(_EXTRA_DOC, encoding="utf-8")
 
-    preview = tiny.api.update(dry_run=True, config=tiny.config)
-    assert preview["dry_run"] is True
-    assert preview["changed"] is True
-    assert preview["promoted"] is False
-    assert preview["added_records"] == 1
-    assert preview["added_chunks"] == 1
+    payload = tiny.api.check(config=tiny.config)
+
+    assert payload["ok"] is True
+    assert payload["changed"] is True
+    assert payload["added_records"] == 1
+    assert payload["added_chunks"] == 1
+    assert payload["pending_embed_chunks"] == 1
+    assert "promoted" not in payload
+    # check 纯只读：manifest 未被改动。
     assert load_manifest(tiny.config.manifest_path).counts["record_count"] == 2
 
-    applied = tiny.api.update(dry_run=False, config=tiny.config)
+
+def test_check_reports_no_change_on_fresh_index(tiny) -> None:
+    payload = tiny.api.check(config=tiny.config)
+
+    assert payload["ok"] is True
+    assert payload["changed"] is False
+    assert payload["pending_embed_chunks"] == 0
+    assert payload["added_records"] == 0
+    assert payload["deleted_records"] == 0
+
+
+def test_update_writes_without_dry_run_flag(tiny) -> None:
+    (tiny.root / "knowledge" / "extra.md").write_text(_EXTRA_DOC, encoding="utf-8")
+
+    applied = tiny.api.update(config=tiny.config)
     assert applied["changed"] is True
     assert applied["promoted"] is True
     assert applied["embedded_chunks"] == 1
+    assert "dry_run" not in applied
     assert load_manifest(tiny.config.manifest_path).counts["record_count"] == 3
 
     status_payload = tiny.api.status(config=tiny.config)
