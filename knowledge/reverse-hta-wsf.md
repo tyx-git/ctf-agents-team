@@ -106,7 +106,7 @@ WSF 是 Windows Script Host 的 XML 作业文件，扩展名 `.wsf`，宿主固�
 - `unescape("%u0065%u0076...")` 与 `decodeURIComponent`：百分号编码还原，注意 `%u` 是 JScript 私有方言，Python 的 `unquote` 不认，要自己处理 `%uXXXX`。
 - `eval`：JScript 里在当前作用域求值，能看见外层局部变量，所以直接替换成 `WScript.Echo` 通常成立。
 - `new Function("...")`：在全局作用域编译，拿不到闭包变量；样本用它说明刻意隔离了载荷，替换法会丢上下文。
-- 数组索引法：`a["\x65\x76\x61\x6c"](payload)` 把函数名藏进字符串，静态搜 `eval` 会漏；先搜 `\x` 转义与 `[` 后紧跟字符串的模式。
+- 数组索引法：`a["\x65\x76\x61\x6c"] (payload)` 把函数名藏进字符串，静态搜 `eval` 会漏；先搜 `\x` 转义与 `[` 后紧跟字符串的模式。
 - `ActiveXObject("Scripting.Dictionary")`：用字典当字符串表，`d.Add(1,"cr")` 再 `d(1)+d(2)` 拼命令，还原时要按 key 顺序重建。
 - `chr` / `Asc` / `Mid`：VBS 侧等价物，常在 `For i = 1 To Len(s)` 循环里逐字符还原，循环上界就是明文长度。
 - Base64 + XOR：Base64 多走 `MSXML2.DOMDocument` 的 `bin.base64` 节点或 `ADODB.Stream`，XOR 密钥多为单字节且硬编码在循环里，直接枚举 256 个值试解。

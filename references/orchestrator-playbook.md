@@ -517,6 +517,217 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 3D 模型与 G-code 数据 | knowledge/misc-3d-model-gcode.md |
 | 软件包供应链攻击面 | knowledge/misc-supply-chain-package.md |
 | OCR 与文档图像重建 | knowledge/misc-ocr-document-reconstruction.md |
+| 隐藏数问题与 ECDSA nonce 格攻击 | knowledge/crypto-hnp-ecdsa.md |
+| GCM nonce 重用与 GHASH 伪造 | knowledge/crypto-gcm-forgery.md |
+| AEAD 模式误用与降级攻击 | knowledge/crypto-aead-misuse.md |
+| 后量子实现侧信道与解封装失败 | knowledge/crypto-pq-implementation.md |
+| PLONK/Halo2 约束系统漏洞 | knowledge/crypto-plonk-halo2.md |
+| Bulletproofs 范围证明与内积论证 | knowledge/crypto-bulletproofs.md |
+| Sumcheck 协议与 GKR | knowledge/crypto-sumcheck-gkr.md |
+| 承诺方案：Pedersen、向量与 KZG | knowledge/crypto-commitment-schemes.md |
+| 不经意传输与恶意安全 MPC | knowledge/crypto-ot-mpc.md |
+| 可验证随机函数 VRF | knowledge/crypto-vrf.md |
+| 时间锁谜题与可验证延迟 | knowledge/crypto-time-lock.md |
+| 码密码：McEliece 与 Goppa 码 | knowledge/crypto-mceliece.md |
+| NTRU 格密码与解密失败 | knowledge/crypto-ntru.md |
+| RLWE 样本与密钥恢复 | knowledge/crypto-rlwe.md |
+| SM4 分组密码与差分/白盒 | knowledge/crypto-sm4.md |
+| Enigma 转子机与古典机电密码 | knowledge/crypto-enigma.md |
+| Hill 密码与矩阵型古典密码 | knowledge/crypto-hill-cipher.md |
+| 一次性密码本重用与 crib dragging | knowledge/crypto-otp-misuse.md |
+| Keccak 海绵结构与长度扩展替代 | knowledge/crypto-keccak-sponge.md |
+| RSA-OAEP 与 Bleichenbacher 类攻击 | knowledge/crypto-rsa-oaep.md |
+| 双变量 Coppersmith 与多项式小根 | knowledge/crypto-coppersmith-bivariate.md |
+| p-adic 赋值与 LTE 引理 | knowledge/crypto-padic-lte.md |
+| 奇异椭圆曲线与异常曲线 | knowledge/crypto-singular-curve.md |
+| MOV/Frey–Rück 配对攻击 | knowledge/crypto-mov-attack.md |
+| 小群攻击与无效曲线 | knowledge/crypto-small-subgroup.md |
+| BLS 聚合签名与 rogue-key | knowledge/crypto-bls-signature.md |
+| KZG 多项式承诺 | knowledge/crypto-kzg-commitment.md |
+| Fiat-Shamir 变换缺陷 | knowledge/crypto-fiat-shamir.md |
+| Sigma 协议与知识证明 | knowledge/crypto-sigma-protocols.md |
+| 分布式密钥生成与 VSS | knowledge/crypto-dkg-vss.md |
+| 全同态加密 TFHE/CKKS 与参数攻击 | knowledge/crypto-tfhe-ckks.md |
+| NTFS $MFT 记录、fixup 与双时间戳 | knowledge/forensics-ntfs-mft.md |
+| Windows Prefetch 执行痕迹（MAM/SCCA） | knowledge/forensics-windows-prefetch.md |
+| Windows Amcache.hve 程序执行与文件溯源 | knowledge/forensics-windows-amcache.md |
+| Windows SRUM（ESE 数据库）使用痕迹 | knowledge/forensics-windows-srum.md |
+| Windows USN Journal 变更日志 | knowledge/forensics-windows-usn.md |
+| Windows AppCompatCache（Shimcache）解析 | knowledge/forensics-windows-shimcache.md |
+| Windows 卷影副本（VSS）历史文件提取 | knowledge/forensics-windows-vss.md |
+| Windows hiberfil.sys 与 pagefile 内存取证 | knowledge/forensics-windows-hiberfil.md |
+| Windows Jump List 与 AutomaticDestinations | knowledge/forensics-windows-jumplist.md |
+| Windows LNK 快捷方式结构与时间戳伪造判据 | knowledge/forensics-windows-lnk.md |
+| UsrClass.dat 与 Shellbags 目录访问痕迹 | knowledge/forensics-registry-usrclass.md |
+| ext4 journal 与 inode 级删除恢复 | knowledge/forensics-ext4-journal.md |
+| Btrfs CoW、子卷与快照取证 | knowledge/forensics-btrfs-snapshot.md |
+| ZFS uberblock、ZIL 与数据集取证 | knowledge/forensics-zfs-forensics.md |
+| APFS 容器、快照与加密卷取证 | knowledge/forensics-apfs.md |
+| RAID/LVM 重组与条带偏移 | knowledge/forensics-raid-lvm.md |
+| EWF/E01 证据容器解析 | knowledge/forensics-ewf-e01.md |
+| VMDK/VHDX 虚拟磁盘解析 | knowledge/forensics-vmdk-vhdx.md |
+| LUKS1/LUKS2 头与密钥槽恢复（AF 拆分/Argon2/头重建） | knowledge/forensics-luks.md |
+| Windows 内存镜像结构化分析（KDBG/EPROCESS/VAD/分页） | knowledge/forensics-windows-memory.md |
+| macOS 内存镜像与内核结构（slide/task/zone/压缩机） | knowledge/forensics-macos-memory.md |
+| iOS sysdiagnose 日志包分析（logarchive/tracev3/panic/analytics… | knowledge/forensics-ios-sysdiagnose.md |
+| Android bugreport 与 dumpsys 取证（logcat/dropbox/tombstone） | knowledge/forensics-android-bugreport.md |
+| 容器 overlay2 层与运行时取证（whiteout/layerdb/containerd） | knowledge/forensics-container-overlay.md |
+| Kubernetes 审计日志与集群取证 | knowledge/forensics-k8s-audit.md |
+| Azure 活动日志与 Entra 登录取证 | knowledge/forensics-cloud-azure.md |
+| GCP Cloud Audit Logs 取证 | knowledge/forensics-cloud-gcp.md |
+| PCAP 中的 TLS 解密与明文恢复 | knowledge/forensics-tls-decrypt.md |
+| SMB2 与 Kerberos 流量取证 | knowledge/forensics-smb-kerberos.md |
+| 文件雕复与碎片重组 | knowledge/forensics-file-carving.md |
+| systemd journal 二进制日志分析 | knowledge/misc-journald-logs.md |
+| Shell 历史与命令审计取证 | knowledge/misc-shell-history.md |
+| macOS plist 与 unified log 解析 | knowledge/misc-plist-unifiedlog.md |
+| Volatility 3 内存镜像分析 | knowledge/misc-volatility3.md |
+| Sleuth Kit 与磁盘镜像分析 | knowledge/misc-sleuthkit.md |
+| YARA 规则与 capa 能力识别 | knowledge/misc-yara-capa.md |
+| Sigma 检测规则与日志狩猎 | knowledge/misc-sigma.md |
+| ATT&CK 战术映射与攻击链还原 | knowledge/misc-mitre-attack.md |
+| 工业协议 S7comm/Modbus 分析 | knowledge/misc-s7comm-ics.md |
+| AIS 船舶报文解析 | knowledge/misc-ais-ship.md |
+| WebAssembly 沙箱与 CTF 解题 | knowledge/misc-wasm-sandbox.md |
+| Lua 沙箱逃逸与字节码分析 | knowledge/misc-lua-sandbox.md |
+| Java 沙箱与反序列化边界 | knowledge/misc-java-sandbox.md |
+| Node.js 沙箱逃逸 | knowledge/misc-node-sandbox.md |
+| Z3 约束求解与逆向建模 | knowledge/misc-z3-solver.md |
+| PowerPC 逆向与 CTF 二进制 | knowledge/misc-powerpc.md |
+| 棋类引擎逻辑与 CTF 博弈题 | knowledge/misc-chess-engine.md |
+| 扑克/概率博弈类 CTF | knowledge/misc-poker-game.md |
+| DNA/生物序列编码隐写 | knowledge/misc-dna-encoding.md |
+| JSFuck/JS 混淆还原 | knowledge/misc-jsfuck.md |
+| Emoji 与 Unicode 隐写 | knowledge/misc-emoji-cipher.md |
+| 电子表格隐藏数据与公式分析 | knowledge/misc-spreadsheet-forensics.md |
+| SQLite 数据库与 WAL 恢复 | knowledge/misc-sqlite-wal.md |
+| DNSSEC 与 DNS 数据伪造 | knowledge/misc-dnssec.md |
+| TOTP/HOTP 一次性口令分析 | knowledge/misc-totp-hotp.md |
+| NTP 协议与时间伪造 | knowledge/misc-ntp.md |
+| 赔率/博彩类题目的数学建模 | knowledge/misc-betting-odds.md |
+| 控制系统仿真题（PID/状态空间） | knowledge/misc-control-system-sim.md |
+| MIDI 文件与音频事件隐写 | knowledge/misc-midi.md |
+| 零宽字符与不可见文本隐写 | knowledge/misc-zero-width.md |
+| AndroidManifest 导出组件与权限面 | knowledge/mobile-android-manifest-exposure.md |
+| Android Intent 重定向与隐式 Intent 劫持 | knowledge/mobile-android-intent-redirect.md |
+| Android Deep Link/App Links 与参数注入 | knowledge/mobile-android-deeplink.md |
+| Android Content Provider 路径穿越与 SQL 注入 | knowledge/mobile-android-content-provider.md |
+| Android 广播接收器劫持与有序广播 | knowledge/mobile-android-broadcast-receiver.md |
+| Android Keystore 与硬编码密钥 | knowledge/mobile-android-keystore.md |
+| Android 证书绑定与流量拦截绕过 | knowledge/mobile-android-ssl-pinning.md |
+| Android Native Hook 与 inline patch | knowledge/mobile-android-native-hook.md |
+| Android 模拟器与虚拟环境检测对抗 | knowledge/mobile-android-emulator-detection.md |
+| Android 任务劫持与 Activity 覆盖攻击 | knowledge/mobile-android-task-hijack.md |
+| Android 无障碍服务滥用 | knowledge/mobile-android-accessibility.md |
+| Android Device Admin 与设备管理器 | knowledge/mobile-android-device-admin.md |
+| Android 备份、debuggable 与 run-as | knowledge/mobile-android-backup-debuggable.md |
+| Android 媒体库、Scoped Storage 与文件共享 | knowledge/mobile-android-mediastore.md |
+| ADB 暴露与调试接口攻击 | knowledge/mobile-android-adb-attack.md |
+| Android 抓包：代理、VPN 与证书安装 | knowledge/mobile-android-mitm-capture.md |
+| Android WebView 本地文件与桥接攻击 | knowledge/mobile-android-webview-local-file.md |
+| Android 动态加载与插件化 | knowledge/mobile-android-dynamic-load.md |
+| Android 构建配置与密钥泄露 | knowledge/mobile-android-gradle-secrets.md |
+| Android 应用数据库与文件取证 | knowledge/mobile-android-sqlite-forensics.md |
+| iOS URL Scheme 注册与劫持 | knowledge/mobile-ios-url-scheme.md |
+| iOS Universal Link 与 Associated Domains | knowledge/mobile-ios-universal-link.md |
+| iOS Keychain 与数据保护 | knowledge/mobile-ios-keychain.md |
+| iOS 越狱检测与绕过 | knowledge/mobile-ios-jailbreak-detection.md |
+| iOS dylib 注入与重签名 | knowledge/mobile-ios-dylib-injection.md |
+| iOS Frida 动态分析 | knowledge/mobile-ios-frida.md |
+| iOS XPC 与 Mach 服务 | knowledge/mobile-ios-xpc.md |
+| iOS 数据保护类与文件加密 | knowledge/mobile-ios-data-protection.md |
+| iOS IPA 解密与二进制提取 | knowledge/mobile-ios-ipa-decrypt.md |
+| iOS WKWebView 与 JS Bridge | knowledge/mobile-ios-wkwebview.md |
+| 经典 House of 系列逐条实战 | knowledge/pwn-house-of-classic.md |
+| fork 型服务的爆破与状态复用 | knowledge/pwn-fork-server-brute.md |
+| 静态 PIE 与 ret2syscall/ret2dlresolve | knowledge/pwn-static-pie-ret2syscall.md |
+| uClibc/musl 堆与 glibc 差异 | knowledge/pwn-uclibc-heap.md |
+| Large Bin Attack 与 unsorted bin 细节 | knowledge/pwn-largebin-attack.md |
+| one_gadget 约束与可用性判断 | knowledge/pwn-one-gadget.md |
+| AArch64 ROP 与调用约定 | knowledge/pwn-arm64-rop.md |
+| MIPS 栈溢出与 shellcode | knowledge/pwn-mips-rop.md |
+| C++ shared_ptr/unique_ptr 与 UAF | knowledge/pwn-cpp-shared-ptr-uaf.md |
+| Lua C API 误用与类型混淆 | knowledge/pwn-lua-c-api.md |
+| OpenSSH regreSSHion 类信号处理漏洞 | knowledge/pwn-openssh-regresshion.md |
+| Samba 堆溢出与协议栈利用 | knowledge/pwn-samba-heap.md |
+| runc 容器逃逸与文件描述符继承 | knowledge/pwn-runc-escape.md |
+| cgroup v1/v2 提权面 | knowledge/pwn-cgroup-v2.md |
+| polkit 认证绕过漏洞利用 | knowledge/pwn-polkit.md |
+| sudo 提权漏洞族 | knowledge/pwn-sudo-cve.md |
+| DirtyCred 与内核凭证替换 | knowledge/pwn-dirtycred.md |
+| OverlayFS 提权与文件能力 | knowledge/pwn-overlayfs.md |
+| userfaultfd 利用与内核配置 | knowledge/pwn-userfaultfd.md |
+| 网络栈 sk_buff 与内核堆布局 | knowledge/pwn-skbuff.md |
+| AppContainer/沙箱进程逃逸 | knowledge/pwn-appcontainer.md |
+| 内核池与 Pool Party 类技术 | knowledge/pwn-pool-partition.md |
+| iOS 沙箱逃逸与内核攻击面 | knowledge/pwn-ios-sandbox.md |
+| GPU/图形驱动攻击面 | knowledge/pwn-graphics-driver.md |
+| KVM/虚拟化逃逸 | knowledge/pwn-kvm-virt.md |
+| 浏览器 IPC 与沙箱逃逸 | knowledge/pwn-firefox-ipc.md |
+| Hermes/JS 引擎 JIT 漏洞 | knowledge/pwn-hermes-jit.md |
+| Node.js 原生插件与内存破坏 | knowledge/pwn-nodejs-addon.md |
+| macOS 内核扩展 UAF | knowledge/pwn-macos-kext-uaf.md |
+| TLS/DTV 劫持与静态 TLS 攻击 | knowledge/pwn-tls-dtv-hijack.md |
+| angr 符号执行实战 | knowledge/reverse-angr.md |
+| Nuitka/Cython 编译产物还原 | knowledge/reverse-nuitka-cython.md |
+| PyInstaller 打包程序还原 | knowledge/reverse-pyinstaller.md |
+| GraalVM Native Image 逆向 | knowledge/reverse-graalvm-native.md |
+| .NET NativeAOT 与 R2R 逆向 | knowledge/reverse-dotnet-nativeaot.md |
+| Unity IL2CPP 与 global-metadata | knowledge/reverse-il2cpp-metadata.md |
+| Cocos2d-x 游戏资源与脚本 | knowledge/reverse-cocos2d-x.md |
+| Wails/Electron 混合应用逆向 | knowledge/reverse-wails.md |
+| Rust 异步与 Future 状态机逆向 | knowledge/reverse-rust-async.md |
+| C++20 协程与模板展开 | knowledge/reverse-cpp-coroutine.md |
+| Kotlin/Native 与 KMP 产物 | knowledge/reverse-kotlin-native.md |
+| Go plugin 与 c-shared 库分析 | knowledge/reverse-go-plugin-cshared.md |
+| macOS Universal 二进制与 dyld 缓存 | knowledge/reverse-macos-universal.md |
+| Swift 符号还原与 demangle | knowledge/reverse-swift-demangle.md |
+| HarmonyOS HAP 与 ABC 字节码 | knowledge/reverse-harmony-abc.md |
+| MSI 安装包与自定义动作 | knowledge/reverse-msi-custom-actions.md |
+| ClickOnce 部署与清单分析 | knowledge/reverse-clickonce.md |
+| NSIS 安装包解包与脚本还原 | knowledge/reverse-nsis.md |
+| Inno Setup 安装包分析 | knowledge/reverse-inno.md |
+| VS Code 扩展逆向 | knowledge/reverse-vscode-extension.md |
+| JetBrains 插件逆向 | knowledge/reverse-jetbrains-plugin.md |
+| Blender 插件与 Python 字节码 | knowledge/reverse-blender-addon.md |
+| 汽车 UDS 诊断协议逆向 | knowledge/reverse-uds-diagnostics.md |
+| SOME/IP 与车载以太网协议 | knowledge/reverse-someip.md |
+| DDS 发布订阅协议分析 | knowledge/reverse-dds.md |
+| OPC UA 协议与二进制编码 | knowledge/reverse-opcua.md |
+| Unreal Engine .uasset 解析 | knowledge/reverse-ue-uasset.md |
+| Zephyr RTOS 固件逆向 | knowledge/reverse-zephyr.md |
+| VxWorks 固件与符号恢复 | knowledge/reverse-vxworks.md |
+| LLVM IR 与 bitcode 逆向 | knowledge/reverse-llvm-ir.md |
+| PostgreSQL COPY PROGRAM 与扩展注入 | knowledge/web-postgres-copy-program.md |
+| Oracle PL/SQL 与 Java 存储过程 | knowledge/web-oracle-plsql-java.md |
+| MSSQL CLR 程序集与 OLE 自动化 | knowledge/web-mssql-clr-ole.md |
+| Elasticsearch Painless 脚本注入与 RCE | knowledge/web-elasticsearch-painless.md |
+| PHP Session 与上传进度利用 | knowledge/web-php-session-upload-progress.md |
+| phpMyAdmin 与 Adminer 攻击面 | knowledge/web-phpmyadmin-adminer.md |
+| Kibana 未授权与原型链污染 | knowledge/web-kibana.md |
+| Jenkins Pipeline 与 Groovy 沙箱 | knowledge/web-jenkins-pipeline.md |
+| GitHub Actions 工作流注入 | knowledge/web-github-actions.md |
+| GitLab CI 与 Runner 利用 | knowledge/web-gitlab-runner.md |
+| AWS Lambda 与事件注入 | knowledge/web-aws-lambda.md |
+| Cloudflare Workers 与边缘运行时 | knowledge/web-cloudflare-workers.md |
+| Vercel/Netlify 部署面与函数 | knowledge/web-vercel-netlify.md |
+| 无头浏览器渲染型 SSRF/XSS | knowledge/web-headless-browser-render.md |
+| Magento 电商漏洞面 | knowledge/web-magento.md |
+| CakePHP 框架漏洞与利用 | knowledge/web-cakephp.md |
+| Zimbra 邮件系统漏洞链 | knowledge/web-zimbra.md |
+| Nextcloud 文件平台漏洞 | knowledge/web-nextcloud.md |
+| Trusted Types 与 DOM XSS 绕过 | knowledge/web-trusted-types.md |
+| WebDAV/FTP 上传与执行 | knowledge/web-webdav-ftp.md |
+| ASP.NET ViewState 反序列化 | knowledge/web-aspnet-viewstate.md |
+| .NET 反序列化 gadget 与利用 | knowledge/web-dotnet-ysoserial.md |
+| Envoy 管理接口与配置滥用 | knowledge/web-envoy-admin.md |
+| Traefik 路由与中间件漏洞 | knowledge/web-traefik.md |
+| HAProxy 配置与请求走私 | knowledge/web-haproxy.md |
+| Deno/Bun 运行时安全边界 | knowledge/web-deno-bun.md |
+| 图像/视频处理链命令注入 | knowledge/web-imagemagick-ffmpeg.md |
+| Webshell 流量特征与检测绕过 | knowledge/web-webshell-traffic.md |
+| Django Session 与签名机制 | knowledge/web-django-session.md |
+| JDWP 调试端口与远程代码执行 | knowledge/web-jdwp.md |
 
 ### 读取策略
 

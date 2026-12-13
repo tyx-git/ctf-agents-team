@@ -2,7 +2,7 @@
 name: ctf-agents-team
 description: "CTF 统一解题编排系统。用户提供比赛名称和题目，系统完成侦察→分类→环境检查→解题→验证→写WP全流程。支持多 specialist 并行调度、Stage 阶段追踪、planning-with-files 持久化。触发词: CTF, 解题, solve, challenge, 比赛"
 license: MIT
-compatibility: Claude Code on Linux with bash, Python 3, internet access. Uses Agent tool for specialist dispatch. Optional ctfrag MCP server for experience/knowledge retrieval.
+compatibility: Claude Code on Linux with bash, Python 3, internet access. Uses Agent tool for specialist dispatch. Optional retrieval tools for experience/knowledge lookup.
 allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch Agent mcp__ctfrag__status mcp__ctfrag__facets mcp__ctfrag__search mcp__ctfrag__get_record mcp__ctfrag__check mcp__ctfrag__update
 metadata:
   user-invocable: "true"
@@ -278,27 +278,27 @@ grep -rniE '(flag|ctf|password|secret|admin)\{' . 2>/dev/null
 strings * 2>/dev/null | grep -iE '(flag|ctf)\{' | head -5
 ```
 
-**检索工具（RAG / MCP）**：
+**检索工具**：
 
-当前会话注册了 `ctfrag` MCP 服务器（`mcp/` 薄服务器，底层是 `rag/src/api`），它把 `exp/` 经验库与 `knowledge/` 知识库做混合检索（dense + FTS + RRF）。**优先用这些工具代替手工 grep**，它们能同时命中中文、英文、代码符号和技术术语，并保留源文件行号便于引用：
+当前会话提供以下检索工具，用于查询历史经验库与知识库。**优先用这些工具代替手工 grep**，它们能同时命中中文、英文、代码符号和技术术语，并保留源文件行号便于引用：
 
-| 工具 | 用途 | 何时调用 |
-|------|------|---------|
-| `status` | 索引健康、规模、语料新鲜度 | 每个批次开始前；返回过期告警时先 `update` |
-| `facets` | 列出可过滤的 challenge/status/source_type/kind | 不确定过滤值或想了解经验库覆盖面时 |
-| `search` | 混合检索经验与知识，按记录聚合，返回三态 `state` | Phase 2 侦察后、Phase 4 卡住时；`failures=true` 只查失败路径 |
-| `get_record` | 按 `record_id` 或精确题名取完整记录（含失败尝试、行号） | 检索命中后需要完整细节时 |
-| `check` | 只读报告索引落后语料多少、待嵌入多少 chunk | 想更新索引前先看差异 |
-| `update` | 把增量差异真正写入索引 | 确认差异后执行；耗时数秒到数十分钟 |
+| 工具 | 用途 |
+|------|------|
+| `status` | 查看索引状态与语料是否过期 |
+| `facets` | 列出可用的过滤值（challenge/status/source_type/kind） |
+| `search` | 检索经验与知识，按题目聚合，返回 `state` 三态 |
+| `get_record` | 按 `record_id` 或精确题名取完整记录 |
+| `check` | 只读查看索引相对语料落后多少、待处理多少 |
+| `update` | 把增量变化写入索引 |
 
 用法要点：
 - `search` 返回的 `state` 三态：`grounded` 可直接引用，`insufficient_evidence` 需核对原文，`no_answer` 表示没有可信命中——不要据此编造结论。
 - `failures=true` 回答"为什么这条路走不通"，是避开已知死路的最快方式。
 - 检索结果是**证据候选**，不是事实：引用前用 `get_record` 或读原文核对。
-- 若当前会话没有 `ctfrag` MCP（例如未注册），降级为上面的 `grep` 手工检索，并在 wp.process 记录该降级。
+- 若当前会话没有这些工具，降级为下面的 `grep` 手工检索，并在 wp.process 记录该降级。
 
 ```bash
-# 无 MCP 时的降级检索（grep）
+# 无检索工具时的降级检索（grep）
 grep -ri "关键词" $SKILL_DIR/exp/web/web.jsonl $SKILL_DIR/exp/misc/misc.jsonl $SKILL_DIR/exp/pwn/pwn.jsonl $SKILL_DIR/exp/re/re.jsonl $SKILL_DIR/exp/crypto/crypto.jsonl $SKILL_DIR/exp/forensics/forensics.jsonl 2>/dev/null
 ```
 
@@ -751,9 +751,9 @@ exp/
 
 **使用时机**：Phase 2 侦察后、Phase 4 解题卡住时
 **检索方式（优先级）**：
-1. **MCP 检索工具**（首选）：`search` 搜相似题与技术链，`search(failures=true)` 查失败教训，`get_record` 取完整记录；`facets` 查可用过滤值。
-2. **手工 grep**（降级）：无 MCP 会话时直接读 `exp/*/*.jsonl`。
-3. **知识库**：按 `knowledge/index.json` 的 `signals`/`categories`/`load_when` 匹配，只读命中文件；MCP `search` 已覆盖 knowledge 来源时可直接用其结果。
+1. **检索工具**（首选）：`search` 搜相似题与技术链，`search(failures=true)` 查失败教训，`get_record` 取完整记录；`facets` 查可用过滤值。
+2. **手工 grep**（降级）：没有检索工具时直接读 `exp/*/*.jsonl`。
+3. **知识库**：按 `knowledge/index.json` 的 `signals`/`categories`/`load_when` 匹配，只读命中文件。
 
 **更新时机**：Phase 6 WP 完成后，若题目有可复用经验：
 - **单题模式 / Lead Agent 直接解题**：直接追加到对应 `.jsonl`
@@ -798,7 +798,6 @@ exp/
 - [references/environment-baseline.md](references/environment-baseline.md) — 环境基线与 bootstrap
 - [references/wp-format.md](references/wp-format.md) — WP 与 wp.process 格式规范
 - [references/classification-matrix.md](references/classification-matrix.md) — 分类决策矩阵与时间管理
-- [mcp/README.md](mcp/README.md) — ctfrag MCP 服务器：工具参数、启动与注册（`python -m src`）
 
 ### Knowledge Base（按需加载的深度技术文档）
 
