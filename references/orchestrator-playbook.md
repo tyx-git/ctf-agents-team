@@ -729,6 +729,68 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Django Session 与签名机制 | knowledge/web-django-session.md |
 | JDWP 调试端口与远程代码执行 | knowledge/web-jdwp.md |
 
+| Linux 日志与审计反取证 | knowledge/misc-linux-anti-forensics.md |
+| Linux eBPF 与 io_uring 监控盲区 | knowledge/misc-linux-ebpf-evasion.md |
+| Linux LD_PRELOAD 用户态 Rootkit | knowledge/misc-linux-ldpreload-rootkit.md |
+| Linux memfd 无文件执行 | knowledge/misc-linux-memfd-fileless.md |
+| macOS EndpointSecurity 与公证规避 | knowledge/misc-macos-endpointsecurity.md |
+| macOS TCC 与 Gatekeeper 绕过 | knowledge/misc-macos-tcc-gatekeeper.md |
+| Windows AMSI 对抗现状与可用绕过面 | knowledge/misc-windows-amsi-bypass-current.md |
+| AMSI Provider 与 COM 注册滥用 | knowledge/misc-windows-amsi-provider.md |
+| API 哈希与运行时解析 | knowledge/misc-windows-api-hashing.md |
+| .NET AppDomainManager 注入 | knowledge/misc-windows-appdomainmanager.md |
+| BYOVD 与脆弱驱动击杀 EDR | knowledge/misc-windows-byovd.md |
+| 回调与线程池执行注入 | knowledge/misc-windows-callback-injection.md |
+| 调用栈伪造与调用源隐藏 | knowledge/misc-windows-callstack-spoofing.md |
+| COM 劫持与 Shell 扩展持久化 | knowledge/misc-windows-com-hijacking.md |
+| 容器镜像与快捷方式投递（ISO/IMG/VHD/LNK） | knowledge/misc-windows-container-delivery.md |
+| DLL 搜索顺序与代理转发劫持 | knowledge/misc-windows-dll-search-order.md |
+| DLL 侧加载与签名程序配对 | knowledge/misc-windows-dll-sideloading.md |
+| 驱动签名策略、HVCI 与测试签名 | knowledge/misc-windows-driver-signing.md |
+| Defender/EDR 遥测位与规避取舍 | knowledge/misc-windows-edr-telemetry.md |
+| ETW 与 ETW-TI 补丁对抗 | knowledge/misc-windows-etw-patching.md |
+| Herpaderping、Ghosting 与 Reimaging | knowledge/misc-windows-herpaderping-ghosting.md |
+| 直接与间接系统调用（Syscall Stub 与门控） | knowledge/misc-windows-indirect-syscalls.md |
+| LOLBAS 执行链与日志特征 | knowledge/misc-windows-lolbins.md |
+| 模块踩踏与 Mockingjay | knowledge/misc-windows-module-stomping.md |
+| MOTW 绕过与 Zone.Identifier 对抗 | knowledge/misc-windows-motw.md |
+| MSI、ClickOnce 与 AppInstaller 投递 | knowledge/misc-windows-msi-clickonce.md |
+| PE 静态免杀：头、节区与导入表 | knowledge/misc-windows-pe-static-evasion.md |
+| PowerShell 日志绕过（4104/转录/CLM） | knowledge/misc-windows-powershell-logging.md |
+| 父进程、命令行与令牌伪造 | knowledge/misc-windows-ppid-spoofing.md |
+| Process Hollowing 与 Doppelgänging 家族 | knowledge/misc-windows-process-hollowing.md |
+| 现代进程注入原语（APC/线程劫持/Early Bird） | knowledge/misc-windows-process-injection-modern.md |
+| 沙箱与 AV 环境指纹识别 | knowledge/misc-windows-sandbox-fingerprint.md |
+| 签名二进制代理执行（Signed Binary Proxy） | knowledge/misc-windows-signed-binary-proxy.md |
+| Sleep 混淆与内存加密休眠 | knowledge/misc-windows-sleep-obfuscation.md |
+| 字符串加密与栈上构造 | knowledge/misc-windows-string-encryption.md |
+| 用户态 Hook 移除（Unhooking）与重映射 | knowledge/misc-windows-unhooking.md |
+| 回调执行型 Shellcode | knowledge/pwn-shellcode-callback-execution.md |
+| Egghunter 与小缓冲利用 | knowledge/pwn-shellcode-egghunter.md |
+| 加密 Shellcode Loader | knowledge/pwn-shellcode-encrypted-loader.md |
+| 内存权限切换与 RX 执行 | knowledge/pwn-shellcode-memory-permission.md |
+| PEB 遍历与动态 API 解析 Shellcode | knowledge/pwn-shellcode-peb-walk.md |
+| 内存扫描规避（分片/自改/休眠） | knowledge/pwn-shellcode-scan-evasion.md |
+| 分阶段 Shellcode Loader | knowledge/pwn-shellcode-staged-loader.md |
+| 纯 Syscall Shellcode（无导入表） | knowledge/pwn-shellcode-syscall-only.md |
+| Authenticode 签名滥用与窃取 | knowledge/reverse-authenticode-abuse.md |
+| .NET 混淆免杀（ConfuserEx 之后） | knowledge/reverse-dotnet-obfuscation-evasion.md |
+| 驱动签名绕过与证书滥用 | knowledge/reverse-driver-signing-bypass.md |
+| macOS 代码签名与公证规避 | knowledge/reverse-macos-codesign-evasion.md |
+| Packer/Crypter 工程与检测对抗 | knowledge/reverse-packer-crypter-engineering.md |
+| PE 头与节区伪装免杀 | knowledge/reverse-pe-header-evasion.md |
+| 命令注入的 WAF 变形与盲区 | knowledge/web-command-injection-waf-bypass.md |
+| 上传检测与沙箱/二次渲染绕过 | knowledge/web-upload-sandbox-evasion.md |
+| 云 WAF 语义引擎绕过 | knowledge/web-waf-bypass-cloud-vendor.md |
+| WAF 编码层绕过（Unicode/JSON/分块） | knowledge/web-waf-bypass-encoding.md |
+| GraphQL 查询层 WAF 绕过 | knowledge/web-waf-bypass-graphql.md |
+| HTTP/2 与 HTTP/3 层 WAF 绕过 | knowledge/web-waf-bypass-http2-http3.md |
+| 机器学习与语义 WAF 对抗 | knowledge/web-waf-bypass-ml-semantic.md |
+| WAF 解析差异绕过（WAFFLED 类） | knowledge/web-waf-bypass-parser-discrepancy.md |
+| TLS 指纹与 JA3/JA4 规避 | knowledge/web-waf-bypass-tls-fingerprint.md |
+| JSP/ASPX Webshell 免杀 | knowledge/web-webshell-jsp-aspx-av-bypass.md |
+| PHP Webshell 免杀与静态特征规避 | knowledge/web-webshell-php-av-bypass.md |
+| Webshell 静态特征与熵规避 | knowledge/web-webshell-static-signature-evasion.md |
 ### 读取策略
 
 1. 先读 specialist reference（~50 行技术速查）
