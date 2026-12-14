@@ -201,7 +201,7 @@ angr 对自定义 ISA 不直接支持，通常需要写一个 lifter 或用 `ang
 - **嵌套 VM**：VM 里再跑 VM，先还原外层再进内层。
 - **JIT 常量池过滤**：只允许白名单 opcode 时，找“合法指令组合”构造调用。
 - **解释器用 computed goto**：`goto *table[op]`，表可写时直接改表。
-- **VM 与沙箱**：seccomp 限制宿主 syscall，需要 `openat`/`sendfile` 组合，见 `knowledge/pwn-shellcode-seccomp.md`。
+- **VM 与沙箱**：seccomp 限制宿主 syscall，需要 `openat`/`sendfile` 组合，见 `knowledge/pwn-seccomp-orw.md`。
 
 ## 工具与脚本模板
 

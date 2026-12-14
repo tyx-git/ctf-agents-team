@@ -75,7 +75,7 @@ x64 下 TEB 由 `gs` 段基址指向，PEB 指针在 `TEB+0x60`；x86 下由 `fs
 | `PEB.ProcessParameters` | 0x10 | 0x20 | 命令行、环境块、当前目录都在这里 |
 | `PEB.NtGlobalFlag` | 0x68 | 0xBC | `& 0x70` 非零常见于调试堆 |
 
-取 PEB 的机器码只有 9 字节，但它是内存扫描的第一特征：x64 是 `65 48 8B 04 25 60 00 00 00`（`mov rax, gs:[0x60]`），x86 是 `64 A1 30 00 00 00`（`mov eax, fs:[0x30]`）。扫描器不需要理解上下文，按字节匹配即可命中，因此实际载荷里常见两种处理：一是把这条指令拆成 `mov rax, gs:[0]` 再加偏移运算，二是把整段解析器加密，运行时先解密再执行（代价见 `pwn-shellcode-scan-evasion`）。
+取 PEB 的机器码只有 9 字节，但它是内存扫描的第一特征：x64 是 `65 48 8B 04 25 60 00 00 00`（`mov rax, gs:[0x60]`），x86 是 `64 A1 30 00 00 00`（`mov eax, fs:[0x30]`）。扫描器不需要理解上下文，按字节匹配即可命中，因此实际载荷里常见两种处理：一是把这条指令拆成 `mov rax, gs:[0]` 再加偏移运算，二是把整段解析器加密，运行时先解密再执行（代价见 `pwn-moneta-evasion`）。
 
 还有一个常被忽略的校验点：`TEB.NT_TIB.Self` 在 x64 上是 `gs:[0x30]`，在 x86 上是 `fs:[0x18]`。如果某条路径里 `gs` 被改过（比如从 WOW64 进程切到 64 位上下文），先读 `Self` 并与 `gs` 基址比较，能立刻发现读错了表。
 
@@ -269,7 +269,7 @@ Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Sysmon/Operational'; 
   Format-Table TimeCreated, Id, Message -Wrap
 ```
 
-**失败分支**：`pe-sieve` 报 `implanted_shc` 且 `dmode 3` 为空（说明扫到但 dump 不出）通常是页已被改成 RW，属正常现象但仍是命中，需转 `pwn-shellcode-scan-evasion` 的分片方案；Sysmon 完全没有事件说明过滤器没开 `ProcessAccess`，先 `sysmon -c` 查配置再判断"没被发现"。
+**失败分支**：`pe-sieve` 报 `implanted_shc` 且 `dmode 3` 为空（说明扫到但 dump 不出）通常是页已被改成 RW，属正常现象但仍是命中，需转 `pwn-moneta-evasion` 的分片方案；Sysmon 完全没有事件说明过滤器没开 `ProcessAccess`，先 `sysmon -c` 查配置再判断"没被发现"。
 
 ## 常见变体与绕过
 

@@ -62,7 +62,6 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 栈溢出/ROP/ret2*/SROP/栈迁移 | knowledge/pwn-stack-rop.md |
 | glibc 堆/tcache/House of*/FSOP/IO_FILE | knowledge/pwn-heap-glibc.md |
 | 格式化字符串/任意读写/__free_hook 覆写 | knowledge/pwn-format-string.md |
-| shellcode/seccomp/ORW/自修改代码 | knowledge/pwn-shellcode-seccomp.md |
 | AArch64/MIPS/RISC-V/PE/Go/Rust binary | knowledge/pwn-arch-platform.md |
 | SQL 注入/盲注/堆叠/WAF 绕过 | knowledge/web-sqli.md |
 | SSTI 模板注入/Jinja2/Twig/Freemarker | knowledge/web-ssti.md |
@@ -261,7 +260,6 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Git 子模块/LFS/大文件恢复 | knowledge/misc-git-submodule-lfs.md |
 | PKI 证书/CT 日志/OCSP | knowledge/misc-pki-certificate-forensics.md |
 | pwn 手工生成 ELF / 无 gcc 环境 | knowledge/pwn-elf-handcrafted.md |
-| shellcode 编码 / 解密 stub | knowledge/pwn-shellcode-encoder-stub.md |
 | 页表遍历 / CR3 / Dirty Pagetable | knowledge/pwn-page-table-walker.md |
 | 格式化字符串盲写 / 偏移爆破 | knowledge/pwn-fmtstr-blind-write.md |
 | 内核模块 IOCTL UAF 提权 | knowledge/pwn-lkm-ioctl-uaf.md |
@@ -732,7 +730,6 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Linux 日志与审计反取证 | knowledge/misc-linux-anti-forensics.md |
 | Linux eBPF 与 io_uring 监控盲区 | knowledge/misc-linux-ebpf-evasion.md |
 | Linux LD_PRELOAD 用户态 Rootkit | knowledge/misc-linux-ldpreload-rootkit.md |
-| Linux memfd 无文件执行 | knowledge/misc-linux-memfd-fileless.md |
 | macOS EndpointSecurity 与公证规避 | knowledge/misc-macos-endpointsecurity.md |
 | macOS TCC 与 Gatekeeper 绕过 | knowledge/misc-macos-tcc-gatekeeper.md |
 | Windows AMSI 对抗现状与可用绕过面 | knowledge/misc-windows-amsi-bypass-current.md |
@@ -741,7 +738,6 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | .NET AppDomainManager 注入 | knowledge/misc-windows-appdomainmanager.md |
 | BYOVD 与脆弱驱动击杀 EDR | knowledge/misc-windows-byovd.md |
 | 回调与线程池执行注入 | knowledge/misc-windows-callback-injection.md |
-| 调用栈伪造与调用源隐藏 | knowledge/misc-windows-callstack-spoofing.md |
 | COM 劫持与 Shell 扩展持久化 | knowledge/misc-windows-com-hijacking.md |
 | 容器镜像与快捷方式投递（ISO/IMG/VHD/LNK） | knowledge/misc-windows-container-delivery.md |
 | DLL 搜索顺序与代理转发劫持 | knowledge/misc-windows-dll-search-order.md |
@@ -749,10 +745,8 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 驱动签名策略、HVCI 与测试签名 | knowledge/misc-windows-driver-signing.md |
 | Defender/EDR 遥测位与规避取舍 | knowledge/misc-windows-edr-telemetry.md |
 | ETW 与 ETW-TI 补丁对抗 | knowledge/misc-windows-etw-patching.md |
-| Herpaderping、Ghosting 与 Reimaging | knowledge/misc-windows-herpaderping-ghosting.md |
 | 直接与间接系统调用（Syscall Stub 与门控） | knowledge/misc-windows-indirect-syscalls.md |
 | LOLBAS 执行链与日志特征 | knowledge/misc-windows-lolbins.md |
-| 模块踩踏与 Mockingjay | knowledge/misc-windows-module-stomping.md |
 | MOTW 绕过与 Zone.Identifier 对抗 | knowledge/misc-windows-motw.md |
 | MSI、ClickOnce 与 AppInstaller 投递 | knowledge/misc-windows-msi-clickonce.md |
 | PE 静态免杀：头、节区与导入表 | knowledge/misc-windows-pe-static-evasion.md |
@@ -760,17 +754,13 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 父进程、命令行与令牌伪造 | knowledge/misc-windows-ppid-spoofing.md |
 | Process Hollowing 与 Doppelgänging 家族 | knowledge/misc-windows-process-hollowing.md |
 | 现代进程注入原语（APC/线程劫持/Early Bird） | knowledge/misc-windows-process-injection-modern.md |
-| 沙箱与 AV 环境指纹识别 | knowledge/misc-windows-sandbox-fingerprint.md |
 | 签名二进制代理执行（Signed Binary Proxy） | knowledge/misc-windows-signed-binary-proxy.md |
-| Sleep 混淆与内存加密休眠 | knowledge/misc-windows-sleep-obfuscation.md |
 | 字符串加密与栈上构造 | knowledge/misc-windows-string-encryption.md |
 | 用户态 Hook 移除（Unhooking）与重映射 | knowledge/misc-windows-unhooking.md |
 | 回调执行型 Shellcode | knowledge/pwn-shellcode-callback-execution.md |
 | Egghunter 与小缓冲利用 | knowledge/pwn-shellcode-egghunter.md |
 | 加密 Shellcode Loader | knowledge/pwn-shellcode-encrypted-loader.md |
-| 内存权限切换与 RX 执行 | knowledge/pwn-shellcode-memory-permission.md |
 | PEB 遍历与动态 API 解析 Shellcode | knowledge/pwn-shellcode-peb-walk.md |
-| 内存扫描规避（分片/自改/休眠） | knowledge/pwn-shellcode-scan-evasion.md |
 | 分阶段 Shellcode Loader | knowledge/pwn-shellcode-staged-loader.md |
 | 纯 Syscall Shellcode（无导入表） | knowledge/pwn-shellcode-syscall-only.md |
 | Authenticode 签名滥用与窃取 | knowledge/reverse-authenticode-abuse.md |
@@ -796,18 +786,13 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | ALPC 端口消息注入 | knowledge/reverse-alpc-injection.md |
 | rpcrt4 远程调用链注入 | knowledge/reverse-rpcrt4-injection.md |
 | AppInit_DLLs 与 IFEO 执行面 | knowledge/reverse-appinit-ifeo.md |
-| NtQueueApcThreadEx2 与 APC 调度家族 | knowledge/reverse-apc-ex2-scheduling.md |
-| Transacted Hollowing 事务镂空 | knowledge/reverse-transacted-hollowing.md |
 | Fiber 纤程本地执行转移 | knowledge/reverse-fiber-execution.md |
-| NtContinue 与 SetThreadContext 执行 | knowledge/reverse-thread-context-rop.md |
 | UUID Shellcode 编码 | knowledge/reverse-uuid-shellcode.md |
 | MAC 与 IPv6 Shellcode 编码 | knowledge/reverse-mac-ipv6-shellcode.md |
 | Donut PE 转 Shellcode 加载 | knowledge/reverse-donut-loader.md |
 | sRDI 反射 DLL 转 Shellcode | knowledge/reverse-srdi-loader.md |
 | COFF 与 BOF 加载 | knowledge/reverse-coff-bof-loader.md |
 | 栈加密与休眠期栈隐藏 | knowledge/reverse-stack-encryption.md |
-| Phantom DLL Hollowing | knowledge/reverse-phantom-dll-hollowing.md |
-| Module Overloading 模块重载 | knowledge/reverse-module-overloading.md |
 | Shellcode 隐写载体 | knowledge/reverse-shellcode-stego.md |
 | WMI 沙箱指纹探针 | knowledge/reverse-wmi-sandbox-probe.md |
 | 显示与设备指纹 | knowledge/reverse-display-fingerprint.md |
@@ -853,6 +838,86 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Electron ASAR 加载 | knowledge/reverse-electron-asar-loader.md |
 | 云日志规避 | knowledge/reverse-cloud-log-evasion.md |
 
+| 滚动 XOR 与位置相关密钥 | knowledge/pwn-shellcode-rolling-xor.md |
+| 加法与减法链式编码 | knowledge/pwn-shellcode-add-sub-chain.md |
+| ROL/ROR 与字节置换编码 | knowledge/pwn-shellcode-ror-permutation.md |
+| x64 字母数字编码 | knowledge/pwn-shellcode-alphanumeric-x64.md |
+| 可打印 ASCII 编码 | knowledge/pwn-shellcode-printable-ascii.md |
+| UTF-16 宽字符 Shellcode | knowledge/pwn-shellcode-utf16-wide.md |
+| 大小写不敏感字母表编码 | knowledge/pwn-shellcode-case-insensitive.md |
+| Hex 字符集与数字编码 | knowledge/pwn-shellcode-hex-charset.md |
+| URL/JSON/XML 元字符安全编码 | knowledge/pwn-shellcode-meta-safe.md |
+| Z3 求解坏字符约束 | knowledge/pwn-shellcode-z3-constraints.md |
+| 自修改解码器与指令缓存刷新 | knowledge/pwn-smc-self-decoder.md |
+| 嵌套解码器 | knowledge/pwn-nested-decoder.md |
+| 多态引擎：指令替换与寄存器轮换 | knowledge/pwn-polymorphic-engine.md |
+| 变形引擎：垃圾指令与等价重写 | knowledge/pwn-metamorphic-engine.md |
+| 哈希驱动按需解码 | knowledge/pwn-hash-driven-decoder.md |
+| 环境绑定密钥 | knowledge/pwn-env-bound-key.md |
+| 白盒密钥拆分 | knowledge/pwn-whitebox-key-split.md |
+| 解码 Stub 指令级多态 | knowledge/pwn-stub-polymorphism.md |
+| 解码 Stub 控制流平坦化 | knowledge/pwn-stub-control-flatten.md |
+| 解码器指纹规避 | knowledge/pwn-decoder-fingerprint.md |
+| 双视图 Section 映射 | knowledge/pwn-dual-view-section.md |
+| SEC_IMAGE 节空隙与新增节 | knowledge/pwn-sec-image-slack.md |
+| 模块踩踏/DLL 镂空/模块重载 | knowledge/pwn-module-stomping-family.md |
+| MEM_IMAGE 伪装与 .text 补丁 | knowledge/pwn-mem-image-patch.md |
+| 可执行堆 | knowledge/pwn-executable-heap.md |
+| 栈执行与 Stack Pivot | knowledge/pwn-stack-execution-pivot.md |
+| JIT 区复用 | knowledge/pwn-jit-region-reuse.md |
+| 线程池回调执行 | knowledge/pwn-threadpool-execution.md |
+| APC 变体与 Ex2 调度 | knowledge/pwn-apc-variants.md |
+| 无新线程上下文重定向 | knowledge/pwn-context-redirect.md |
+| 调用栈伪造 | knowledge/pwn-callstack-spoofing.md |
+| 栈展开伪造 | knowledge/pwn-unwind-spoofing.md |
+| ETW-TI 与 DR 寄存器抗规避 | knowledge/pwn-etw-ti-dr-registers.md |
+| 硬件断点与 VEH 对抗 | knowledge/pwn-hw-breakpoint-evasion.md |
+| ThreadHideFromDebugger 隐藏 | knowledge/pwn-hide-from-debugger.md |
+| XFG 合法目标复用 | knowledge/pwn-xfg-reuse.md |
+| InstrumentationCallback 回调劫持 | knowledge/pwn-instrumentation-callback.md |
+| ACG 线程级豁免 | knowledge/pwn-acg-exemption.md |
+| 缓解策略查询与降级 | knowledge/pwn-mitigation-downshift.md |
+| ETW-TI 事件字段规避 | knowledge/pwn-etw-ti-fields.md |
+| PE-sieve shellc 特征规避 | knowledge/pwn-pe-sieve-evasion.md |
+| 映像页不一致规避 | knowledge/pwn-image-mismatch-evasion.md |
+| Moneta 扫描规避 | knowledge/pwn-moneta-evasion.md |
+| YARA/熵/字符串规则规避 | knowledge/pwn-yara-entropy-evasion.md |
+| 低熵与英文文本 Shellcode | knowledge/pwn-low-entropy-shellcode.md |
+| 非连续分片与别名映射 | knowledge/pwn-fragmented-mapping.md |
+| 休眠混淆（Ekko/Foliage/RtlCreateTimer） | knowledge/pwn-sleep-obfuscation-current.md |
+| Sleepmask 与 BeaconGate | knowledge/pwn-sleepmask-beacongate.md |
+| 自毁与一次执行 | knowledge/pwn-self-destruct.md |
+| 沙箱指纹规避 | knowledge/pwn-sandbox-fingerprint.md |
+| Threadless Injection | knowledge/pwn-threadless-injection.md |
+| PoolParty 线程池注入 | knowledge/pwn-poolparty-injection.md |
+| Process Ghosting | knowledge/pwn-process-ghosting.md |
+| Doppelgänging/Herpaderping/事务镂空 | knowledge/pwn-doppelganger-family.md |
+| NtCreateSection 远程映射 | knowledge/pwn-section-remote-map.md |
+| NtCreateThreadEx 与 RtlCreateUserThread | knowledge/pwn-thread-create-primitives.md |
+| QueueUserAPC2/SpecialUserAPC | knowledge/pwn-queue-user-apc2.md |
+| 加载器通知与 TLS 回调 | knowledge/pwn-loader-notification-tls.md |
+| FLS/ETW 回调执行面 | knowledge/pwn-callback-execution-surfaces.md |
+| 线程劫持与 SetThreadContext | knowledge/pwn-thread-hijack.md |
+| memfd_create 与 fexecve | knowledge/pwn-memfd-fexecve.md |
+| RW→RX 与 mprotect/mremap | knowledge/pwn-wx-two-step.md |
+| seccomp 白名单 ORW | knowledge/pwn-seccomp-orw.md |
+| seccomp 架构绕过 | knowledge/pwn-seccomp-arch-bypass.md |
+| shm_open 与 memfd_secret | knowledge/pwn-memfd-secret-shm.md |
+| openat2/sendfile/splice 受限 IO | knowledge/pwn-openat2-splice.md |
+| SIGSYS 与 SECCOMP_RET_USER_NOTIF | knowledge/pwn-sigsys-user-notif.md |
+| PR_SET_VMA_ANON_NAME 伪装 | knowledge/pwn-vma-anon-name.md |
+| clone3/vfork 无 fork 执行 | knowledge/pwn-clone3-vfork.md |
+| PKU/pkey_mprotect 执行权限 | knowledge/pwn-pku-exec.md |
+| ARM64 svc 与 PAC/BTI | knowledge/pwn-arm64-svc-pac.md |
+| RISC-V ecall 与 fence.i | knowledge/pwn-riscv-ecall.md |
+| MIPS cache 一致性与延迟槽 | knowledge/pwn-mips-cache-delay.md |
+| macOS MAP_JIT 与 JIT 写保护 | knowledge/pwn-macos-map-jit.md |
+| iOS dynamic-codesigning 权限 | knowledge/pwn-ios-dynamic-codesign.md |
+| Android memfd/ashmem/JIT cache | knowledge/pwn-android-anon-exec.md |
+| WASM JIT code space 与 W^X | knowledge/pwn-wasm-jit-wx.md |
+| 网络 Stage：DNS/HTTP/SMB | knowledge/pwn-network-stager.md |
+| 注册表/WMI/COM/Section 载体 | knowledge/pwn-image-stager.md |
+| CTF 极小缓冲与可打印栈迁移 | knowledge/pwn-ctf-tiny-buffer.md |
 ### 读取策略
 
 1. 先读 specialist reference（~50 行技术速查）

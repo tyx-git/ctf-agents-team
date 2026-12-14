@@ -24,7 +24,7 @@ load_when: "样本启动早期枚举音频端点或摄像头、在缺少设备�
 > **最后更新**：2026-12-14
 > **覆盖**：音频端点与摄像头设备栈的枚举原语、返回码语义、沙箱缺口判据与检测面；不覆盖驱动层伪造音频端点、内核过滤驱动，也不覆盖显示器指纹（另文）
 > **参考**：Microsoft Learn MMDevice API、DirectShow System Device Enumerator、Media Foundation SDK、MITRE ATT&CK T1497
-> **边界**：与 `knowledge/misc-windows-sandbox-fingerprint.md` 分工——该文讲注册表/系统信息类通用指纹与整体判据框架，本文只讲音频与摄像头设备栈这一条线，以及它作为门控点时为何容易误判
+> **边界**：与 `knowledge/pwn-sandbox-fingerprint.md` 分工——该文讲注册表/系统信息类通用指纹与整体判据框架，本文只讲音频与摄像头设备栈这一条线，以及它作为门控点时为何容易误判
 
 **目录**
 

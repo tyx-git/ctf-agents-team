@@ -245,7 +245,7 @@ from 4 to 6: R1=map_value(ks=8,vs=16,id=0) R2=inv
 4. **单步放宽**：每加一条可疑指令就重编译加载，看日志是「通过」还是「拒绝」，把边界精确到一条指令。
 5. **建立越界写**：先读后写；写前确认目标可写，避免直接 panic 拿不到 flag。
 6. **泄露与提权**：map value 相邻对象或 `bpf_map` 自身 ops 可泄露基址；优先相对写 cred，必要时写 `modprobe_path`。
-7. **收 flag**：`getuid()==0` 后读文件；若被 seccomp 限制，见 [pwn-shellcode-seccomp.md](pwn-shellcode-seccomp.md)。
+7. **收 flag**：`getuid()==0` 后读文件；若被 seccomp 限制，见 [pwn-seccomp-orw.md](pwn-seccomp-orw.md)。
 
 ## 常见变体与绕过
 

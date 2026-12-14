@@ -24,7 +24,7 @@ load_when: "样本在启动早期判断是否加入域、探测域控是否可�
 > **最后更新**：2026-12-14
 > **覆盖**：域加入状态的三种查法（API/注册表/子进程）、域控可达性探测、LDAP 与 DNS SRV 侧信道，以及它们作为门控时的漏判面；不覆盖域内提权与凭据导出
 > **参考**：Microsoft Learn NetGetJoinInformation、DsGetDcName、GetComputerNameEx、MITRE ATT&CK T1482/T1018
-> **边界**：与 `knowledge/misc-windows-sandbox-fingerprint.md` 分工——该文覆盖通用沙箱指纹与环境判别框架，本文只讲"域加入/域可达"这一类键控，以及它在混合加入（Entra）与离线场景下的失效方式
+> **边界**：与 `knowledge/pwn-sandbox-fingerprint.md` 分工——该文覆盖通用沙箱指纹与环境判别框架，本文只讲"域加入/域可达"这一类键控，以及它在混合加入（Entra）与离线场景下的失效方式
 
 **目录**
 

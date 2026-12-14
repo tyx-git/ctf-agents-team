@@ -21,7 +21,7 @@ load_when: "样本在启动阶段读取屏幕参数、显示器数量、DPI 或�
 > **最后更新**：2026-12-14
 > **覆盖**：显示面四组判据（分辨率、显示器数量、DPI、输入活跃度）的取值 API、返回值差异、无交互沙箱典型值与伪装代价；不覆盖 GPU 型号与 EDID 深度伪造
 > **参考**：Microsoft Win32 user32 显示接口文档、GetLastInputInfo 与 QueryDisplayConfig 参考、MITRE ATT&CK T1497.001
-> **边界**：与 `knowledge/misc-windows-sandbox-fingerprint.md` 的分工是「全维度清单与组合加权 vs 显示这一面的 API 细节与误判分析」——该文回答「哪些证据一起用」、本文回答「每个像素值从哪个接口来、为什么两个接口会打架」
+> **边界**：与 `knowledge/pwn-sandbox-fingerprint.md` 的分工是「全维度清单与组合加权 vs 显示这一面的 API 细节与误判分析」——该文回答「哪些证据一起用」、本文回答「每个像素值从哪个接口来、为什么两个接口会打架」
 
 **目录**
 

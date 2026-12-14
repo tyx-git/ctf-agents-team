@@ -231,7 +231,7 @@ def spray(n, size):                      # size 决定落到哪个 kmalloc-cg �
 
 ### Step 6 提权与收 flag
 
-优先相对写（不依赖基址）：`cred` 的 `uid/gid/euid/...` 置 0，`cap_permitted/effective/inheritable/...` 置满。判据是 `usage` 很小、`securebits==0`、与 `getuid()`/`capget` 一致。改完回用户态 `getuid()` 自检；失败说明命中别进程，加 pid 过滤或改 `task_struct->cred`。之后 `open/read` flag；被 seccomp 拦见 [pwn-shellcode-seccomp.md](pwn-shellcode-seccomp.md)。
+优先相对写（不依赖基址）：`cred` 的 `uid/gid/euid/...` 置 0，`cap_permitted/effective/inheritable/...` 置满。判据是 `usage` 很小、`securebits==0`、与 `getuid()`/`capget` 一致。改完回用户态 `getuid()` 自检；失败说明命中别进程，加 pid 过滤或改 `task_struct->cred`。之后 `open/read` flag；被 seccomp 拦见 [pwn-seccomp-orw.md](pwn-seccomp-orw.md)。
 
 ## 常见变体与绕过
 

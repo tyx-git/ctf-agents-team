@@ -437,7 +437,7 @@ def poison(p, chunk_addr, target, idx_free, idx_alloc):
 ## 进阶方向
 
 - 与栈题结合：堆上拿到的任意写可以打到栈上返回地址，参考 [knowledge/pwn-stack-rop.md](pwn-stack-rop.md)。
-- 与沙箱结合：堆题拿到 ROP 后还要写 ORW shellcode，参考 [knowledge/pwn-shellcode-seccomp.md](pwn-shellcode-seccomp.md)。
+- 与沙箱结合：堆题拿到 ROP 后还要写 ORW shellcode，参考 [knowledge/pwn-seccomp-orw.md](pwn-seccomp-orw.md)。
 - 非 x86 的堆：AArch64 上 safe-linking 与 `main_arena` 偏移全部不同，参考 [knowledge/pwn-arch-platform.md](pwn-arch-platform.md)。
 - 内核方向：`msg_msg`、`pipe_buffer` 与用户态堆共享"重叠即任意写"的思路，参考 [knowledge/kernel-pwn.md](kernel-pwn.md)。
 - 版本考古：how2heap 按版本分目录，2.27 / 2.31 / 2.35 / 2.39 各跑一遍比读十篇博客有效。

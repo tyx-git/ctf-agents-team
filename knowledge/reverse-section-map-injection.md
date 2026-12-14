@@ -24,7 +24,7 @@ load_when: "样本对目标进程没有 WriteProcessMemory/CreateRemoteThread �
 > **最后更新**：2026-12-14
 > **覆盖**：节对象的建立、`NtMapViewOfSection` 的跨进程映射、`SEC_IMAGE` 与普通节的差别、映射后的重定位/导入修补、目标侧痕迹。不覆盖 APC/线程上下文注入的细节，也不覆盖 .NET 程序集加载
 > **参考**：Microsoft Learn《CreateFileMappingW》《MapViewOfFile》《PE Format》、Windows Internals 7th ed. Ch.5（Memory Management）、pe-sieve 项目文档
-> **边界**：`knowledge/misc-windows-process-injection-modern.md` 给出注入家族的全景与选型矩阵；`knowledge/pwn-shellcode-memory-permission.md` 讲内存权限与 shellcode 页属性。本文只负责「节映射」这一条原语及其内存侧证据
+> **边界**：`knowledge/misc-windows-process-injection-modern.md` 给出注入家族的全景与选型矩阵；`knowledge/pwn-wx-two-step.md` 讲内存权限与 shellcode 页属性。本文只负责「节映射」这一条原语及其内存侧证据
 
 **目录**
 
@@ -247,7 +247,7 @@ windbg -p <pid> -c "!vad; !address; !threads; q"
 | `SEC_IMAGE_NO_EXECUTE` 预映射 | 需先校验后执行 | 先无执行权，再改保护 | 多一步 `NtProtectVirtualMemory` |
 | `NtMapViewOfSectionEx` + 扩展参数 | 需要大页/NUMA/placeholder | 参数结构带 `MEM_EXTENDED_PARAMETER` | 仅新构建支持，兼容性受限 |
 | 跨会话映射 | 目标是会话 0 服务 | 句柄可开即可映射 | 线程在目标会话运行，交互面丢失 |
-| 映射 + 线程劫持 | 目标有现成可挂起线程 | 不建新线程，改 `CONTEXT` | 见 `reverse-thread-context-rop`，痕迹不同 |
+| 映射 + 线程劫持 | 目标有现成可挂起线程 | 不建新线程，改 `CONTEXT` | 见 `pwn-context-redirect`，痕迹不同 |
 
 ## 工具与脚本模板
 

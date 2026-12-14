@@ -25,7 +25,7 @@ load_when: "遇到导入纤程 API 的样本、需要解释“没有新建线程
 > **最后更新**：2026-12-14
 > **覆盖**：纤程 API 的语义、同一线程内的执行转移、远程注入中 stub 的构造要点、栈与 TLS/FLS 约束、与回调式执行的差异、检测与取证；不覆盖 APC 排队机制本身的细节
 > **参考**：Microsoft Learn《Fibers》《Using Fibers》《ConvertThreadToFiber》《CreateFiber》《SwitchToFiber》、MITRE ATT&CK T1055
-> **边界**：APC 与线程池调度的完整家族见 `knowledge/reverse-apc-ex2-scheduling.md`；现代注入原语的横向对比与选型见 `knowledge/misc-windows-process-injection-modern.md`；本文只讲“把执行流在一次线程内搬走”的纤程路线
+> **边界**：APC 与线程池调度的完整家族见 `knowledge/pwn-apc-variants.md`；现代注入原语的横向对比与选型见 `knowledge/misc-windows-process-injection-modern.md`；本文只讲“把执行流在一次线程内搬走”的纤程路线
 
 **目录**
 

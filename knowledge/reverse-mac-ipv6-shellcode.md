@@ -25,7 +25,7 @@ load_when: "在样本或题目里看到成片 MAC/IPv6 字面量、inet_pton 或
 > **最后更新**：2026-12-14
 > **覆盖**：MAC 与 IPv6 两种文本载体如何承载 shellcode、`inet_pton`/`sscanf`/`Rtl*StringToAddress` 的还原路径、双冒号与段宽度的失败点、执行前的页权限切换、字符串常量的检测面；不覆盖通用解码桩与 PE 解析
 > **参考**：Microsoft Learn《inet_pton》《RtlIpv6StringToAddressA》《RtlEthernetStringToAddressA》；RFC 4291；RFC 5952
-> **边界**：通用 shellcode 编码器与解码桩（XOR/RC4 解码循环、PEB 遍历、栈上执行）归 `knowledge/pwn-shellcode-encoder-stub.md`，本文只讲 MAC/IPv6 载体的字节语义与检测面
+> **边界**：通用 shellcode 编码器与解码桩（XOR/RC4 解码循环、PEB 遍历、栈上执行）归 `knowledge/pwn-shellcode-rolling-xor.md`，本文只讲 MAC/IPv6 载体的字节语义与检测面
 
 **目录**
 

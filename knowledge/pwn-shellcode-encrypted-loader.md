@@ -199,7 +199,7 @@ for name, sz in opts:
 PY
 ```
 
-**失败分支**：全部超预算 → 退到"仅头部加密"（只加密前 512 字节，其余明文），或改用编码器方案（见 `pwn-shellcode-encoder-stub.md`）；目标 CPU 未知 → 默认按无 AES-NI 处理，选 ChaCha20 或 RC4。
+**失败分支**：全部超预算 → 退到"仅头部加密"（只加密前 512 字节，其余明文），或改用编码器方案（见 `pwn-shellcode-rolling-xor.md`）；目标 CPU 未知 → 默认按无 AES-NI 处理，选 ChaCha20 或 RC4。
 
 ### Step 2 加密载荷并生成 stub 数据
 

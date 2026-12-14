@@ -24,7 +24,7 @@ load_when: "样本在休眠期对线程栈或自有映像做加密/改写、栈�
 > **最后更新**：2026-12-14
 > **覆盖**：休眠期线程栈上的可见面、改写返回地址与栈区加密的实现时序、Ekko 式定时器上下文切换、检测与稳定性代价；不覆盖堆加密的完整实现、不覆盖 C2 信道本身
 > **参考**：mgeeky/ThreadStackSpoofer、Cracked5pider/Ekko、Microsoft 的 CONTEXT 与线程池 API 文档、hasherezade/pe-sieve
-> **边界**：与 `knowledge/misc-windows-sleep-obfuscation.md` 分工——该文讲休眠混淆的整体谱系与选型，本文只讲「栈」这一层的暴露面、加密时序与恢复方法，堆/映像加密只取与栈配合的部分
+> **边界**：与 `knowledge/pwn-sleep-obfuscation-current.md` 分工——该文讲休眠混淆的整体谱系与选型，本文只讲「栈」这一层的暴露面、加密时序与恢复方法，堆/映像加密只取与栈配合的部分
 
 **目录**
 

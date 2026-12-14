@@ -24,7 +24,7 @@ load_when: "样本按语言、区域、时区或键盘布局决定是否执行�
 > **最后更新**：2026-12-14
 > **覆盖**：语言/区域/时区/键盘布局四类地域判据的 API 与注册表来源、编码换算、误伤面与最小复现；不覆盖 GeoIP 数据库本身的准确率评估，也不覆盖输入法框架漏洞
 > **参考**：Microsoft Learn GetUserDefaultUILanguage、GetLocaleInfoEx、GetKeyboardLayoutList、MITRE ATT&CK T1614
-> **边界**：与 `knowledge/misc-windows-sandbox-fingerprint.md` 分工——该文给的是沙箱指纹的通用框架，本文只展开"地域键控"这一条：每个 API 到底返回哪一层状态、为什么只改一处常常无效
+> **边界**：与 `knowledge/pwn-sandbox-fingerprint.md` 分工——该文给的是沙箱指纹的通用框架，本文只展开"地域键控"这一条：每个 API 到底返回哪一层状态、为什么只改一处常常无效
 
 **目录**
 

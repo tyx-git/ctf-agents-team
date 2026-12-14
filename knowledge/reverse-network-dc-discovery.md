@@ -24,7 +24,7 @@ load_when: "需要判断目标是否在企业内网、是否加入域、能不�
 > **最后更新**：2026-12-14
 > **覆盖**：只覆盖「从主机自身读出网络与域归属」这一侧——网卡/路由/DNS 后缀/代理/DsGetDcName/LDAP ping，以及这些探测在 DNS 日志与流量上的痕迹；不覆盖域内权限提升与横向
 > **参考**：Microsoft Learn（NetGetJoinInformation / DsGetDcNameW / GetAdaptersAddresses）、MITRE ATT&CK T1016 与 T1482、Windows DNS 服务器调试日志文档
-> **边界**：沙箱本体特征、典型返回值与「反沙箱决策树」的整体组织交给 `knowledge/misc-windows-sandbox-fingerprint.md`；本文只负责网络与域这一根支线，不重复该文件的分辨率、进程快照等小节
+> **边界**：沙箱本体特征、典型返回值与「反沙箱决策树」的整体组织交给 `knowledge/pwn-sandbox-fingerprint.md`；本文只负责网络与域这一根支线，不重复该文件的分辨率、进程快照等小节
 
 **目录**
 

@@ -21,7 +21,7 @@ load_when: "样本在启动阶段读取硬件与系统信息、或需要在沙�
 > **最后更新**：2026-12-14
 > **覆盖**：WMI/CIM 通道上的沙箱指纹查询项、客户端的可见性（ETW 与进程）、沙箱典型返回值、与注册表及原始 SMBIOS 的交叉验证；不覆盖远程 WMI 横向与永久事件订阅
 > **参考**：Microsoft WMI 文档、Win32_ComputerSystem 等 CIM 类参考、GetSystemFirmwareTable 文档、MITRE ATT&CK T1497.001
-> **边界**：与 `knowledge/misc-windows-sandbox-fingerprint.md` 的分工是「指纹清单与组合判据 vs 单一数据通道的查询细节」——该文给出应当采集哪些维度、阈值与加权，本文只回答「这些值怎么通过 WMI 取到、取的时候留下什么」
+> **边界**：与 `knowledge/pwn-sandbox-fingerprint.md` 的分工是「指纹清单与组合判据 vs 单一数据通道的查询细节」——该文给出应当采集哪些维度、阈值与加权，本文只回答「这些值怎么通过 WMI 取到、取的时候留下什么」
 
 **目录**
 

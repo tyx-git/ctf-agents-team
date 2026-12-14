@@ -25,7 +25,7 @@ load_when: "在样本或题目里看到大量 UUID 形态字符串、UuidFromStr
 > **最后更新**：2026-12-14
 > **覆盖**：UUID 作为 shellcode 载体的字节序换算、`UuidFromStringA` 的 16 字节落点、堆/虚拟内存的权限切换时机、该 API 序列在静态与内存两层的检测面；不覆盖通用解码桩与 PE 解析
 > **参考**：Microsoft Learn《UuidFromStringA》《UuidToStringA》《HeapCreate》；RFC 9562（UUID 规范）；MITRE ATT&CK T1027/T1140
-> **边界**：通用 shellcode 编码器与解码桩（XOR/RC4 解码循环、PEB 遍历、栈上执行）归 `knowledge/pwn-shellcode-encoder-stub.md`，本文只讲 UUID 这一种载体形态与它的失效分层
+> **边界**：通用 shellcode 编码器与解码桩（XOR/RC4 解码循环、PEB 遍历、栈上执行）归 `knowledge/pwn-shellcode-rolling-xor.md`，本文只讲 UUID 这一种载体形态与它的失效分层
 
 **目录**
 
@@ -201,7 +201,7 @@ dumpbin /imports sample.exe | findstr /i "uuid heap"
 # 动态侧：ETW/API Monitor 看调用序列是否与静态一致
 ```
 
-**失败分支**：静态有导入但动态从不调用 → 可能是诱饵分支（反沙箱门控后才走），需先满足门控条件；动态调用但载荷不执行 → 检查权限切换与回调注册是否被 CFG 拦截（见 `knowledge/reverse-thread-context-rop.md` 的落地约束）。
+**失败分支**：静态有导入但动态从不调用 → 可能是诱饵分支（反沙箱门控后才走），需先满足门控条件；动态调用但载荷不执行 → 检查权限切换与回调注册是否被 CFG 拦截（见 `knowledge/pwn-context-redirect.md` 的落地约束）。
 
 ## 常见变体与绕过
 

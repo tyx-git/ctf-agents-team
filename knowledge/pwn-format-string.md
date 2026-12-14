@@ -323,7 +323,7 @@ io.interactive()
 - **静态链接**：没有可写 GOT，改打 `.fini_array`、`__exit_funcs` 或返回地址。
 - **无回显**：oracle 盲打；若服务 fork，崩溃无成本，可爆破 1 字节返回地址（256 次）。
 - **argv/全局缓冲区**：附加地址可能进不了参数槽，改用已有指针或只做读。
-- **seccomp**：写 GOT 后不能 `execve`，改成 ORW 链，见 `knowledge/pwn-shellcode-seccomp.md`。
+- **seccomp**：写 GOT 后不能 `execve`，改成 ORW 链，见 `knowledge/pwn-seccomp-orw.md`。
 - **32 位差异**：指针 4 字节、`%n` 写 4 字节，常用 `%hn` 两次；libc 基址随机化只有 8–12 bit，可爆破。
 - **AArch64**：`x0` 是格式串，`x1`–`x7` 对应 `%1$`–`%7$`，之后才是栈；`%n` 语义不变。
 

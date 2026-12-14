@@ -24,7 +24,7 @@ load_when: "样本在启动早期检查用户目录、最近打开记录或账�
 > **最后更新**：2026-12-14
 > **覆盖**：用户画像类痕迹的存储位置、解析偏移、判据含义、误报面与最小复现；不覆盖浏览器历史/邮件库的深度取证，也不覆盖内存镜像中的注册表恢复
 > **参考**：Microsoft Learn SHGetKnownFolderPath、NetUserGetInfo/NetUserEnum、MITRE ATT&CK T1082/T1087、libyal libregf 文档
-> **边界**：与 `knowledge/misc-windows-sandbox-fingerprint.md` 分工——该文给的是系统信息/硬件指纹的通用框架，本文只展开"用户活动痕迹"这一条线：痕迹在哪、怎么解析、为什么在新装系统上天然为空
+> **边界**：与 `knowledge/pwn-sandbox-fingerprint.md` 分工——该文给的是系统信息/硬件指纹的通用框架，本文只展开"用户活动痕迹"这一条线：痕迹在哪、怎么解析、为什么在新装系统上天然为空
 
 **目录**
 

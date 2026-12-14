@@ -243,7 +243,7 @@ io.interactive()
 - **32 位差异**：参数在栈上，`ret` 后直接排参数；libc 基址随机化只有 8–12 bit，可爆破；`int 0x80` 与 `sysenter` 都要准备。
 - **无换行/有换行限制**：`gets` 保留换行、`read` 不补零；payload 里出现 `\n` 会截断时改用 `send` 并精确控制长度。
 - **栈迁移的两种写法**：`leave; ret` 需要先把 `rbp` 设为 `pivot-8`（`pop rbp; ret`），否则 `ret` 会跳过 chain 前 8 字节；`xchg rsp, rax` 需要 `rax` 指向可控缓冲区。
-- **seccomp 拦截 execve**：改用 ORW 链（open/read/write）或 `sendfile`，见 `knowledge/pwn-shellcode-seccomp.md`。
+- **seccomp 拦截 execve**：改用 ORW 链（open/read/write）或 `sendfile`，见 `knowledge/pwn-seccomp-orw.md`。
 
 ## 工具与脚本模板
 
@@ -288,7 +288,7 @@ def ru(a): return io.recvuntil(a)
 ## 进阶方向
 
 - ROP Emporium（ret2csu/pivot/fluff 分项训练）、pwn.college 的 memory corruption 模块。
-- 堆利用转向 `knowledge/pwn-heap-glibc.md`；沙箱与 ORW 转向 `knowledge/pwn-shellcode-seccomp.md`；内核题转向 `knowledge/kernel-pwn.md`。
+- 堆利用转向 `knowledge/pwn-heap-glibc.md`；沙箱与 ORW 转向 `knowledge/pwn-seccomp-orw.md`；内核题转向 `knowledge/kernel-pwn.md`。
 - 多架构（AArch64/MIPS）与静态 Go/Rust 二进制见 `knowledge/pwn-arch-platform.md`。
 - 练习顺序：ret2text → ret2libc → ret2csu → ret2dlresolve → SROP → pivot/BROP。
 

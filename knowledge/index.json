@@ -4458,31 +4458,6 @@
     "load_when": "目标 Linux 主机需要用户态持久化、进程或文件隐藏，或怀疑已有 preload 注入需要排查时加载；也用于判断 LD_PRELOAD 在容器、setuid 程序、静态二进制上的失效边界"
   },
   {
-    "file": "misc-linux-memfd-fileless.md",
-    "title": "CTF Misc - Linux memfd 无文件执行",
-    "categories": [
-      "misc"
-    ],
-    "topics": [
-      "memfd_create 与 MFD_ALLOW_SEALING 语义",
-      "execveat AT_EMPTY_PATH 执行 fd 内 ELF",
-      "fexecve 与 /proc/self/fd 回退路径",
-      "无文件执行的 ETXTBSY 时序陷阱",
-      "auditd 记录 /memfd: (deleted) 的方式",
-      "seccomp 与 AppArmor 对 memfd 的拦截面"
-    ],
-    "signals": [
-      "`readlink /proc/<pid>/exe` 返回 `/memfd:payload (deleted)`",
-      "auditd SYSCALL 记录里 `exe` 字段以 `/memfd:` 开头且带 ` (deleted)` 后缀",
-      "`ls -l /proc/<pid>/fd` 某项显示 `memfd:name (deleted)` 且 `st_nlink` 为 0",
-      "`/proc/<pid>/maps` 出现 `r-xp` 且路径列为 `/memfd:name (deleted)`",
-      "系统调用 319（x86_64）或 279（aarch64）被 seccomp 拒绝并记入 audit 1326",
-      "同一 `msg_id` 下 PATH 记录 `name=(null)` 而 SYSCALL 记录 `exe` 有值",
-      "容器内 `memfd_create` 返回 EPERM 而 `openat` 写普通文件正常"
-    ],
-    "load_when": "看到进程 exe 指向 /memfd: 路径、auditd 出现 memfd_create 或 execveat 记录，需要判断无文件执行是否仍然可行、内核与 EDR 会在哪一层留证、该换哪条替代路线时加载"
-  },
-  {
     "file": "misc-log2timeline.md",
     "title": "CTF Misc - 日志归一化与时间线重建：多源字段映射、时区与漂移校正",
     "categories": [
@@ -5750,31 +5725,6 @@
     "load_when": "需要在不创建可见远程线程的前提下执行代码、或看到线程池 worker 线程上出现可疑帧时加载，用于选回调 API、判断 CFG/UIPI 会不会拦，并规划检测验证"
   },
   {
-    "file": "misc-windows-callstack-spoofing.md",
-    "title": "CTF Misc - 调用栈伪造与调用源隐藏",
-    "categories": [
-      "misc"
-    ],
-    "topics": [
-      "x64 栈回溯与 unwind 数据",
-      "伪造返回地址与栈参数",
-      "SilentMoonwalk gadget 组合",
-      "CET shadow stack 限制",
-      "ETW-TI 调用栈检测",
-      "Sysmon CallTrace 字段"
-    ],
-    "signals": [
-      "Sysmon 10 的 CallTrace 出现 UNKNOWN 或 0x0 帧",
-      "CallTrace 只有一到两帧且全部落在 ntdll",
-      "线程起始地址位于 MEM_PRIVATE 可执行页而非已加载模块",
-      "Get-ProcessMitigation 输出中 UserShadowStack 为 OFF",
-      "ETW-TI 事件 CallStack 字段深度小于 3",
-      "栈上返回地址落在模块内 add rsp, X 与 ret 之间的片段",
-      "调试器 kb 输出的帧数与 TEB 栈范围推算不符"
-    ],
-    "load_when": "看到调用栈深度异常、返回地址不在模块内，或需要先判断目标进程是否启用 CET 再决定伪造栈帧是否值得时加载"
-  },
-  {
     "file": "misc-windows-com-hijacking.md",
     "title": "CTF Misc - COM 劫持与 Shell 扩展持久化",
     "categories": [
@@ -5954,31 +5904,6 @@
     "load_when": "载荷需要压掉日志、或发现 EDR 依赖 ETW-TI 遥测时，判断 patch 位是否可行、哪些通道根本关不掉、以及关掉后会在哪一层被反查时加载"
   },
   {
-    "file": "misc-windows-herpaderping-ghosting.md",
-    "title": "CTF Misc - Herpaderping、Ghosting 与 Reimaging",
-    "categories": [
-      "misc"
-    ],
-    "topics": [
-      "Process Herpaderping 的 close 前覆盖窗口",
-      "Process Ghosting 的 delete-pending 映像",
-      "NtCreateSection SEC_IMAGE 与 NtCreateProcessEx",
-      "TxF Doppelgänging 的废弃现状",
-      "Process Reimaging 的映像路径欺骗",
-      "Sysmon 25 与内核回调的映像一致性检测"
-    ],
-    "signals": [
-      "Sysmon 25 事件 Type 字段为 Image is replaced",
-      "Sysmon 1 的 Image 指向不存在的文件或为空",
-      "Get-Process 的 Path 属性抛异常而进程仍在运行",
-      "进程创建后 1 秒内同一路径出现 SetEndOfFile 写入",
-      "Defender 1116 事件命中 Behavior:Win32/Herpaderping.A",
-      "NtQueryInformationProcess ProcessImageFileName 返回 STATUS_INVALID_HANDLE",
-      "主映像为 MEM_IMAGE 但内存页 hash 与磁盘文件不符"
-    ],
-    "load_when": "看到进程映像与磁盘文件不一致、映像路径失效或 Sysmon 25 告警时加载，用于判断是 Herpaderping、Ghosting、Doppelgänging 还是 Reimaging，并选定复现与检测路线"
-  },
-  {
     "file": "misc-windows-indirect-syscalls.md",
     "title": "CTF Misc - 直接与间接系统调用（Syscall Stub 与门控）",
     "categories": [
@@ -6027,31 +5952,6 @@
       "AppLocker 事件 8004/8005 记录某二进制被允许/拒绝执行"
     ],
     "load_when": "目标处于 AppLocker/WDAC/受限 PowerShell 环境，需要从在册签名二进制里挑一条可执行链并预判日志暴露时加载"
-  },
-  {
-    "file": "misc-windows-module-stomping.md",
-    "title": "CTF Misc - 模块踩踏与 Mockingjay",
-    "categories": [
-      "misc"
-    ],
-    "topics": [
-      "模块踩踏与代码洞定位",
-      "Mockingjay 复用签名 DLL 的 RWX 节",
-      "节区属性与 CFG 位图",
-      "MEM_IMAGE 页 hash 与磁盘比对",
-      "LoadLibrary 远程调用与 kernel32 基址",
-      "Sysmon 8 StartModule 字段"
-    ],
-    "signals": [
-      "Sysmon 8 的 StartModule 为签名 DLL 而 StartFunction 为空",
-      "Sysmon 10 的 GrantedAccess 含 0x28",
-      "模块 .text 页 hash 与磁盘同名 DLL 不一致",
-      "签名模块地址范围内出现 PAGE_EXECUTE_READWRITE 页",
-      "pe-sieve 报 REPLACED 或 HIDDEN 模块",
-      "某模块被重复加载且第二次基址来自非常规路径",
-      "进程内代码洞附近出现非编译器生成的入口指令"
-    ],
-    "load_when": "EDR 对私有可执行内存或 VirtualProtect 敏感、需要把代码放进签名模块地址空间时加载；也用于从 Sysmon 8 的 StartModule 与模块页 hash 不一致反推踩踏"
   },
   {
     "file": "misc-windows-motw.md",
@@ -6235,32 +6135,6 @@
     "load_when": "需要在宿主进程执行代码、判断哪种注入在当前 Windows 版本与 EDR 下存活率最高时加载"
   },
   {
-    "file": "misc-windows-sandbox-fingerprint.md",
-    "title": "CTF Misc - 沙箱与 AV 环境指纹识别",
-    "categories": [
-      "misc"
-    ],
-    "topics": [
-      "VMware/VirtualBox 注册表指纹",
-      "CPUID 0x40000000 hypervisor 串",
-      "WDAGUtilityAccount 沙箱账户",
-      "MAC OUI 与云出口 ASN",
-      "交互与启动时长判据",
-      "反指纹分散化设计"
-    ],
-    "signals": [
-      "Win32_ComputerSystem.Model 返回 VMware Virtual Platform、VirtualBox 或 Virtual Machine",
-      "HKLM\\HARDWARE\\DESCRIPTION\\System\\BIOS 的 SystemBiosVersion 含 VBOX、BOCHS、SeaBIOS 或 VMware",
-      "网卡 MAC 前缀为 00:0C:29、00:50:56、08:00:27、00:15:5D 或 52:54:00",
-      "当前用户名为 WDAGUtilityAccount，或 C:\\Users 下只有该账户一个目录",
-      "HKLM\\SYSTEM\\CurrentControlSet\\Services\\Disk\\Enum 的 0 值含 VEN_VMWARE、VEN_VBOX 或 VEN_QEMU",
-      "GetLastInputInfo 返回的 dwTime 在十分钟内不变且 GetCursorPos 恒定",
-      "系统启动不足 600 秒但 %TEMP% 下已有多个分析器日志文件",
-      "DNS 后缀为 localdomain，或域名解析返回 0.0.0.0 与 127.0.0.1"
-    ],
-    "load_when": "样本在本地正常触发、在沙箱或 AV 环境静默时，逐项比对硬件、账户、交互与网络指纹，判断是环境识别导致休眠还是载荷本身失败"
-  },
-  {
     "file": "misc-windows-signed-binary-proxy.md",
     "title": "CTF Misc - 签名二进制代理执行（Signed Binary Proxy）",
     "categories": [
@@ -6284,32 +6158,6 @@
       "AppLocker/WDAC 事件 8004 允许某微软签名二进制，而 8005 拒绝了自建 exe"
     ],
     "load_when": "目标只允许签名程序运行（WDAC/AppLocker/EDR 白名单），需要判断能否用微软签名二进制承载 .NET 程序集或脚本时加载"
-  },
-  {
-    "file": "misc-windows-sleep-obfuscation.md",
-    "title": "CTF Misc - Sleep 混淆与内存加密休眠",
-    "categories": [
-      "misc"
-    ],
-    "topics": [
-      "beacon 心跳与 sleep 窗口",
-      "Ekko ROP 链与 RC4",
-      "APC 与定时器唤醒路径",
-      "休眠期页权限翻转",
-      "sleepmask 检出判据",
-      "内存扫描节律"
-    ],
-    "signals": [
-      "线程 WaitReason 长期为 WrUserRequest 且唤醒周期精确到秒",
-      "同一私有页两次采样内容全变但长度完全不变",
-      "pe-sieve 报告 PAGE_EXECUTE_READWRITE 的私有区",
-      "VirtualQueryEx 看到 RX 页在数十秒窗口内短暂变为 RW",
-      "代码段熵在两次采样间于 5.0 与 7.9 之间跳变",
-      "线程栈上出现指向非模块地址的返回帧",
-      "CallTrace 中 ntdll 等待函数与非模块帧混排",
-      "配置字符串在内存中始终明文而代码段已加密"
-    ],
-    "load_when": "载荷需要长时间驻留、要评估休眠期被内存扫描抓到的概率，或看到私有可执行页周期性加密解密时加载"
   },
   {
     "file": "misc-windows-string-encryption.md",
@@ -7239,6 +7087,31 @@
     "load_when": "目标 iOS 应用或越狱环境存在 helper/XPC 服务，需要枚举私有 Mach 服务、复现客户端消息或分析校验缺陷时加载本文"
   },
   {
+    "file": "pwn-acg-exemption.md",
+    "title": "CTF Pwn - ACG 线程级豁免",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ACG 与动态代码策略位",
+      "ThreadDynamicCodePolicy 线程豁免",
+      "JIT 与 W^X 的边界",
+      "豁免线程的遥测可见性",
+      "策略位组合与创建期锁定"
+    ],
+    "signals": [
+      "VirtualAlloc RWX 返回 STATUS_DYNAMIC_CODE_BLOCKED",
+      "RW 分配成功但 VirtualProtect 到 RX 失败",
+      "策略显示 ProhibitDynamicCode 同时 AllowThreadOptOut",
+      "SetThreadInformation 返回 ERROR_INVALID_PARAMETER",
+      "主线程能执行生成代码而池线程崩溃",
+      "需要在加固进程里继续 JIT 或 self-modifying code",
+      "GetThreadInformation(ThreadDynamicCodePolicy) 取回 1",
+      "Security-Mitigations 事件 1 与事件 2 的差异"
+    ],
+    "load_when": "当目标进程开启了 ACG/动态代码策略、常规 RWX 或改保护被拒，而题目仍要求在其中执行生成代码（JIT、解压壳、反射加载）时加载。"
+  },
+  {
     "file": "pwn-acpi-table-abuse.md",
     "title": "CTF Pwn - ACPI 表与 AML：解释器、SMM 与固件数据面",
     "categories": [
@@ -7257,6 +7130,31 @@
       "题目要求从 ACPI 侧触发 SMI 或改写 SMM 行为"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-android-anon-exec.md",
+    "title": "CTF Pwn - Android memfd/ashmem/JIT cache",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "memfd_create 与 ashmem 的匿名内存差异",
+      "ART JIT code cache 的双映射结构",
+      "SELinux execmem/execmod 的执行边界",
+      "app 域与 shell/root 域的能力差异",
+      "16 KB 页与 MTE 对 payload 的影响"
+    ],
+    "signals": [
+      "maps 里同一 memfd 出现可写与可执行两个别名",
+      "进程 maps 中出现 memfd:jit-cache 一类命名",
+      "mprotect(PROT_EXEC) 失败并伴随 avc denied",
+      "打开 /dev/ashmem 返回 ENOENT 或 EACCES",
+      "编译时报 memfd_create 隐式声明",
+      "dlopen 应用私有目录中的 .so 失败",
+      "同一 payload 在 Android 15+ 上偏移错乱",
+      "MTE 设备上指针解引用触发 SEGV_MTEAERR"
+    ],
+    "load_when": "目标为 Android 进程、需要判断匿名内存能否可执行、或在 memfd/ashmem/JIT cache 之间选择落点与执行路线时加载本文"
   },
   {
     "file": "pwn-android-binder.md",
@@ -7330,6 +7228,30 @@
       "malloc_usable_size 返回 class 大小而非请求大小，且 free 后不进入 tcache 那套链表"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-apc-variants.md",
+    "title": "CTF Pwn - APC 变体与 Ex2 调度",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "APC 两条队列与交付条件",
+      "Special User APC 内核路径",
+      "NtQueueApcThreadEx2 参数契约",
+      "alertable 与 alerted 线程状态",
+      "ETW-TI QueueApc 归因"
+    ],
+    "signals": [
+      "目标线程长期 Sleep/GetMessage，从未进入 alertable 等待",
+      "导入表没有 QueueUserAPC，却在运行时解析 NtQueueApcThreadEx2",
+      "调用序列出现 NtAllocateReserveObject 与 MemoryReserveObjectTypeUserApc",
+      "32 位 WoW64 进程里 special APC 排队成功但不执行",
+      "线程用户态栈顶落在 ntdll!KiUserApcDispatcher 附近",
+      "无 CreateRemoteThread 事件但目标线程执行了非映像地址代码",
+      "APC 例程按 4 参数读取 PCONTEXT（x64 PPS_APC_ROUTINE 约定）"
+    ],
+    "load_when": "题目或样本需要在不创建线程的前提下让指定线程执行代码时加载，先判定 APC 变体与版本窗口"
   },
   {
     "file": "pwn-appcontainer.md",
@@ -7470,6 +7392,31 @@
     "load_when": "目标是 aarch64 二进制、需要构造 ROP/JOP 链，或需判断 PAC/BTI 是否封死 ret2libc 时加载本文"
   },
   {
+    "file": "pwn-arm64-svc-pac.md",
+    "title": "CTF Pwn - ARM64 svc 与 PAC/BTI",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "svc #0 的调用约定与 asm-generic 调用号",
+      "PAC 签名/验签与 BTI landing pad 的入口约束",
+      "DC CVAU / IC IVAU 的手工缓存维护顺序",
+      "GCS 与 clone3 的 shadow stack 交接",
+      "PAC/BTI/GCS 各自的绕过面与实测判据"
+    ],
+    "signals": [
+      "目标是 aarch64 ELF，反汇编里是 svc #0 而不是 syscall",
+      "readelf -n 里出现 GNU_PROPERTY_AARCH64_FEATURE_1_BTI 或 _PAC",
+      "崩溃是 SIGSEGV 且 si_code 打印为 SEGV_CPERR",
+      "函数入口是 paciasp / autiasp，返回地址一改就崩",
+      "覆盖返回地址后目标停在 autiasp 附近，而不是 ret",
+      "gadget 地址正确但 br 过去直接非法指令",
+      "改完代码段内容，执行流还是旧指令",
+      "clone3 的 cl_args 里 shadow_stack_token 非 0"
+    ],
+    "load_when": "目标为 aarch64 且出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
     "file": "pwn-awk-gawk.md",
     "title": "CTF Pwn - AWK/gawk 解释器与文本处理链攻击面",
     "categories": [
@@ -7548,6 +7495,56 @@
       "WebAssembly.Instance"
     ],
     "load_when": "附件是 d8/chrome 构建、.js 解题脚本、wasm 模块或带 patch 的 V8 源码，需要从类型混淆做到 addrof/fakeobj、任意读写再到 wasm 代码页执行。"
+  },
+  {
+    "file": "pwn-callback-execution-surfaces.md",
+    "title": "CTF Pwn - FLS/ETW 回调执行面",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "FLS 回调注册与执行时机",
+      "PEB->FlsCallback 回调表",
+      "EventRegister 使能回调",
+      "回调驱动执行与线程无关",
+      "fiber/FLS 的检测盲区",
+      "回调原语的选型对照"
+    ],
+    "signals": [
+      "导入表出现 kernel32!FlsAlloc / FlsSetValue / FlsFree 且参数里带函数指针",
+      "出现 ConvertThreadToFiber / CreateFiber，配合 FLS 使用",
+      "进程退出或线程结束时执行了一段与主流程无关的代码，栈落在 ntdll 的回调派发路径",
+      "样本注册 ETW 提供者（EventRegister）后只等待会话使能，自身不写日志",
+      "回调地址位于非镜像内存，且只在特定生命周期事件上触发",
+      "没有任何 CreateThread / CreateRemoteThread，但存在 FLS 索引与回调指针",
+      "用调试器改写 PEB 中回调表后，进程退出时执行流跳到攻击者代码",
+      "CFG 启用时篡改回调表的间接调用被拦截（STATUS_CONTROL_FLOW_GUARD 类异常）"
+    ],
+    "load_when": "题目或样本只在进程退出、线程结束或 fiber 切换这类生命周期节点上取得执行流，或者出现 FLS/ETW 相关 API 却没有明显的线程创建路径时加载。"
+  },
+  {
+    "file": "pwn-callstack-spoofing.md",
+    "title": "CTF Pwn - 调用栈伪造",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "栈遍历的输入与展开契约",
+      "合成帧三要素",
+      "desync 与休眠期清洗",
+      "检测侧语义标签与内存归属",
+      "CET 之后的边界"
+    ],
+    "signals": [
+      "栈回溯显示调用链合法，但各帧返回地址前都不是 CALL 指令",
+      "帧与帧之间的栈步长恰好等于若干 small alloc 之和",
+      "目标 API 由 ntdll 内部发起，调用者却指向未导出地址",
+      "线程在睡眠窗口内栈内存被改写，唤醒后恢复",
+      "返回地址落在 JMP [reg] 或 ADD RSP,X;RET 型 gadget 内部",
+      "Eclipse/Elastic 标签出现 proxy_call、image_rop 或 truncated_stack",
+      "同一进程的影子栈与主栈记录不一致（CET 开启时）"
+    ],
+    "load_when": "遇到栈回溯可疑但模块与线程都正常，或需要在不创建线程的检测下隐藏调用来源时加载"
   },
   {
     "file": "pwn-cet-jop-cop.md",
@@ -7639,6 +7636,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-clone3-vfork.md",
+    "title": "CTF Pwn - clone3/vfork 无 fork 执行",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "clone3 与 struct clone_args 的按 size 扩展",
+      "vfork 与 CLONE_VM|CLONE_VFORK 的内存共享语义",
+      "seccomp 对 clone3 的 ENOSYS 回退与 cl_args TOCTOU",
+      "pidfd、ppid 与 sched_process_fork 审计面",
+      "一次 syscall 完成执行的时序压缩"
+    ],
+    "signals": [
+      "沙箱里 clone3 恒返回 ENOSYS，而 clone() 正常",
+      "strace 只出现 clone3，没有 fork 的 COW 页表峰值",
+      "子进程与父进程共享同一块缓冲，写后立刻可见",
+      "/proc/<pid>/stat 第 4 列 ppid 指向已退出的中间进程",
+      "seccomp 白名单允许 clone 却不允许 clone3",
+      "进程树里出现 ppid=1 的短命子进程且无 execve",
+      "tracepoint sched_process_fork 有记录但用户态看不到 fork()"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
     "file": "pwn-clr-dotnet.md",
     "title": "CTF Pwn - .NET CLR 运行时漏洞与托管堆利用",
     "categories": [
@@ -7697,6 +7718,30 @@
       "/proc/1/root 或挂载点异常"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-context-redirect.md",
+    "title": "CTF Pwn - 无新线程上下文重定向",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "NtContinue 与 SetThreadContext 的语义差异",
+      "x64 CONTEXT 布局与 16 字节对齐",
+      "EHCONT 与影子栈两道 IP 校验",
+      "主线程阻塞点触发",
+      "EtwTiLogSetContextThread 的覆盖缺口"
+    ],
+    "signals": [
+      "导入 NtContinue 或 RtlRestoreContext，却没有任何线程创建/APC 调用",
+      "RIP 被改成模块内 ret 或 jmp 型 gadget，同时 RSP 恰好减 8",
+      "目标主线程长期阻塞在 WaitForSingleObject，随后执行点突然变化",
+      "调用序列先 RtlCaptureContext 再改少量寄存器",
+      "崩溃地址 0xC0000005，CR2 落在新 RIP 附近",
+      "目标二进制带 EH Continuation 表（/guard:ehcont）",
+      "线程出现 STATUS_SINGLE_STEP 且 DR0 非零"
+    ],
+    "load_when": "需要在不创建新线程的前提下把现有线程的执行流改到别处时加载，先判定校验闸门与触发时机"
   },
   {
     "file": "pwn-coredump-exploitation.md",
@@ -7821,6 +7866,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-ctf-tiny-buffer.md",
+    "title": "CTF Pwn - CTF 极小缓冲与可打印栈迁移",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "32 字节以内的字节预算",
+      "两阶段读入与栈迁移",
+      "可打印与无 null 编码",
+      "迁移原语与 gadget 选择",
+      "seccomp 下的 orw 收敛"
+    ],
+    "signals": [
+      "read/recv 的长度参数 ≤32，且只给一次输入机会",
+      "输入被 isprint/isalnum 过滤，或禁用 0x00、0x0a、0x20",
+      "题目显式给出 jmp rsp、call rsp 或 leave; ret 之类迁移 gadget",
+      "栈缓冲只有十几到三十几字节，装不下完整 shellcode",
+      "二进制非 PIE，.bss 地址固定且可写",
+      "seccomp 只放开 read/write/open/openat，没有 execve",
+      "附件里出现 sub/and 立即数解码循环，或编码后的 ASCII 串"
+    ],
+    "load_when": "目标只允许极短输入、需要可打印或 null-free 编码，或必须在栈上完成两阶段迁移时加载本文"
+  },
+  {
     "file": "pwn-dbus-systemd-privesc.md",
     "title": "CTF Pwn - D-Bus 与 systemd：从总线策略到本地提权",
     "categories": [
@@ -7839,6 +7908,31 @@
       "容器里挂了 `/run/dbus` 或宿主 `/var/run`"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-decoder-fingerprint.md",
+    "title": "CTF Pwn - 解码器指纹规避",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "字节签名与 YARA 规则",
+      "结构特征与基本块指纹",
+      "内存扫描检测向量",
+      "指纹库的逆向方法",
+      "规避收益的度量"
+    ],
+    "signals": [
+      "YARA 命中落在 4–8 字节的常量片段上",
+      "规则条件里带 filesize 或熵阈值",
+      "进程里出现私有可执行内存且没有对应模块",
+      "同一内存区同时具备写与执行权限",
+      "线程起点位于任何已加载模块之外",
+      "内存块含 MZ/PE 头但磁盘上找不到来源",
+      "解码器里存在 xor 循环或 rep stos 类经典循环",
+      "解码器里存在 call $+5 或 fnstenv 形态的取址"
+    ],
+    "load_when": "解码器在静态规则或内存扫描下命中率过高，需要定位是哪些字节、结构或行为特征暴露自己并评估规避收益时加载本文"
   },
   {
     "file": "pwn-dirtycred.md",
@@ -7864,6 +7958,54 @@
       "unshare(CLONE_NEWUSER) 成功且 uid_map 可写"
     ],
     "load_when": "遇到内核 UAF/释放后重用但没有直接写 cred 字段的写原语，需要判断能否用对象整体替换而非字段覆写时加载本文"
+  },
+  {
+    "file": "pwn-doppelganger-family.md",
+    "title": "CTF Pwn - Doppelgänging/Herpaderping/事务镂空",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "TxF 事务内建 image section 后回滚",
+      "映射后重写磁盘文件的执行窗口",
+      "事务隔离与映像重写的检测判据",
+      "与 Ghosting/Hollowing 的时序差异"
+    ],
+    "signals": [
+      "image section 建立后磁盘文件内容又发生变化",
+      "GetMappedFileNameW 对主模块返回失败，但 FileObject 路径有效",
+      "系统中存在与目标文件相关的活动 TxF 事务",
+      "MmDoesFileHaveUserWritableReferences 对映像文件返回非零",
+      "进程启动后同一 PID 仍持有映像文件的写句柄",
+      "文件哈希在进程启动前后不一致，且 USN 日志缺少对应写记录",
+      "Defender 对 Doppelgänging 报毒而对 Herpaderping 静默",
+      "事务回滚后 section 仍可执行，磁盘上无对应内容"
+    ],
+    "load_when": "需要区分事务回滚、映射后重写与删除挂起三条无文件执行路径，或判定影像与磁盘不一致的成因时加载本文"
+  },
+  {
+    "file": "pwn-dual-view-section.md",
+    "title": "CTF Pwn - 双视图 Section 映射",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "NtCreateSection/NtMapViewOfSection 别名视图",
+      "同一物理页的 RW 写与 RX 执行",
+      "零 PROTECTVM 事件与 ETW-TI 遥测转移",
+      "PAGE_EXECUTE_WRITECOPY 的 COW 捷径",
+      "ACG/CFG/XFG/CET 对别名映射的分层封堵"
+    ],
+    "signals": [
+      "反汇编里 NtCreateSection 与两次 NtMapViewOfSection 出现在同一函数",
+      "常量 0x1000000(SEC_IMAGE) 或 0x80(PAGE_EXECUTE_WRITECOPY) 被引用",
+      "进程内存在两个非相邻 VAD，一个 PAGE_READWRITE 一个 PAGE_EXECUTE_READ",
+      "ETW-TI 里 TaskMapViewSection 有记录但 TaskProtectVM 为零",
+      "CreateFileMapping(INVALID_HANDLE_VALUE) 造出无名 section 后直接执行",
+      "VirtualProtect 的导入被抹掉或 IAT 被指向 stub",
+      "题面给出两个长度字段与两个基址，第二段紧跟第一段"
+    ],
+    "load_when": "目标出现上述信号、需要判断是利用别名映射还是常规 VirtualAlloc 执行路线时加载本文"
   },
   {
     "file": "pwn-ebpf-verifier.md",
@@ -7944,6 +8086,103 @@
       "固件里有 0x27 种子/密钥算法、SecOC CMAC 或滚动码表"
     ],
     "load_when": "拿到 RTOS 固件或车载 CAN/诊断流量，需要定位堆与任务对象破坏点、复现 UDS 会话、或重放帧绕过网关取 flag 时加载。"
+  },
+  {
+    "file": "pwn-env-bound-key.md",
+    "title": "CTF Pwn - 环境绑定密钥",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "环境指纹派生密钥（CPUID/卷序列号/MAC/主机名）",
+      "换机即失效的判定与失效矩阵复现",
+      "克隆、补丁与等价环境的构造",
+      "绑定源可伪造性与成本分级",
+      "绑定密钥的离线重算与验证"
+    ],
+    "signals": [
+      "换机、改 MAC 或改主机名后样本静默退出，无崩溃也无输出",
+      "解码前密集调用 GetVolumeInformationW / GetAdaptersInfo / cpuid",
+      "密钥长度恰好等于某个环境字段（4 字节卷序列号、6 字节 MAC、定长主机名）",
+      "快照回滚后仍能运行，重装系统或重格式化后立即失效",
+      "同一镜像在云主机可跑、在本地虚拟机不可跑",
+      "重启后第一次能跑、再跑失败（uptime 或时间窗口绑定）",
+      "校验失败路径输出固定假明文，或直接 ExitProcess(0)"
+    ],
+    "load_when": "当样本换机即静默退出、解码前出现环境查询调用，需要判定绑定源、伪造环境或离线重算密钥时加载本文"
+  },
+  {
+    "file": "pwn-etw-ti-dr-registers.md",
+    "title": "CTF Pwn - ETW-TI 与 DR 寄存器抗规避",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ETW-TI 威胁情报事件模型",
+      "DR0–DR7 的三条写入路径",
+      "NtContinue 与 KeContextToTrapFrame",
+      "EtwTiLogSetContextThread 的遥测缺口",
+      "硬件断点 hook 的验证与反制"
+    ],
+    "signals": [
+      "样本同时导入 NtContinue、RtlCaptureContext 和 AddVectoredExceptionHandler",
+      "代码引用 CONTEXT_DEBUG_REGISTERS 常量却不调用 SetThreadContext",
+      "ETW-TI 有 AllocVM/ProtectVM 事件但缺失 SetThreadContext 事件",
+      "PE-sieve 报 patched:0、hooked:0，而目标 API 行为明显被改写",
+      "线程 DR0–DR3 指向 ntdll/amsi 中的函数，对应内存页却没有任何补丁",
+      "大量 STATUS_SINGLE_STEP（0x80000004）首次异常集中在同一 Rip",
+      "Win11 24H2 上把 Rip 改到 ret gadget 后进程以快速失败退出"
+    ],
+    "load_when": "题目或样本出现上述信号、需要判断 ETW-TI 遥测缺口与调试寄存器写入路线时加载本文"
+  },
+  {
+    "file": "pwn-etw-ti-fields.md",
+    "title": "CTF Pwn - ETW-TI 事件字段规避",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ETW-TI 事件与字段布局",
+      "ALLOCVM/PROTECTVM 的地址与保护字段",
+      "三组主体字段与关联键",
+      "字段裁剪与事件缺口",
+      "内核回调与用户态可见性"
+    ],
+    "signals": [
+      "需要判断动作会不会产生 ETW-TI 事件",
+      "内存分配事件里的 BaseAddress/RegionSize 被重点关注",
+      "同一地址反复改保护产生多条 PROTECTVM",
+      "事件缺失但内存页已经可执行",
+      "需要评估检测方是否在消费 Threat-Intelligence",
+      "清单里找不到 CREATE_THREAD 事件",
+      "PROTECTVM 的 LastProtectionMask 形成保护链",
+      "V1/V2/V3 字段宽度不一致"
+    ],
+    "load_when": "当题目或对抗场景涉及 ETW-TI 的 ALLOCVM/PROTECTVM 事件、需要评估哪些内存动作会被记录、或要判断「事件缺口」是否等于「规避成功」时加载。"
+  },
+  {
+    "file": "pwn-executable-heap.md",
+    "title": "CTF Pwn - 可执行堆",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "HeapCreate/HEAP_CREATE_ENABLE_EXECUTE 的授权路径",
+      "堆段到页的权限继承与大块分配例外",
+      "堆地址归属与 MEM_PRIVATE 检测面",
+      "Linux brk/mmap 可执行堆与 mseal 冻结",
+      "堆扫描器判据与残留窗口"
+    ],
+    "signals": [
+      "题目给出 HeapCreate/HeapAlloc 链或私有堆句柄",
+      "堆页 Protection 为 PAGE_EXECUTE_READWRITE",
+      "栈空间不足以放 shellcode，只能写堆",
+      "/proc/self/maps 中 [heap] 带 x 权限位",
+      "堆地址可泄漏且分配尺寸可控",
+      "扫描器报告 private RWX 页但不落在任何模块范围",
+      "payload 必须留在 MEM_PRIVATE 页内"
+    ],
+    "load_when": "堆页可执行或只能写堆时，判断堆执行路线、页权限继承与扫描规避边界"
   },
   {
     "file": "pwn-expat-xml-parser.md",
@@ -8079,6 +8318,31 @@
       "溢出点落在被内联或未插桩的路径"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-fragmented-mapping.md",
+    "title": "CTF Pwn - 非连续分片与别名映射",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "页/槽/段三种分片粒度与拼装顺序",
+      "同一 backing 的多重视图：section、memfd、physmap",
+      "连续缓冲区扫描的盲区与页表证据",
+      "W^X、CET 与 memfd 的版本窗口",
+      "ret2dir 与内核别名映射"
+    ],
+    "signals": [
+      "进程 maps 中出现多段非连续、页粒度的私有可执行映射",
+      "两个不同 VA 映射同一 inode 与偏移，同一文件被看了两次",
+      "pagemap 或 QueryWorkingSetEx 显示两个 VA 指向同一物理页帧",
+      "载荷分散在 16/32 字节槽位中，每段尾部是 jmp/call 尾",
+      "执行时 jmp 目标跨 4K 边界，但两页在 VA 上并不相邻",
+      "二进制里 memfd_create 与 mmap 成对出现，单次 mmap 长度小于载荷总长",
+      "Windows 侧对同一 section handle 多次调用 NtMapViewOfSection",
+      "某段内存首字节是跳板（e9/ff 25），其后紧跟数据而非代码"
+    ],
+    "load_when": "目标出现非连续可执行映射、同一 backing 多地址可见或碎片化载荷时，需要判断分片拼装与别名映射路线时加载本文"
   },
   {
     "file": "pwn-freebsd-kernel.md",
@@ -8363,6 +8627,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-hash-driven-decoder.md",
+    "title": "CTF Pwn - 哈希驱动按需解码",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "逐字节密钥流 key_i = H(seed, offset, counter)",
+      "哈希选型：CRC32/FNV/BLAKE2 的强度与成本",
+      "按需解码的粒度、缺页与失败分支",
+      "种子体积与自校验设计",
+      "已知明文反推与 GF(2) 线性弱点"
+    ],
+    "signals": [
+      "样本里没有长密钥表，只有 8/16/32 字节常量",
+      "解码循环里 imul/rol/xor 混合且带递增计数器",
+      "每解 4/8/16 字节就回到同一个函数",
+      "同一 payload 在不同偏移处密文互不相同（位置相关）",
+      "解码后长度恰等于明文长度、无填充",
+      "静态熵接近 7.9，运行后内存出现低熵明文页",
+      "换 1 bit 种子整段密文全变（雪崩）"
+    ],
+    "load_when": "当样本没有可提取的长密钥表、解码看似依赖位置与计数，需要判断是否为哈希派生密钥流并决定重建还是反推时加载本文"
+  },
+  {
     "file": "pwn-heap-glibc.md",
     "title": "CTF Pwn - glibc 堆利用与 House 系列技术手册",
     "categories": [
@@ -8440,6 +8728,31 @@
     "load_when": "目标出现 HBC 容器、Hermes 符号或打过补丁的 JS 引擎时加载本文"
   },
   {
+    "file": "pwn-hide-from-debugger.md",
+    "title": "CTF Pwn - ThreadHideFromDebugger 隐藏",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ThreadHideFromDebugger 的语义与不可逆性",
+      "NtSetInformationThread 调用面与线程粒度",
+      "隐藏后调试事件与异常分流的差异",
+      "线程创建标志与批量隐藏",
+      "反隐藏与检测面"
+    ],
+    "signals": [
+      "导入 NtSetInformationThread 且第二个参数是 0x11，但没有 IsDebuggerPresent",
+      "调试器里进程活着，线程列表却缺了关键线程",
+      "附加调试器后立即掉线，样本自身继续运行",
+      "软件断点在主线程命中，在工作线程完全无效",
+      "Toolhelp 枚举到的线程数与调试器看到的线程数不一致",
+      "样本无异常处理代码，却从未被调试器捕获异常",
+      "卸载调试器后行为不变，重启进程后恢复可调试",
+      "导入 NtCreateThreadEx 并带非零创建标志"
+    ],
+    "load_when": "样本隐藏线程、调试器附加即掉线或工作线程不响应断点时加载本文"
+  },
+  {
     "file": "pwn-house-of-classic.md",
     "title": "CTF Pwn - 经典 House of 系列逐条实战",
     "categories": [
@@ -8462,6 +8775,31 @@
       "二进制或 libc 中出现 __malloc_hook / __free_hook / _IO_list_all 符号"
     ],
     "load_when": "目标是 glibc 堆题，出现 top chunk 相邻溢出、无 free 调用、hook 相关符号，或需要用老 House 技巧绕过 2.23–2.35 的检查时加载本文"
+  },
+  {
+    "file": "pwn-hw-breakpoint-evasion.md",
+    "title": "CTF Pwn - 硬件断点与 VEH 对抗",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "DR0–DR7 与 #DB 触发语义",
+      "VEH 分发顺序与 handler 契约",
+      "patchless hook 的收尾与重入",
+      "EDR 断点自检与检测面",
+      "多线程与线程池覆盖"
+    ],
+    "signals": [
+      "导入 AddVectoredExceptionHandler 与 NtGetContextThread，却没有 VirtualProtect",
+      "可执行段字节与磁盘文件完全一致，目标 API 行为却被改写",
+      "运行期规律性出现 STATUS_SINGLE_STEP（0x80000004）首次异常",
+      "DR7 只有 L0 位被置起，DR0 指向 ntdll 中的函数",
+      "线程栈上出现 KiUserExceptionDispatcher 与 VEH handler 的帧",
+      "PE-sieve 报 hooked:0，而 API Monitor 看到实参被替换",
+      "调试器里硬件断点被样本清掉，软件断点仍然命中",
+      "Win11 24H2 上 VEH handler 跳到 ret gadget 后进程立刻 #CP"
+    ],
+    "load_when": "题目或样本出现无内存补丁却被 hook、#DB 风暴或 DR 值异常时加载本文"
   },
   {
     "file": "pwn-hyperv-xen.md",
@@ -8517,6 +8855,80 @@
     "load_when": "题目给 run.sh 启动 qemu-system、自带 bzImage/initramfs 和一个自定义 -device，需要从 guest 内驱动接口打到 QEMU 宿主进程执行命令。"
   },
   {
+    "file": "pwn-image-mismatch-evasion.md",
+    "title": "CTF Pwn - 映像页不一致规避",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "影像页一致性的三个平面：类型、备份、内容",
+      "mapping_scan / headers_scan / code_scan 的字段语义",
+      "COW 写代码页留下的永久痕迹",
+      "整模块替换、hollowing 与 ghosting 的差异面",
+      "合法钩子与恶意补丁的可分性"
+    ],
+    "signals": [
+      "pe-sieve 报告里 scanned.modified 的 patched / replaced / hdr_modified 任一非零",
+      "题目要求「内存镜像与磁盘文件一致」，但不允许重启进程",
+      "main_image_path 为空，或 mapping_scan 里 mapped_file 为空",
+      "headers_scan 中 ep_modified 或 sec_hdr_modified 为 1",
+      "code_scan.patches 非零，且 dump 出 .tag 补丁清单",
+      "iat_scan.hooks 非零，或出现 .iat_hooks.txt",
+      "磁盘上的原始文件被删除后进程仍在运行",
+      "同一段代码在 hook 遍布的 ntdll 里不报警、在自己模块里报警"
+    ],
+    "load_when": "当扫描器报告 patched、replaced 或 hdr_modified，需要判断差异落在影像页的类型、备份还是内容平面，并选择规避路线时加载本文"
+  },
+  {
+    "file": "pwn-image-stager.md",
+    "title": "CTF Pwn - 注册表/WMI/COM/Section 载体",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "载体容量与可写性对照",
+      "REG_BINARY 的 1 MB 边界",
+      "WMI 仓库与事件消费者",
+      "COM IStream 与 CLSID 覆盖",
+      "Section 对象与无文件执行"
+    ],
+    "signals": [
+      "样本只写注册表不落文件，进程启动后立刻出现可执行匿名映射",
+      "reg query 能看到大块 REG_BINARY 且内容熵高",
+      "系统目录里 OBJECTS.DATA 体积异常增长",
+      "进程句柄表里出现只读 section 映射到已删除文件",
+      "HKCU\\Software\\Classes\\CLSID 下出现与 HKLM 同名的键",
+      "COM 对象加载路径指向用户可写目录",
+      "题目给出的原语只有 RegSetValueEx 或 IStream::Write"
+    ],
+    "load_when": "目标需要把 stage 存进注册表/WMI/COM/section 等非文件载体，或需要从这些载体取证时加载本文"
+  },
+  {
+    "file": "pwn-instrumentation-callback.md",
+    "title": "CTF Pwn - InstrumentationCallback 回调劫持",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "InstrumentationCallback 注册与 bridge 协议",
+      "Trap frame 改写与 rcx/r10 语义",
+      "进程级 hook 的可检测性",
+      "CFG 下的撤销限制",
+      "回调式注入与线程模型"
+    ],
+    "signals": [
+      "目标进程所有 syscall 返回都落入同一段私有内存",
+      "syscall 返回处 rcx 不是调用点返回地址",
+      "需要在无驱动条件下绕过用户态 hook",
+      "进程开启 CFG 后被要求撤销回调",
+      "NtSetInformationProcess 出现 0x28 信息类",
+      "WOW64 目标设置回调返回 STATUS_NOT_SUPPORTED",
+      "进程级注入但不创建线程、不装 VEH",
+      "逆向导出 KiSetupForInstrumentationReturn 符号"
+    ],
+    "load_when": "当题目要求在已加固的 Windows 进程内隐藏系统调用、伪造返回值，或排查「所有 syscall 都经过一段私有内存」的异常行为时加载。"
+  },
+  {
     "file": "pwn-io-file-fsop.md",
     "title": "CTF Pwn - IO_FILE 结构与 FSOP 利用",
     "categories": [
@@ -8566,6 +8978,31 @@
       "pbuf_ring"
     ],
     "load_when": "二进制 syscall 号是 425/426/427，或内核 patch 改了 io_uring/ 目录，需用 SQE 提交请求把内核对象 UAF 打成任意读写并提权。"
+  },
+  {
+    "file": "pwn-ios-dynamic-codesign.md",
+    "title": "CTF Pwn - iOS dynamic-codesigning 权限",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "dynamic-codesigning 授权与 MAP_JIT 的关系",
+      "AMFI 校验与内核 CS flags 的分工",
+      "越狱/TrollStore 环境下的授权注入",
+      "未授权进程的 code reuse 与数据面路线",
+      "iOS 14+ 调试放宽路径的失效"
+    ],
+    "signals": [
+      "entitlements 里出现 dynamic-codesigning",
+      "设备上 mmap(PROT_RWX) 返回 EPERM 或直接触发保护崩溃",
+      "崩溃日志带 CODESIGNING 子类型或 Invalid Page 描述",
+      "目标是 WebContent/JavaScriptCore 类系统进程",
+      "设备存在 /var/jb，或 app 由 TrollStore 安装",
+      "PT_TRACE_ME + PT_SIGEXC 后仍无法执行新写入的页",
+      "同一 payload 在模拟器可用、真机崩溃",
+      "arm64e 设备上跳 JIT 页 EXC_BAD_INSTRUCTION"
+    ],
+    "load_when": "目标为 iOS 进程、需要判断能否执行动态生成的代码、或在越狱/未越狱设备之间出现执行权限差异时加载本文"
   },
   {
     "file": "pwn-ios-sandbox.md",
@@ -8659,6 +9096,30 @@
       "160000"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-jit-region-reuse.md",
+    "title": "CTF Pwn - JIT 区复用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "V8 code space 与 W^X 写保护模型",
+      "CoreCLR 双映射与 DOTNET_EnableWriteXorExecute",
+      "macOS MAP_JIT 与 pthread_jit_write_protect_np",
+      "JIT 区识别、归因与审计",
+      "借宿主 JIT 页执行的最小原语"
+    ],
+    "signals": [
+      "目标进程为浏览器/Node/CLR/LuaJIT 且存在大块 RX 匿名区",
+      "同一区域出现等长的 RW 与 RX 两条映射（双映射）",
+      "maps 中出现 memfd:jit / [anon:code] / jit-cache 命名",
+      "私有可执行页分配被 ACG 拒绝，只剩 JIT 页可执行",
+      "页属性在 RW 与 RX 之间周期性切换",
+      "wasm 模块实例化后 code space 明显增长",
+      "macOS 二进制带 com.apple.security.cs.allow-jit entitlement"
+    ],
+    "load_when": "私有可执行页被封堵、需要借宿主 JIT code space 承载执行面时加载本文"
   },
   {
     "file": "pwn-jvm-runtime.md",
@@ -9540,6 +10001,57 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-loader-notification-tls.md",
+    "title": "CTF Pwn - 加载器通知与 TLS 回调",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "LdrRegisterDllNotification 契约",
+      "PE TLS 回调目录与执行时机",
+      "模块加载期的执行面",
+      "回调触发与线程无关的执行链",
+      "加载事件的归因与调用栈",
+      "免杀侧的时序利用"
+    ],
+    "signals": [
+      "PE 数据目录第 9 项（TLS）非空，且 AddressOfCallBacks 指向 .rdata 中的指针数组",
+      "在入口点下断点却从未命中回调代码，回调里设置的全局标志却已就绪",
+      "导入表出现 ntdll!LdrRegisterDllNotification 或 LdrUnregisterDllNotification",
+      "进程在某次 LoadLibrary 之后执行了一段与模块无关的代码，但没有任何线程创建事件",
+      "回调代码位于非镜像内存，且只在特定模块被加载时才运行",
+      "调试器里模块列表看不到某 DLL，但它的代码已经在执行",
+      "样本同时注册了 DLL 通知并主动触发一次 LoadLibrary，形成自激链",
+      "TLS 回调数组末尾缺失 NULL 终止项，加载时直接访问越界崩溃"
+    ],
+    "load_when": "题目或样本依赖「进程启动/模块加载」这一时刻取得执行流，或者需要解释为什么入口点断点抓不到恶意代码、为什么某模块在列表里不存在却已运行。"
+  },
+  {
+    "file": "pwn-low-entropy-shellcode.md",
+    "title": "CTF Pwn - 低熵与英文文本 Shellcode",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Shannon 熵、可打印率与字节分布的判读边界",
+      "英文/自然语言形态载荷的编码路线与膨胀代价",
+      "解码 stub 的指令预算与自修改页约束",
+      "YARA math.entropy 与 n-gram 文本相似度检测",
+      "CTF 字符集过滤下的载荷构造与验证"
+    ],
+    "signals": [
+      "载荷可打印率高于 95%，字节几乎全落在 0x20–0x7e",
+      "整段熵在 3.8–4.8 bit/byte，明显低于压缩或加密数据",
+      "hexdump 里能直接读出成句英文（空格、逗号、常见三词组合）",
+      "前 24–64 字节是读-变换-写循环，其后是同一字母表的重复字符",
+      "YARA 规则用 math.entropy 与 math.percentage 组合命中该样本",
+      "二进制含大段单字节填充（如 0x41 重复）后紧跟一段跳转 stub",
+      "解码后长度与原始长度呈固定的 1.5–3 倍比例",
+      "入口只做 isprint/strlen/strchr 校验，之后直接进入执行路径"
+    ],
+    "load_when": "样本载荷呈低熵、可打印或英文文本形态，需要判断它是编码后的可执行代码、纯数据填充还是隐写载体时加载本文"
+  },
+  {
     "file": "pwn-lua-c-api.md",
     "title": "CTF Pwn - Lua C API 误用与类型混淆",
     "categories": [
@@ -9629,6 +10141,31 @@
     "load_when": "目标为 macOS kext/IOKit 驱动、出现 kernel panic 或 OSObject 生命周期问题时加载本文"
   },
   {
+    "file": "pwn-macos-map-jit.md",
+    "title": "CTF Pwn - macOS MAP_JIT 与 JIT 写保护",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "MAP_JIT 与 hardened runtime 的授权链",
+      "pthread_jit_write_protect_np 的线程相位",
+      "jit-write-allowlist 回调写模型",
+      "code signing 对可执行页的约束",
+      "用 vmmap/lldb 观察 JIT 双视图"
+    ],
+    "signals": [
+      "codesign 输出带 flags=0x10000(runtime)",
+      "entitlements 含 com.apple.security.cs.allow-jit 或 jit-write-allowlist",
+      "mmap(MAP_JIT) 返回 -1，errno 是 EPERM 或 ENOMEM",
+      "写 JIT 页 EXC_BAD_ACCESS，地址落在刚 mmap 的区域",
+      "执行 JIT 代码 SIGILL / EXC_BAD_INSTRUCTION",
+      "vmmap 里同一物理页出现 rw- 与 r-x 两个视图",
+      "第二次 mmap(MAP_JIT) 失败，疑似单区域限制",
+      "Rosetta 下 exploit 可用而 native 崩溃"
+    ],
+    "load_when": "目标为 macOS 进程、需要把 payload 落进 JIT 区域、或遇到 hardened runtime/授权相关的 EPERM 与保护性崩溃时加载本文"
+  },
+  {
     "file": "pwn-mail-mda-parser.md",
     "title": "CTF Pwn - 邮件解析器与 MTA/MDA 攻击面",
     "categories": [
@@ -9668,6 +10205,128 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-mem-image-patch.md",
+    "title": "CTF Pwn - MEM_IMAGE 伪装与 .text 补丁",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "文件后备映像与代码页 COW",
+      "VirtualProtect 与页属性的可见代价",
+      "躲 private RX 特征的边界",
+      "共享位与映像页 hash 检测",
+      "等长替换与热补丁区"
+    ],
+    "signals": [
+      "题目要求在无私有可执行页的前提下修改代码",
+      "出现 VirtualProtect 到 PAGE_EXECUTE_READWRITE 的痕迹",
+      "扫描结果里 private RX 区被列为告警",
+      "需要改一个函数返回值或跳过一处校验",
+      "目标函数只有 5 字节空间、不够放跳转",
+      "检测点比对映像页 hash 与磁盘文件",
+      "进程开启了 ACG 或 CFG"
+    ],
+    "load_when": "需要在不新增私有可执行页、保持 MEM_IMAGE 型的前提下对已映射代码做最小改动时加载本文"
+  },
+  {
+    "file": "pwn-memfd-fexecve.md",
+    "title": "CTF Pwn - memfd_create 与 fexecve",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "memfd 匿名文件与 MFD_* flag 语义",
+      "fexecve/execveat(AT_EMPTY_PATH) 执行路径",
+      "无文件执行的痕迹面与 argv/comm 异常",
+      "MFD_NOEXEC_SEAL 与 vm.memfd_noexec 分层",
+      "两阶段 ELF 装载与 seccomp 白名单约束"
+    ],
+    "signals": [
+      "/proc/<pid>/exe 指向 /memfd:name (deleted)",
+      "磁盘上找不到与进程映像对应的可执行文件",
+      "filter 放行 memfd_create/execveat 却封 execve",
+      "fexecve 返回 ENOENT 且 fd 带 FD_CLOEXEC",
+      "memfd_create 返回 EPERM（vm.memfd_noexec=2）",
+      "maps 出现 /memfd: 且权限列为 r-xp",
+      "argv[0] 与 /proc/pid/comm 不一致",
+      "stage2 由上游现场拼装，无落盘文件"
+    ],
+    "load_when": "目标出现 memfd 匿名文件、fexecve/execveat 无文件执行、/proc/pid/exe 显示 (deleted)，或只有 write/mmap 原语需要现场拼装 ELF 并执行时加载本文"
+  },
+  {
+    "file": "pwn-memfd-secret-shm.md",
+    "title": "CTF Pwn - shm_open 与 memfd_secret",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "shm_open 命名共享内存载体",
+      "memfd_secret 秘密内存的可见性边界",
+      "匿名载体在 /proc 下的审计痕迹",
+      "无文件 payload 的落地与取证对抗"
+    ],
+    "signals": [
+      {
+        "maps 中出现 /dev/shm 或 /memfd": "路径且带 (deleted) 后缀"
+      },
+      "目标只给 fd 不给路径，需要靠 /proc/pid/fd 反推载体",
+      "题目出现 secretmem、memfd_secret 或\"秘密内存\"字样",
+      "ptrace/process_vm_readv 读某段映射始终 EFAULT",
+      "seccomp 放开了 shm_open/memfd_create 却封掉 open/openat",
+      "需要判断 payload 是否落盘、崩溃后能否被取回"
+    ],
+    "load_when": "目标出现共享内存或秘密内存载体信号、需要判断 payload 落地方式与审计可见性时加载本文"
+  },
+  {
+    "file": "pwn-metamorphic-engine.md",
+    "title": "CTF Pwn - 变形引擎：垃圾指令与等价重写",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "垃圾指令与不透明谓词的安全插入",
+      "基本块重排与 CFG/unwind 约束",
+      "语义保持的差分验证阶梯",
+      "字节相似度与图相似度的分层判读",
+      "编译器 pass 级实现与 CTF 收敛"
+    ],
+    "signals": [
+      "同一函数两次构建的基本块数差异超过 30%",
+      "反汇编含恒真/恒假条件跳转与 x*(x+1) 恒偶式",
+      "NOP 密度高于 8%，且集中在函数入口",
+      ".text 膨胀 1.5–3 倍但功能与输出不变",
+      "BinDiff 结构相似度低于 0.3 而行为一致",
+      "变体之间字节相似度 0.4–0.7、CFG 相似度 0.85 以上",
+      "题目附件带 LLVM pass、obfuscator 或 pass 名"
+    ],
+    "load_when": "当样本体积膨胀、基本块数异常或结构相似度与行为不一致，需要判断是否变形引擎并选择差分验证或图级还原路线时加载本文"
+  },
+  {
+    "file": "pwn-mips-cache-delay.md",
+    "title": "CTF Pwn - MIPS cache 一致性与延迟槽",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "I-cache/D-cache 非一致性与 cacheflush 契约",
+      "分支延迟槽对 shellcode 与 ROP 链的影响",
+      "O32/N32/N64 ABI、syscall 号基址与端序",
+      "qemu-user 与真实硬件的 cache 行为差",
+      "synci 在 SMP 上的局限与替代路径"
+    ],
+    "signals": [
+      "运行脚本是 qemu-mips/mipsel/mips64 并附带 rootfs",
+      "readelf flags 出现 o32/n32，或字节序与目标机不符",
+      "写入后跳转 SIGILL，qemu-user 下却一切正常",
+      "分支指令后紧跟一条有用指令，ROP 链在第 2 条跑飞",
+      "syscall 返回 $a3 非零而 $v0 看似合理",
+      "需要手写 cache 指令或调用 _flush_cache",
+      "gadget 形态与老文档不符，疑似 compact branch",
+      "payload 在实物偶发失败、在评测容器里稳定"
+    ],
+    "load_when": "目标为 MIPS/MIPSEL 且出现写入后可执行内存不生效、分支后总有一条指令被跳过、或 qemu 与实物行为不一致时加载本文"
+  },
+  {
     "file": "pwn-mips-rop.md",
     "title": "CTF Pwn - MIPS 栈溢出与 shellcode",
     "categories": [
@@ -9692,6 +10351,31 @@
     "load_when": "目标是 MIPS/MIPSEL 二进制、需要处理延迟槽 gadget、写 shellcode 或复现固件服务时加载本文"
   },
   {
+    "file": "pwn-mitigation-downshift.md",
+    "title": "CTF Pwn - 缓解策略查询与降级",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ProcessMitigationPolicy 查询矩阵",
+      "策略位与兼容执行路径",
+      "哪些策略可以放宽",
+      "降级产生的遥测信号",
+      "策略组合的交叉约束"
+    ],
+    "signals": [
+      "题目只给 mitigation 列表或进程 dump",
+      "需要先知道目标开了哪些缓解再选原语",
+      "GetProcessMitigationPolicy 返回 ERROR_INVALID_PARAMETER",
+      "SetProcessMitigationPolicy 放宽被拒",
+      "同一进程同时出现 CFG/ACG/CIG 策略位",
+      "策略位为 0 但行为仍被拦",
+      "枚举策略号时越界到 19",
+      "降级后旧路径仍然崩溃"
+    ],
+    "load_when": "当题目要求判断目标进程启用了哪些缓解、只给出策略清单或 dump、或需要在多种策略组合下选择兼容执行路径并评估降级可行性时加载。"
+  },
+  {
     "file": "pwn-ml-model-rce.md",
     "title": "CTF Pwn - 模型加载面：pickle 反序列化与推理服务 RCE",
     "categories": [
@@ -9710,6 +10394,55 @@
       "容器内可写目录与网络出站"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-module-stomping-family.md",
+    "title": "CTF Pwn - 模块踩踏/DLL 镂空/模块重载",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "模块踩踏的时序列与页类型",
+      "模块重载与映像页可写化",
+      "PEB 模块链与磁盘哈希的三角验证",
+      "Withing set 共享位与 COW 痕迹",
+      "与 Phantom/Overloading 的差异边界"
+    ],
+    "signals": [
+      "目标进程已加载大量签名 DLL，要求地址落在模块范围内",
+      "题目强调不得出现无后备可执行页（no private RX）",
+      "出现 LoadLibrary/NtMapViewOfSection 后紧跟卸载再映射",
+      "PEB 模块链里的 BaseDllName 与实际映像内容不符",
+      "进程只发生一次 ImageLoad 事件但模块代码被改",
+      "有 SIGNED DLL 可作宿主且其 .text 足够大",
+      "检测点要求绕过模块哈希/签名校验"
+    ],
+    "load_when": "需要在合法已加载模块的地址空间内执行代码、或题目给出模块白名单/签名宿主时加载本文"
+  },
+  {
+    "file": "pwn-moneta-evasion.md",
+    "title": "CTF Pwn - Moneta 扫描规避",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Moneta 的区域级判定模型与 suspicion 来源",
+      "private RX、thread start 与引用闭包三条信号",
+      "过滤器与扫描模式造成的检测盲区",
+      "区域属性、分配基址与权限统计的对抗",
+      "与 PE-sieve 结论不一致时的裁决方法"
+    ],
+    "signals": [
+      "题目扫描器是 Moneta，输出按区域列出 suspicion 项",
+      "要求私有可执行区（private RX）不出现，或出现也不带 suspicion",
+      "线程入口地址落在无模块归属的区域内",
+      "内存里有 MZ 头但不在模块列表中",
+      "扫描结果里区域被按 allocation base 合并统计",
+      "Moneta 输出被 --filter 过滤后仍然命中你的区域",
+      "题目同时给 PE-sieve 与 Moneta，要求两边都干净",
+      "权限统计（statistics）显示你的区域是分布中的离群点"
+    ],
+    "load_when": "当扫描器是 Moneta、输出按内存区域列 suspicion，需要把 private RX、thread start 与引用关系三类信号拆开，并针对具体扫描模式选择规避路线时加载本文"
   },
   {
     "file": "pwn-multithread-tls-arena.md",
@@ -9733,6 +10466,30 @@
       "需要覆盖退出路径的 __exit_funcs 或 stack_guard 值"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-nested-decoder.md",
+    "title": "CTF Pwn - 嵌套解码器",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "层容器：魔数、深度、长度与密钥四类字段",
+      "长度自描述与终止符陷阱",
+      "层间写区间隔离与解码顺序",
+      "深度预算：头开销、递归栈与体积",
+      "通用容器与专用解码器的取舍"
+    ],
+    "signals": [
+      "输入缓冲区极小（< 32 字节），单层放不下完整载荷",
+      "载荷解出来后仍是编码过的，需要再解一层",
+      "多阶段：第一阶段只负责把第二阶段读进来",
+      "层与层之间使用不同编码（异或、base64、压缩）",
+      "需要通用容器支持任意深度，而不是写死两层",
+      "解码器自身也需要被解码（解码器链条）",
+      "长度靠终止符判断，导致 0x00 被禁时整条链失效"
+    ],
+    "load_when": "当单层编码无法同时满足长度与字符集约束、需要设计层容器与解码顺序、或需要支持任意深度的嵌套载荷时加载本文"
   },
   {
     "file": "pwn-netfilter-nftables.md",
@@ -9759,6 +10516,30 @@
       "dirty-pagetable"
     ],
     "load_when": "题目给出 nf_tables netlink 交互、nft 批量事务或 netfilter 内核 CVE，需要构造 NFT_MSG_* 消息、复现 batch abort UAF/double-free、用 msg_msg 或 Dirty Pagetable 完成提权。"
+  },
+  {
+    "file": "pwn-network-stager.md",
+    "title": "CTF Pwn - 网络 Stage：DNS/HTTP/SMB",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "分片契约与幂等重放",
+      "DNS TXT 通道的硬上限",
+      "HTTP header/cookie/body 塞法",
+      "SMB 命名管道取数",
+      "取数原语到执行的最小闭环"
+    ],
+    "signals": [
+      "目标只给一个 32 字节以内的首阶段载荷，其余靠外连拉取",
+      "抓包看到 53/80/443/445 的规律性小请求与长回包",
+      "附件里出现 DnsQuery、WinHttp、CreateNamedPipe 等导入",
+      "shellcode 里出现 base64/hex 字符表与 CRC 常数",
+      "seccomp 只放开 read/write/recvfrom，没有 open/execve",
+      "题目给出域名、TXT 记录或一个自建 HTTP 服务端脚本",
+      "重试与退避逻辑出现在样本中，说明通道可能丢包"
+    ],
+    "load_when": "目标需要从网络分片取第二阶段，或需要在 DNS/HTTP/SMB 三种通道之间取舍时加载本文"
   },
   {
     "file": "pwn-nodejs-addon.md",
@@ -9840,6 +10621,28 @@
       "同一 payload 在本地拿到 shell、远程 EOF，说明约束依赖环境变量/栈偏移"
     ],
     "load_when": "已有任意地址写或 ROP 控制流、需要判断 one_gadget 约束能否满足或为何失败时加载本文"
+  },
+  {
+    "file": "pwn-openat2-splice.md",
+    "title": "CTF Pwn - openat2/sendfile/splice 受限 IO",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "openat2 的 RESOLVE 解析约束",
+      "sendfile/splice/copy_file_range 的输入合法性",
+      "只有文件描述符时的字节搬运",
+      "seccomp 白名单下的 IO 原语建模"
+    ],
+    "signals": [
+      "seccomp 里只剩 openat2/sendfile/splice 少量 syscall",
+      "目标只给 fd 不给路径，需要在不重开文件的情况下读内容",
+      "题面出现 RESOLVE_BENEATH、NO_MAGICLINKS 等解析标志",
+      "用 /proc/self/fd 重开文件时稳定 ELOOP",
+      "copy_file_range 返回 EXDEV 或 ENOSYS",
+      "需要把 payload 从一块映射搬进另一段内存而不落盘"
+    ],
+    "load_when": "目标出现受限 IO 白名单、只给文件描述符或 openat2 解析约束信号时加载本文"
   },
   {
     "file": "pwn-openssh-regresshion.md",
@@ -10001,6 +10804,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-pe-sieve-evasion.md",
+    "title": "CTF Pwn - PE-sieve shellc 特征规避",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "PE-sieve shellc 的双通道：pattern 与 stats",
+      "workingset_scan、.shc 与 .pattern.tag 的字段语义",
+      "PIC bootstrap 与 PEB 访问为何被指纹化",
+      "区域归属与权限时序决定的执行面",
+      "自定义 pattern、/data 与 /obfusc 的对抗边界"
+    ],
+    "signals": [
+      "扫描器是 pe-sieve / hollows_hunter，scan_report.json 里 implanted_shc 非零",
+      "题目要求提交的 shellcode 在 /shellc 1（pattern）或 /shellc 2（stats）下都不被判为 shellcode",
+      "payload 区域是 MEM_PRIVATE 加 PAGE_EXECUTE_READ，且不属于任何模块",
+      "shellcode 自带 getpc 惯用法（call $+5 后 pop、fnstenv）或 PEB walk 取 API",
+      "扫描输出目录里出现 .shc 或 .pattern.tag 文件",
+      "同一 payload 在干净宿主进程里被 dump，在目标进程里不被 dump",
+      "题目给的扫描器有 4KB 上限，且用 JSON 断言而不是看告警"
+    ],
+    "load_when": "当扫描器是 PE-sieve/HollowsHunter、报告出现 implanted_shc 或 .shc dump，需要先按 pattern 通道还是 stats 通道归因，再选择规避路线时加载本文"
+  },
+  {
     "file": "pwn-perl-interpreter.md",
     "title": "CTF Pwn - Perl 解释器与正则引擎攻击面",
     "categories": [
@@ -10069,6 +10896,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-pku-exec.md",
+    "title": "CTF Pwn - PKU/pkey_mprotect 执行权限",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "pkey_alloc/pkey_mprotect/pkey_free 的契约与失败语义",
+      "PKRU 的位序、线程局部性与生命周期",
+      "x86 只约束数据访问、arm64 POE 约束取指",
+      "按线程可见性做内存隐藏与扫描器对抗",
+      "smaps ProtectionKey 与 SEGV_PKERR 的取证面"
+    ],
+    "signals": [
+      "二进制里出现 rdpkru/wrpkru 或 pkey_mprotect 调用",
+      "同进程两个线程读同一页，一个正常一个 SIGSEGV",
+      "崩溃信号是 SIGSEGV，但 si_code 为 SEGV_PKERR",
+      "/proc/<pid>/smaps 里出现 ProtectionKey: 非 0",
+      "maps 只有 rw-p，内容却读不出来",
+      "pkey_alloc 成功而 pkey_mprotect 返回 EINVAL",
+      "qemu-user 下 pkey_alloc 直接 ENOSYS",
+      "同一份程序在 AMD 机器上 pkey_alloc 失败，Intel 上成功"
+    ],
+    "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
     "file": "pwn-playstation-firmware.md",
     "title": "CTF Pwn - PlayStation 固件漏洞：FreeBSD 内核变体与用户态沙箱",
     "categories": [
@@ -10114,6 +10966,30 @@
     "load_when": "题目出现 pkexec、polkitd、PolicyKit1 D-Bus 接口或要求以普通用户取得 root 时加载本文"
   },
   {
+    "file": "pwn-polymorphic-engine.md",
+    "title": "CTF Pwn - 多态引擎：指令替换与寄存器轮换",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "同语义指令替换与寄存器轮换",
+      "变体集列级对齐与模板反推",
+      "字节级与函数级相似度聚类",
+      "CFG/XFG、CET 与调用栈的分层失效",
+      "CTF 输入约束下的变体收敛"
+    ],
+    "signals": [
+      "同一逻辑存在多份字节不同、行为一致的副本",
+      "解码 stub 在 r8–r15 间轮换，add/sub/xor 三选一",
+      "同族样本 YARA 命中率低于 40%",
+      "熵 6.4–7.4，但仍能按 0x48/0x4C 前缀切出指令",
+      "附件含 generator.py、seed 或 mutate 字样",
+      "变体长度抖动 5%–30%，入口偏移随长度漂移",
+      "EDR 首次执行告警、后续变体静默"
+    ],
+    "load_when": "当样本出现同语义多编码副本、需要判断是引擎生成还是手写 stub，并据此选择聚类、模板反推或逐样本还原路线时加载本文"
+  },
+  {
     "file": "pwn-pool-partition.md",
     "title": "CTF Pwn - 内核池与 Pool Party 类技术",
     "categories": [
@@ -10138,6 +11014,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-poolparty-injection.md",
+    "title": "CTF Pwn - PoolParty 线程池注入",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Worker Factory 与 TP_* 结构",
+      "八个变体与触发路径",
+      "跨进程句柄复制",
+      "线程池生命周期与归因",
+      "未背书回调检测"
+    ],
+    "signals": [
+      "目标线程启动地址仍是 ntdll!TppWorkerThread",
+      "NtQuerySystemInformation(SystemExtendedHandleInformation) 枚举句柄",
+      "DuplicateHandle 复制 WorkerFactory 或 IoCompletion",
+      "NtQueryInformationWorkerFactory 读取 StartRoutine",
+      "TP_WORK/TP_TIMER 等结构出现在私有堆",
+      "NtSetIoCompletion 出现跨进程调用",
+      "题目提到 PoolParty、SharpParty 或线程池注入",
+      "EDR 只查 CreateRemoteThread 而漏报"
+    ],
+    "load_when": "题目要求不调用 CreateRemoteThread 完成注入，或需要利用目标已有线程池 worker 执行回调时加载。"
+  },
+  {
     "file": "pwn-powerpc-s390.md",
     "title": "CTF Pwn - PowerPC、s390x 与 SPARC：非 x86 架构利用",
     "categories": [
@@ -10156,6 +11057,29 @@
       "题目要求写出 ROP 或 shellcode"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-process-ghosting.md",
+    "title": "CTF Pwn - Process Ghosting",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "delete-pending 文件与 SEC_IMAGE section 的时序",
+      "NtCreateProcessEx 以 image section 建进程",
+      "已删除文件支撑的映像执行",
+      "进程创建通知与文件扫描缺口"
+    ],
+    "signals": [
+      "磁盘上不存在进程主模块文件，但进程仍在运行",
+      "GetMappedFileName 对主模块返回失败或空路径",
+      "进程创建通知回调里 FileObject 指向已删除文件",
+      "同一句柄上先 NtSetInformationFile(FileDispositionInformation) 后 NtCreateSection(SEC_IMAGE)",
+      "STATUS_DELETE_PENDING 或 STATUS_FILE_DELETED 出现在进程启动前后的返回码里",
+      "进程创建事件晚于首个线程插入，二者可相差数百毫秒",
+      "主模块 image section 与磁盘副本哈希不一致，且磁盘副本已无法打开"
+    ],
+    "load_when": "样本运行后磁盘映像缺失、主模块路径不可解析，需要判断是否为删除挂起映像并复现该执行链时加载本文"
   },
   {
     "file": "pwn-ptrace-injection.md",
@@ -10197,6 +11121,32 @@
       "DHCP 重传间隔为 4/8/16/32 秒，TFTP 首包 DATA 块号为 1、默认 512 字节"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-queue-user-apc2.md",
+    "title": "CTF Pwn - QueueUserAPC2/SpecialUserAPC",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "QueueUserAPC2 与 SpecialUserAPC 投递语义",
+      "APC_CALLBACK_DATA 上下文夺取",
+      "APC 排队与 alertable 等待模型",
+      "EtwTiLogInsertQueueUserApc 归因",
+      "免杀检测面与时序副作用",
+      "Threadless/APC 家族对照"
+    ],
+    "signals": [
+      "导入表只有 kernel32!QueueUserAPC2 而没有 CreateRemoteThread 或 NtCreateThreadEx",
+      "目标线程处于 WaitForSingleObject 等非 alertable 等待却被回调打断",
+      "线程 RIP 落在 ntdll!KiUserApcDispatcher，且 APC 回调地址在非镜像内存",
+      "APC 回调参数指向 APC_CALLBACK_DATA 结构（ContextRecord 字段非空）",
+      "ETW-TI 出现 EtwTiLogInsertQueueUserApc 但进程全程无线程创建事件",
+      "投递到 32 位/WoW64 进程时 QueueUserAPC2 直接失败，SpecialUserAPC 不可用",
+      "同一线程短时间内多次被抢占，栈上出现可重入的 KiUserApcDispatcher 帧",
+      "GetProcAddress 取不到 QueueUserAPC2 且系统版本低于 Build 22000"
+    ],
+    "load_when": "题目或样本只给出 APC 相关原语、要求在无 CreateRemoteThread 的前提下取得远程执行流，或需要判断 SpecialUserAPC/APC_CALLBACK_DATA 在目标版本上是否可用时加载。"
   },
   {
     "file": "pwn-quickjs-engine.md",
@@ -10270,6 +11220,31 @@
       "提权后仍读不到 flag，怀疑需要容器逃逸或 mount namespace 突破"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-riscv-ecall.md",
+    "title": "CTF Pwn - RISC-V ecall 与 fence.i",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ecall 的寄存器约定与 asm-generic 调用号",
+      "fence.i 的合法性边界与 riscv_flush_icache",
+      "Zicfiss 的 sspush/sspopchk 与 SSP token 切换",
+      "Zicfilp 的 lpad 落点校验与豁免规则",
+      "RV32/RV64 栈布局与压缩指令对 gadget 的影响"
+    ],
+    "signals": [
+      "目标是 riscv64/riscv32 ELF，反汇编里是 ecall 而不是 svc/syscall",
+      "改完代码段后仍执行旧指令，或直接非法指令",
+      "prctl 的 CFI 相关命令返回 EINVAL",
+      "崩溃是 SIGSEGV 且 si_code 为 SEGV_CPERR",
+      "某页 PTE 是 rw-，往里 store 却报 access fault",
+      "objdump 输出里出现 c. 前缀的压缩指令",
+      "GNU_PROPERTY_RISCV_FEATURE_1_BCFI / _FCFI 出现在 readelf -n 里",
+      "riscv_flush_icache 返回 0，后续执行仍是旧指令"
+    ],
+    "load_when": "目标为 RISC-V 且出现上述信号、需要判断利用路线时加载本文"
   },
   {
     "file": "pwn-riscv-exploit.md",
@@ -10402,6 +11377,31 @@
     "load_when": "目标开放 139/445、给出 Samba 版本或 smbd 补丁、需要在 SMB1 模块加载 / SMB2 EA 解析 / DCERPC NDR 三条路线间取舍时加载本文"
   },
   {
+    "file": "pwn-sandbox-fingerprint.md",
+    "title": "CTF Pwn - 沙箱指纹规避",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "CPUID 与虚拟化厂商叶",
+      "RDTSC 时序侧信道",
+      "Windows 调试查询链",
+      "Linux 容器与 seccomp 痕迹",
+      "指纹伪造与误报权衡"
+    ],
+    "signals": [
+      "CPUID.1:ECX[31] hypervisor 位被置 1",
+      "leaf 0x40000000 返回 VMwareVMware/VBoxVBoxVBox/KVMKVMKVM",
+      "RDTSC 在 CPUID 前后出现数量级跳变",
+      "NtQueryInformationProcess 的 ProcessDebugPort/Flags 异常",
+      "/proc/self/status 出现 TracerPid 或 Seccomp_filters",
+      "Win11 默认 VBS 导致裸机也报 hypervisor",
+      "sleep 被加速、GetTickCount64 与 QPC 漂移",
+      "题目在检测是否运行于沙箱/自动化环境"
+    ],
+    "load_when": "题目出现反调试、反虚拟机、环境检测或载荷在沙箱中行为异常时加载，用于判定指纹面与规避边界。"
+  },
+  {
     "file": "pwn-script-engine-forge.md",
     "title": "CTF Pwn - JavaScript 引擎对象伪造与利用",
     "categories": [
@@ -10420,6 +11420,129 @@
       "Duktape.Buffer / Duktape.Pointer 出现在脚本里"
     ],
     "load_when": "题目把 JavaScript 引擎当作脚本层，攻击面在引擎、API 误用或宿主绑定上"
+  },
+  {
+    "file": "pwn-sec-image-slack.md",
+    "title": "CTF Pwn - SEC_IMAGE 节空隙与新增节",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "SEC_IMAGE 映像映射与 MEM_IMAGE 维持",
+      "节表空隙、页尾零填充与新增节",
+      "SizeOfImage/SizeOfHeaders 对齐约束",
+      "装载器与 CLR 的一致性校验",
+      "磁盘-内存差分与签名破坏的代价"
+    ],
+    "signals": [
+      "出现 SEC_IMAGE(0x1000000) 或 NtCreateSection 映像映射",
+      "节表里 SizeOfRawData 明显大于 VirtualSize",
+      "文件体积远大于加载后的映像，疑似节内富余",
+      "SizeOfImage 与最大节 RVA+VirtualSize 不一致",
+      "进程内出现 MEM_IMAGE 区但不在 PEB 模块链中",
+      "节名异常：单字符、8 字符截断或非常规扩展节",
+      "题目要求绕过模块内存与磁盘哈希比对"
+    ],
+    "load_when": "目标出现上述信号、需要在合法映像里找可写可执行空隙或新增节时加载本文"
+  },
+  {
+    "file": "pwn-seccomp-arch-bypass.md",
+    "title": "CTF Pwn - seccomp 架构绕过",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "int 0x80/sysenter 进入 i386 编号表",
+      "x32 的 __X32_SYSCALL_BIT 与 arch 记录",
+      "modify_ldt/personality 改变执行域",
+      "过滤器 arch 分支的四类缺口",
+      "跨 ABI 调用时的指针截断与 4GB 墙"
+    ],
+    "signals": [
+      "dump 里 arch 只与 AUDIT_ARCH_X86_64 比较",
+      "过滤器完全没有 arch 判断，直接比 syscall 号",
+      "白名单只覆盖 x86_64 编号，i386 表无人管",
+      "比较 nr 前没有清除 0x40000000 位",
+      "目标放行了 modify_ldt 或 personality",
+      "过滤器把未知 syscall 交给 RET_TRACE",
+      "程序多线程且过滤器装在单线程上",
+      "syscall 号看起来对，参数却全部 EFAULT"
+    ],
+    "load_when": "seccomp 过滤器带 arch 判断或白名单只覆盖单一 ABI，正常 syscall 被拦而 i386/x32/执行域切换路径仍可用时加载本文"
+  },
+  {
+    "file": "pwn-seccomp-orw.md",
+    "title": "CTF Pwn - seccomp 白名单 ORW",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "从 seccomp-tools dump 还原允许面",
+      "openat2 与 open_how 结构体约束",
+      "sendfile/splice 替代 read-write 的输出链",
+      "fd 来源：dup2、已打开句柄与 /proc/self/fd",
+      "SECCOMP_RET_LOG/USER_NOTIF 的审计与旁路"
+    ],
+    "signals": [
+      "seccomp-tools dump 只剩 openat2/read/write 少数几条",
+      "open/openat 被过滤，但 openat2 放行",
+      "read 可用而 write 被杀，需要换输出 syscall",
+      "过滤器的 RET 是 KILL，错一条 syscall 立刻退出",
+      "RET 为 ERRNO(0)，调用返回 0 被误当成成功",
+      "白名单里有 sendfile 或 splice，反映到 fd 语义上",
+      "flag 已作为 fd 3 打开，无需任何 open 类调用",
+      "dump 里出现 arch 等值比较，需切 ABI 才能过"
+    ],
+    "load_when": "目标进程被 seccomp 白名单收窄到只剩 openat2/read/write/sendfile/splice 等少数 syscall，需要在这些约束下拼出完整 ORW 读 flag 时加载本文"
+  },
+  {
+    "file": "pwn-section-remote-map.md",
+    "title": "CTF Pwn - NtCreateSection 远程映射",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "section 对象与跨进程视图",
+      "映射权限与句柄传递",
+      "页文件/匿名载体与 SEC_IMAGE",
+      "远程映射的检测面"
+    ],
+    "signals": [
+      "目标进程出现无模块归属的可执行 MEM_MAPPED 区域",
+      "内存已变化但没有任何 WRITEVM 事件",
+      "ETW-TI 出现 THREATINT_MAPVIEW_REMOTE",
+      "进程句柄表里存在 SECTION 类型句柄",
+      "映射区域保护为 PAGE_EXECUTE_READ 且从未出现 RWX",
+      "多个进程映射同一个 section 对象",
+      "内存中存在 PE 头但模块列表里没有对应条目",
+      "NtMapViewOfSection 的 ViewSize 传 0，映射整段"
+    ],
+    "load_when": "需要在目标进程投放不落盘的执行载体、判断内存异常来自映射还是写入、或核对映射事件与 VAD 归属时加载本文"
+  },
+  {
+    "file": "pwn-self-destruct.md",
+    "title": "CTF Pwn - 自毁与一次执行",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Windows 内存回收语义",
+      "Linux madvise 擦除",
+      "映像节与删除时序",
+      "core dump 与取证残留",
+      "一次性执行器设计"
+    ],
+    "signals": [
+      "VirtualFree(MEM_DECOMMIT) 后仍能读到旧数据",
+      "madvise(MADV_DONTNEED) 与 MADV_FREE 语义混淆",
+      "FILE_FLAG_DELETE_ON_CLOSE 对运行中 exe 返回 STATUS_CANNOT_DELETE",
+      "Process Ghosting / delete-pending 映像节",
+      "core_pattern 与 coredump_filter 决定内存残留",
+      "memfd_secret 或 PR_SET_MDWE 返回 EPERM/ENOSYS",
+      "Linux unlink 自身后 /proc/self/exe 仍可读",
+      "题目要求执行后擦除密钥或载荷"
+    ],
+    "load_when": "题目要求载荷执行后自毁、擦除内存或做反取证，或需要判断删除失败与残留可恢复性时加载。"
   },
   {
     "file": "pwn-setjmp-jmpbuf.md",
@@ -10463,6 +11586,54 @@
     "load_when": "遇到 SGX enclave、OP-TEE/QTEE 可信应用、TPM 度量或安全启动链题目，需要判断攻击面（输入校验、SSA 破坏、单步侧信道）时加载。"
   },
   {
+    "file": "pwn-shellcode-add-sub-chain.md",
+    "title": "CTF Pwn - 加法与减法链式编码",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "加法链的进位语义",
+      "减法链与借位定位",
+      "无 XOR 的 mem,reg 型 stub",
+      "常量拆分与坏字符规避",
+      "字长、端序与对齐"
+    ],
+    "signals": [
+      "过滤规则禁用 xor 字节（0x30–0x35）或题面写明不许出现 xor",
+      "解码 stub 出现 add/sub 的 mem,reg 形式（0x00/0x01/0x28/0x29 族）",
+      "密文直方图与明文只差一个整体平移量",
+      "解码结果仅在低位字节正确、高位全是乱码",
+      "解码循环按 dword/qword 批量处理，而非逐字节",
+      "出现 adc/sbb 指令，显式依赖进位标志",
+      "两次运行解码结果不同，或单步与直跑结果不一致"
+    ],
+    "load_when": "题目禁用 XOR 指令、入口只拦部分字节，或自解码结果在进位/借位处出现规律性错位时加载本文"
+  },
+  {
+    "file": "pwn-shellcode-alphanumeric-x64.md",
+    "title": "CTF Pwn - x64 字母数字编码",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "字母数字表的指令空间",
+      "REX 前缀与 modrm 偏移窗口",
+      "自修改写入与常数合成",
+      "pwntools amd64 编码器的缺陷",
+      "可写页与解码入口约束"
+    ],
+    "signals": [
+      "输入只允许 [0-9A-Za-z]，长度不受限但字符集极窄",
+      "程序把输入拷入 mmap 出的 RWX 页后直接跳转",
+      "密文中看不到 0x00、0x0f、0xcd 等关键 opcode",
+      "stub 中出现 push imm8 / pop r64 的成对序列",
+      "stub 中出现 xor [reg+disp8], reg8 形式的自修改写",
+      "解码后仍需 mprotect/跳转，且 syscall 字节不在字符集内",
+      "题目在 32 位下可用、换 64 位后原 payload 直接 #UD"
+    ],
+    "load_when": "题目把输入限制在字母数字字符集、又要求在 x64 上自解码执行时，判断指令空间、自修改原语与入口约束"
+  },
+  {
     "file": "pwn-shellcode-callback-execution.md",
     "title": "CTF Pwn - 回调执行型 Shellcode",
     "categories": [
@@ -10488,6 +11659,30 @@
     "load_when": "需要避免 CreateThread/NtCreateThreadEx 的显式线程创建痕迹、把执行挂到系统回调上时加载；也用于在调试器里解释『线程栈顶是 user32 而 RIP 在匿名页』这种调用栈。"
   },
   {
+    "file": "pwn-shellcode-case-insensitive.md",
+    "title": "CTF Pwn - 大小写不敏感字母表编码",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "ASCII 大小写位与翻转还原",
+      "字母表编码的信息密度与映射",
+      "大小写不敏感比较的语义缺口",
+      "字母串解码器状态机"
+    ],
+    "signals": [
+      "输入被统一 tolower/toupper 后再比较",
+      "比较函数是 strcasecmp/stricmp/CompareStringOrdinal",
+      "正则使用 /i 或 (?i) 标志",
+      "白名单只允许 isalpha 字母字符",
+      "输入长度固定但大小写可以任意",
+      "哈希或签名在规范化之后的字符串上计算",
+      "同一字符串在不同大小写路径下得到不同结果",
+      "题面提示 case-insensitive / letters only"
+    ],
+    "load_when": "目标对输入做大小写不敏感校验、只允许字母字符时，需要把 shellcode 编码成字母串并构造还原解码器时加载本文"
+  },
+  {
     "file": "pwn-shellcode-egghunter.md",
     "title": "CTF Pwn - Egghunter 与小缓冲利用",
     "categories": [
@@ -10510,30 +11705,6 @@
       "PE-sieve 报告线程起始地址落在非模块页"
     ],
     "load_when": "注入点只有几十字节、完整载荷放不下，需要先放一小段引导代码再在进程内存里找到大载荷时加载"
-  },
-  {
-    "file": "pwn-shellcode-encoder-stub.md",
-    "title": "Shellcode 编码器与自解码 Stub（单字节密钥 / 可打印字符集）",
-    "categories": [
-      "pwn"
-    ],
-    "topics": [
-      "xor/add/sub 单字节密钥编码的数学与逆运算",
-      "可打印 nibble 拆分编码与 2 倍膨胀",
-      "call/pop 取址与长度自描述 stub 的机器码构成",
-      "坏字符消除与 (1-p)^N 命中概率估算",
-      "编码后熵、可打印率与静态检测绕过"
-    ],
-    "signals": [
-      "shellcode",
-      "encoder",
-      "bad chars",
-      "decoder stub",
-      "call pop",
-      "alphanumeric",
-      "xor 0x5a"
-    ],
-    "load_when": "栈上/堆上的 shellcode 被坏字符过滤、长度受限或被静态扫描拦下，需要现场构造编码器与自解码 stub 时"
   },
   {
     "file": "pwn-shellcode-encrypted-loader.md",
@@ -10561,28 +11732,52 @@
     "load_when": "载荷在磁盘或流量中被按特征匹配、需要判断是加密壳还是普通压缩时加载；也用于评估解密窗口、密钥硬编码强度，以及反射式加载会被哪一层检测抓住。"
   },
   {
-    "file": "pwn-shellcode-memory-permission.md",
-    "title": "CTF Pwn - 内存权限切换与 RX 执行",
+    "file": "pwn-shellcode-hex-charset.md",
+    "title": "CTF Pwn - Hex 字符集与数字编码",
     "categories": [
       "pwn"
     ],
     "topics": [
-      "VirtualAlloc/VirtualProtect 参数与对齐",
-      "W^X 与 RW→RX 两步法",
-      "MEM_IMAGE 与 MEM_PRIVATE 的检测差异",
-      "映射文件与 image 段执行",
-      "Linux mprotect 与 memfd 执行"
+      "十六进制字符集与信息密度",
+      "解析器侧 hex 还原路径",
+      "nibble 合成解码器",
+      "长度与分隔符解析差异"
     ],
     "signals": [
-      "内存区域 Protect 从 0x04 变成 0x20（PAGE_READWRITE → PAGE_EXECUTE_READ）",
-      "出现 PAGE_EXECUTE_READWRITE（0x40）且无文件后备的私有区域",
-      "VirtualAlloc 返回 STATUS_DYNAMIC_CODE_BLOCKED 0xC0000604",
-      "NtProtectVirtualMemory 的调用栈顶端落在非模块页",
-      "/proc/<pid>/maps 中出现 rwxp 或 r-xp 的匿名映射",
-      "PE-sieve 报告 private_rx 或 implanted_shc",
-      "memfd_create 之后紧跟 execveat/fexecve，且 /proc/<pid>/exe 指向 memfd:"
+      "输入只接受 [0-9A-Fa-f] 十六进制字符",
+      "程序用 sscanf(\"%2x\") 或 strtoul(s, NULL, 16) 解析",
+      "载荷经 CryptStringToBinary / xxd -r / bytes.fromhex 还原",
+      "输入长度必须为偶数",
+      "十六进制串带 0x 前缀或空格分隔",
+      "注册表 REG_BINARY 以十六进制显示或写入",
+      "题面提示 hex only / base16",
+      "编码后明文可读，需要判断是否只过字符校验"
     ],
-    "load_when": "需要把写入的载荷变成可执行、或要判断直接 RWX 与 RW→RX 哪条路更能过内存扫描与 ETW 审计时加载"
+    "load_when": "目标只接受十六进制字符、需要把 shellcode 编码成 hex 串并利用解析器或自建解码器还原时加载本文"
+  },
+  {
+    "file": "pwn-shellcode-meta-safe.md",
+    "title": "CTF Pwn - URL/JSON/XML 元字符安全编码",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "元字符分层：URL 保留字符、form-urlencoded、JSON 转义、XML 实体",
+      "避开 % & = + < > \" ' 的编码表构造与可行域判定",
+      "转义顺序与二次解码：从客户端编码到 sink 的链路还原",
+      "栈上还原：解码器三段不变量与长度自描述",
+      "Web 入口到二进制的膨胀代价与检测面"
+    ],
+    "signals": [
+      "输入经 URL 查询串、JSON body 或 XML 字段投递后才进入 memcpy/strcpy",
+      "过滤规则里出现 % & = + < > 的显式黑名单",
+      "提交 %41 回显为 A，或 %2541 回显为 %41",
+      "WAF 403 而本地 curl 200，差异出现在编码层",
+      "长度校验按字符数，拷贝却按解码后的字节数",
+      "载荷中出现 0x25/0x26/0x3d/0x2b/0x3c/0x3e/0x22/0x27 即被截断",
+      "服务端日志把 payload 打印成被转义或去掉控制字符的形式"
+    ],
+    "load_when": "当目标通过 Web 表单、JSON 或 XML 入口投递 shellcode，且过滤了 URL/JSON/XML 元字符、需要判断可行编码方案与解码链时加载本文"
   },
   {
     "file": "pwn-shellcode-peb-walk.md",
@@ -10609,56 +11804,76 @@
     "load_when": "shellcode 不能带导入表、需要在无 GetProcAddress 的环境里自己定位 kernel32/ntdll 导出，或在内存里辨认 PEB 遍历特征时加载"
   },
   {
-    "file": "pwn-shellcode-scan-evasion.md",
-    "title": "CTF Pwn - 内存扫描规避（分片/自改/休眠）",
+    "file": "pwn-shellcode-printable-ascii.md",
+    "title": "CTF Pwn - 可打印 ASCII 编码",
     "categories": [
       "pwn"
     ],
     "topics": [
-      "内存扫描器的工作模型与代价",
-      "分片存储与运行时拼装",
-      "自修改代码与双视图别名写入",
-      "休眠规避与唤醒扫描",
-      "调用栈伪造与线程起始地址"
+      "可打印 ASCII shellcode 编码模型",
+      "isprint 与正则白名单入口识别",
+      "自解码 stub 与栈对齐",
+      "元字符层的二次解析破坏"
     ],
     "signals": [
-      "进程里存在多段大小相近、内容高熵的 RW 私有区域",
-      "同一 Section 出现两个视图，一个 RW 一个 RX，后备指向同一对象",
-      "线程在长时间 NtDelayExecution 后被唤醒并立即跳转到新页",
-      "RX 页内容在两次扫描之间发生变化（自修改）",
-      "PE-sieve 报告 patched/replaced 但 implanted_shc 为空",
-      "堆块在解密并被复制走后立刻被清零，区域熵值骤降",
-      "线程起始地址落在任何模块范围之外"
+      "输入校验只接受 0x20-0x7e 的可打印字节",
+      "程序调用 isprint/strchr/正则白名单过滤输入",
+      "载荷需要经 shell、printf、URL 或 JSON 透传",
+      "过滤之后仍要求执行任意代码，且缓冲区不足 128 字节",
+      "漏洞入口是 argv、环境变量或协议文本字段",
+      "目标禁止出现 NUL 与任何高位字节",
+      "题面提示 printable only / ascii only",
+      "编码后长度膨胀导致可用溢出长度不够"
     ],
-    "load_when": "载荷在目标进程内存里被扫描器标记、需要判断该用分片、自修改还是休眠来降低特征，以及评估各方案的真实成本时加载"
+    "load_when": "目标对输入做可打印字符过滤、需要把任意 shellcode 压进 0x20-0x7e 字符集并构造解码器时加载本文"
   },
   {
-    "file": "pwn-shellcode-seccomp.md",
-    "title": "CTF Pwn - Shellcode 编写与 seccomp 沙箱绕过",
+    "file": "pwn-shellcode-rolling-xor.md",
+    "title": "CTF Pwn - 滚动 XOR 与位置相关密钥",
     "categories": [
       "pwn"
     ],
     "topics": [
-      "shellcode",
-      "seccomp",
-      "BPF",
-      "ORW",
-      "openat2",
-      "x32 ABI",
-      "SROP",
-      "mprotect",
-      "JIT"
+      "位置相关 XOR key schedule",
+      "滚动寄存器链与密钥流周期",
+      "熵与自相关检测面",
+      "解码 stub 的地址自举",
+      "坏字符复核与参数契约"
     ],
     "signals": [
-      "seccomp-tools dump 有输出",
-      "execve 被禁用",
-      "只允许 open/read/write",
-      "shellcode 长度受限",
-      "字符集受限（无 null、字母数字）",
-      "NX 开启但可 mprotect/mmap",
-      "自定义 JIT 或 VM"
+      "输入只允许 [A-Za-z0-9] 或可打印字符，但仍要求执行代码",
+      "程序 mmap/mprotect 出可写可执行页后 read/memcpy 再跳转",
+      "解码 stub 内出现 call $+5 / pop 或 lea reg,[rip+disp] 自举",
+      "密文熵接近 8.0 bit/byte 但长度规整、无压缩头",
+      "同一份密文解码两次结果不同或第二次崩溃",
+      "题面给出 seed / offset / 页号等密钥生成参数",
+      "目标环境开启 CET、mseal、ACG 或 MAP_JIT 写保护"
     ],
-    "load_when": "题目启用 seccomp、只给一段可执行缓冲区，或要求手写 shellcode 并绕过 null/字符集/长度限制时使用。"
+    "load_when": "题目出现位置相关密钥流的自解码入口、需要判断滚动 XOR 编码是否可行以及如何在字符集与内存权限约束下落地时加载本文"
+  },
+  {
+    "file": "pwn-shellcode-ror-permutation.md",
+    "title": "CTF Pwn - ROL/ROR 与字节置换编码",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "先置换后旋转的可逆性",
+      "popcount 不变量与位平面分析",
+      "x86 可变旋转量与 CL 掩码",
+      "pshufb/NEON tbl 批量置换",
+      "置换表参数空间与体积"
+    ],
+    "signals": [
+      "密文熵与明文完全相同，直方图只是重新排列",
+      "解码 stub 出现 rol/ror（C0/D0/D2 族）指令",
+      "stub 含 16/32 字节的常量置换表或 pshufb",
+      "字节统计量不变但字节顺序明显被打乱",
+      "解码结果按 16 字节块呈现规律性错位",
+      "题面提到 ROL/ROR、置换、permutation、shuffle",
+      "明文头部已知但仍无法直接对齐（顺序被换过）"
+    ],
+    "load_when": "遇到熵不变但字节顺序被打乱的编码、或自解码 stub 使用旋转与置换时，判断可逆条件与检测面并落地解码"
   },
   {
     "file": "pwn-shellcode-staged-loader.md",
@@ -10711,6 +11926,54 @@
     "load_when": "样本导入表被裁到只剩极少数 API、内存里出现裸 syscall 指令，或需要在特定 Windows build 上重新核对调用号、验证 NT 参数布局与栈对齐时加载。"
   },
   {
+    "file": "pwn-shellcode-utf16-wide.md",
+    "title": "CTF Pwn - UTF-16 宽字符 Shellcode",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "UTF-16 编码结构与代理对合法性",
+      "宽字符 API 与注册表/COM 入口",
+      "隔字节 shellcode 的解码器构造",
+      "BOM 和字节序陷阱"
+    ],
+    "signals": [
+      "输入经 MultiByteToWideChar 或 mbstowcs 转成宽字符",
+      "程序使用 wcslen/wcscmp/wprintf 等 W 系列 API",
+      "载荷落入注册表 REG_SZ、COM BSTR 或宽命令行参数",
+      "内存中每个输入字节后面紧跟一个 0x00",
+      "题目要求输入是合法 UTF-16 字符串",
+      "出现 BOM 或大小端不确定的宽字符数据",
+      "宽字符缓冲区长度以字符数而非字节数计算",
+      "非 ASCII 字节在转换后被替换成 U+FFFD"
+    ],
+    "load_when": "目标把输入当 UTF-16 宽字符串处理、需要构造隔字节 shellcode 或利用宽字符转换差异时加载本文"
+  },
+  {
+    "file": "pwn-shellcode-z3-constraints.md",
+    "title": "CTF Pwn - Z3 求解坏字符约束",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "坏字符建模：字节集约束到位向量谓词",
+      "立即数承载点：xor/add/sub/rol 与等价指令链",
+      "三种求解形态：单立即数、异或链、字母表合成",
+      "求解成本：深度、位宽、超时与最小化",
+      "求解失败归因与结果验证闭环"
+    ],
+    "signals": [
+      "目标过滤 \\x00 \\x0a \\x0d 等字节，直接写出的期望字节被拦",
+      "载荷长度被硬限制，需要最少指令数完成同一语义",
+      "同一语义存在多种编码，需要自动挑一种而不是手试",
+      "手工穷举立即数组合已经超过三轮回合仍无解",
+      "需要证明「该黑名单下不存在单字节解」而不是继续试",
+      "跨架构（x86-64/AArch64/RISC-V）指令编码不同，需要可参数化搜索",
+      "需要交付可复现的求解脚本，而不是一次性算出的结果"
+    ],
+    "load_when": "当坏字符过滤导致无法直接写出期望字节、需要用 SMT 求解器搜索等价指令序列、或需要证明某模板无解时加载本文"
+  },
+  {
     "file": "pwn-side-channel.md",
     "title": "CTF Pwn - 侧信道与盲利用",
     "categories": [
@@ -10744,6 +12007,28 @@
     "load_when": "题目没有回显、只给成功/失败或崩溃信号，或需要靠共享缓存页逐字节泄露敏感数据时加载本文。"
   },
   {
+    "file": "pwn-sigsys-user-notif.md",
+    "title": "CTF Pwn - SIGSYS 与 SECCOMP_RET_USER_NOTIF",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "SECCOMP_RET_TRAP 的 SIGSYS 信号契约",
+      "信号帧里恢复执行与伪造返回值",
+      "seccomp 用户态通知的 fd 与响应协议",
+      "模拟被禁 syscall 的语义边界"
+    ],
+    "signals": [
+      "目标进程收到 SIGSYS，si_code 为 SYS_SECCOMP",
+      "seccomp 过滤器里出现 TRAP 或 USER_NOTIF 返回值",
+      "进程 fd 表里有 anon_inode 形式的监听描述符",
+      "某个 syscall 表现异常，返回值与内核实现不符",
+      "题目给出独立 supervisor 进程或需要注入 fd",
+      "静态链接程序自装 filter，且 handler 里改了 ucontext"
+    ],
+    "load_when": "目标出现 SIGSYS 或 seccomp 用户态通知信号、需要判断信号帧与模拟 syscall 语义时加载本文"
+  },
+  {
     "file": "pwn-skbuff.md",
     "title": "CTF Pwn - 网络栈 sk_buff 与内核堆布局",
     "categories": [
@@ -10767,6 +12052,80 @@
       "存在 /proc/net/netfilter 或 nft 可用的 netns"
     ],
     "load_when": "漏洞或利用原语落在网络子系统（socket、netfilter、协议栈）且需要在 kmalloc 缓存里做对象布局时加载本文"
+  },
+  {
+    "file": "pwn-sleep-obfuscation-current.md",
+    "title": "CTF Pwn - 休眠混淆（Ekko/Foliage/RtlCreateTimer）",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "睡眠期加密与权限翻转的原语链",
+      "APC 与计时器两条唤醒路径",
+      "栈清理与调用栈伪装",
+      "睡眠期的可观测面与取证",
+      "Ekko/Foliage 的版本窗口与失效分层"
+    ],
+    "signals": [
+      "线程长期处于 Wait:DelayExecution，醒来后可执行区权限翻了一次",
+      "同一 RX 区在两次快照里内容不同，一次高熵一次正常",
+      "栈上出现连续的返回地址加少量参数组成的链",
+      "ETW-TI 里 NtProtectVirtualMemory 与 NtQueueApcThread 相邻出现",
+      "线程起始地址落在 ntdll 的 RtlpTpTimerCallback 或 TppWorkerThread",
+      "进程创建了计时器队列，但用户态代码里没有对应的计时逻辑",
+      "同一睡眠毫秒数在样本里反复出现且是整千",
+      "内存中有 RC4/AES 密钥常量，长度与睡眠前的块长度匹配"
+    ],
+    "load_when": "样本或题目出现睡眠期内存被加密、线程挂起后权限翻转、栈上有可疑 ROP 链时，需要判断休眠混淆实现与取证路径时加载本文"
+  },
+  {
+    "file": "pwn-sleepmask-beacongate.md",
+    "title": "CTF Pwn - Sleepmask 与 BeaconGate",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "Sleepmask 的工作区与四阶段生命周期",
+      "BeaconGate 的受支持 API 集合与代理转发",
+      "门表、原型族与 CFG/XFG 约束",
+      "conceal gadget 与调用栈伪装",
+      "mask 链与 Malleable C2 配置取证"
+    ],
+    "signals": [
+      "可执行区两次快照内容不同，但权限从未从 RX 翻到 RW",
+      "调用栈全部落在合法模块内，但调用点不是真正的 API 入口",
+      "进程里存在成片的函数指针表，目标集中在同几段小代码",
+      "某 ntdll 函数被频繁经过，参数与用户态调用点对不上",
+      "睡眠期存在一块 RW 工作区，尺寸与主模块区段匹配",
+      "回调同时承担加密与 API 转发两件事",
+      "调用了不常见的 API（如 VirtualAllocExNuma）作为隐藏返回地址的落点",
+      "配置段里出现 sleep mask 与 beacon_gate 相关开关"
+    ],
+    "load_when": "样本或题目出现睡眠期加密但无权限翻转、调用栈异常干净、或存在函数指针门表时，需要判断 sleepmask/BeaconGate 路线与取证方法时加载本文"
+  },
+  {
+    "file": "pwn-smc-self-decoder.md",
+    "title": "CTF Pwn - 自修改解码器与指令缓存刷新",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "SMC 三段式：写、刷、跳与顺序不可交换性",
+      "跨架构指令缓存语义：x86 预取、AArch64 四步、RISC-V fence.i",
+      "W^X 与两段式 mprotect / VirtualProtect",
+      "无文件执行与 JIT 场景的权限例外",
+      "检测面：RX 页来源与线程起始地址"
+    ],
+    "signals": [
+      "解码写入成功，跳过去执行却是 SIGSEGV 或 SIGILL",
+      "崩溃地址正好落在刚写入的页或 mprotect 之后的下一跳",
+      "反汇编完全正确，实际执行随机崩溃",
+      "目标页是 R-X，写入直接被拒（EPERM/段错误）",
+      "需要跨架构（AArch64 / RISC-V）确定刷新原语",
+      "ARM 上写完立刻读到旧指令，二次修改后行为不一致",
+      "沙盒或 SELinux 拒绝 PROT_EXEC 的匿名映射"
+    ],
+    "load_when": "当解码后的代码需要执行、出现写入成功却执行崩溃（SIGSEGV/SIGILL）、或需要在 W^X 与指令缓存语义下判断刷新原语与权限窗口时加载本文"
   },
   {
     "file": "pwn-smm-smi-handler.md",
@@ -10828,6 +12187,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-stack-execution-pivot.md",
+    "title": "CTF Pwn - 栈执行与 Stack Pivot",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "栈可执行性的来源与 NX 判定",
+      "pivot gadget 分类：leave/xchg/pop rsp/setcontext",
+      "CET 影子栈对返回地址链的硬约束",
+      "极小缓冲下的两阶段栈迁移",
+      "SROP 与 longjmp 的替代路径"
+    ],
+    "signals": [
+      "checksec 显示 NX disabled 或 GNU_STACK 为 RWE",
+      "缓冲区不足 32 字节，只能先迁移栈",
+      "二进制含 leave;ret / pop rsp / xchg rsp 序列",
+      "存在栈地址泄漏（environ、栈指针打印）",
+      "只能 read 一次或只能写 8 字节",
+      "ELF GNU_PROPERTY 带 SHSTK/IBT 位",
+      "seccomp 放行 rt_sigreturn 但禁止 mprotect"
+    ],
+    "load_when": "需要把执行流搬到栈或另一块可写内存时，判断 pivot 原语、影子栈约束与两阶段路线"
+  },
+  {
     "file": "pwn-stack-rop.md",
     "title": "CTF Pwn - Stack ROP 与 Ret2* 利用",
     "categories": [
@@ -10877,6 +12260,56 @@
       "崩溃点停在 do_system 的 movaps 指令上"
     ],
     "load_when": "目标是静态链接的 PIE 程序、没有 libc 可泄露，需要用 syscall 链或判断 ret2dlresolve 是否可用时加载本文"
+  },
+  {
+    "file": "pwn-stub-control-flatten.md",
+    "title": "CTF Pwn - 解码 Stub 控制流平坦化",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "状态机分发器结构",
+      "不透明谓词与不透明常量",
+      "MBA 表达式化简",
+      "状态编号与块顺序恢复",
+      "执行轨迹定序"
+    ],
+    "signals": [
+      "解码 stub 的基本块数量远超其功能所需",
+      "出现单一循环，循环体内是一串比较-跳转，末尾把状态变量写成常量",
+      "跳转目标由一块常量表计算得到，形如 jmp [table+state*8]",
+      "出现恒真条件，例如 x*(x+1)%2==0 或 (x|1)!=0",
+      "状态变量在被比较前先做了乘加或异或变换",
+      "同一段语义在二进制里出现多份复制的基本块",
+      "动态轨迹里的状态序列可复现但看起来是乱序",
+      "反编译器给出的控制流图呈放射性，出口集中在少数块"
+    ],
+    "load_when": "遇到解码 stub 基本块数量异常膨胀、控制流由一个状态变量驱动，需要判断是否平坦化并还原执行顺序时加载本文"
+  },
+  {
+    "file": "pwn-stub-polymorphism.md",
+    "title": "CTF Pwn - 解码 Stub 指令级多态",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "等价指令序列替换",
+      "stub 模板库与组合空间",
+      "寄存器轮换与指令调度",
+      "字节相似度与助记符归一化",
+      "语义等价的验证方法"
+    ],
+    "signals": [
+      "多个样本功能一致、长度接近，但字节差异率超过 70%",
+      "push/pop 成对出现且中间没有内存访问，疑似替换 mov",
+      "lea 被用来承担 mov+add 的工作",
+      "xor eax,eax 与 sub eax,eax、mov eax,0 在不同样本中混用",
+      "立即数宽度在 imm8 与 imm32 之间跳动，指令长度不一致",
+      "解码 stub 尾部有大量 nop 变体与等价垃圾指令",
+      "TLSH/ssdeep 距离很大，但反汇编助记符序列几乎一致",
+      "同一编码器的输出长度每次不同，偏移需要重定位"
+    ],
+    "load_when": "样本的解码逻辑功能一致但字节形态各不相同，需要构造或识别指令级多态 stub 时加载本文"
   },
   {
     "file": "pwn-sudo-cve.md",
@@ -10941,6 +12374,104 @@
       "崩溃点落在 Tcl_* / TclExecuteByteCode 符号"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-thread-create-primitives.md",
+    "title": "CTF Pwn - NtCreateThreadEx 与 RtlCreateUserThread",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "线程创建原语的参数契约与 flag",
+      "挂起创建与起始地址选择",
+      "自定义栈与远程线程",
+      "线程创建事件的归因面"
+    ],
+    "signals": [
+      "目标进程新增线程且起始地址不在任何已加载模块内",
+      "导入表没有 CreateRemoteThread，但远程线程确实被创建",
+      "线程创建通知回调中 Create 为真而起始地址指向私有内存",
+      "调用栈出现 RtlCreateUserThread 且不在常规加载路径中",
+      "线程栈落在 MEM_MAPPED 区域而非默认的保留栈空间",
+      "线程以挂起状态创建，随后上下文被改写",
+      "线程创建事件与 image/section 映射事件时间高度接近",
+      "远程线程起始地址为 LoadLibraryW 等合法导出，但参数指向远程内存"
+    ],
+    "load_when": "需要选择或识别线程创建原语、判断远程线程起始地址是否可疑、或分析线程创建事件为何缺失时加载本文"
+  },
+  {
+    "file": "pwn-thread-hijack.md",
+    "title": "CTF Pwn - 线程劫持与 SetThreadContext",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "挂起-取上下文-改上下文-恢复时序",
+      "CONTEXT 结构与 ContextFlags",
+      "Rip/Rsp/返回地址自洽",
+      "远程上下文修改遥测",
+      "等待线程劫持"
+    ],
+    "signals": [
+      "导入表同时出现 OpenThread、SuspendThread、GetThreadContext、SetThreadContext、ResumeThread",
+      "SetThreadContext 的 ContextFlags 只带 CONTEXT_CONTROL，说明只关心 Rip/Rsp",
+      "线程被挂起后 Rip 被改到模块之外的可执行内存，且没有新建线程",
+      "ETW-TI 出现 EtwTiLogSetContextThread，但没有 WriteProcessMemory 或 VirtualAllocEx",
+      "Microsoft-Windows-Kernel-Audit-API-Calls 的 Event ID 4 在无远程注入行为时出现",
+      "目标线程栈顶返回地址被改成模块外地址，线程仍处于等待状态",
+      "恢复被挂起线程后立刻在非镜像内存取指，调用栈中没有 CreateRemoteThread",
+      "GetThreadContext 返回 FALSE 且 GetLastError 为 998"
+    ],
+    "load_when": "遇到只改线程上下文而不新建线程的注入行为，需要判定 SetThreadContext 归因、复现线程劫持或排查上下文改写失败原因时加载。"
+  },
+  {
+    "file": "pwn-threadless-injection.md",
+    "title": "CTF Pwn - Threadless Injection",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "函数入口 5 字节补丁",
+      "Trampoline 与返回地址",
+      "线程入口与触发时序",
+      "未背书可执行页检测",
+      "CET/XFG/ACG 边界"
+    ],
+    "signals": [
+      "不调用 CreateRemoteThread 却执行了载荷",
+      "ntdll 导出函数入口出现 E8 rel32",
+      "线程调用栈落在私有 RX 页",
+      "目标进程出现未背书的可执行内存",
+      "EPI 或 DllMain 被改写后触发",
+      "CET shadow stack 导致 #CP 崩溃",
+      "题目要求无线程注入或规避线程创建启发式",
+      "ThreadlessInject / TinyTracer 相关符号"
+    ],
+    "load_when": "题目要求不创建新线程完成注入，或需要在已有线程的调用路径上劫持控制流时加载。"
+  },
+  {
+    "file": "pwn-threadpool-execution.md",
+    "title": "CTF Pwn - 线程池回调执行",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "TP_WORK/TP_TIMER/TP_WAIT/TP_IO 的可控字段",
+      "回调劫持的三条落地路径",
+      "WorkerFactory 配置与强制新建线程",
+      "ACG/CFG/CET 对回调执行的约束",
+      "用户态线程池的识别与审计触发面"
+    ],
+    "signals": [
+      "目标进程线程 start address 落在 ntdll 的 Tp* 分发路径附近",
+      "堆上出现成组函数指针 + 参数指针 + 池指针的结构",
+      "模块导入 TpAllocWork/CreateThreadpoolWork/SubmitThreadpoolWork",
+      "进程禁止新建可执行页（ACG）但仍大量使用线程池",
+      "堆溢出可控 8～16 字节，且相邻对象含回调指针",
+      "目标线程数随负载波动，存在闲置 worker 复用",
+      "ETW-TI 出现 ThreadStart 事件但调用栈落在 ntdll"
+    ],
+    "load_when": "目标禁止新建可执行页、而堆写原语能碰到线程池对象或回调指针时加载本文"
   },
   {
     "file": "pwn-tls-dtv-hijack.md",
@@ -11080,6 +12611,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-unwind-spoofing.md",
+    "title": "CTF Pwn - 栈展开伪造",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "RUNTIME_FUNCTION 与 .pdata 契约",
+      "UNWIND_INFO 位域与 unwind code 语义",
+      "代理函数篡改（BYOUD）",
+      "隐藏距离与 TEB StackBase 扫描",
+      "双展开器差异与完整性检测"
+    ],
+    "signals": [
+      ".pdata 里的 RUNTIME_FUNCTION 数量与干净副本不一致",
+      "UNWIND_DATA 指针落在 .rdata 之外或跨页边界",
+      "某个代理函数的 CountOfCodes 比编译期预期多 1",
+      "展开器经过代理函数时整段栈被跳过",
+      "dbghelp 与 OS 展开器结论不同（一个截断、一个完整）",
+      "异常目录大小被改（+0x0C 或整表重定向）",
+      ".pdata/.xdata 页权限被改为可写，或大小被缩小"
+    ],
+    "load_when": "需要理解或复现'栈看起来正常但整段被隐藏'时加载，或需要判断 .pdata 是否已被篡改"
+  },
+  {
     "file": "pwn-userfaultfd.md",
     "title": "CTF Pwn - userfaultfd 利用与内核配置",
     "categories": [
@@ -11176,6 +12731,52 @@
     "load_when": "题目要求输入“程序/字节码”由内置解释器执行，或程序有 JIT/动态代码生成，需要先反汇编自定义 ISA，再利用解释器缺陷或 JIT 内存做控制流劫持。"
   },
   {
+    "file": "pwn-vma-anon-name.md",
+    "title": "CTF Pwn - PR_SET_VMA_ANON_NAME 伪装",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "匿名映射命名与 /proc/pid/maps 渲染",
+      "VMA 名字对审计结论的干扰",
+      "共享匿名映射的 anon_shmem 命名",
+      "maps 解析与伪装检测"
+    ],
+    "signals": [
+      "maps 中出现 [anon:xxx] 或 [anon_shmem:xxx] 标签",
+      "某段 rwx 匿名页挂着看似无害的分配器名字",
+      "相邻匿名 VMA 明显不再合并，出现大量小块",
+      "题目要求\"让审计看到的样子\"或明确提到 VMA 命名",
+      "prctl 调用参数里出现 0x53564d41",
+      "需要区分真正的 [heap]/[stack] 与伪造标签"
+    ],
+    "load_when": "目标出现匿名映射命名、maps 标签可疑或需要做 VMA 审计与伪装检测时加载本文"
+  },
+  {
+    "file": "pwn-wasm-jit-wx.md",
+    "title": "CTF Pwn - WASM JIT code space 与 W^X",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "WebAssembly 代码空间布局",
+      "W^X 与写保护窗口",
+      "PKU/APRR/MAP_JIT 三套机制",
+      "V8 wasm 实例与跳表定位",
+      "线性内存越界到宿主执行"
+    ],
+    "signals": [
+      "目标进程创建 WebAssembly.Module/Instance，/proc/<pid>/maps 出现匿名可执行映射",
+      "CTF 附件含 .wasm 文件，wasm2wat 能读出 start 与 export 段",
+      "漏洞原语落在 code space 附近或 NativeModule/jump_table 指针上",
+      "调试时 wasm 代码页为 r-x，仅在编译或写回瞬间短暂可写",
+      "目标以 --jitless 启动，或渲染进程被 ProcessDynamicCodePolicy 约束",
+      "题目给出 wasm3、WAMR、wasmtime 等宿主源码并要求打通 RCE",
+      "渲染进程已拿到任意读写，但堆布局不稳定，需要一条绕开堆的执行路径"
+    ],
+    "load_when": "目标出现 wasm 模块加载、代码页写保护窗口，或需要把任意写转换成可执行时加载本文"
+  },
+  {
     "file": "pwn-wasm-runtime.md",
     "title": "CTF Pwn - WebAssembly 运行时与沙箱逃逸",
     "categories": [
@@ -11220,6 +12821,31 @@
       "给了 .dSYM 或自定义 build"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "pwn-whitebox-key-split.md",
+    "title": "CTF Pwn - 白盒密钥拆分",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "白盒 AES 与 T-box 融合",
+      "秘密共享与控制流携带密钥",
+      "动态 trace 与密钥流恢复",
+      "符号执行的路径规模与切片",
+      "DCA 侧信道与内部编码"
+    ],
+    "signals": [
+      "二进制中找不到 256 字节连续 S-box 或密钥表",
+      "解码循环里 cmp/setcc/cmov 密集，每字节 key 由比较结果派生",
+      "同一解码器两次运行的分支路径数与耗时明显不同",
+      "关键常量被拆成多段立即数、跨函数拼接后才参与运算",
+      "反汇编出现 switch 表与状态变量，紧跟一条 XOR 写内存",
+      "angr 在 30 秒内到不了解码完成点，但动态运行正常",
+      "出现 0x9E3779B1/0x85EBCA6B 一类哈希常量与逐字节乘法",
+      ".text 体积远大于解码逻辑所需，疑似查表被内联展开"
+    ],
+    "load_when": "样本没有明文密钥表、解码 key 由分支或查表派生，需要判断恢复路线与成本时加载本文"
   },
   {
     "file": "pwn-windows-byovd.md",
@@ -11576,6 +13202,31 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "pwn-wx-two-step.md",
+    "title": "CTF Pwn - RW→RX 与 mprotect/mremap",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "两步权限翻转：mmap RW 到 mprotect RX",
+      "mremap/双映射替代单次 mprotect 的路径",
+      "MDWE 与 vm.memfd_noexec 的策略边界",
+      "PKU/pkey_mprotect 的细粒度执行位",
+      "PROT_EXEC 事件的检测面与误报"
+    ],
+    "signals": [
+      "载荷落点权限为 rw-p，跳过去直接 SIGSEGV",
+      "mprotect(PROT_EXEC) 返回 EACCES 或 EPERM",
+      "prctl(PR_GET_MDWE) 显示 REFUSE_EXEC_GAIN 已启用",
+      "mmap(PROT_WRITE|PROT_EXEC) 被 seccomp 直接杀掉",
+      "maps 里出现 rwxp 段，检测侧最显眼",
+      "目标只给 mremap，不给 mprotect",
+      "pkey_alloc 可用，PKRU 可在用户态翻转",
+      "SELinux execmem 拒绝匿名可执行映射"
+    ],
+    "load_when": "目标出现可写不可执行的载荷落点、mprotect/mremap 受限、MDWE 或 PKU 相关输出，需要在不产生 RWX 段的前提下拿到执行权限时加载本文"
+  },
+  {
     "file": "pwn-x86-real-mode-mbr.md",
     "title": "x86 实模式与 MBR 引导扇区 pwn",
     "categories": [
@@ -11600,6 +13251,56 @@
       "segment:offset"
     ],
     "load_when": "题目给的是 512 字节裸镜像或纯 16 位汇编，需要在实模式下定位/回显数据时"
+  },
+  {
+    "file": "pwn-xfg-reuse.md",
+    "title": "CTF Pwn - XFG 合法目标复用",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "XFG 原型哈希的构造",
+      "分发器与快速失败路径",
+      "同原型合法目标枚举",
+      "复用后的参数与调用约定",
+      "CFG 族缓解的分层边界"
+    ],
+    "signals": [
+      "间接调用前出现 mov r10, imm64 形式的常量",
+      "二进制引用了 __guard_xfg_dispatch_icall_fptr",
+      "函数入口前 8 字节是看似随机的 dq 常量",
+      "崩溃码固定为 0xC0000409 且发生在间接调用点",
+      "PE 头显示 GUARD_CF，但调用点行为与普通 CFG 不同",
+      "同一模块内存在大量同哈希的函数入口常量",
+      "静态工具识别出 /guard:xfg 编译标记",
+      "目标在 Win10 上正常、在 Win11 上直接终止"
+    ],
+    "load_when": "题目或样本出现 XFG 快速失败、间接调用被拦截，或需要挑选可复用的合法调用目标时加载本文"
+  },
+  {
+    "file": "pwn-yara-entropy-evasion.md",
+    "title": "CTF Pwn - YARA/熵/字符串规则规避",
+    "categories": [
+      "pwn"
+    ],
+    "topics": [
+      "YARA 的四个匹配面：字节串、统计量、结构、元数据",
+      "math 模块统计量的口径与阈值语义",
+      "全局熵与局部熵：熵的形状比数值重要",
+      "xor 修饰符与 StringMatchInstance 的明文恢复",
+      "评分式条件与多指标叠加的规避代价"
+    ],
+    "signals": [
+      "规则集里出现 math.entropy、serial_correlation 或 monte_carlo_pi",
+      "规则用 xor 修饰符定义字符串，或使用 all of them",
+      "本地跑 yara -s 时命中位置集中在 payload 头部或字符串段",
+      "规则条件里有 filesize、section 名或节属性约束",
+      "题目给的扫描目标是活进程（yara TARGET 支持 pid）",
+      "同一份 payload 在 payload.bin 上命中、在载荷文件里不命中",
+      "规则集是开源签名库（signature-base 一类），需要逐条对照",
+      "规避后文件体积或可打印比例明显异常"
+    ],
+    "load_when": "当规则依赖熵、math 统计量、xor 字符串或文件结构，需要先判定命中面是字节串还是统计量，再决定拆分、编码还是重塑分布时加载本文"
   },
   {
     "file": "pyjails.md",
@@ -12040,31 +13741,6 @@
       "题目给了 .sys 驱动要求还原校验结构"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
-  },
-  {
-    "file": "reverse-apc-ex2-scheduling.md",
-    "title": "CTF Reverse - NtQueueApcThreadEx2 与 APC 调度家族",
-    "categories": [
-      "reverse"
-    ],
-    "topics": [
-      "用户 APC 的队列模型与投递条件",
-      "QueueUserAPC/NtQueueApcThread/Ex/Ex2 的参数差异",
-      "SPECIAL_USER_APC 与早期注入",
-      "alertable 等待点与触发时机",
-      "APC 路径的遥测与检测面"
-    ],
-    "signals": [
-      "样本解析出 QueueUserAPC、NtQueueApcThread、NtQueueApcThreadEx2 等导出名或对应 syscall 号",
-      "目标线程从未进入 alertable 等待，却仍然执行了非模块页上的代码",
-      "以 CREATE_SUSPENDED 创建的进程在入口点之前就出现跨进程内存写入与执行",
-      "EDR 报 APC 注入类告警，但 Sysmon 里没有 EventID 8/10 的远程线程记录",
-      "线程调用栈上出现 KiUserApcDispatcher，返回地址指向非模块的私有可执行页",
-      "NtQueueApcThread 的调用来自刚写入过 PAGE_EXECUTE_READWRITE 页的进程",
-      "APC 排队后目标进程在 SleepEx/WaitForSingleObjectEx/MsgWaitForMultipleObjectsEx 边界集中触发",
-      "目标为 32 位进程，但注入方传入的 routine 地址落在 64 位地址空间"
-    ],
-    "load_when": "样本或内存现场出现 APC 排队、跨进程线程告警、KiUserApcDispatcher 栈帧，需要判断用的是哪一代 APC 原语、为什么没有 alertable 等待也能触发、以及当前构建上还剩哪些可用面时加载本文。"
   },
   {
     "file": "reverse-apk-signing.md",
@@ -15991,28 +17667,6 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
-    "file": "reverse-module-overloading.md",
-    "title": "CTF Reverse - Module Overloading 模块重载",
-    "categories": [
-      "reverse"
-    ],
-    "topics": [
-      "SEC_IMAGE 节映射与节内容覆盖",
-      "Module Stomping / Overloading / Phantom 的时序差异",
-      "节窗口计算与宿主 DLL 选择",
-      "模块信息残留分层与内存取证"
-    ],
-    "signals": [
-      "Sysmon 25 报 Image is replaced",
-      "MEM_MAPPED 页内容与磁盘 DLL 哈希不一致",
-      "合法 DLL 内出现非导出的线程起点",
-      "目标进程多出不可解释的 image 映射",
-      "跨进程句柄含 PROCESS_VM_WRITE 与 VM_OPERATION",
-      "GetMappedFileName 返回系统 DLL 路径但节内容不符"
-    ],
-    "load_when": "在目标进程里看到合法签名 DLL 的节内容与磁盘不一致，或需要判断这属于模块重载、节覆盖还是幽灵映射时加载本文"
-  },
-  {
     "file": "reverse-monogame-xna.md",
     "title": "CTF Reverse - MonoGame/XNA 游戏：Content 管线、xnb 资源与托管游戏逻辑",
     "categories": [
@@ -16763,30 +18417,6 @@
       "手动映射"
     ],
     "load_when": "当样本是 Windows PE 且需要从加载器视角还原节映射、导入修复、重定位或 TLS 回调时加载。"
-  },
-  {
-    "file": "reverse-phantom-dll-hollowing.md",
-    "title": "CTF Reverse - Phantom DLL Hollowing",
-    "categories": [
-      "reverse"
-    ],
-    "topics": [
-      "幽灵映像：映射进进程却不进模块链表",
-      "MEM_IMAGE 与 GetMappedFileName 证据的分裂",
-      "镂空后的内存与磁盘文件差异定位",
-      "SEC_IMAGE 映射、写时复制与页保护时序",
-      "与模块 Stomping、Process Hollowing 的区分"
-    ],
-    "signals": [
-      "内存区域 Type 为 MEM_IMAGE，但基址不在 EnumProcessModules 的返回里",
-      "GetMappedFileName 返回一个合法系统 DLL 路径，该区域内容却与磁盘文件不同",
-      "pe-sieve 报告 phantom 或 replaced，而模块列表看起来完全干净",
-      "映像页在休眠或等待期间被改成 RW，之后跳入该映像执行",
-      "节表里某节的 VirtualSize 小于内存实际使用量，尾部出现额外代码",
-      "进程里出现 NtCreateSection + NtMapViewOfSection 的动态解析痕迹",
-      "同一 DLL 路径在 VAD 中出现两份独立映射，其中一份没有模块记录"
-    ],
-    "load_when": "样本里出现无法从模块列表解释的 MEM_IMAGE 区域、pe-sieve 报 phantom 而模块列表干净、或需要判断内存中的 DLL 是否被就地镂空替换时，加载本文做证据归因与转储重建。"
   },
   {
     "file": "reverse-php-extension.md",
@@ -18313,30 +19943,6 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
-    "file": "reverse-thread-context-rop.md",
-    "title": "CTF Reverse - NtContinue 与 SetThreadContext 执行",
-    "categories": [
-      "reverse"
-    ],
-    "topics": [
-      "CONTEXT 结构与 Rip/Rsp/参数寄存器改写",
-      "NtContinue 的调用契约与主线程复用",
-      "SetThreadContext 的挂起时序与句柄权限",
-      "ROP gadget 选点、栈迁移与 16 字节对齐",
-      "APC/VEH 与上下文改写的组合",
-      "CFG/XFG 与 CET 影栈的拦截边界"
-    ],
-    "signals": [
-      "样本引用 CONTEXT 尺寸 0x4D0 或 ContextFlags 常量 0x0010000B/0x0010001F",
-      "Sysmon EID 10 中 GrantedAccess 同时含 0x0008 与 0x0010（GET/SET_CONTEXT），SourceImage 却不是调试器",
-      "线程在短窗口内反复 SuspendThread/ResumeThread，期间进程写入匿名内存",
-      "线程 Rip 落在 MEM_PRIVATE 的可执行页，模块列表中不存在对应映像",
-      "导入表没有 CreateRemoteThread，却出现 NtContinue/ZwContinue/RtlRestoreContext 的解析或 syscall 桩",
-      "Rsp 被改成堆地址或刚写入的缓冲区，栈回溯在 ntdll 帧处断裂"
-    ],
-    "load_when": "在样本或题目里发现线程被挂起后改写 Rip/Rsp、解析 NtContinue、或需要判断 CFG/XFG 与 CET 影栈是否会让上下文转移失败时加载本文。"
-  },
-  {
     "file": "reverse-tigress-obfuscation.md",
     "title": "CTF Reverse - Tigress 混淆：虚拟机、分派与不透明谓词识别",
     "categories": [
@@ -18398,31 +20004,6 @@
       "160000"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
-  },
-  {
-    "file": "reverse-transacted-hollowing.md",
-    "title": "CTF Reverse - Transacted Hollowing 事务镂空",
-    "categories": [
-      "reverse"
-    ],
-    "topics": [
-      "TxF 事务与事务化文件",
-      "SEC_IMAGE 映射与加载器时序",
-      "镂空、映射与回滚的顺序",
-      "与 Process Hollowing/Herpaderping 的差异",
-      "事务与节的检测面"
-    ],
-    "signals": [
-      "样本导入 CreateTransaction、CreateFileTransactedW、RollbackTransaction 与 NtCreateSection/NtMapViewOfSection",
-      "进程以 CREATE_SUSPENDED 创建后原映像被 NtUnmapViewOfSection 卸载",
-      "内存中 MEM_IMAGE 类型的区域带有映射文件名，但该路径在磁盘上打不开",
-      "PEB 模块列表里没有该映像，base 处却有完整 PE 头与节",
-      "ETW 的 Kernel-TransactionManager 提供者出现事务创建与回滚事件",
-      "卷根 $TxfLog 目录的访问时间变化，但找不到对应载荷文件",
-      "Procmon 中文件操作带事务化标志，且随后同一路径不再存在",
-      "Sysmon 7 里缺少该映像的 image load 事件，但进程内确实有它的代码"
-    ],
-    "load_when": "样本导入 TxF 与节映射 API，或内存现场出现“映像文件名打不开、模块列表缺失”的异常时，需要还原事务镂空的完整时序、判断当前构建上 TxF 是否仍可用、以及如何取证与验证时加载本文。"
   },
   {
     "file": "reverse-type-recovery.md",

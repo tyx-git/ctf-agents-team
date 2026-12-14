@@ -24,7 +24,7 @@ load_when: "样本出现反射加载桩、私有内存中的 PE 映像或哈希�
 > **最后更新**：2026-12-14
 > **覆盖**：sRDI 生成物的结构解析、反射加载过程复现、导出调用约定与内存侧取证；不覆盖 Donut 的 .NET hosting、不覆盖 UUID/MAC 等前置编码层
 > **参考**：monoxgas/sRDI 仓库、Stephen Fewer 的 ReflectiveDLLInjection、Microsoft PE Format 文档、hasherezade/pe-sieve
-> **边界**：与 `knowledge/pwn-shellcode-staged-loader.md` 分工——该文讲 staged loader 与分阶段投递的整体形态，本文只讲 sRDI 这一种「DLL→PIC shellcode」的桩结构与复现细节；与 `knowledge/misc-windows-module-stomping.md` 分工——该文讲借已加载模块外壳，本文的反射加载不进 PEB 模块链表，两者证据面不同
+> **边界**：与 `knowledge/pwn-shellcode-staged-loader.md` 分工——该文讲 staged loader 与分阶段投递的整体形态，本文只讲 sRDI 这一种「DLL→PIC shellcode」的桩结构与复现细节；与 `knowledge/pwn-module-stomping-family.md` 分工——该文讲借已加载模块外壳，本文的反射加载不进 PEB 模块链表，两者证据面不同
 
 **目录**
 
