@@ -220,6 +220,21 @@ openssl x509 -in client_plain.pem -noout -subject -issuer -dates
 - 反向验证：关掉代理直连，若成功说明问题在代理链路而非服务端。
 - 落盘取证：`tcpdump -i any -s0 -w /sdcard/t.pcap port 443`，导出后 Wireshark 看握手细节。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（TLS 证书链与 SPKI pin 的比对语义）｜L2 实现/库层（OkHttp CertificatePinner、Conscrypt TrustManagerImpl、Cronet）｜L3 工具/环境层（network security config 默认值、系统 CA 存放位置、apktool/Frida 版本）｜L4 题型/出题层（配置级、代码级、native 级、mTLS 四种题面）；抓不到包时先定位层级，再决定重打包还是 hook，顺序反了会白写脚本。
+- **L1｜SPKI pin 的比对语义**：仍然成立。pin 是证书链上任意一张证书公钥的 SHA-256 SPKI 再 base64，不是证书文件哈希，也不是叶子证书的整体摘要，一条链上「任一命中即通过」；HPKP 头部虽在 2018 年被 Chrome 弃用，但 Android 的 `<pin-set>` 与 OkHttp 各自独立实现这套逻辑，不随浏览器策略退场。
+- **L2｜`<trust-anchors>` 与用户 CA**：仍然成立。targetSdk ≥24（Android 7.0，2016）起用户安装的 CA 默认不进信任链，这条到 Android 15/16 都没松；Android 14（API 34，2023-10）把系统 CA 迁进 Conscrypt APEX 的 cacerts 目录，往 `/system/etc/security/cacerts` 直接写文件在部分机型失效，改 XML 加 `src="user"` 仍是最省事的路线。
+- **L2｜`<pin-set expiration>` 的 fail-open**：条件可用。过期后 pin 校验被跳过是 AOSP 的既定行为，把设备时间拨到 expiration 之后即可旁路；但 Android 14/15 上部分 ROM 加了时间回拨检测，改时间可能触发应用自检，优先用 `<debug-overrides>` 配 debuggable 构建，比重打包删 pin 更隐蔽。
+- **L2｜OkHttp 的 `CertificatePinner#check`**：仍然成立。异常文案 `Certificate pinning failure!` 与 `sha256/<base64(spki)>` 的 pin 格式从 3.x 延到 5.x（5.5.0，2026-08）未变，方法签名仍是 `check(String, List<Certificate>)`，Frida 的 overload 写法可原样沿用；5.x 仍是 Kotlin 实现，注意按参数列表精确匹配而不是只写方法名。
+- **L2｜Conscrypt `TrustManagerImpl#checkTrusted`**：窗口收窄。平台实现仍是 Java 层兜底 hook 点，但 overload 在 Android 8/10/12/14 上参数列表不同，脚本必须逐个 try；Android 14 起 Conscrypt 随 APEX 独立升级，同一 API level 的两台设备可能跑不同版本，结论要以设备实际 APEX 版本为准。
+- **L2｜Cronet 与 native 校验**：条件可用。`libcronet.so` 里的 `X509_verify_cert`、`SSL_CTX_set_cert_verify_callback` 对 Java hook 免疫，必须下沉到 `Interceptor.attach`；Chromium 系网络栈默认优先 QUIC，抓包前先 `iptables -A OUTPUT -p udp --dport 443 -j DROP` 强制回落 TCP，否则 pcap 里只剩 UDP。
+- **L3｜重打包链路 apktool + zipalign + apksigner**：仍然成立。`apktool d/b` → `zipalign -p 4` → `apksigner sign` 的顺序没变，Android 7+ 优先校验 v2/v3；但 Android 14 起对 targetSdk 低于 23 的包直接拒装，老题 APK 重签后可能装不上，先 `aapt2 dump badging` 看 targetSdk 再动手。
+- **L3｜`apk-mitm` 一键去 pin**：窗口收窄。它把解包、删 pin、注入 user CA、重签串成一条命令，对 targetSdk 34+、split APK 和自定义签名校验的支持有限，且跟 Node 版本绑定；一键失败不等于「没有 pin」，回退手工 apktool 更可控。
+- **L3｜Frida 17 与注入时机**：窗口收窄。解 pin 脚本本身不受影响，但 Frida 17（2025-05）把 bridge 拆包、部分 Module API 改名，老写法要换成 `Module.getGlobalExportByName`；spawn 模式仍是绕开 `ptrace` 反调试的唯一可靠时机，attach 到已运行进程时早期检测早已跑完。
+- **L4｜题型组合化**：条件可用。2020–2022 的题多是「配置里写死 pin，删掉就出明文」，2023 年后更常见「Cronet + 代理自检 + 证书透明」的组合，光 hook `CertificatePinner` 不够；先按正文的分层排查表把 TCP、TLS、应用层三段切开，再决定改配置、hook 还是 patch native。
+- **验证**：设好全局代理后跑 mitmproxy，能记录到完整 `GET /api/...` 请求行与响应体才算通，只看到 CONNECT 就是没解开；再 `openssl s_client -connect host:443` 取证书链，用 `openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64` 算出 SPKI，与 APK 里的 pin 串逐字比对一致，才确认打的是同一个对象。
+
 ## 攻击链与解题流程
 
 本链假设目标是拿到 App 与后端通信中的 flag/凭据；按依赖顺序推进，前一步不成立不要跳到下一步。

@@ -182,6 +182,21 @@ for l in sys.stdin:
 
 若 SDP 未声明 telephone-event 而音频里能听到按键音，就得做双音多频检测（Goertzel 对 697/770/852/941 与 1209/1336/1477/1633 Hz 组合），可用 `sox in.wav -n spectrogram` 人工看，或写脚本判峰值（**需实测**）。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/协议层（RFC 3261 的 SIP 事务与对话标识、RFC 3550 的 RTP 头、RFC 4733 的 telephone-event 是否仍成立）｜L2 实现/解析层（tshark 4.x 的 `sip.*`/`rtp.*` 字段、`-z rtp,streams`、sox/ffmpeg 的编解码器、sipvicious 的可用性）｜L3 工具/环境层（TLS/SRTP 默认化、端口非常规化、容器缺编解码器、抓包点位置）｜L4 题型/出题层（CTF 以还原语音与提 DTMF 为主，真实环境已全面加密）；L1 稳定，L3 的加密默认化是这条路线最大的敌人。
+- **L1｜SIP 对话标识三元组**：仍然成立。`Call-ID` 加本地 `tag` 加远端 `tag` 才是一次对话，只看 `Call-ID` 会把同一次呼叫的分支与并发呼叫混在一起；`CSeq` 的「序号+方法」必须严格递增且方法匹配，出现倒退或重复即重放/注入；这套语义在 RFC 3261 与其后的勘误里没有变化，本文「SIP 报文与对话标识」整节可直接用。
+- **L1｜SDP 与静态 payload type**：仍然成立。`m=audio <端口> RTP/AVP <PT列表>` 里的 0=PCMU、8=PCMA、9=G.722、18=G.729 是 IANA 静态映射，多年未变；动态 PT 仍必须靠 `a=rtpmap:<PT> <编码>/<时钟率>` 解释，`a=rtpmap:101 telephone-event/8000` 就是按键流的标志。判据是 `m=` 里的 PT 与 `a=rtpmap` 是否对得上，对不上就只能靠包长与听感猜。
+- **L1｜SIP Digest 的算法族收窄**：窗口收窄。RFC 3261 的 MD5 公式（HA1/HA2/response，含 `qop=auth` 时的 nc/cnonce 拼接）仍是最常见的题型；但 RFC 8760（2020-03）为 SIP 增加了 SHA-256 与 SHA-512-256，2023 年后部分设备开始出现 `algorithm=SHA-256`，此时按 MD5 算怎么都对不上，先读 401/407 里的 `algorithm=` 参数再选公式。
+- **L1｜RTP 头的 12 字节与扩展位**：仍然成立。版本位必须是 2、`P` 位表示尾部填充、`X` 位表示有扩展头（要跳 4+4n 字节）、`CC` 决定 CSRC 个数、`seq` 用于排序、`timestamp` 在 8kHz 下 160 就是一个 20ms 包；这些定义自 RFC 3550 起未变，本文「RTP 头与语音还原」里「不跳扩展头会把音频错位成噪声」这条仍是高频坑。
+- **L2｜tshark 4.x 的 rtp/sip 字段与统计**：条件可用。`sip.Method`、`sip.Status-Code`、`sip.Call-ID`、`rtp.ssrc`、`rtp.p_type`、`rtp.seq`、`rtp.timestamp` 在 4.6.x（2026）里仍在，`-z rtp,streams` 需要 `-q` 且依赖 RTP 解析器被启用；不同版本对 `rtp.payload` 与 `rtp.data` 的命名有分叉，写脚本前用 `tshark -G fields | grep -E '^F.*rtp\.'` 核对，别照抄旧博客。
+- **L2｜sipvicious 与离线爆破**：窗口收窄。sipvicious 0.3.x 长期低维护，在 Python 3.12（2023-10）之后有依赖兼容问题（旧模块被移除），`svcrack` 可能起不来；纯离线爆破不依赖它——realm/nonce/uri/method/nc/cnonce 全在包里，用本文那段 20 行 Python 就能算，`uri` 必须逐字符与报文一致，末尾多一个空格结果就全错。
+- **L2｜sox 与 ffmpeg 的编解码器覆盖**：条件可用。G.711（μ-law/A-law）sox 一直支持，`sox -t raw -r 8000 -e mu-law -c 1` 仍是标准写法；G.722 要按 16kHz 处理，G.729 需要 bcg729 之类的外部解码器，Opus 只能走 ffmpeg。2023 年后的镜像里 sox 常被裁掉非自由编解码器，先 `sox --i` 与 `ffmpeg -decoders` 探能力再选路径。
+- **L3｜TLS/SRTP 的默认化**：已失效（针对现网抓包）。SIP over TLS 走 5061、媒体走 SRTP 已是 2023 年后设备的默认，纯 SRTP 且没有 `a=crypto` 的 SDES 内联密钥时，除了握手与包长侧信道什么都拿不到；CTF 题目为了可解通常仍给明文 5060 + 裸 RTP，一旦发现首字节不是合法 RTP 版本位、或 SIP 报文全是二进制，就要立刻转「只能做流量分析」的分支并在报告里写明。
+- **L3｜非常规端口与抓包点**：条件可用。SIP 跑 5080/8080、RTP 跑 30000 以上并不罕见，靠端口识别会漏；正确做法是先 `tshark -q -z io,phs` 看协议分层，再用 `rtp` 显示过滤器而不是端口过滤。抓包点也很关键：在核心交换机镜像口抓往往只拿到单方向，导致 `tcap`/`Call-ID` 配对不成对，结论要标注不完整。
+- **L4｜题型从「听语音」转向「读信令缺陷」**：仍然成立但重心变化。2019 年前后主流是「还原 wav 听出 flag」，2023 年后更多是「按 CSeq 不递增找注入」「按 REGISTER 的 Contact 变化判注册劫持」「从 SIP INFO 的 `application/dtmf-relay` 直接读按键」；真实世界同期在往 WebRTC 的 DTLS-SRTP 走，明文 SIP 只在内网与靶场里还存在，题目给 5060 明文本身就是最强的场景提示。
+- **验证**：`tshark -G protocols | grep -Eic '^(sip|rtp)$'` 应非零；对样本跑 `tshark -r c.pcap -q -z rtp,streams` 应列出 SSRC 与包数，再 `soxi out.wav` 的时长应约等于包数 × 20ms（8kHz 单声道）；最后用抓包里一条合法 `Authorization` 反算 Digest，能复现出同样的 `response` 才说明公式与 `uri` 的取法都对。
+
 ## 攻击链与解题流程
 
 ### Step 1 摸清协议栈与流

@@ -312,6 +312,21 @@ openssl s_client -connect mail.target:25 -starttls smtp -crlf
 
 `.msg` 是 OLE 复合文档，正文与头在 `__substg1.0_` 流里；`.pst` 用 `readpst` 或 `pffexport` 导出。两者都不要用文本编辑器硬看。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（RFC 5321/5322 的协议语义、SPF/DKIM/DMARC 的判定逻辑是否仍成立）｜L2 实现/库层（Postfix 3.8/3.9、Exim 4.96、dkimpy 1.1、Python 的 smtplib 与 email 包）｜L3 工具/环境层（swaks 20240103、pst-utils 0.6.76、oletools 0.60 的平台依赖）｜L4 题型/出题层（「解 .eml 拿 flag」是否已被「给一台 Postfix 靶场判走私与伪造」取代）。
+- **L1｜RFC 5322 头与 Received 链**：仍然成立。头字段语义、Received 要自下而上读、只有最下面一跳由接收方自己写入，这几条没变；Authentication-Results 只是接收方的自述，2023 年后的钓鱼题仍然靠伪造它或删跳来骗人，判据是中间跳的 by 与下一跳的 from 对不对得上。
+- **L1｜SPF 与 DMARC 的对齐**：窗口收窄。SPF 查的始终是 MAIL FROM 域、10 次 DNS 查询上限与 -all 语义未修订，但 2024-02 起 Gmail 与 Yahoo 对日发 5000 封以上的发件人强制 DMARC 并通过 SPF/DKIM 对齐，纯伪造 From 在真实链路上很难落地；CTF 里仍按 RFC 7489 判策略值，但先看对齐比先看策略更快。
+- **L1｜DKIM 的 ed25519-sha256**：条件可用。RFC 8463 早在 2018 年就标准化了 ed25519 签名，公共邮箱的支持到 2023 年后仍不齐；验签脚本要按 DKIM-Signature 的 a 字段决定加载 RSA 还是 Ed25519 公钥，dkimpy 1.1 两种都能算，别再假设一定是 rsa-sha256。
+- **L1｜SMTP smuggling**：窗口收窄。SEC Consult 在 2023-12 披露的 LF 点 LF 走私，在 Postfix 3.9（2024-03）默认 `smtpd_forbid_bare_newline = normalize` 之后失效，3.8.1/3.7.6/3.6.10/3.5.20 只是回移了补丁且默认仍为 no；靶场跑 3.7 及以下就还能打，Exim 与 Sendmail 以各自发布说明为准。
+- **L2｜Python 3.12 移除 smtpd**：已失效。2023-10 的 3.12 起 `import smtpd` 直接 ModuleNotFoundError，用标准库搭假 MTA 收信的老脚本整体作废；替代是 aiosmtpd，2024 年后的题解基本默认装它，这也是本地复现投递链最省事的路径。
+- **L2｜smtplib 的 STARTTLS 默认校验**：条件可用。3.12 与 3.13 的 SMTP.starttls 在不传 context 时不校验证书链，对着自签靶场发信反而省事，对着真实服务器必须显式传 `ssl.create_default_context()`；这个默认值从 3.x 起就没改，2023 年后的脚本仍容易在这里把信发到错误的地方。
+- **L2｜email 包的解析策略**：窗口收窄。3.12 起 email.policy 的默认策略对非法头更严格，`get_payload(decode=True)` 遇到未声明 charset 的 8bit 体时可能返回 None，旧脚本假设一定拿到 bytes 会在这一行崩；取证脚本要么显式指定 compat32，要么在 decode 失败时回退到原始 payload。
+- **L2｜pst-utils 与 oletools**：条件可用。readpst 0.6.76 之后对 Outlook 2016+ 的 Unicode PST 仍能解，.ost 脱离原账户后价值有限；oletools 0.60（2023）的 olevba 与 oleobj 对 .msg 里的 OLE 流仍有效，但 .msg 的附件要先抽出来再看类型，不能直接当 .eml 读。
+- **L3｜swaks 20240103 的 TLS 开关**：仍然成立。`--tls` 与 `--tls-verify` 分开控制是否加密、是否校验证书，`--tlsc` 走隐式 TLS，对着 587 与 465 两个端口各试一次仍是最快的判活方法，靶场里比手敲 openssl s_client 高效。
+- **L4｜题型重心**：仍然成立。从「解 .eml 拿 flag」扩到「给 docker-compose 起的 Postfix 加 opendkim 靶场判走私与伪造」，2023 年后更常考协议行为而不是纯文本解析，SMTP 会话顺序与认证结果头比任何编码细节都更值钱。
+- **验证**：`swaks --to x@y --server host:587` 看是否回 250 以及响应里的 Authentication-Results，`dig TXT example.com` 数一遍 SPF 的 include 层数，再 `python -c "import smtpd"` 应报 ModuleNotFoundError 以确认环境是 3.12 以上；三条都符合预期，说明本文的投递与认证路径在当前环境成立。
+
 ## 攻击链与解题流程
 
 **Step 1：定性。** `file` + 头 40 行，判断是解析题还是伪造题。解析题直接进 Step 4。

@@ -145,6 +145,19 @@ for name, p in [
 - Rust `aes-gcm` crate：`Aes256Gcm::new` 默认 12 字节 nonce、16 字节 tag，`AeadInPlace` 的 `encrypt_in_place_detached` 返回独立 tag。
 - 判据：抓包看 nonce 长度是否为 12；不是则优先怀疑「库默认 16 字节 nonce + 服务端硬编码解析」。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（GCM/CCM/EAX/SIV/OCB 的模式约束是否仍成立）｜L2 实现/库层（OpenSSL、pycryptodome、Java JCE、libsodium 的具体版本行为）｜L3 工具/环境层（Python、JDK、默认 provider 与平台策略）｜L4 题型/出题层（CTF 里还是不是"协商降级 + 错误 oracle"）；越靠 L1 失效越慢，越靠 L3 越容易被一次运行时升级整体带走。
+- **L1｜GCM 的 nonce 重用与 GHASH 密钥恢复**：仍然成立。这是 96 位 nonce 加 32 位计数器的代数结果，不随库版本变化；真正收窄的是真实协议——TLS 1.3（RFC 8446，2018-08）用 64 位序列号派生 nonce，浏览器不会给你复用机会，所以正文「四种 AEAD 模式的参数约束差异」里的 nonce 空间计算只在自实现服务上成立。
+- **L1｜AAD 未认证与字段绑定缺失**：条件可用。AEAD 的 AAD 只影响标签，头部字段不进 AAD 就是裸奔，这条性质不变；但现代协议栈（TLS 1.3 记录层把 opaque_type、legacy_version、length 全算进 AAD）已经堵上，题面出现"只拼 user_id 不拼 role"才是正文 Step 2 的靶子。
+- **L2｜Java JCE 的 `GCMParameterSpec(tagLen, nonce)`**：仍然成立。JDK 21（2023-09）里 `tagLen` 单位依然是比特，传 16 得到的是 16 位标签而不是 16 字节，这个参数混淆是正文里最稳的 L2 考点；JDK 24（2025-03）也没改语义，写 PoC 前先打 `getTLen()` 确认。
+- **L2｜OpenSSL 3.x 的 AEAD 短标签**：窗口收窄。3.4（2024-10）仍允许 4–16 字节标签，但要在 EVP 层显式设 `EVP_CTRL_GCM_SET_TAG`；`openssl enc` 根本不支持 GCM，会直接报 AEAD ciphers not supported，想用命令行复现短标签爆破必须写 C 或 Python。
+- **L2｜OCB 在主流库的缺席**：仅历史题。RFC 7253 的 OCB 在 OpenSSL 3.4 与 JDK 21 的算法表里都没有（以 `openssl list -cipher-algorithms` 的输出为准），所以 CTF 里出现的 OCB 一律是自实现，正文"nonce 1–15 字节、tag 1–16 字节"的参数混淆才对得上；换成库自带的 GCM/CCM 就不存在这条。
+- **L3｜libsodium 1.0.20 的 8 字节 nonce 接口**：条件可用。`crypto_aead_chacha20poly1305`（原版 8 字节 nonce）在 1.0.20（2024）里仍在，但与 12 字节的 `_ietf` 变体不互通；正文"nonce 只有 8 字节就按原版计数器算"的推断，遇到 `_ietf` 调用点会直接错位。
+- **L3｜pycryptodome 3.21 的 `update(aad)` 默认空**：仍然成立。3.21（2024-08）没有改 API，忘记 `cipher.update(aad)` 时标签只覆盖密文，正文"空 AAD 陷阱"的判据依旧有效；自检方式是同一密文改一个头部字节，看是否仍能验签通过。
+- **L4｜出题形态迁移**：条件可用。2018–2021 的题多是"短标签直接爆破"，2023 年后转成"给一个可协商 cipher_suite 的服务端加源码"，考的是 AAD 覆盖与验证顺序；只做模式识别、不做错误分布统计的脚本打不动这类题。
+- **验证**：`openssl version -a` 看是否为 3.x、`python -c "import Crypto; print(Crypto.__version__)"` 看 pycryptodome 版本，再取同一组 (key, nonce, aad) 分别走 pycryptodome 与 `cryptography` 的 AESGCM 各加密一次，密文与标签一致才说明两条实现路径等价。
+
 ## 攻击链与解题流程
 
 ### Step 1：枚举协议支持的 AEAD 套件与降级空间

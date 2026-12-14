@@ -176,6 +176,21 @@ i=0; for l in $(jq -r '.[0].Layers[]' manifest.json); do
 done
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（OCI image-spec、distribution-spec 定义的 blob 布局与摘要关系）｜L2 实现/库层（skopeo 1.17、umoci 0.4.7、dive 0.13、crane 0.20 的具体行为）｜L3 工具/环境层（Docker 25 之后可选的 containerd 快照器、宿主 /var/lib/docker 的目录形态）｜L4 题型/出题层（「解 docker save tar」是否已被「给 registry 手工拉取」和「给 overlay2 快照还原」取代）。
+- **L1｜OCI image layout 与 blob 寻址**：仍然成立。oci-layout 里固定的 `{"imageLayoutVersion":"1.0.0"}`、index.json 的 manifests 数组、blobs/sha256 下的内容寻址从 image-spec 1.0 起没变，1.1（2024-01）加的是 subject、artifactType 与 referrers，不动 blob 布局；判据是 index.json 的 digest 能一路对齐到 config。
+- **L1｜diff_id 与 layer digest 的二元关系**：仍然成立。diff_id 是解压后 tar 的 sha256，layer digest 是压缩 blob 的 sha256，这个对应写死在规范里，2023 年后仍是「哪一层真正改了什么」的唯一可信索引；验证方式是解压后算 sha256 与 config 的 rootfs.diff_ids 逐个对照。
+- **L1｜overlay2 的白障文件**：仍然成立。文件名以 `.wh.` 开头代表删除、`.wh..wh..opq` 代表目录不透明，这套语义从 2016 年起没动；判断被删的 flag 在不在下层就靠它，2024 年的题里仍是 Docker 取证的第一判据。
+- **L2｜zstd 压缩层**：窗口收窄。OCI 允许 `application/vnd.oci.image.layer.v1.tar+zstd` 这种 mediaType，buildx 与 containerd 自 2023 年起用得越来越多；写死 `gunzip -c` 的脚本会报 not in gzip format，要先读 manifest 的 mediaType 再选 zstd -d，2024 年后这已经是最常见的解层失败原因。
+- **L2｜history 与 diff_ids 的对齐**：仍然成立。empty_layer 为 true 的 ENV、CMD 与 RUN --mount 条目不产生层，倒序过滤后再与 diff_ids 配对的做法不变；flag 直接写在 created_by 里仍是最高频的解法，2023 年后的多阶段构建只让它更容易命中。
+- **L2｜registry v2 的三跳拉取**：仍然成立。`/v2/` 回 401 拿 WWW-Authenticate、换 token、取 manifests、再按 digest 取 blobs 的流程在 distribution-spec 下没变；Accept 头不带 OCI media type 会拿到旧 schema 或 404，这是 2023 年后 registry 升级最常见的翻车点。
+- **L2｜umoci 与 crane 的格式边界**：条件可用。umoci 0.4.7 的 unpack/repack 只处理 OCI layout，crane 0.20 的 export 能直接吐 tar；但两者都不认 docker save 的 legacy 层目录格式，拿到「一堆 hex 目录加 layer.tar」的结构要先转成 oci 再展开。
+- **L3｜containerd image store 取代 overlay2 的 imagedb**：窗口收窄。Docker 25.0（2024-01）起 Linux 上可选 containerd 快照器，Docker Desktop 4.3x 起默认启用，此时 /var/lib/docker/image/overlay2/imagedb 不存在、层散在 containerd 的 content store；取证前先 `docker info` 看 Storage Driver，按 overlay2 目录写死的脚本会空手而归。
+- **L3｜skopeo 1.17 的短名解析**：条件可用。离线靶场里 skopeo copy 会先按 registry.conf 解析短名再连接，常见症状是莫名其妙连到 docker.io；加 `--src-tls-verify=false` 并写全 `docker://host:5000/repo:tag` 才能落地，2023 年后的内网 registry 题几乎都踩这个坑。
+- **L4｜题型重心**：仍然成立。从「给 docker save tar 找 flag」扩到「给 registry 地址加凭据手工拉」与「给 /var/lib/docker 快照重建被删文件」，2024 年后还多了 artifact 与 referrers 这类非镜像 OCI 对象，容器取证的入口比过去分散。
+- **验证**：`tar tf image.tar | head` 先定型是 docker save 还是 oci，再 `jq -r '.rootfs.diff_ids[]'` 与解压后的 sha256sum 对账，最后在下层 diff 里 `grep -rl` 找以 `.wh.` 开头的白障文件；三步走完就能确认本文的层取证主路径在当前镜像上是否成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 定型并展开归档

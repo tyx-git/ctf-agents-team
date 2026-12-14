@@ -166,6 +166,19 @@ shutdown /r /t 0
 
 一个容易被忽略的检测点是**签名时间戳异常**：驱动签名时间远早于文件编译时间、或签名主体与 INF 里的 `Provider` 不一致，都是"改签名/借签名"的强特征。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层是内核代码签名的信任模型（WHQL 与 Attestation 两条微软签名路线、2015-07-29 之后的交叉签名截止、Secure Boot 的 db 校验）；L2 实现/库层是 HVCI 的 W^X 与可执行页约束、VDBL 策略文件与多策略共存；L3 工具/环境层是 signtool 的 /kp 校验、bcdedit、CiTool、Sysmon 6 与 CodeIntegrity 日志；L4 题型/出题层是先读错误码定位是哪一层拦的，再决定重签还是换路线。
+- **L1｜2015-07-29 之后签发的交叉签名证书不再被接受**：仍然成立。Win10 1607 起新的内核驱动必须由微软签（WHQL 或 attestation），「买个老证书做交叉签名」这条路已经封死；这条直接决定现实中的 BYOVD 只能用别人已签好的驱动，自己在非测试模式机器上从头签一个不可能成立。
+- **L1｜testsigning 与 Secure Boot 在同一层互斥**：仍然成立。testsigning 本质是让启动管理器接受测试策略，而 Secure Boot 会先拒绝未被 db 授权的策略，所以 bcdedit 返回成功但重启后无水印、驱动仍报 577 属预期现象；设置前先 Confirm-SecureBootUEFI，若为 True 就只能走微软签名或借已有签名。
+- **L2｜HVCI 拦的不只是签名**：窗口收窄。HVCI 把判定搬进 VBS 的 secure kernel，guest 里改 CI 策略或 ci.dll 内存都无效；三条硬约束是内核页不能同时可写可执行、可执行页必须由签名镜像支撑、可写段不能带执行属性，因此动态生成 stub 与驱动加壳都不可行，新装 Win11 22H2 起默认开启的概率很高，先查 SecurityServicesRunning 是否含 2。
+- **L2｜驱动阻止列表以 WDAC 策略形式下发**：仍然成立。落盘是 System32\CodeIntegrity\SiPolicy.p7b，只能通过 CiTool -lp -json 读；1903 起最多可同时激活 32 个策略，只看一个 p7b 会漏判企业自定义策略，规则分哈希与发布者两类，改一个字节能破哈希但会破坏 Authenticode，发布者规则则连同厂商其他版本一起封。
+- **L2｜时间戳是延长签名寿命的唯一手段**：仍然成立。用 RFC3161 时间戳（signtool 的 /tr 加 /td sha256）后，即使证书过期，只要时间戳时间点落在证书有效期内签名仍有效；没有时间戳的证书一过期，所有用它签的驱动同时失效，这正是老驱动突然「全部装不上」的常见原因，判断时看签名时间而不是文件时间。
+- **L3｜nointegritychecks 的实际效果随 build 变化**：条件可用。它跳过 CI 的完整性检查但不改变签名要求，且在 Win11 23H2/24H2（2024 年）上可能被忽略；验证方式只有实测——设完之后加载一个明确不该被接受的驱动看是否仍报 577，不要把它当成 testsigning 的替代品。
+- **L3｜CodeIntegrity 3004 与 Sysmon 6 是主要遥测**：条件可用。3004 的消息带文件路径与被拒策略名，是区分「签名问题」与「策略问题」的第一手证据；3099 表示策略刚更新，与 3004 时间相邻说明是 VDBL 更新触发而非驱动本身有问题；Sysmon 6 的 SignatureStatus 出现 Expired、Untrusted 或 Unavailable 在正常终端极少见。
+- **L4｜题型判据：按错误码分层而不是反复重签**：仍然成立。577 是 CMCS 判定失败（缺签名或链断）、1275 是阻止列表或 WDAC 拒绝、0xC0000428 是 CI 拒绝、0xC0000221 是 PE CheckSum 不匹配；重签解决不了 1275，也解决不了 HVCI，把这两类误判成签名问题是这类题最常见的卡点。
+- **验证**：先跑 `Confirm-SecureBootUEFI`、`bcdedit /enum "{current}"` 与 `(Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard).SecurityServicesRunning` 三条定路线，再 `& "$env:SystemRoot\System32\CiTool.exe" -lp -json` 确认 VDBL 是否在位；最后对目标驱动跑 `signtool verify /v /kp`，加了 /kp 才算按内核策略验证，只用 /pa 得到的「成功」没有意义。
+
 ## 攻击链与解题流程
 
 ### Step 1 采集签名与虚拟化现状

@@ -191,6 +191,21 @@ const ctx = vm.createContext(Object.create(null), {
 });
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/语义层（node:vm 与 Isolate 的关系、codeGeneration 的语义是否还成立）｜L2 实现/库层（vm2、isolated-vm、worker_threads 的具体版本行为）｜L3 工具/环境层（Node 主版本的默认开关、Permission Model 的入口参数）｜L4 题型/出题层（CTF 还出不出逃逸题、给的是源码还是黑盒接口）；L1 是最该先钉死的一层，因为官方文档从 Node 16 到 24 一直写着 vm 不是安全机制。
+- **L1｜vm 不是安全边界**：仍然成立（且被官方反复强调）。vm 模块创建的 context 与宿主同进程、同 isolate，逃逸不需要漏洞而是设计使然；把不可信代码扔进 vm.runInNewContext 就等于让它和宿主共享堆与事件循环，这条判据与 Node 版本无关，只与"是否同进程"有关。
+- **L1｜codeGeneration.strings=false**：仍然成立。禁用字符串代码生成后，new Function 与 eval 抛 "Code generation from strings disallowed for this context"，但 vm 编译期的 escape 动作不经过这条检查；它只有与"移除所有函数构造器入口"同时使用时才有意义。
+- **L2｜constructor.constructor 链**：条件可用。只要用户代码能拿到任意宿主函数或对象，就能沿 obj.constructor.constructor 取回 Function 再回到宿主 realm；Object.create(null) 能切断多数原型链但宿主注入的 console.log、回调用参数传入的对象仍然危险，判据是检查回传值里有没有非本地对象。
+- **L2｜require 相关逃逸路径**：窗口收窄。process.mainModule 在 ESM 下是 undefined 且自 Node 14 起标记废弃（DEP0144），process.binding 自 Node 14 起走 DEP0111，老 writeup 里的 process.mainModule.require('child_process') 在 Node 20/22 上多半直接报错；仍在维护的路径是 module.constructor._load 与 process.dlopen 这类半内部接口，它们没有废弃承诺，所以更值得防。
+- **L2｜vm2 3.9.19**：已失效。作者在 2023 年宣布停止维护，npm 上标了 deprecated，最后一版 3.9.19 前后集中爆出多条沙箱逃逸且不再修；2024 年后仍在用 vm2 的项目应视为"已知可逃逸"，判据是看依赖树里 vm2 的 deprecated 告警。
+- **L2｜isolated-vm 4.x/5.x**：条件可用。它给的是真正独立的 isolate，跨边界只传可序列化值与 ExternalCopy，逃逸难度从"找引用"变成"找跨边界序列化的漏洞"；但 5.x 需要匹配 V8 版本编译，Node 主版本一升就要重编，装不上是常态而不是异常。
+- **L3｜Node Permission Model**：条件可用。20.x（2023）引入的是 --experimental-permission，22.13 与 23.5 起改名为 --permission，配套 --allow-fs-read、--allow-fs-write、--allow-child-process 一类白名单；它能挡住子进程与任意文件读写，但挡不住同进程内的内存与原型污染，别把它当沙箱。
+- **L3｜--frozen-intrinsics**：条件可用。它冻结内建原型，切断原型污染与部分 Function 入口的重写，但仍是实验性开关，且会与某些依赖改原型的库冲突；用来加固可以，用来做安全边界不行。
+- **L3｜栈追踪侧信道**：仍然成立。Error.prepareStackTrace 加 CallSite.getFunction/getThis 能从不完全受限的 context 里摸回宿主对象，async_hooks.executionAsyncResource 与 process.getActiveResourcesInfo 也能侧漏宿主状态；这些接口在 V8 13.x 与 Node 24 上依旧存在，任何"只给 error 对象"的沙箱都该被这样测。
+- **L4｜题型形态**：仍然成立但更偏源码审计。早期题给一段 vm.runInNewContext 让直接逃逸，2023 年后更多给完整服务端源码让找"用户可控数据如何流到宿主回调"，答题重点从构造 payload 变成指出边界在哪里被跨过；structuredClone 与 postMessage 丢原型这一层也常被拿来当"看似安全"的干扰项。
+- **验证**：node -p "process.version" 与 node -p "typeof process.mainModule" 确认主版本与废弃路径现状，再在题目给的 context 里跑 Object.getPrototypeOf(x).constructor.constructor('return process')() 看是否报错，最后用 node --permission --allow-fs-read=./* 起同一服务观察哪些操作被拒，三处结果决定本文哪几条逃逸路径仍成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 指纹与隔离级别判定

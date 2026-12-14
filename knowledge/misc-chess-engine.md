@@ -203,6 +203,20 @@ def order_moves(board):                        # 先吃子后安静着法
 - 「变体棋」：Chess960、原子棋、三人棋等，标准库不支持，要按变体规则重写走法生成。
 - 识别技巧：先看服务端是否真的校验「合法性」，很多题只比较最终 `is_checkmate()`，中间过程可随意。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（FEN/PGN/SAN/UCI 记法、FIDE 规则里的和棋条款、minimax 的数学性质）｜L2 实现/库层（python-chess、Stockfish、Syzygy 探测接口、fairy-stockfish）｜L3 工具/环境层（引擎二进制与 CPU 指令集、哈希表与线程设置、进程权限）｜L4 题型/出题层（规则实现 bug、引擎确定性复现、残局表查询）。
+- **L1｜FEN / SAN / UCI 记法**：仍然成立。FEN 六字段、SAN 的消歧规则（`Nbd2` 用出发列区分）、UCI 的 `e2e4` 与升变 `e7e8q` 都是协议层约定，2023 年后没有任何修订；唯一要留意的是变体局，Chess960 的易位仍记作"王走到 g1 的实际格"，不能按标准局的 `O-O` 反推。
+- **L1｜和棋条款的两种强度**：窗口收窄。FIDE 竞赛规则 2023-01-01 版把五十步与三次重复保留为可宣称和棋（9.3），同时把七十五步与五次重复写成自动和棋（9.6）；实现里 `is_fifty_moves()` 只判可宣称，出题人若按自动和棋判负，脚本要自己数满 75 步，别指望库替你判。
+- **L2｜python-chess 1.x**：仍然成立。`chess.Board(fen)`、`parse_san`/`parse_uci`、`generate_legal_moves`、`is_game_over` 这套 API 在 Python 3.12（2023-10）上的 1.9–1.11 之间稳定，perft 标准值（20/400/8902/197281）也没变；老教程里的 `chess.uci` 在 1.0 之后就被 `chess.engine` 取代，照抄 `popen_uci` 前的 import 会直接 ImportError。
+- **L2｜Stockfish 17 的 UCI 行为**：条件可用。Stockfish 17（2024-09）默认走 NNUE 评估，`go depth`、`go mate N`、`setoption name MultiPV` 的参数没变，`info score mate` 仍是 N 步杀；但 NNUE 网络与二进制绑定，换编译目标（avx2 与 sse41-popcnt）后同一局面的 `bestmove` 可能不同，复现对方引擎前先问清版本与架构。
+- **L3｜官方二进制与 CPU 指令集**：条件可用。Stockfish 17.1（2025-03 发布）同时提供 avx2/bmi2/sse41-popcnt 多套构建，老服务器缺 AVX2 时跑 avx2 版本会直接 `Illegal instruction`；先 `lscpu` 看 flags 再选二进制，实在不行退回 python-chess 自带的纯 Python 搜索，慢但不会崩。
+- **L2｜Syzygy 残局表**：仍然成立。5–7 子表的 `probe_wdl`/`probe_dtz` 接口没变，子力不超过 7 时查表比搜索快几个数量级；但 7 子全集以 TB 计（约 18 TB 量级），2023 年后的线上题仍一般只给 3–5 子小表，`syzygy.open_tablebase` 指向不存在的表会静默返回 None，必须显式判空。
+- **L3｜UCI 的确定性复现**：条件可用。Stockfish 17（2024-09）默认哈希 16 MB 且会跨局面残留，同一 FEN 两次 `go depth 20` 可能给出不同 `bestmove`；复现前必须发 `ucinewgame`、`setoption name Hash value N` 固定表大小，`Threads` 设 1，否则多线程节点顺序不同，深度截断点也跟着变。
+- **L4｜题型迁移**：窗口收窄。手写 minimax 加 alpha-beta 的题在 2023 年后基本消失（直接调 Stockfish 就赢），主流变成"给一个有规则 bug 的自实现引擎，用 perft 或非法着法打穿"和"给残局判理论胜负"；附件里出现 `movegen.py`/`board.py` 就别优化搜索，先对 perft。
+- **L4｜交互题的协议握手**：仍然成立。`uci` → `isready` → `position startpos moves ...` → `go depth N` 这条序列到 2024 年后的引擎仍没变，服务端回 `bestmove` 就说明是 UCI 引擎；发 `uci` 没回应时先查行尾是不是要 `\r\n`、引擎是不是在等 `setoption`，别直接怀疑协议版本。
+- **验证**：`python -c "import chess;b=chess.Board();print(b.legal_moves.count())"` 应为 20，perft 深度 3 应为 8902；再用 `chess.engine.SimpleEngine.popen_uci` 拉起题目给的引擎跑一次 `go depth 12`，能拿到 `bestmove` 且 `info score` 正常，就说明库与引擎这条链路可用。
+
 ## 攻击链与解题流程
 
 ### Step 1：还原棋局状态

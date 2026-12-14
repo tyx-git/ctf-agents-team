@@ -164,6 +164,21 @@ for l in x/*/layer.tar; do echo "== $l"; tar -tf "$l" | head; done   # whiteout 
 
 ---
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/结构层（NTFS 的 0x10 与 0x30 双时间戳、事件 ID 语义、whiteout 语义是否仍成立）｜L2 实现/库层（MFTECmd、analyzeMFT、The Sleuth Kit、EvtxECmd 的版本行为）｜L3 工具/环境层（Windows 版本默认值、.NET 运行时、SSD 的 TRIM、容器运行时）｜L4 题型/出题层（单点抓特征还是多层交叉校验）。
+- **L1｜NTFS 的 0x10 与 0x30 双时间戳**：仍然成立。`$STANDARD_INFORMATION` 可被 `SetFileTime` 改写、`$FILE_NAME` 只在创建重命名移动等索引操作时更新，这个结构从 NTFS 3.x 到 Windows 11 24H2 没变；两条时间对不上仍是 timestomp 最硬的证据，含毫秒级偏差与纳秒位全零的统计异常。
+- **L1｜删除即标记为空闲**：仍然成立。MFT 记录置为 0x00、索引项移除、簇标记未分配，簇内容一个字节都没动；`fls -d` 加 `icat` 仍能原样取回，除非被新数据覆盖或被 TRIM 擦除，这是整套"删了等于还在"推理的地基。
+- **L1｜事件 ID 1102 与 104**：仍然成立。`wevtutil cl` 仍写 Security 的 1102 与 System 的 104，事件签名没变，正文靠 SubjectUserName 反查操作者的思路照旧；但底层 API 清空或直接删 `.evtx` 不写事件，所以"日志目录少文件"必须与事件 ID 并行作为判据。
+- **L2｜MFTECmd 与 EvtxECmd**：条件可用。这两件套仍是解析首选，但老构建基于 .NET Framework，在新环境要重装 .NET 8 运行时或换新版本；`.evtx` 末尾被截断仍表现为文件长度不是 64KB chunk 的整数倍，这一点用新版本更容易看出来。
+- **L2｜The Sleuth Kit 4.12**：仍然成立。`istat -o 2048`、`fls`、`icat` 的参数与输出段名（`$STANDARD_INFORMATION`、`$FILE_NAME`）未变，镜像偏移与 inode 三元组的用法照旧；ext4 镜像注意 metadata_csum 特性，老版本 TSK 对校验和异常会整段读不出。
+- **L3｜Prefetch、Amcache、SRUM 三件套**：条件可用。Windows 11 24H2 默认仍开 Prefetch，Amcache 仍在 `C:\Windows\AppCompat\Programs\`，SRUM 仍是 `SRUDB.dat`；但精简镜像与部分云镜像会整段缺失，别把"没有"直接当成清理证据，先确认该版本是否默认启用。
+- **L3｜fsutil usn deletejournal 后重建**：仍然成立。删掉 USN 日志再重建后，`$J` 的 USN 从 0 重新计数，缺口两侧记录号不连续即是证据；`fsutil usn` 的子命令名在 Windows 11 上未变，`queryjournal` 仍能看当前 journal ID 与下一 USN。
+- **L3｜容器层的 whiteout**：仍然成立。`docker commit` 后被删文件在下层仍在，`docker save` 解出的层里表现为 `.wh.` 前缀文件或 0:0 字符设备；Docker 27 与 28 加 overlay2 仍是这个语义，按层叠加还原才是正解，`docker diff` 的减号只是线索。
+- **L3｜SSD 的 TRIM 与全零扇区**：仍然成立。ext4 的 `discard` 或定期 `fstrim` 会让删除块真正擦除，`icat` 返回全 0 表示"已被 TRIM"而不是"原始内容为 0"；结合 `$Bitmap` 状态与 TRIM 日志才能定性，这条常被误判成数据本来为空。
+- **L4｜题型重心**：窗口收窄。2019 年前多为"抓一个 timestomp 特征"，2023 年后更多是"多层清理加交叉校验"——日志断档、执行痕迹缺失、容器层残留三者互证，单点特征已不足以定案，题面也常要求给出推理链而非一个结论。
+- **验证**：先 `wevtutil qe Security /q:"*[System[(EventID=1102)]]" /c:5 /f:text` 看有无清日志记录，再 `fsutil usn queryjournal C:` 看 journal 是否被重建，最后用 `fls -o <偏移> image.dd` 加 `istat` 对比同一 inode 的 0x10 与 0x30 两组时间，三者一致才说明未被清理。
+
 ## 攻击链与解题流程
 
 ### Step 1：确认镜像类型与时间基准

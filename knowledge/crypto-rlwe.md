@@ -176,6 +176,20 @@ print(min(row.norm() for row in L.rows()))     # 目标量级 sqrt(n)*(sigma_s+s
 | 压缩泄露 | 密文只保留高位 | 已知 MSB 降维 |
 | PRNG 可预测 | 代码含 `getrandbits` | MT19937 状态恢复 |
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（b = a·s + e 与负循环卷积是否仍成立）｜L2 实现/库层（fpylll 的 BKZ、SageMath 的多项式环、lattice-estimator 的估算）｜L3 工具/环境层（Sage 与 pip 混装、numpy 2.x、采样器用 python random）｜L4 题型/出题层（缩参教学实例还是标准参数加实现缺陷）。
+- **L1｜RLWE 样本形式与负循环卷积**：仍然成立。环 R_q = Z_q[x]/(x^n+1)、b = a·s + e 的定义与 Kyber 和 ML-KEM 用的完全一致；最容易错的是下标符号，累加时要按 (i−j) mod n 取值并对 i 小于 j 的项取负，这条与库版本无关，写错就是全盘错。
+- **L1｜误差为 0 时的多项式求逆**：仍然成立。s = b·a⁻¹ mod (x^n+1) 只要 gcd(a, x^n+1) 为 1；判据是先算 gcd，不可逆说明 a 是零因子（x^n+1 在 q 上可约时常见），这时要按因子分解后 CRT 分别求解，直接求逆会抛异常。
+- **L2｜NewHope 参数集的现实对应**：仅历史题。NewHope 是 NIST 第二轮候选，未进 2020-07 的第三轮，之后主要留在学术代码里；n=512 或 1024、q=12289 这套参数在 2023 年后只出现在 CTF 与老代码，看到它就该按教学实例处理，不要假设有生产实现。
+- **L2｜BKZ 的可行性边界与 g6k**：窗口收窄。n=64 用 LLL 够、n=256 且 q=3329 要 β>400 的量级判断没变，但 g6k 的筛法把百维左右的 BKZ 快了一个量级，fpylll 能挂 Sieve 后端时优先开；β 的绝对值仍以 lattice-estimator 的输出为准，别凭记忆。
+- **L2｜fpylll 0.6 的 AUTO_ABORT**：仍然成立。BKZ.Param 里 block_size 加 AUTO_ABORT 的接口未变，但它依赖斜率估计，n 小于 60 时容易过早停止；小维度直接 LLL.reduction 或把 max_loops 调大，否则会误判成格攻击失败。
+- **L2｜primal 与 dual 的维度取舍**：仍然成立。primal 维度约 m+n+1，m 取 n 到 2n 之间通常最优；样本够多（不少于 2n）时先试 dual，短向量在 q 的核空间里，样本多反而比加维度划算，这条经验不随库变化。
+- **L3｜SageMath 与外部 fpylll 的版本冲突**：窗口收窄。SageMath 10.x 自带 fpylll 与 numpy，外部 pip 再装第二份会在 numpy 2.0（2024-06）之后出 ABI 冲突；比赛环境直接用 Sage 自带的格工具，验证方式是在 sage -python 里 import 而不是系统 python。
+- **L3｜模数切换与 MSB 泄露**：仍然成立。b 的系数整体落在 0 到 q/2 之间说明做过舍入或切换，MSB 泄露可转成更小的 LWE；这是题面设计层面的问题，与库版本无关，看到系数分布极窄先归一化再统计。
+- **L4｜题型迁移**：仍然成立。2018–2021 的 RLWE 题多是缩参加 LLL，2023 年后标准参数题改成找采样器缺陷，因为数学路径被参数堵死；判据是源码里 a 与 e 用 random 还是 SHAKE，用前者就先做 PRNG 恢复再谈格。
+- **验证**：python -c "import fpylll; print(fpylll.__version__)" 与 sage -c "print(version())" 确认环境，再拿 n=32、q=97 的教学实例构造 2n+1 维格跑 LLL，看短向量最后一维是否为 ±1、前两块的范数是否落在 sqrt(n)·σ 量级，两条都对上才说明本文的嵌入与当前库行为一致。
+
 ## 攻击链与解题流程
 
 ### Step 1 参数与噪声尺度还原

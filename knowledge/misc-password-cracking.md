@@ -154,6 +154,21 @@ hashcat -m 22000 wpa.hc22000 rockyou.txt
 - 先规则后掩码，按概率排序。
 - 分布式：`--brain`/`hashcat-utils`。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（哈希格式与 KDF 成本参数的数学性质、各格式的盐与迭代定义）｜L2 实现/库层（hashcat 6.2.6 与 7.x、John jumbo、`*2john` 脚本、Python `crypt`/`passlib`）｜L3 工具/环境层（GPU 驱动与 OpenCL 运行时、容器内设备透传、系统哈希导出方式、平台认证策略）｜L4 题型/出题层（给哈希让你跑字典，还是给成本参数让你判断「值不值得爆」）。L1 决定「能不能爆」，L3 决定「跑多快」，L4 决定「要不要爆」。
+- **L1｜哈希格式与模式编号**：仍然成立。`-m 0/1000/1800/3200/22000` 这套编号是 hashcat 对外最稳定的接口，从 6.2.6（2022-12）到 7.0.0（2025-08）没有重排；`$krb5tgs$` 13100、`$krb5asrep$` 18200、`WPA*02` 22000 也照旧，所以正文那张「前缀到模式」的对照表可以直接用，识别环节不必依赖 `hashid` 的版本。
+- **L1｜KDF 成本参数决定可行性**：仍然成立。bcrypt 的 cost、scrypt 的 N/r/p、argon2 的 m/t/p、sha512crypt 的 rounds 是算法层的硬约束，与显卡型号无关：bcrypt cost 12 在单卡上的速度量级只有每秒几千，而 NTLM 是每秒百亿级，正文「bcrypt 慢，小字典加规则别硬爆」这条策略在任何版本都成立，改工具救不了数量级差。
+- **L2｜hashcat 7.0.0 的重构**：条件可用。2025-08 的 7.0.0 是两年多来第一个大版本，重写了多个后端与内核组件，`-m/-a/-r/-O/-w/--show` 这些日常参数语义未变，但 `--backend-ignore-opencl` 一类后端开关与部分内核的可用性要按 release notes 复验；生产脚本建议先 `hashcat --version` 再决定是否沿用 6.2.x 的调参经验。
+- **L2｜John jumbo 与 `*2john` 脚本**：条件可用。稳定版 `1.9.0-jumbo-1` 停在 2019，实际功能都在 bleeding-jumbo 滚动分支里，`zip2john`/`office2john`/`keepass2john` 对新格式（AES 加密的 ZIP、KeePass 4.x 库）的支持只体现在 bleeding 上；用发行版打包的 john 处理 2023 年后的文档密码，先 `john --list=formats | grep -i zip` 确认格式在不在。
+- **L2｜Python 3.13 移除 `crypt` 模块**：已失效。2024-10 的 3.13 删掉 `crypt`，依赖 `crypt.crypt()` 校验 `$1$`/`$5$`/`$6$` 的脚本与 `passlib 1.7.4` 在 3.13 上会直接报错；正文里靠 `unshadow` 再交给 john 的链路不受影响，但自写的「读 shadow 自己验」脚本要换成 `hashlib.scrypt` 或 `bcrypt` 包，别在题目容器里赌系统 Python 版本。
+- **L2｜文档密码的格式分代**：条件可用。Office 2007 的 RC4/AES 与 2013 之后的 AES-SHA512 对应不同模式（9400/9500/9600），PDF 1.1–1.3 与 1.7 也是不同模式（10500/10700），用错模式 hashcat 会一直「跑完无结果」；判据是先 `file` 看容器版本、再用 `*2john` 输出的 `$office$*2013*` 一类头部反查模式，而不是靠后缀名猜。
+- **L3｜GPU 运行时与驱动**：窗口收窄。hashcat 的性能完全取决于 OpenCL/CUDA 后端能否枚举到设备，容器里没做设备透传时会静默退回 CPU，速度差两个数量级；2025 年后的新架构显卡还要求较新的驱动与 runtime，老发行版自带的 pocl 常常加载失败，开跑前先 `hashcat -I` 确认设备与后端，再谈 `-w` 调档。
+- **L3｜NTLM 的长期可用性**：条件可用。微软已把 NTLM 列入弃用路线（具体时间表以官方公告为准），真实域环境在 2024 年后逐步收紧，但 CTF 里 `secretsdump` 导出的 SAM/NTDS 仍然是 `-m 1000` 的主场，`--username` 与 `NTDS.dit` 的 `user:rid:lm:nt:::` 布局都没变；这条只在「模拟真实企业环境」的题里需要额外考虑 Kerberos 优先。
+- **L3｜字典与规则的分发**：仍然成立。rockyou 与 SecLists 的路径、`best64.rule` 与 `OneRuleToRuleThemAll.rule` 的位置在 Kali/Ubuntu 打包里几年没变，`-r` 直接引用即可；要注意 2024 年后部分发行版把 hashcat 规则拆到独立包，容器里 `rules/` 目录为空时不是命令写错，补装规则包或从源码目录拷一份。
+- **L4｜题型重心迁移**：窗口收窄。2019 年前后的密码题多是「给 md5 跑 rockyou」，2023 年后更常见的是三种：给高成本哈希考「判断不可能爆」、给自定义 KDF 考「读懂盐与迭代再写脚本」、以及和取证题结合（从镜像里抠 SAM、从浏览器配置里抠加密密码）；纯字典题比重下降，先看成本再选武器比无脑开跑更重要。
+- **验证**：`hashcat -I` 确认后端与设备、`hashcat --version` 确认大版本，再 `hashid -m '<hash>'` 与 `hashcat --example-hashes | grep -i -E "ntlm|bcrypt"` 对齐模式编号；最后用 `hashcat -m <mode> hash.txt --show` 与 `john --show hash.txt` 双向确认已破结果，两边都能读出明文才说明哈希文件与模式匹配正确。
+
 ## 攻击链与解题流程
 
 ### Step 1：识别哈希

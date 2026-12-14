@@ -150,6 +150,20 @@ Coppersmith 本质是"用 LLL 把小根问题变成格上短向量问题"：
 - **三变量以上**：理论可解但格维爆炸，通常要先分解模数或猜掉一个变量。
 - **LLL 只近似最短向量**（δ 因子），所以 `X` 取理论界时经常失败：按 0.8 倍试探，或加大格行数 `m`。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Buchberger 判别法、消元定理、Coppersmith 边界这些数学结论是否仍成立）｜L2 实现/库层（SageMath 的 Singular 后端、sympy 的 groebner、fplll 的 LLL/BKZ 具体版本行为）｜L3 工具/环境层（容器里的 Sage 镜像、内存上限、Windows 只能走 WSL）｜L4 题型/出题层（多元方程组建模是否仍是主流出法）；层越靠上失效越慢，真正会被一次升级整体带走的是 L2 的消元实现和 L3 的运行环境。
+- **L1｜Gröbner 基与消元定理**：仍然成立。Buchberger 判别法和「lex 序下 G∩k[x_{l+1..n}] 是消元理想的基」是 1965/1992 就定型的结论，2023–2026 没有任何库版本能改变它，换单项式序只换基不换理想；所以正文「求零维解优先 degrevlex、要消元才用 lex」的分工今天照做。
+- **L1｜Coppersmith 小根的经验边界**：仍然成立但常被误用。`k ≥ n.bit_length()/4` 才「有把握」、`≥ n.bit_length()/2` 几乎必成，这条界来自 Howgrave-Graham 的格维数条件而不是某个库的脾气；2023–2026 的题里真正卡人的是维度和缩放因子 B，定理本身没有被推翻。
+- **L2｜SageMath 10.4（2024-07）的 `groebner_basis()`**：仍然成立。默认仍走 Singular 4.x 的 `std`，`algorithm='f4'` 可作为加速选项；`PolynomialRing(QQ)` 与 `PolynomialRing(GF(p))` 的速度差依然是数量级，正文「卡住不动 = 序选错或域选错」那张推断表还是最省时间的判断。
+- **L2｜`I.dimension()` 与 `I.vector_space_dimension()`**：条件可用。两者在 SageMath 10.x 上语义未变，`-1` 同时表示正维与空集的歧义也还在，必须配合 `1 in I` 才能区分；正文「positive-dimensional 就补约束或转 Coppersmith」的分支建议 2023 年后仍是主流走法。
+- **L2｜sympy 1.13（2024-07）的 `groebner`**：条件可用。`modulus=p` 的接口保留，够在只装了 Python 的机器上复现 3 变量以内的例子；但它不替你选序、也不做 F4 批量约化，变量数到 4 以上比 Singular 慢一到两个数量级，别拿它硬跑比赛题。
+- **L2｜LLL/BKZ 实现（fpylll 0.6.x 与 Sage 的 `IntegerMatrix.LLL`）**：窗口收窄。两者底层同为 fplll，`delta` 默认 0.99，接口在 2023–2026 没有破坏性变化；但 Coppersmith 维度超过 100 时纯 LLL 在现役机器上常跑到超时，正文「降 delta 提速、BKZ-20 收尾」从可选动作变成了默认动作。
+- **L3｜SageMath 的运行环境**：条件可用。2023–2026 年间官方始终不提供 Windows 原生二进制，SageMath 10.4（2024-07）在 Windows 上只能走 WSL2 或 `sagemath/sagemath` 容器；比赛镜像又常只装 Python + sympy，所以 `sage --version` 与 `python -c "import sympy"` 两条路要同时准备，脚本别写成只有 Sage 能跑。
+- **L3｜内存与容器限额**：窗口收窄。多元消元的内存增长远快于时间，6 变量、次数 4 的 QQ 上消元在 2–4 GB 容器里往往先 OOM 而不是先超时；2023 年后的平台普遍压在 2 GB 级别，先降域把 GF(p) 跑通再回 QQ 比换算法更有效。
+- **L4｜出题形态**：仍然成立。多元 RSA、部分密钥暴露、轮数被砍的自定义轮函数仍是 2023–2026 的常见出法，但纯靠 Gröbner 硬刚双指数复杂度的题基本消失，题面会主动把参数压到「变量 ≤ 6、次数 ≤ 4、模数 ≤ 256 bit」，正文 Triage 阈值正好对上这一窗口。
+- **验证**：先 `sage --version` 与 `python -c "import sympy; print(sympy.__version__)"` 确认两条路径都在，再跑 `sage -c 'R.<x,y>=PolynomialRing(QQ); print((x^2+y-3).resultant(x*y-1,y))'` 看结式是否算出非零常数，最后对同一理想分别取 `I.dimension()` 与 `1 in I`，两者一致才说明本文的消元主路径在当前环境仍成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 · 把题面写成多项式（建模）

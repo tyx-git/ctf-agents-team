@@ -107,6 +107,20 @@ $H_p$ 必须把点映射到点：Monero 用 Keccak 输出 32 字节当 $x$ 坐�
 
 ---
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（key image 的确定性与 AOS 挑战环是否仍成立）｜L2 实现/库层（Monero 从 LSAG 到 CLSAG 的版本线、Bulletproofs 替换 Borromean、hash-to-point 细节）｜L3 工具/环境层（Python 的模逆、Keccak 与 SHA3 的域分离、曲线库的子群检查）｜L4 题型/出题层（复现签名还是判链接性、求隐藏金额）。
+- **L1｜key image 的可链接性**：仍然成立。I = x·Hp(P) 是私钥与公钥的确定性函数，不依赖任何计算假设，同一私钥两次签名必然同 I；CTF 判双花只要比 I，2026 年也没变，前提是验证方检查了 I 在曲线上且不在小子群。
+- **L1｜LSAG 的匿名性边界**：条件可用。匿名性是计算性的（DDH 加随机预言机），k=1 直接退化成 Schnorr，环内公钥重复或 decoy 分布偏斜都会把有效匿名集压到个位数；真实链上的 chain-reaction 分析给出的有效匿名集就是个位数，所以环大就匿名从来是营销口径。
+- **L2｜LSAG 与 CLSAG 的版本分界判据**：窗口收窄。CLSAG 随 2020-10 的 v0.17（Oxygen Orion）网络升级启用，v0.15 及更早的链上交易仍是 LSAG；按旧口径去解析历史区块会错，判据是交易版本号与 RingCT 类型，而不是本地钱包版本。
+- **L2｜Monero 的环长下限**：窗口收窄。n=11 是 2018-10 起的强制下限，2022-08 的 Fluorine Fermi 升级（协议 v15、钱包 v0.18）提到 16；LSAG 的体积公式 33+32+32n 因此多出 160 字节，CLSAG 约省四成，解析时按交易所在高度选公式。
+- **L2｜Borromean 被 Bulletproofs 取代**：仅历史题。2018-10 的升级用 Bulletproofs 替换 Borromean range proof，2022 年又换成 Bulletproofs+；今天只有老题与教学代码出现 32n+32 的 Borromean，但每位两个承诺相减再判 0 或 H 的倍数的解法不变。
+- **L2｜hash-to-point 的曲线细节**：仍然成立。Monero 用 Keccak 输出 32 字节当 x 坐标、对 x³+7 开方、取偶 y，p 模 4 余 3 时用 (p+1)/4 开方的公式不变；Edwards25519 余因子 8 必须清，secp256k1 余因子为 1 可省，但点在曲线上且非无穷远这条检查任何一条都不能省。
+- **L3｜Python 的模逆与 Keccak 差异**：条件可用。pow(x, -1, n) 从 3.8 起内置，环签名脚本不必再引 gmpy2；但 hashlib.sha3_256 是 NIST 版填充（0x06），Monero 用的是原版 Keccak（0x01），对同一输入结果不同，用错就永远对不上 key image。
+- **L3｜曲线库的子群检查**：窗口收窄。secp256k1 的 C 库与 py_ecc 在 2023 年后都提供了点校验接口，但默认路径不一定做子群检查；自己写验证函数时要显式调曲线方程检查与阶检查，否则小阶点能伪造 I。
+- **L4｜题型迁移**：仍然成立。2023–2026 的环签名题从复现 LSAG 转向给 RingCT 金额承诺求隐藏值和判定两笔交易是否同一人，后者只要比 I；纯签名伪造题只剩缩参教具，看到 33 字节点加一堆 32 字节标量就先数环长。
+- **验证**：python3 -c "print(pow(3,-1,7))" 确认解释器不低于 3.8，grep -nE "key_?image|hash_to_point|clsag|borromean" 目标源码定位协议族，再用 python3 -c "import hashlib; print(hashlib.sha3_256(bytes(32)).hexdigest()[:16])" 与题目给的 Hp 输出对照，对不上就说明用的是 Keccak 原版而不是 SHA3。
+
 ## 攻击链与解题流程
 
 ### Step 1 - 解析签名结构并确认环

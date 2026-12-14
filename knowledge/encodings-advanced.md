@@ -526,3 +526,19 @@ print(pt)
 **Key insight:** Binary-grid text files are often "render me" puzzles — one pixel per bit, scale by 4-8x so `zbarimg`/`pyzbar` can find the finder patterns. If the decoded bytes are printable-ish but nonsense (e.g. `9YQ8S_VY^`), try short repeating-key XOR with the word `flag`, the CTF name, or `ctf{` — XORing the first 5 bytes of ciphertext with `pctf{` recovers the key immediately.
 
 **References:** Pragyan CTF 2019 — EXORcism, writeup 13835
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（Gray code、二叉树下标、RFC 文本本身是否仍成立）｜L2 实现/库层（Pillow、pyzbar/zbar、smspdu、Ruby 运行时的具体版本行为）｜L3 工具/环境层（容器里装不装得上 libzbar、仿真器、扫码命令行）｜L4 题型/出题层（这类"单步解码"题在今天还出不出了）；越靠数学越不会过期，越靠第三方库越可能被一次大版本删 API 带走。
+- **L1｜Gray code 与循环旋转**：仍然成立。`gray = n ^ (n >> 1)` 生成 2^N 个值、相邻汉明距离为 1、旋转起点仍是合法序列，这三条是构造性质，与语言和库无关；EHAX 2026 那种转盘题的关键仍是"输出整体 ROT-N 就把起点反向旋 N 位"。
+- **L1｜二叉树下标编码**：仍然成立。`'0' → j*2+1`、`'1' → j*2+2` 的编码靠奇偶回推解码，属于纯算术；题目换成"给叶节点下标求路径"时同一个循环照用，不依赖任何库。
+- **L1｜RFC 4042 UTF-9 / UTF-18**：仅历史题。这是 2005-04-01 的愚人节 RFC，从来没有实现，任何编码库都不会提供；今天只能照文档手写 9 bit 分组与尾字节填充，题面出现 UTF-9 基本等于"按 RFC 逐字实现"。
+- **L2｜Pillow 10.0 的 API 删除**：窗口收窄。2023-07 的 Pillow 10.0 移除 `Image.ANTIALIAS` 与 `ImageDraw.textsize`，正文用到的 `Image.open`、`getpixel`、`putdata` 全部不受影响，但照抄 2019 年 writeup 的 `resize(..., Image.ANTIALIAS)` 会直接 AttributeError；改 `Image.Resampling.LANCZOS` 与 `textbbox`。
+- **L2｜pyzbar 解 MaxiCode**：条件可用。pyzbar 底层是 zbar 的 C 库，0.23.x 仍不认 MaxiCode，正文里 `decode(Image.open(...), symbols=[...])` 那条对 MaxiCode 只会返回空列表；换 `zxing-cpp` 的 Python 绑定（2.x）或在线解码器，别在 pyzbar 上反复调参。
+- **L2｜smspdu 库**：窗口收窄。`pip install smspdu` 的包多年没有更新，Python 3.12 与 3.13 上 `SMS_SUBMIT.fromPDU` 传入 str 还是 bytes 需要先试一次；好在 PDU 结构固定（UDH 在 `05000301XXYY` 位置），手写三十行按十六进制切片解析比调库更可控。
+- **L2｜Ruby CVE-2018-8778 的 `unpack` 越界读**：仅历史题。修复在 Ruby 2.5.1、2.4.4、2.3.7（2018-03）三个分支，Ruby 3.x 完全不受影响；今天遇到 Ruby 服务先 `ruby -v`，版本 ≥2.5.1 就放弃 `@N` 大偏移，改找格式串注入本身的逻辑漏洞。
+- **L3｜条码扫描链（zbarimg / pyzbar）**：条件可用。对标准 QR 与 Code128 的识别率多年未变，会变的是安装：Debian 12 要 `libzbar0`，macOS 要 brew 装 zbar，精简 CTF 镜像里常常两者都没有；装不上时 `zxing-cpp` 是同一功能的替代，纯 Python 的 `qrcode` 只能生成不能解。
+- **L3｜Verilog/HDL 工具链**：条件可用。Icarus Verilog 12（2023）与 Verilator 5.x 仍能编译题目给的 RTL，但正文那套"把门级逻辑翻成 Python 逐位函数"的方法根本不需要仿真器；只有题面真的给 `.v` 且逻辑大到人读不动时，才值得装 iverilog 写 testbench。
+- **L4｜题型**：窗口收窄。2013–2017 的 RTF 自定义标签、SMS PDU、TOPKEK 那批单步解码题基本绝迹，2025–2026 的新题（EHAX 2026 的 Gray code 转盘、BSidesSF 2026 的十六进制数独拼 QR）转向"多步流水线"，单个解码脚本只是其中一环，先判整条链再写代码。
+- **验证**：`python -c "import PIL; print(PIL.__version__)"` 确认是否 ≥10，`python -c "import pyzbar, zxingcpp"` 看扫码后端有没有装，`pip show smspdu` 看包在不在，再拿一张已知 QR 跑 `zbarimg --version`，四项过了才能确认本文的解码链在当前环境可用。
+

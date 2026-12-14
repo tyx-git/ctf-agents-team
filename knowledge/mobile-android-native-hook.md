@@ -206,6 +206,21 @@ Interceptor.attach(dlopen, { onLeave: function () { hookLib() || setTimeout(hook
 | GOT 校验 | 比对 `.got.plt` | 改用 inline hook |
 | 签名校验 | `getPackageInfo` 比对 | hook 返回原签名 |
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 指令/ABI 层（AArch64 定长指令、跳转范围、PC 相对寻址、RELRO）｜L2 工具/框架层（Frida Interceptor/Stalker、LSPosed、LIEF、rizin 的版本行为）｜L3 系统层（linker namespace、`init_array` 时序、Android 14 的 `dlopen` 限制、签名校验）｜L4 题型层（patch 分支就能过，还是要动态还原算法）。
+- **L1｜AArch64 跳转范围与跳板**：仍然成立。`B`/`BL` 的 `imm26` 只有 ±128MB，超出必须用 `LDR X16,#8; BR X16; .quad` 的 16 字节跳板；`X16`/`X17` 是 IP0/IP1，做 trampoline 不破坏参数；这套编码规则不会随 Android 版本变化，patch 时踩的坑基本都是没重定位 `ADR`/`ADRP`。
+- **L1｜GNU_RELRO 与 GOT 可写性**：仍然成立。Android 的 so 默认带 GNU_RELRO，`.got` 在重定位后被改为只读，GOT patch 前必须 `mprotect` 整页为可写；`readelf -lW` 能直接看到 RELRO 段覆盖范围，判断「GOT 能不能改」比盲试快。
+- **L2｜Frida `Interceptor` 的边界**：仍然成立。`attach` 底层是 inline hook 加 trampoline，对导出符号与内部偏移一视同仁；`replace` 必须精确声明返回类型与参数类型，签名不匹配会直接栈错乱；Frida 17（2025）移除 `Module.findExportByName`，旧脚本报 `TypeError` 时先换 `Module.getExportByName` 再怀疑逻辑。
+- **L2｜`Stalker` 的适用面**：条件可用。指令级 trace 开销极大，只适合短窗口；在 ART 解释器/JIT 代码上可能不完整，native so 内才可靠；2023 年后加固壳普遍检测长时 trace 带来的时序异常，跑之前先确认目标没有计时校验。
+- **L2｜LSPosed 的作用域**：窗口收窄。LSPosed 1.9.x（2023 起）基于 Zygisk/Riru，模块必须在管理器里勾选目标包名才注入，未勾选表现为「代码没跑」而不是报错；模块日志写在管理器里不写 logcat，排查时别找错地方，`pm clear` 后还要重启目标应用。
+- **L3｜so 加载时序**：仍然成立。`System.loadLibrary` → `dlopen` → `.init_array` → `JNI_OnLoad`，反调试常放在 `init_array`，早于任何 Java 层 hook；要赶在它之前动手只能 hook `android_dlopen_ext`，在 so 映射后、init 前补挂，这是 2023 年后仍有效的时序判据。
+- **L3｜Android 14 的 `dlopen` 限制**：窗口收窄。targetSdk 34（2023-10）起应用禁止从可写目录加载 so，「释放 so 再 dlopen」的注入方式直接失败；可行替代是 APK 内 so、debuggable 包，或改用 Frida gadget 挂在已加载模块上，别把失败当脚本问题。
+- **L3｜反 hook 检测面**：条件可用。`/proc/self/maps` 的 `frida`/`linjector`、`/proc/self/task/*/comm` 的 `gum-js-loop`、27042 端口仍是硬特征；Magisk DenyList 只隐藏 root 与模块，不隐藏 `frida-server`，所以「root 藏好了但还被抓」是常态，要单独处理注入痕迹。
+- **L3｜patch 后重签名**：仍然成立。改 so 会让 v2/v3 摘要失效，必须 `zipalign -p` 再 `apksigner sign`；只 `jarsigner` 会得到 `INSTALL_PARSE_FAILED_NO_CERTIFICATES`，重装前还要 `adb uninstall` 旧包，否则签名冲突装不上。
+- **L4｜题型重心**：条件可用。2023 年后 native 题从「`strcmp` 恒真」转向 OLLVM 控制流平坦化、字符串加密与反调试，纯 patch 分支的成功率下降；可行顺序是先 Frida 动态拿输入输出对还原算法，再决定要不要 patch，而不是一上来就改指令。
+- **验证**：`readelf -sW libtarget.so | grep -i check` 确认符号形态，patch 后 `aarch64-linux-gnu-objdump -d` 看目标指令是否为预期编码（NOP 是 `1f2003d5`），再 `apksigner verify --print-certs` 与 `adb install -r` 确认签名链路；`frida-trace` 能打出非零参数才算 hook 命中。
+
 ## 攻击链与解题流程
 
 按「先定位、再观察、后改写、最后验证」的顺序推进；每步都要有可观测输出，否则不要进入下一步。

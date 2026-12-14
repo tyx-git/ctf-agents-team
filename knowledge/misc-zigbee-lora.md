@@ -151,6 +151,19 @@ AppSKey = aes128(AppKey, 0x02 ‖ AppNonce(3) ‖ NetID(3) ‖ DevNonce(2) ‖ p
 
 1.1 起由 JoinServer 分发 NwkSKey/AppSKey，字段序与 1.0 不同（**需实测**：先确认规范版本，混用必失败）。数据帧 MIC = `AES-CMAC(NwkSKey, B0 ‖ MHDR ‖ FHDR ‖ FPort ‖ FRMPayload)` 前 4 字节。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 标准层（IEEE 802.15.4-2015/2020 的 MAC 与 FCS、Zigbee PRO 2017 的 TC Link Key 与 install code、LoRaWAN 1.0.4/1.1 的密钥派生字段序）｜L2 实现/库层（Wireshark 4.x（2023–2025 年的 4.0–4.4 各版本）的 `zbee_*` 字段与 UAT、killerbee 2.x、URH 2.10 的解调实现）｜L3 工具/环境层（GNU Radio 3.10 的 OOT 兼容、Python 版本下限、SDR 采样率与重采样）｜L4 题型/出题层（给 pcap 的分析题与"给采样自己解调"题的分布）。
+- **L1｜802.15.4 MAC 帧与 FCS（CRC-16/CCITT，多项式 0x1021）**：仍然成立。2020 版标准未改 FCS 算法与帧控制字段布局，正文"`Malformed` 多半是 pcap 声明的 FCS 与实际不符"的判据仍成立；先 `capinfos -t` 看 DLT 是 195 还是 230，再决定 `editcap -T ieee802_15_4` 怎么重封。
+- **L1｜默认 TC Link Key `ZigBeeAlliance09`**：条件可用。这个常量对 Zigbee 3.0 之前（2017 前）的设备与部分兼容设备仍能直接解密，正文 Step 3 的 `-o uat:zigbee_keys:...` 一行命令也仍有效；但 3.0 起默认走 install code，先在 `zbee_sec.key_id` 上确认，再决定要不要算 MMO。
+- **L2｜install code → Link Key 的 MMO 派生**：仍然成立。CRC-16（初值 0xFFFF、多项式 0x1021、小端追加）加 Matyas-Meyer-Oseas 两步在规范里没变，`crcmod` 的 `xmodem` 预设仍可用；坑在厂商换 MD5 或换 CRC 字节序，解不开时先怀疑这两点，而不是怀疑公式。
+- **L2｜LoRaWAN 1.0.x 与 1.1 的密钥派生字段序**：条件可用。1.0.4（2020）的 `0x01/0x02 ‖ AppNonce ‖ NetID ‖ DevNonce` 与 1.1 的 JoinServer 分发并存，混用必然 MIC 不过；先按 MHDR/MType 与 JoinAccept 结构确认规范版本，再算 NwkSKey/AppSKey。
+- **L2｜Wireshark 4.x 的 Zigbee 解密入口**：窗口收窄。4.x 的密钥入口统一是 `uat:zigbee_keys`（Preferences 里的 Pre-configured keys 面板编辑的也是这张 UAT 表），旧 writeup 里手改字段的做法已不适用；脚本化就统一写 `-o 'uat:zigbee_keys:"Label,Byte Array,Key"'`，界面行为以 4.x 发布说明为准。
+- **L3｜GNU Radio 3.10 与 gr-lora/gr-ieee802-15-4**：已失效（部分场景）。这两个 OOT 模块是 3.7/3.8 时代的产物，在 3.10 上重编可能失败或运行时崩；能跑 URH 2.10（PyPI，要求 Python ≥3.9）就先走 URH 自动解调，非要用 GNU Radio 就把镜像固定在旧版本。
+- **L3｜SDR 采样率与重采样**：仍然成立。`gr-lora` 一类实现要求 1 MSps 且中心频率对准，`sox` 重采样会破坏 chirp 相位，这是信号层事实、不随软件版本变；拿不到原始采样率时先看文件名与题目描述，再用符号时长反推 SF/BW。
+- **L4｜题型分布**：条件可用。给 pcap 的 Zigbee 题仍多于真实硬件题，LoRa 侧多是"给 `.cu8`/`.complex16s` 采样 + 私有 FPort"；题面出现 PAN ID、install code、SF7/SF12 时按正文 Triage 表走，别把 802.15.4 与 LoRa 两条链混用。
+- **验证**：`capinfos -t cap.pcap` 确认链路类型 195/230/270，`tshark -r cap.pcap -Y 'zbee_sec.encrypted_payload' -c 3` 判断是否加密，用默认 TC Link Key 试解后 `tshark -Y 'zbee_zcl'` 能读出可读的 ManufacturerName/ModelIdentifier 才算密钥正确；LoRa 侧以数据帧 MIC 通过为唯一判据。
+
 ## 攻击链与解题流程
 
 ### Step 1 定协议与封装

@@ -211,6 +211,21 @@ tshark -r mixed.pcap -Y "gsm_map || diameter" -T fields -E header=y \
 
 失败分支：混合抓包里 MAP 与 Diameter 字段互斥，`-e` 会输出空列，别误判为"没抓到"；先分别过滤验证再合并。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/协议层（MTP3/SCCP/TCAP/MAP 的分层语义、Diameter 的 AVP 与 Command Code、GTP 的 TEID 隧道、TBCD 编码是否仍成立）｜L2 实现/解析层（Wireshark/tshark 字段名、Scapy 的 SCTP 支持、gr-gsm 与 srsRAN 的维护状态）｜L3 工具/环境层（SCTP 重组开关、TLS 加密承载、SDR 硬件与 GNU Radio 版本、仿真网默认 PLMN）｜L4 题型/出题层（CTF 几乎都是「给 pcap 还原身份与流程」，真实攻击需要信令网接入）；L1 由 3GPP 冻结流程保护，L3 决定你能不能把包解开。
+- **L1｜SS7 分层与 MAP 三条关键消息**：仍然成立。MTP3 负责送到信令点、SCCP 的 GT 与 SSN 决定落到哪个应用、TCAP 管事务配对、MAP 承载业务语义，这条链在 2G/3G 现网里仍在跑；SendRoutingInfo（opcode 22）、UpdateLocation（opcode 2）、ProvideSubscriberInfo（opcode 70）的语义在 TS 29.002 的 Rel-18（2024-06 冻结）里没有变化，本文按 opcode 读流程的方法可直接套用。
+- **L1｜Global Title 与 TBCD 编码**：仍然成立。GT 本质是 E.164 号码，由 SCCP 承载、STP 做 GT 翻译得出下一跳 DPC+SSN，所以「能把 GT 写进消息就被网络送到目标 HLR」这个攻击面根源不变；TBCD 半字节交换与 `0xF` 填充的规则也没变，本文的 `tbcd_decode` 仍是最短路径，解出 14/16 位基本就是填充位算错或 calling/called 反了。
+- **L1｜Diameter 的静态对等体信任模型**：条件可用。S6a（MME↔HSS）与 Cx（I-CSCF/S-CSCF↔HSS）仍用 Command Code + Application-Id + AVP 树描述业务，ULR=316、AIR=318、UL=317 这些编号在 TS 29.272 的 Rel-18 里未变；但 2023 年后新建的 5G SA 网络把这块换成了基于 HTTP/2 与 JSON 的 SBA（TS 29.500/29.502 系列），Diameter 只在 4G 与互通场景保留，题目给「5G 核心网」时先找 HTTP/2。
+- **L1｜GTP-U 的 TEID 与 5G 的沿用**：仍然成立。GTP-C 走 UDP 2123、GTP-U 走 UDP 2152，外层 GTP 头里 32 位 TEID 每方向独立，请求里的 TEID 是给对方用的、响应里的才是本端用，这条判据在 GTPv2（TS 29.274）与 5G 的 N3 接口（TS 29.281）上都成立；CTF 里按 TEID 过滤解不出内层包，九成仍是上下行搞混。
+- **L2｜tshark 的 telecom 字段名**：条件可用。`gsm_map.opcode`、`gsm_map.imsi`、`diameter.cmd.code`、`diameter.avp.user_name`、`gtp.teid`、`gtp.message` 这些字段在 Wireshark 4.6.x（2026）里仍在，但字段树随版本增删（如 AVP 子字段的命名），写脚本前用 `tshark -G fields | grep -E 'gsm_map|diameter|gtp'` 现场核对一次；本文所有 `-e` 列表都应以实测为准，硬编码字段名的脚本换个镜像就全空。
+- **L2｜Scapy 对 SCTP/Diameter 的支持**：窗口收窄。Scapy 至今没有完整的 Diameter 层，只能把 SCTP chunk 的 payload 当字节切 AVP，本文示例里靠 `\x00\x00\x01\x1c` 粗略找 ULR 就是这种妥协；2023 年后的 Scapy 2.5/2.6 对 SCTP 的 `chunks` 解析更稳，但多流重组仍不如 Wireshark，生产性脚本建议先 `tshark -T fields` 导出再处理。
+- **L3｜gr-gsm 与 srsRAN 的维护状态**：窗口收窄。gr-gsm 长期低维护，GNU Radio 3.10（2022）之后 OOT 模块要重编译，2023 年后不少镜像里 `grgsm_decode` 直接缺失；它只解 GSM，LTE/5G 要走 srsRAN Project 或 QCSuper。题目若给 `.cfile`/IQ 采样，先确认工具链能不能跑，再谈 FCCH/SCH 同步，否则整条 SDR 路线是空的。
+- **L3｜SCTP 重组与 TLS 承载**：条件可用。DiamTeter 与 MAP-over-SIGTRAN 经常跨 chunk 分片，Wireshark 默认能重组，但 `-T fields` 导出时若显示 `DATA chunk` 未展开就要手动开重组，或改用 `-2` 两遍解析；2023 年后运营商侧越来越多把 Diameter 放到 TLS 上，此时只剩握手与长度侧信道，本文的 AVP 路线直接失效，报告里应明确写「信令加密，只能做元数据分析」。
+- **L3｜仿真网默认 PLMN**：仍然成立。Osmocom、srsRAN 生成的流量里 PLMN 常是 `00101`（3GPP 测试网），LAC/CID 也常是默认值；拿它去查真实运营商归属会得到空结果，本文「把测试 PLMN 当真实运营商」这条易错点在 2024 年后的实验网镜像里依旧高频，判据是 MCC/MNC 查表无归属且所有小区参数完全相同。
+- **L4｜题型从「还原流程」扩展到「隐私机制」**：仍然成立但重心变化。2019 年前后题目多是「按 SRI→UL→PSI 还原跟踪过程」，2023 年后开始出现 5G 的 SUCI/SUPI 公钥封装（ECIES）与 Milenage 认证向量计算，考的是「为什么 IMSI 不再明文」；遇到给 Ki/OPc 的题，正确路线是按 Milenage 复现向量，而不是在流量里找密钥，因为 Ki 永远不会出现在空口与核心网流量里。
+- **验证**：`tshark -G protocols | grep -Eic 'gsm_map|diameter|gtp'` 应返回非零，确认三套解析器都在；再对样本 pcap 跑 `tshark -r x.pcap -Y "gsm_map.opcode == 22 || diameter.cmd.code == 316 || gtp.message == 16" -T fields -e frame.number -e ip.src -e ip.dst` 能出非空行，且 `tshark -r x.pcap -q -z io,phs` 里出现对应协议层，才说明本文的字段路径在当前 Wireshark 版本上成立。
+
 ## 攻击链与解题流程
 
 ### Step 1：识别承载与协议族

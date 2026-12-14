@@ -188,6 +188,21 @@ if (!f.getPath().startsWith(root.getCanonicalPath() + File.separator)) {
 | `<external-path>` | `Environment.getExternalStorageDirectory()` | 暴露整张 SD 卡 |
 | `<root-path>` | `/` | 暴露全盘可读文件 |
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/语义层（URI 权限模型与 `grantUriPermissions` 记账是否仍成立）｜L2 实现/库层（`UriMatcher`、`SQLiteQueryBuilder`、`FileProvider` 的版本行为）｜L3 工具/环境层（`content` 命令、分区存储、SELinux、drozer 的可用性）｜L4 题型/出题层（直连拉全表还是绕授权链）；L1 最稳，L3 随 Android 10/11 的存储与包可见性改动整体漂移。
+- **L1｜URI 权限模型**：仍然成立。exported/readPermission/writePermission/pathPermission 四件套在 Android 16（API 36）语义未变，`grantUriPermissions` 仍按"一个 URI × 一个包 × 一次读写"记账，`dumpsys activity uri-permissions` 仍是唯一权威观测点；`call()` 与 `query` 共用同一条 AMS 鉴权链。
+- **L2｜`UriMatcher` 的 `#` 与 `*`**：仍然成立。`#` 只匹配纯数字段、`*` 匹配任意非空段、同段时 `#` 优先的规则在 Android 14/15/16 未变；`Uri.getPathSegments()` 解码后命中 `#` 分支的绕过（`%31%32%33`）依然有效。
+- **L2｜`openFile` 路径穿越**：条件可用。`Uri` 不做路径规范化这条没变，但 Android 10+ 分区存储与 SELinux 让穿越目标只剩本 uid 可读文件；即使 FileProvider 配了 `<root-path>`，读别的应用私有目录仍会 `Permission denied`，别把"配置越界"当成"数据可读"。
+- **L2｜`query` 三参数注入**：仍然成立。projection/selection/sortOrder 无法用 `?` 占位的结构性缺陷与 SQLite 版本无关；Android 16 上 `--sort` 里的 `CASE WHEN` 布尔盲注仍成立，本文 Step 3 的 payload 可直接复用，先确认报错是否回显。
+- **L2｜`ContentResolver.call()`**：条件可用。call 不绕过 exported 与 readPermission，`adb shell content call` 在 Android 14/15 上仍可用；但 `--extra` 的类型字母（s/i/j/z/f/d/b）必须与实现匹配，类型不符时多数实现静默返回 null。
+- **L3｜`adb shell content query`**：仍然成立。shell uid 2000 在 Android 16 上仍可查 exported provider，`--projection/--where/--sort` 参数名未变；返回 `Row: 0` 且有列名才算通，`Unknown URL` 说明 authority 或 path 不对。
+- **L3｜Android 11 的包可见性（`<queries>`）**：条件可用。API 30 起 `queryIntentActivities` 一类枚举受限，但按 authority 直连不受影响；脚本里别再依赖"列出所有 provider"的枚举思路，改成从 manifest 静态抄 authority 更可靠。
+- **L3｜`FileProvider` 与 `file_paths.xml`**：条件可用。androidx FileProvider 官方实现带 canonical 校验，2023 年后常见误配从 `<root-path>` 转向 `path="."` 与 `<external-path>`；`getUriForFile` 抛 `IllegalArgumentException` 即可反推白名单边界，比读配置快。
+- **L3｜`drozer` 的可用性**：窗口收窄。drozer 在 Android 12+ 上兼容性差、更新缓慢（以项目发布说明为准），2023 年后基本被 `adb shell content` 加 Frida 取代；只在老镜像上保留它作为枚举补充。
+- **L4｜题型**：仍然成立但偏"授权链"。2023–2026 的 provider 题常把 exported 关掉、只留 `grantUriPermissions`，考的是从 Intent/PendingIntent 找 URI 泄漏点；死磕 `content query` 直连通常空手，先 `dumpsys activity providers` 看真实 exported 再分流。
+- **验证**：`adb shell content query --uri content://<auth>/ --projection "*"` 返回 `Row:` 且 `dumpsys activity providers` 里该 authority 的 exported/permission 与静态分析一致，才算可达性判定成立；再对同一 URI 加 `--sort` 观察是否抛 `SQLiteException`，确认注入面不是偶然报错。
+
 ## 攻击链与解题流程
 
 ### Step 1：静态枚举 provider 与 authority

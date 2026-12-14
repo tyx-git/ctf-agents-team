@@ -210,6 +210,21 @@ end_header
 
 选错视角 = 看到一片空白，这是本类题最常见的"以为没答案"。稳妥做法是三个轴各渲一张。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/格式层（STL、OBJ、3MF、GLB 的字节布局是否仍被规范冻结）｜L2 实现/库层（trimesh、numpy-stl、open3d、zipfile 的版本行为）｜L3 工具/环境层（numpy 2.x、matplotlib 后端、切片器方言）｜L4 题型/出题层（藏点在容器冗余字段还是几何本体）。
+- **L1｜二进制 STL 的 84 加 50n 布局**：仍然成立。80 字节头、紧跟小端 uint32 面数、每面 50 字节（12 字节法向加 36 字节顶点加 2 字节属性字）是冻结格式，多年来无修订；`(size-84) % 50 == 0` 仍是第一判据，80 字节头与每面 2 字节属性字也仍是首选藏点。
+- **L1｜OBJ 的行语义与负索引**：仍然成立。`v`/`vt`/`vn`/`f` 四类行、索引从 1 开始、负索引表示相对当前已读顶点倒数，都是 Wavefront 原语义，没被任何后续版本取代；"顶点行顺序即数据"的玩法依赖 `f` 只引用索引这一点，同样不变。
+- **L1｜3MF 即 OPC ZIP**：条件可用。`[Content_Types].xml`、`_rels/.rels`、`3D/3dmodel.model` 三件套在 3MF Core 1.x 未变，`unzip -l` 仍是最快 triage；但 1.3 之后加入的扩展 part 让"只解 model 就够"的判断失效，要逐个 part 看 rels 引用关系。
+- **L1｜glTF 2.0 与 GLB 的 chunk padding**：仍然成立。magic 0x46546C67、JSON chunk 用 0x20 补齐、BIN chunk 用 0x00 补齐，都是 glTF 2.0 规范原文，Khronos 未改动；这两个 padding 区仍是合规解析器按 length 跳过的首选藏点。
+- **L2｜trimesh 5.x 的加载接口**：条件可用。5.0（2023）之后 `trimesh.load_mesh` 被移除、统一走 `trimesh.load`，老脚本直接 AttributeError；正文那套"先 `xxd` 再看几何"的思路不受影响，但脚本里的加载调用要按 5.x 改。
+- **L2｜numpy-stl 4.1 与 numpy 2.x**：条件可用。numpy-stl 4.1.x 自身接口稳定，但 numpy 2.0（2024-06）移除 `np.float_` 等别名后，未升级的 `from_file` 路径会直接报错；要么升库，要么把环境钉在 numpy 1.26。
+- **L3｜matplotlib 与散点渲染出字**：仍然成立。把 `v` 行坐标当 (x, y) 画散点或折线仍是 OBJ 题的标准解法，`invert_yaxis` 一类调用未变；注意无显示环境下默认后端走 Agg，`show()` 不会弹窗，必须 `savefig` 才能看到结果。
+- **L3｜G-code 方言与 `;LAYER:` 注释**：窗口收窄。G0/G1/M104 与分号注释仍是切片器产物，但 2024 年后主流切片器默认写出更多 `;TYPE:`、`;WIDTH:` 元数据，按固定行号切层会错位；要按注释块而不是按行数切，`grep -c '^G1'` 只作粗估。
+- **L3｜点云格式读取**：条件可用。PLY 的 `element vertex` 到 `end_header` 头部稳定，手写解析最可靠；LAS 1.4 的点格式 6 到 10 需要 laspy 2.x，open3d 对 LAS 支持有限，别指望一个库通吃所有点云。
+- **L4｜题型重心**：仍然成立。主战场仍是"容器冗余字段"（80 字节头、GLB padding、3MF 额外 part），渲染出字是第二落点；2023 年后新增 Draco 压缩的 glTF 与加密 part，遇到解不出几何先怀疑压缩扩展而不是坐标错误。
+- **验证**：`python -c "import os;n=os.path.getsize('m.stl');print((n-84)/50,(n-84)%50)"` 验 STL 面数整除，`unzip -l x.3mf` 看 part 数，`xxd -l 12 x.glb` 期望 `67 6c 54 46 02 00 00 00`，最后 `python -c "import trimesh;print(trimesh.__version__)"` 确认是否已在 5.x。
+
 ## 攻击链与解题流程
 
 ### Step 1：判定容器层级，先取"免费"信息

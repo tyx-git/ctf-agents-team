@@ -158,6 +158,20 @@ U 盘（`bInterfaceClass=0x08`, SubClass=0x06, Protocol=0x50）走 BOT，抓包�
 
 恢复文件三步：按 `dTag` 把 CBW、数据段、CSW 配组；读 `CBWCB[0]` 判 `0x28` READ(10)、`0x2A` WRITE(10)、`0x12` INQUIRY、`0x25` READ CAPACITY；把 `0x28` 的数据段按 LBA 拼接成镜像，再 `mount -o loop,ro` 或 `tsk_recover`。文件名不在 CBW 里（FAT/NTFS 目录项在数据段内部），必须先拼镜像。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/协议层（USB 事务三段式、描述符树、HID boot protocol 的 8 字节键盘报告与 4 字节鼠标报告是否仍成立）｜L2 实现/解析层（Wireshark 的 `usbhid.data`/`usb.capdata` 字段、tshark 过滤器、dpkt/pyshark 的链路类型支持）｜L3 工具/环境层（Linux 内核 usbmon、USBPcap 版本、容器里的 debugfs 与权限、USB3 的 64 字节包头）｜L4 题型/出题层（CTF 以键盘还原为绝对主力，真实取证转向 BLE HID 与复合设备）；L1 由 USB-IF 规范锁定，L3 决定你抓不抓得到。
+- **L1｜boot protocol 的 8 字节键盘报告**：仍然成立。byte0 修饰位图（bit1 左 Shift、bit5 右 Shift）、byte1 保留、byte2–7 六个 usage 槽、松开是「全零报告」而不是释放码、新键插到 key1、修饰键不进 key1–key6，这些语义由 HID 1.11（1999）固定，2023 年后没有任何设备厂商改动它；判据仍是中断端点载荷恒 8 字节且首字节落在 0x00–0x02 或 0xE0 段。
+- **L1｜usage ID 表与 CapsLock 翻转**：仍然成立。字母区 0x04–0x1D、数字区 0x1E–0x27（`0x1E` 是 `1`）、`0x2F`/`0x30` 分别是 `[`/`]`、Shift 后变 `{`/`}`，这套 HUT 1.12 第 10 章的映射没变；CapsLock（0x39）是翻转不是按住，字符大小写 = `shift XOR caps` 且只对字母有效，本文的 `char_of` 逻辑照抄即可，CTF 的花括号就靠 0x2F/0x30。
+- **L2｜`usbhid.data` 与 `usb.capdata` 并存**：条件可用。Wireshark 4.6.x（2026）里两个字段都还在，`usbhid.data` 自 2.0.0 起存在、`usbhid.data.array` 与 `.usage` 是 3.6.0 之后新增的解析结果，`usb.capdata` 仍表示「未被协议解析的剩余捕获数据」；所以本文「两个字段都不认时用 `tshark -G fields` 现场查」这条不是兜底而是必需，脚本里写死一个字段名换个镜像就全空。
+- **L2｜submit/complete 双份与去重**：仍然成立。同一次传输在列表里出现两行（`usb.urb_type==0x53` 的 submit 与 `0x43` 的 complete），只有 complete 行在 IN 方向带载荷，不过滤就会「每个键按两次」；这条在 Wireshark 4.x 的 USB 解析器里没有改动，本文 Step 3 的 `usb.urb_type==0x43` 仍是标准写法，用 `usb.endpoint_address.direction==1` 单独过滤不够。
+- **L2｜dpkt 与 pyshark 的维护状态**：窗口收窄。dpkt 1.9.8（2022）之后基本停更，`LINKTYPE_USB_LINUX` 系列能读但 USB3 的 mmapped 包头（64 字节）支持有限；pyshark 0.6 依赖外部 tshark 且长期低维护。2023 年后的稳妥选择仍是「tshark 提字段 + Python 处理」，纯 Python 解 pcapng 的 USB 块极易在 option padding 上错位。
+- **L3｜Linux usbmon 的挂载与权限**：条件可用。内核 6.12（2024-11 LTS）里 usbmon 仍是 `modprobe usbmon` 后读 `/sys/kernel/debug/usb/usbmon/`，需要 root 且 debugfs 已挂载；容器里默认既没有 debugfs 也没有 USB 设备节点，必须 `--privileged` 加 `-v /sys/kernel/debug:/sys/kernel/debug`，否则你连一个包都抓不到，本文的抓包路线在容器里先解决这一层再谈解码。
+- **L3｜USBPcap 与 Npcap 的共存**：条件可用。Windows 侧 USBPcap 1.5.x 更新缓慢（以发布页为准），安装时勾选设备过滤后才能在 Wireshark 里看到 USB 接口；它与 Npcap 的抓包驱动存在安装顺序冲突，常见症状是装完 USBPcap 后网卡抓包失效。题目给的是别人抓好的 pcap 时不必碰这层，但自己复现 PoC 要先解决。
+- **L3｜USB3 的包头长度差异**：窗口收窄。`LINKTYPE_USB_LINUX_MMAPPED`（220）在 USB2 下包头 48 字节、USB3 SuperSpeed 下是 64 字节，手写解析器硬编码 48 会整体错位；正确做法是先读包头里的 `header_len` 字段。2023 年后 USB3 抓包变多，这条从「冷知识」变成了必查项，也是本文 easy-to-miss 表里「USBPcap 手动解析错位」的同类问题。
+- **L4｜题型从「键盘」扩展到复合与无线**：仍然成立但重心变化。CTF 仍以单一键盘还原为主，但 2023 年后开始出现 NKRO 位图键盘（16–32 字节）、Report ID 前缀、键盘+多媒体键的复合设备双端点；真实取证则转向 BLE HID（走 btsnoop 的 ATT Report characteristic，UUID `0x2A4D`）与 USB 存储的 BOT 恢复，本文的 CBW 31 字节/CSW 13 字节判据在这条线上仍是入口。
+- **验证**：先 `capinfos -t x.pcapng` 看 Encapsulation 是否为 usbmon/USBPcap，再 `tshark -G fields | grep -c usbhid` 应大于零；随后 `tshark -r x.pcapng -Y "usb.transfer_type==1 && usb.urb_type==0x43" -T fields -e usbhid.data | awk '{print length($0)}' | sort | uniq -c` 若长度集中在 16 个十六进制字符（8 字节），且还原出的字符数约等于帧数的三分之一到一半，才说明去重与端点方向都对了。
+
 ## 攻击链与解题流程
 
 ### Step 1：确认容器与链路类型

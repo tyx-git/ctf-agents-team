@@ -315,6 +315,20 @@ CTF 基本都在模拟器上，出现「shots 很小导致答案不稳」时把 
 
 ---
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 物理/协议层（态矢量、BB84 安全性与 Shor/Grover 的数学）｜L2 库与 SDK 层（Qiskit 1.x/2.x、qiskit-aer 的具体 API 行为）｜L3 运行时与平台层（OpenQASM 解析器、numpy ABI、IBM Quantum 平台迁移）｜L4 题型层（.qasm 电路题、协议记录题还是模拟量物理层题）。L1 永不过期，L3 一次大版本升级就能让整份 writeup 跑不起来。
+- **L1｜BB84 与"被省掉的环节"**：仍然成立。安全性来自测量不可克隆，1984 年原文之后没有变化，CTF 的三种高频漏法（无 sifting、无隐私放大、无诱骗态）仍是九成题目的突破口；正文 §BB84 里"全部用 Z 基发送使 key 恒为 1"的套路对任何自实现协议都成立。
+- **L1｜简化 Shor 的经典后处理**：仍然成立。给周期 r 后求 `gcd(a^(r/2)±1, N)` 是纯数论，与量子硬件进度无关；真实 RSA-2048 的分解仍远超当前纠错规模，所以"周期直接给你、剩下的经典部分才是题"这种出法会长期存在。
+- **L2｜Qiskit 1.0 移除 `execute()`**：已失效（针对老教程）。2024-02 的 1.0 起 `qiskit.execute` 与 `QuantumCircuit.qasm()` 一起删除，抄 2022 年 writeup 的 `execute(qc, backend, shots=...)` 直接 ImportError；改成 `backend.run(transpile(qc, backend), shots=...)`，导出 QASM 改走 `qiskit.qasm2.dumps()`。
+- **L2｜Qiskit 2.0 与 primitives 签名**：窗口收窄。2025-04 的 2.0 继续清理 1.x 的弃用项并调整了部分 primitives 参数，`Statevector`、`AerSimulator`、`transpile` 主路径未变；跑任何 2023 年前的脚本前，先看 `qiskit.__version__` 再用 `qiskit.utils` 的迁移指南逐条对。
+- **L2｜qiskit-aer 0.15+ 的入口**：条件可用。模拟器早已从 terra 拆到独立的 `qiskit_aer` 包，`Aer.get_backend("qasm_simulator")` 的老写法在 1.x 仍能跑但已不推荐；正文模板 B 用的 `AerSimulator().run(transpile(qc, sim), shots=8192)` 是 0.15（2024）之后稳定的入口。
+- **L3｜OpenQASM 3.0 的加载**：窗口收窄。`QuantumCircuit.from_qasm_str` 只认 2.0，3.0 要靠独立的 qiskit-qasm3-import，它已不是 Qiskit 默认依赖、节奏也跟不上主版本；遇到 3.0 文件先把 `qubit/bit` 手改回 `qreg/creg` 更省时间。
+- **L3｜IBM Quantum 平台迁移**：已失效（云端路径）。2024 年年中旧平台退役后 `IBMQ.load_account()` 与 hub/group/project 三段式实例不可用，换成 `QiskitRuntimeService`；CTF 全在本地 Aer 上跑，这条只影响想上真机复核的人，以 IBM 迁移公告为准。
+- **L3｜numpy 2.x 与位序**：仍然成立。`np.packbits(..., bitorder="big")` 的默认值与 Qiskit counts "最右位是 q[0]"+仍是两套位序，numpy 2.0（2024-06）没改这个行为；但 numpy 2 与 Qiskit 1.0 之前的 ABI 不兼容，老环境混装会直接崩在 import。
+- **L4｜题型迁移**：窗口收窄。纯 .qasm 电路题仍常见，但 2025 年 DEF CON Quantum CTF 出现更多"给模拟量（charge、timing）判光子数"的物理层题；正文里 §诱骗态与 PNS、直方图阈值那两段比 §Grover 更贴近新题。
+- **验证**：`python3 -c "import qiskit;print(qiskit.__version__)"` 应在 1.0 以上，再跑 Bell 电路取 `Statevector` 概率应为 0.5/0.5、`from qiskit import execute` 应抛 ImportError；两条同时满足才说明环境与正文口径一致，不满足就按版本回退读迁移指南。
+
 ## 攻击链与解题流程
 
 **Step 1：定性。** 是电路（`.qasm`/代码）、协议记录（CSV）、物理量（`.npy`）还是纯数学描述？四条路完全不同。

@@ -129,6 +129,19 @@ ISO/IMG 的挂载入口是外壳注册的 `mount` 动词（`HKCR\Windows.IsoFile
 - **Office 侧**：4688 与 Sysmon 1 的 `ParentImage` 为 `WINWORD.EXE`/`EXCEL.EXE` 且子进程为 `cmd.exe`/`mshta.exe`，配合 ASR"阻止 Office 创建子进程"规则。
 - **网络侧**：`search-ms`/`.library-ms` 指向 UNC 时，客户端会向共享发起 SMB 445 或 WebDAV 连接，这是比文件更可靠的信号。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层是 MOTW 与 NTFS 备用数据流的语义（Zone.Identifier 只能存在于支持 ADS 的卷）；L2 实现/库层是 ISO9660/UDF 只读卷、LNK 的 Shell Link Binary Format 字段、.url 与 .library-ms 与 search-ms 处理器、Office 的 blockcontentexecutionfrominternet 策略；L3 工具/环境层是 Mount-DiskImage、Get-DiskImage、LECmd 与 Sysmon 11/15；L4 题型/出题层是「先看容器有没有流，再看卷内文件被谁拦住」。越靠 L1 越稳，L3 的判定会随 build 静默改变。
+- **L1｜ISO9660/UDF 卷内不可能有真正的 Zone.Identifier**：仍然成立。只读且无 ADS，卷内文件永远读不到流，这不是绕过手法而是文件系统事实；被拦时拦住它的是 shell 依据容器 MOTW 做的动态判定，所以任何「卷内文件带流」的结论都应先去确认它其实是 VHD 或 exFAT 卷，而不是接受一个自相矛盾的前提。
+- **L1｜容器 MOTW 合成行为随 build 变化**：窗口收窄。Win10 21H2 及更早不合成、卷内按本地文件处理，这是历史题的主要立足点；Win11 22H2 起打开挂载卷内文件会按容器区信息判定并触发 SmartScreen 或受保护视图，24H2 延续该行为且对「容器本身必须带 ZoneId=3」校验更严，旧 writeup 的「ISO 无流」结论只在 21H2 之前成立。
+- **L2｜LNK 的四个字段造成「看到什么」与「执行什么」分离**：仍然成立。Target 指 cmd.exe 或 rundll32.exe 或 mshta.exe、Arguments 放整条命令、IconLocation 指到 imageres.dll 的图标索引、WorkingDirectory 决定相对路径基准；解析时只看 TargetPath 会漏掉真正的命令，Windows 先按 LinkInfo 与 IDList 找目标再回退 RelativePath，这条回退链就是「LNK 换机器就失效」的原因。
+- **L2｜.url 与 .library-ms 与 search-ms 只暴露远程内容**：条件可用。它们让 Explorer 把 UNC 位置显示成本地文件夹或搜索结果，载荷仍在共享里等用户双击；22H2 之后从不可信位置打开会先弹安全警告，24H2 上 SMB 客户端默认要求签名、部分环境禁用 NTLM，UNC 目标可能直接以 STATUS_ACCESS_DENIED 失败，能否用取决于网络侧而不是文件签名。
+- **L2｜blockcontentexecutionfrominternet 封掉了宏主线**：仍然成立。2022 年 4 月起带 MOTW 的文件默认阻止 VBA 执行，策略值在 HKCU\Software\Policies\Microsoft\Office\16.0\common\security 下，DWORD 1 为阻止；把「宏已被阻止」当成文件损坏是判断题里的高频误判，替代面转向 ISO 内 LNK、.hta、.url 与 MSI。
+- **L3｜VBScript 从 24H2 起变成按需功能**：窗口收窄。2024 年 5 月微软公布弃用时间线，24H2 上 VBScript 以按需功能提供、后续版本不再默认安装，mshta vbscript: 在未装引擎的机器上报脚本引擎缺失而 JScript 仍在；依赖 wscript.exe 跑 .vbs 的旧链先 Get-WindowsOptionalFeature 确认引擎是否存在，具体批次以发布说明为准。
+- **L3｜wmic 与 PowerShell 2.0 在 24H2 上消失**：已失效。24H2 起 wmic.exe 不再默认安装而是按需功能，PowerShell 2.0 引擎默认移除，依赖 wmic process call create 或 -Version 2 降级的旧链直接断掉；这是「换 build 就失效」的典型例子，替代是 Invoke-CimMethod -ClassName Win32_Process -MethodName Create 与当前版本 PowerShell。
+- **L4｜ms-msdt: 只作为历史题识别项保留**：已失效。2022 年 6 月的更新修复了 Follina（CVE-2022-30190），协议处理器键可能还在但调用被补丁限制，打过补丁的环境不可用；遇到 2022 年前的样本可以拿它解释「零文件投递」，但不要再把它当可执行路径写进新方案。
+- **验证**：先 `Mount-DiskImage -ImagePath <iso> -PassThru | Get-Volume` 取卷符与文件系统类型，再对卷内文件跑 `Get-Item "<卷符>:\x.lnk" -Stream Zone.Identifier` 并实际双击一次，两个结果都要记录；最后用 `Get-WinEvent -LogName System -MaxEvents 200 | Where-Object { $_.ProviderName -in 'disk','VDS' }` 对账卷到达时间。只记录其中一个结果就下结论，是这类题最常见的错误。
+
 ## 攻击链与解题流程
 
 ### Step 1 判定容器类型、来源与 MOTW

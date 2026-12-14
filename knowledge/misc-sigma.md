@@ -188,6 +188,19 @@ sigma convert -t splunk -p splunk_windows \
 - 版本回归：规则从 `experimental` 提为 `test` 前，必须跑一遍全量日志确认命中集合未扩大。
 - 判定标准：改动前后命中集合的差集应当只剩预期的那几行，多出一行即视为回归失败。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范层（Sigma 的 logsource 三元组、detection 块加 condition 的模型、字段与值修饰符语义）｜L2 转换实现层（pySigma 与 backend/pipeline 插件）｜L3 工具/环境层（sigma-cli 版本、后端装没装、EVTX 转换器与 jq）｜L4 题型层（给规则找事件 vs 给事件写规则、给 SPL 反推规则）；规范层稳，L3 的"插件没装、字段名不对"才是零命中的头号原因。
+- **L1｜logsource 三元组与字段名语义**：仍然成立。`category`/`product`/`service` 的分工与"`service: security` 的 4688 用 `NewProcessName`、`service: sysmon` 的 EID 1 用 `Image`"这组映射没变，跨源套规则必须先过字段映射，否则逻辑再对也是零命中。
+- **L1｜condition 语法与通配块名**：仍然成立。`1 of selection_*`、`all of them`、`not 1 of filter_*` 的语义与 `not` 高于 `and` 高于 `or` 的优先级固定，`condition` 必须是单个字符串；引用不存在的块名报 unknown identifier 这个高频错误到 2026 年依旧是第一排查项。
+- **L2｜pySigma 与 sigma-cli 的转换链路**：仍然成立。现代链路是 sigma-cli 加 pySigma 加 backend 插件加 pipeline 插件，`sigma convert -t splunk -p splunk_windows rule.yml` 三段式参数没变，sigma-cli 0.7+ 仍是主入口；`sigma check` 只做静态校验、不做转换，校验通过不等于转换正确。
+- **L2｜旧 sigmac 工具链**：已失效。sigmac 是 Python 2 时代的转换器，`|base64offset` 与 `|windash` 支持不全，SigmaHQ 的维护已完全转向 pySigma；读老 writeup 可以照抄规则文本，但命令行必须换成 `sigma convert`，别在比赛机器上找 `sigmac` 或 `tools/config/`。
+- **L2｜`|windash` 与 `|base64offset` 的展开**：条件可用。两个修饰符语义稳定（`-` 与 `/` 等五种前缀互转、base64 三种偏移），但各家 backend 支持程度不一致，转换后要人工核对生成的查询里是否真的展开了五种 dash 与三种偏移；只写 `|contains` 时匹配率大约只有三分之一。
+- **L3｜EVTX 到 JSONL 的入口**：条件可用。python-evtx 的 `evtx_dump.py` 与 `chainsaw dump` 是最稳的两个入口，`hayabusa csv-timeline` 适合大批量；只给 `.evtx` 时先转 JSONL 再谈规则匹配，直接 grep 二进制一无所获，转完先 `jq -r 'keys|join(",")'` 看一眼字段拍平方式。
+- **L3｜4688 的 `CommandLine` 截断**：条件可用。Security 4688 的命令行有长度上限且可被审计策略关闭，长命令行被截断时 `|endswith` 会静默失败；判据是其他字段都命中但尾部对不上，此时改用 `EventID` 加 `ParentImage` 加时间窗的组合判据，别再调修饰符。
+- **L4｜判分点从"命中几条"迁到"唯一命中是谁"**：仍然成立。2023 年后多问"唯一命中的那条事件的哈希或命令行是什么"，需要 `and not 1 of filter_*` 把同族正常事件排干净；给 SPL 或 KQL 反推 Sigma 的题型也在增加，考的是字段映射与修饰符选择而不是布尔逻辑。
+- **验证**：先 `sigma check rule.yml` 过静态校验、`sigma list targets` 确认后端插件已装；再用一条恒真规则（只写 `EventID: 1`）跑全量，命中数必须等于 `jq -c 'select(.EventID==1)' logs.jsonl | wc -l` 的行数才算匹配器本身正确；最后把某个 selection 块里的一个值改成不存在的字符串，命中数必须降为 0。
+
 ## 攻击链与解题流程
 
 ### Step 1 · 判定附件形态（规则 / 日志 / 转换任务）

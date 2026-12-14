@@ -172,6 +172,21 @@ adb shell dumpsys activity activities | grep -E "Task\{|Hist #|realActivity"
 - Android 11 起的包可见性（package visibility）会影响 `queryIntentActivities`，枚举他包组件前要在清单声明 `<queries>`。
 - 复现环境优先用 API 28/29 镜像，API 30+ 需要额外处理后台启动限制，否则容易误判为"不复现"。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Android framework 的 Task、返回栈、ActivityRecord 挂载语义）｜L2 实现/库层（allowTaskReparenting、documentLaunchMode、relinquishTaskIdentity 与 AOSP ActivityTaskManager 的实际判定）｜L3 工具/环境层（后台启动限制、exported 强制、dumpsys 输出格式、OEM 补丁）｜L4 题型/出题层（样本清单判读、dumpsys 取证、真机复现）；任务劫持不看 dex 业务逻辑，判据全在清单属性与运行时栈形态上。
+- **L1｜Task 与 affinity 的绑定规则**：仍然成立。`ActivityInfo.taskAffinity` 未声明时回落到包名、`FLAG_ACTIVITY_NEW_TASK` 才是「找或建任务」的开关、重父化只改 `ActivityRecord.task` 指向而不重建实例，这三条从 API 21 到 Android 15（API 35）/16（API 36）都没改，正文「任务、返回栈与 ActivityRecord」一节的判读方法照用。
+- **L2｜StrandHogg 1.0 的 `allowTaskReparenting`**：窗口收窄。Android 10（API 29，2019）的后台启动限制堵掉了静默拉起受害应用的大半路径，但「用户点击链路」仍属豁免，所以 2023 年后仍能在 API 28/29 模拟器上稳定复现；真机则要看 targetSdk 与 OEM 补丁，别指望在 Android 14/15 上原样复刻。
+- **L2｜2.0 的 `relinquishTaskIdentity` + `documentLaunchMode`**：条件可用。这套不依赖 reparent 的多任务注入在 Android 12–15 上仍无系统级封堵，判据从「affinity 等于受害包」变成「`dumpsys activity recents` 里多条同 `realActivity`、任务根身份与首个 Activity 不一致」；静态只看 `allowTaskReparenting` 会漏判，这是 2.0 题最常见的扣分点。
+- **L2｜`android:exported` 必须显式声明**：已失效（隐式导出的影子组件）。Android 12（API 31，2021-10）起带 intent-filter 的组件不写 `exported` 直接安装失败，靠隐式导出白嫖入口的写法消失；但显式 `exported="true"` 且无 filter 的组件仍可被 `am start -n` 直连，检测逻辑必须保留这一条。
+- **L3｜`am stack list`**：已失效。Android 10 起逐步被 `dumpsys activity activities` 取代，Android 12/13 上多数机型直接报未知命令；老 writeup 里那一行要换成 `dumpsys activity activities | grep -E "Task\{|Hist #"`，并准备 `--proto` 落盘兜底解析。
+- **L3｜`dumpsys activity activities` 的输出格式**：窗口收窄。`Task{...#id type=standard A=<affinity>}` 与 `Hist #` 的编号在 Android 9–13 基本稳定，Android 14/15 引入了 `RootTask`、`mVisibleRequested` 等字段，按固定列切片的脚本会错位；改用 `realActivity` 与 `taskId` 做关键字匹配更稳。
+- **L3｜`ActivityManager.getRunningTasks`**：仍然成立。API 21 起对普通应用只返回自身任务，读栈只能靠 `dumpsys` 或 `ActivityTaskManager` 的 system_api；Android 15/16 没有放宽这条，root 环境下走 system_api 仍是唯一稳定的自动化路径。
+- **L3｜包可见性 `<queries>`**：条件可用。Android 11（API 30）起枚举他包组件前必须在清单声明 `<queries>`，否则 `queryIntentActivities` 返回空，动态普查脚本会把「没权限查」误报成「没有组件」；纯 APK 静态分析不受影响，`aapt2 dump` 与 `apkanalyzer` 照常出结果。
+- **L3｜OEM 改写 ActivityTaskManager**：仍然成立。同一 PoC 在原生镜像上结论一致，在国产 ROM 上常因厂商补丁而失效，2024 年后新机型上这条差异更明显；正文「真机与模拟器各跑一遍」的补测清单不能省，单机结论只能当参考。
+- **L4｜题型静态化**：窗口收窄。StrandHogg 类在 2021–2023 的样本分析题里高频，2024 年后更多转成「给恶意样本清单，问你劫持了哪个组件、证据落在哪个 dumpsys 字段」；真机复现题基本要求 API 28/29 模拟器，成本高所以占比下降，但判据没变。
+- **验证**：先 `aapt2 dump xmltree target.apk --file AndroidManifest.xml | grep -E "taskAffinity|allowTaskReparenting|launchMode|documentLaunchMode|relinquishTaskIdentity"` 列可疑属性，再依次 `adb shell am start -n com.evil/.Phish` 与 `adb shell am start -n com.victim/.Main`，最后 `adb shell dumpsys activity activities | grep -B2 -A6 "Task{"`，同一 taskId 下出现两个包名才算复现成立，单看日志与截图都不算。
+
 ## 攻击链与解题流程
 
 ### Step 1：静态提取清单与组件

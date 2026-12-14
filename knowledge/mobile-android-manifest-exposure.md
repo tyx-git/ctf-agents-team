@@ -171,6 +171,20 @@ grep -B3 -A8 'exported="true"' m.txt | head -40       # 看导出组件的上下
 - `maxSdkVersion` 在 `<uses-permission>` 上会让权限在新系统上自动失效，读清单时容易忽略。
 - `compileSdkVersion` 不可从 APK 直接读出，别把 `aapt2 dump badging` 里的 sdkVersion 当成编译版本。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/平台策略层（Android 版本对 manifest 语义的强制要求）｜L2 工具链层（aapt2、apkanalyzer、androguard、apksigner 的版本行为）｜L3 运行时/环境层（设备 API 级别、Play 政策、CTF 镜像）｜L4 题型/出题层（题目 APK 的 targetSdk 决定你看到的是新行为还是旧行为）。
+- **L1｜`android:exported` 强制声明**：仍然成立。Android 12（API 31，2021-10）起，带 `<intent-filter>` 的 activity/service/receiver 必须显式写 `android:exported`，缺失时 targetSdk 31+ 直接编译/安装失败；这让 2021 年前后的大量老题 APK 在 Android 12+ 设备上装不上，分析时要用 `--bypass-low-target-sdk-block` 或直接静态解析。
+- **L1｜Android 14（API 34）隐式 intent 限制**：窗口收窄。2023-10 起，发往应用内部组件的隐式 intent 只投递给 exported 组件，未导出组件收不到；本文 Step 4 里"用隐式 intent 打未导出组件"的路径在 API 34+ 目标上失效，必须换显式 intent（`-n pkg/.Cls`）或深链。
+- **L1｜动态注册 receiver 的导出标志**：仍然成立。Android 13（API 33，2022-08）起 targetSdk 33+ 调 `registerReceiver` 必须带 `RECEIVER_EXPORTED`/`RECEIVER_NOT_EXPORTED`，否则运行时抛 `SecurityException`；题目里如果有自定义广播验证，先在 smali 里搜这两个常量确认它没被 Android 13 打挂。
+- **L1｜PendingIntent 可变性**：仍然成立。Android 12（API 31）起创建 `PendingIntent` 必须显式指定 `FLAG_IMMUTABLE` 或 `FLAG_MUTABLE`，漏写直接 `IllegalArgumentException`；涉及通知/快捷方式的题在 12+ 设备上要先确认这行有没有补。
+- **L3｜Play 的 targetSdk 门槛**：窗口收窄。2024-08-31 起新应用与更新须 targetSdk ≥34，2025-08-31 起须 ≥35；这决定了真实 App 的行为基线，而 CTF 题目 APK 常年停在 targetSdk 29–31，本文"minSdk/targetSdk 行为差异速查"必须以 APK 里的实际值判定，不能按当前设备版本推断。
+- **L3｜aapt2 / apkanalyzer**：仍然成立。`aapt2 dump xmltree/badging` 在 build-tools 34/35 上行为不变，是本文 Step 1 最稳的路径；`apkanalyzer` 依赖 cmdline-tools 且 2023 年后默认输出更啰嗦，脚本里建议优先 aapt2，解析失败再退回 androguard。
+- **L2｜androguard 4.x（2021 起）**：条件可用。4.0 重写了 `APK` 解析，Python 3.8+ 可用，但对 split APK 只认传入的单个 APK，遇到 `base.apk` + `split_config.*` 要逐个解析再合并组件表；老脚本里的 `apk.get_activities()` 在 4.x 仍可用，`get_permissions()` 返回结构有变。
+- **L2｜apksigner 与签名方案**：仍然成立。Android 11（API 30）起只认 v2+ 签名，v1-only 的题包在 11+ 装不上；重打包后用 `apksigner verify --verbose` 确认 v2/v3 都在，再 `adb install -r -t`。
+- **L4｜题型变化**：仍然成立。早期题以"导出 activity 直接拿 flag"为主，2023 年后更多是"未导出组件 + 深链/app link + 权限组合"，本文 Step 3 的权限面判定比枚举更重要；Android 14 的行为变化反而成了新题点（让选手解释为什么老 payload 不生效）。
+- **验证**：`aapt2 dump xmltree --file AndroidManifest.xml base.apk | grep -E 'exported|permission|targetSdk'` 先拿到静态事实；再 `adb shell cmd package resolve-activity --brief -a <action> -d <uri>` 确认隐式 intent 在当前设备上是否还能解析到目标组件。
+
 ## 攻击链与解题流程
 
 下面五步是依赖关系：上一步的产物就是下一步的输入，跳步会得到"能装不能调"的错误结论。

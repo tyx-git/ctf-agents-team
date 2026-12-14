@@ -173,6 +173,21 @@ wireshark -k -i /tmp/pipe
 
 Wireshark 里要把 DLT 147 手动映射到 `btle`（Preferences → Protocols → DLT_USER），否则全是 `User encapsulation`。nRF Sniffer 直接产出可读 pcap，配 `nrfutil ble-sniffer sniff` 使用更省心。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Core 规范的广播 PDU、AD 类型表、ATT 操作码、SMP 配对流程）｜L2 实现/库层（BlueZ、bleak、Wireshark 的 btle/btatt 解析器、nRF Sniffer 固件）｜L3 工具/环境层（抓包硬件、Android/iOS 权限模型、容器里的 HCI 与 D-Bus）｜L4 题型/出题层（空口 pcap、btsnoop 日志、还是连设备读写特征值）。
+- **L1｜广播信道与空口包结构**：仍然成立。37/38/39 三个广播信道、广播包 Access Address 恒为 0x8E89BED6、Header 低 4 位 PDU type 这些结构在 Core 6.0（2024-08-27 发布）里没有变化；判据仍是 `tshark -Y btle` 能解出 `btle.advertising_address`，解不出就说明链路类型不是 251/256。
+- **L1｜扩展广播 ADV_EXT_IND**：窗口收窄。Core 5.0 引入、现已成为 2023 年后设备的默认路径，31 字节的 legacy 广播装不下厂商数据时就走 AUX_ADV_IND，AD 数据落在辅助包上；只按 legacy PDU 写的解析脚本会漏掉整段 AD，必须先按 `pdu_type==0x07` 收集 AuxPtr 再跟辅助包。
+- **L1｜AD 结构与厂商数据**：仍然成立。`[长度][类型][数据]` 的 TLV 结构、0xFF 厂商数据前两字节小端 Company ID、iBeacon 的 `4C 00 02 15` 前缀都没变，flag 塞在 0xFF 或 0x16 仍是最高频出法；变的是长度——扩展广播下单条 AD 可达两百多字节，2023 年后带厂商数据的设备基本都走扩展广播，老脚本按 31 字节截断会切掉后半段 flag。
+- **L2｜BlueZ 与 gatttool**：窗口收窄。BlueZ 5.6x 的 D-Bus API 仍是 Linux 上的正路，但 gatttool 早已从 BlueZ 主仓库移除，Ubuntu 22.04 之后的发行版不再保证能装到；交互改走 `bluetoothctl` 的 `menu gatt` 或 bleak 的 D-Bus 后端，脚本题里 `subprocess` 调 gatttool 在 2024 年后的镜像上大概率失败。
+- **L2｜bleak 0.21+ 的跨平台行为**：条件可用。`BleakScanner.discover()` 与 `write_gatt_char()` 的异步接口稳定，是读写特征值的首选；在 Python 3.12（2023-10）下接口没有变化，坑在 Linux 上它依赖 BlueZ 的 D-Bus 权限（用户在 bluetooth 组或被 polkit 放行），容器里没有 D-Bus 时直接抛 `BleakError`，此时只能退回离线 pcap 解析。
+- **L2｜Wireshark 的 btatt 解析**：仍然成立。ATT 操作码（0x0A 读、0x12 写、0x1B 通知、0x52 写命令）与 handle 映射是协议常量，Wireshark 4.2（2023）及后续版本的 `btatt.opcode` 过滤照样好用；注意解密需要 LTK，抓包里没有配对流量时 btatt 只能显示密文长度，别把"读不到值"当成题坏了。
+- **L3｜抓包硬件的可用性**：窗口收窄。Ubertooth One 的固件与上位机基本停在 2020 年前后，只能跟 BLE 4.x 的 legacy 广播与部分连接，遇到 CSA#2 跳频或扩展广播就丢包；nRF Sniffer（nRF52 DK 加 Wireshark 插件）能跟连接并用 LTK 解密，是 2023 年后在线题的主力，但需要专用开发板。
+- **L3｜Android 权限模型**：条件可用。Android 12（API 31）起扫描要 `BLUETOOTH_SCAN` 运行时权限，Android 13（API 33）又把 `neverForLocation` 与 `BLUETOOTH_ADVERTISE` 拆开，Android 14（API 34，2023-10）还要求前台服务显式声明 connectedDevice 类型；写 App 连设备的题在真机上不申请权限会静默扫不到，判据是 `adb shell dumpsys package` 看权限组，或直接抓 `hci_snoop.log` 离线分析。
+- **L4｜SMP 配对与降级**：条件可用。LE Legacy 配对（TK 常为 0）在 2023 年后的新设备上基本被 LE Secure Connections 取代，Just Works 仍大量存在但没有 MITM 保护，解不出 LTK 时先看 AuthReq 与 IO Capability 组合；CTF 里"配对失败但能降级"的题仍按本文流程走，真实设备大多直接拒绝降级。
+- **L4｜题型迁移**：窗口收窄。空口 pcap 题需要硬件或预录，2023 年后更多题改成给 Android 的 `btsnoop_hci.log`（HCI 层，含 ATT 明文或加密标记），解析入口从 btle 变成 bthci/btatt；先 `file` 判是 pcap 还是 btsnoop，再决定用哪套过滤条件。
+- **验证**：`capinfos -t cap.pcap` 看链路类型是不是 251/256，再 `tshark -r cap.pcap -Y btatt -c 5 -T fields -e btatt.opcode` 能打印出操作码就说明有 ATT 流量；在线环境下 `bluetoothctl show` 能列出控制器且 `bluetoothctl scan on` 有输出，才说明 BlueZ 与权限都通。
+
 ## 攻击链与解题流程
 
 ### Step 1 定性抓包层级

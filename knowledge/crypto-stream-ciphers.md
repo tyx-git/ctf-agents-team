@@ -187,6 +187,20 @@ c = m ⊕ AES(key, nonce||counter)
 - **nonce 可预测**：不需要复用也能算；
 - **密钥流截断**：只加密部分。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（异或恒等式、BM 定理、RFC 8439 的 nonce 布局）｜L2 实现/库层（pycryptodome 的 CTR 参数、z3 的编码代价、cryptography 的 ChaCha20）｜L3 工具/环境层（Python 版本、随机源、crib 工具链维护状态）｜L4 题型/出题层（给一堆密文还是给一个固定 nonce 的加密服务）。
+- **L1｜密钥流复用与 many-time pad**：仍然成立。`c1⊕c2 = m1⊕m2` 是异或恒等式，与算法和版本都无关；2023 年后 CTF 里仍是最高频的一种，只是载体从“给一堆密文”变成“给一个固定 nonce 的加密接口”，判据还是密文等长且头部重复。
+- **L1｜Berlekamp–Massey 与 LFSR 恢复**：仍然成立。`2L` 位输出就够定出最短 LFSR，Sage 10.7（2025-08）的 `berlekamp_massey` 接口未变；但题目给的是非线性滤波或组合生成器时，BM 只能定出线性部分，要转本文的相关攻击。
+- **L1｜RC4 与 WEP 风格偏置**：仅历史题。TLS 的 RC4 套件在 1.1.0 就被移除，RFC 7465（2015-02）正式禁用，OpenSSL 3.x 把 RC4 塞进 legacy provider（默认报 unknown cipher）；CTF 里只剩“给 RC4 密钥流找偏置”的教学题，且多靠固定前缀的统计累积。
+- **L1｜ChaCha20 与 CTR 的 nonce 管理**：仍然成立。RFC 7539 已被 RFC 8439（2018-06）取代，96 位 nonce 配 32 位计数器的布局没变；`cryptography` 与 pycryptodome 都按 8439 实现，同一 nonce 下两段密文异或仍然直接泄露明文异或。
+- **L2｜pycryptodome 3.20（2024-05）的 AES-CTR**：条件可用。`AES.new(key, AES.MODE_CTR, nonce=..., initial_value=...)` 与老的 `counter=` 两套参数并存、语义不同；用错会把 8 字节 nonce 当成整 128 位计数器，密钥流整体错位却不报错，这是复现失败最常见的原因。
+- **L2｜z3 4.12 与 4.13 解 LFSR**：条件可用。用 `BitVec` 建模异或与移位在 4.13 上仍可用，但位宽上到几千时求解会退化到分钟级；600 位以上的 GF(2) 线性系统直接上 `sympy` 或 `galois` 做高斯消元，比 z3 快两个数量级。
+- **L3｜Python 3.13（2024-10）与随机源**：窗口收窄。3.13 移除 `crypt` 等模块与流密码无关，但题目若用 `random.getrandbits` 生成密钥流，MT 未变、624 个 32 位输出即可恢复状态；换成 `secrets` 或 `os.urandom` 之后就只剩复用一条路。
+- **L3｜xortool 一类 crib 工具**：条件可用。这类工具依赖 Python 3 与启发式打分，2023 年后维护缓慢，新 Python 上安装要加 `--use-pep517` 或换预编译包；实战里手写字节异或加语言模型打分往往更快，工具只用来初筛。
+- **L4｜题型迁移**：仍然成立但包装变化。2015–2020 以“给一坨 LFSR 输出求反馈多项式”为主；2023 年后更多是“给加密服务加固定 nonce”，把密钥流复用包装成协议题，先看 nonce 是否由服务端固定再决定用 crib 还是解方程。
+- **验证**：`python -c "import Crypto; print(Crypto.__version__)"` 对齐版本后，对同一 nonce 把同一明文加密两次，密文相同即说明 CTR 或 ChaCha20 没有被内部随机化，“nonce 复用”假设成立；再把两段不同明文的密文异或，看是否出现可读片段，以此确认 crib 路线。
+
 ## 攻击链与解题流程
 
 ### Step 1：读加密实现

@@ -474,3 +474,19 @@ def lwe_attack(a_list, b_list, q, B):
    - beta 参数 → small_roots 中 beta=0.5 表示因子约 N^0.5 大小
    - 整数溢出 → 用 SageMath 的 ZZ 而非 Python int
 ```
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（LLL/BKZ 的近似质量、Coppersmith 的 N^(1/deg) 界、HNP 归约）｜L2 实现/库层（SageMath 的 `matrix(ZZ).LLL()`、fpylll 0.6、flatter、z3）｜L3 工具/环境层（Sage 打包的 Python 版本、单机 CPU 与内存、编译依赖）｜L4 题型/出题层（RSA 部分位、偏置 nonce、背包、MLWE）；L1 几乎不动，L3 的一次 Sage 大版本就能让脚本 ImportError。
+- **L1｜LLL/BKZ 与 Hermite factor**：仍然成立。LLL 的多项式时间与 δ≈1.02 量级、BKZ 的 block_size 与输出质量之间的取舍几十年没变，`BKZ.Param(block_size=25)` 这类经验参数今天照样有效；真正变化的是算力，不是算法。
+- **L1｜Coppersmith 单变量小根界**：仍然成立。`|x0| < N^(1/deg)` 的定理与 `small_roots` 的调用方式不变，但 2023 年后 CTF 更常考多变量与"部分位已知"的 Herrmann-May/Boneh-Durfee 变体，单变量模板只覆盖其中一小半。
+- **L1｜Boneh-Durfee 的 d < N^0.292**：条件可用。理论上界仍在，但实际能跑到哪取决于格维数与缩放参数，多数 writeup 的成功区间比 0.292 更保守；遇到 d 偏大的题先按 0.27 估算，再决定是否退回 Wiener。
+- **L1｜ECDSA nonce 复用与 HNP**：窗口收窄。2022 年的 Profanity 钱包事件仍证明低熵 nonce 可被批量利用，但主流钱包与库已普遍改用 RFC 6979 确定性 nonce，真实目标基本只剩自实现签名器与 CTF。
+- **L2｜SageMath 10.x 的 small_roots**：仍然成立。`f.small_roots(X=..., beta=...)` 的语义在 10.x（2023 年起的 10.0 线）未变，`PolynomialRing(Zmod(n))` 也照旧；注意省略 `beta` 时默认 1.0，部分分解题必须显式给 0.5，否则静默失败。
+- **L2｜fpylll 0.6 与 flatter**：条件可用。fpylll 0.6 仍需匹配的 cysignals 与 Python ABI，pip 装失败时优先用发行版包；flatter（2022 年起）比 fplll 的 LLL 快数倍，但只是独立命令行工具、不随 Sage 分发，维度上千时才有明显收益。
+- **L2｜z3 4.13 与格攻击的分工**：条件可用。z3 4.13 适合背包、子集和这类小规模约束，维度一过几十就远慢于 LLL；先用它验证小实例的构造是否正确、再用 LLL 扩到全尺寸，是更省时间的顺序。
+- **L3｜单机算力与 BKZ 参数**：窗口收窄。CTF 沙箱普遍 2–4 核，`block_size` 超过 40 的 BKZ 在几分钟内跑不完，实际要按需要的 δ 反推 block_size；flatter 是目前唯一能明显压缩 LLL 时间的免费手段。
+- **L4｜后量子标准带来的新题型**：仍然成立且重心前移。2024-08 NIST 发布 FIPS 203/204/205 后，ML-KEM（Kyber，q=3329、k=2/3）一类参数开始出现在 2024–2026 的题里，本文的 LLL 套路要换成对 MLWE 的 primal/dual 攻击，而不是继续套 RSA 部分位。
+- **L4｜低密度背包**：仅历史题。密度小于 0.9408 时 LLL 可解仍是教科书内容，但背包密码在真实世界 1980 年代就被淘汰，CTF 里 2020 年后已少见，出现也多是改过密度或加了模数的变体。
+- **验证**：先在 Sage 里 `M.LLL()` 与 fpylll 的 `LLL.reduction` 对同一 4×4 格各约简一次比较最短向量长度，再 `sage -c "print(version())"` 确认 10.x 与 fpylll 版本匹配，最后用小实例确认 `small_roots` 的 beta 是否真的传进去了。
+

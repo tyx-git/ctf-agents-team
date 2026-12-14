@@ -170,6 +170,21 @@ cd .. && unzip -l resigned.ipa | head
 - 分析顺序建议：砸壳 → 修 `cryptid` → 符号 demangle → 字符串交叉引用 → 反编译关键函数。
 - `otool -Iv` 能列出间接符号表（stub 指向），在 `nm` 信息不全时用来补调用关系。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（FairPlay 加密区间与 Mach-O 的 `LC_ENCRYPTION_INFO_64` 语义）｜L2 实现/库层（dumpdecrypted、frida-ios-dump、bagbak 的 dump 原理与局限）｜L3 工具/环境层（越狱窗口、重签与安装器版本、Developer Mode）｜L4 题型/出题层（加密判定、砸壳、修复重签、符号恢复）；先判定再动手，encrypted 与 decrypted 两条路的代价差一个数量级。
+- **L1｜`LC_ENCRYPTION_INFO_64` 的语义**：仍然成立。`cryptoff`/`cryptsize`/`cryptid` 三元组、arm64 页大小 `0x4000`、加密区间按页对齐，这些从 iOS 9 延续到 iOS 18/26 未变；`cryptsize` 小于文件长度是正常的，只覆盖 `__TEXT` 起始若干页，别据此判「包被弄坏了」。
+- **L1｜只有 `__TEXT` 被 FairPlay 加密**：仍然成立。`__DATA`、`__LINKEDIT` 与符号表通常明文，所以「`strings` 能读出可读字符串」不能反推 `cryptid=0`；加固方案会自行加密字符串，这一层要和应用层加密分开判，正文「FairPlay 加密与 Mach-O 结构」一节的判据仍然有效。
+- **L2｜`dumpdecrypted`**：已失效（iOS 14+）。它靠 `DYLD_INSERT_LIBRARIES` 注入、在 `+load` 里拷 `__TEXT`，iOS 14 起对第三方 dylib 注入与环境变量限制变严，新系统上经常直接不加载，所以 2023 年后的题不该再把它当主路径，只在老系统或无 Frida 环境时考虑。
+- **L2｜`frida-ios-dump` 与 `bagbak`**：条件可用。两者都靠 attach 后按 `cryptoff/cryptsize` 读解密页（`Memory.readByteArray`）再重组 Mach-O；前者原仓库是 Python 2、实际要用社区 Python 3 分支，`-l/-u/-o/-H` 四个参数够用，后者对多架构与 Extension 的支持更好但绑定 Node 版本，老 Node 上跑到一半断开是常见坑，含 Extension 的包两支都要单独 dump。
+- **L2｜dump 后的三处修复**：仍然成立。`cryptid` 置 0、`LC_CODE_SIGNATURE` 的 `dataoff/datasize` 与新文件一致、`__LINKEDIT` 偏移正确，缺一处 `codesign` 就报 `main executable failed strict validation`；工具通常自动做，手改必须用能重算的工具。
+- **L3｜重签与安装**：条件可用。由内到外签（`Frameworks` → `PlugIns/*.appex` → 主 App），漏一层报 `0xe8008015`；ad-hoc（`codesign -f -s -`）只在越狱设备可用，非越狱真机要有开发者证书且设备 UDID 在 profile 内，`ideviceinstaller` 在新系统上还要求配对记录匹配。
+- **L3｜越狱与砸壳的可行性**：窗口收窄。砸壳依赖可 attach 的越狱设备，iOS 15–16.6.1 有 Dopamine、checkm8 机型可到 17/18，A12 及以后在 iOS 17+ 无公开越狱，所以 2024 年后的「真砸壳」题基本给旧机型或现成解密包，具体以工具发布说明为准。
+- **L3｜App Store thinning 与 SwiftSupport**：仍然成立。商店包只含目标架构、Swift 运行库在系统里，解包后没有 `SwiftSupport/` 属正常，重打包不要再塞回去；FAT 包要先 `lipo -thin` 定架构，架构不匹配会表现为「dump 了但工具打不开」。
+- **L3｜Swift 符号恢复**：仍然成立。`$s` 前缀自 Swift 5（2019）固定，`nm -nm App | swift-demangle` 比盲搜字符串有效，`class-dump` 对纯 Swift 类基本无效；`__swift5_types` 与方法名段在符号被 strip 后仍是恢复入口，Ghidra 需装 demangler 插件。
+- **L4｜题型窗口收窄**：窗口收窄。2018–2021 的题常给原始商店包让你砸壳，2023 年后多数直接给 `cryptid=0` 的包，考的是「判定 + 修复 + 符号恢复」；真砸壳题需要越狱机，成本高，出现频率明显下降但判据没变。
+- **验证**：`unzip -q app.ipa -d x` 后对 `Payload` 下每个可执行文件跑 `otool -l | grep -A3 LC_ENCRYPTION_INFO`，记录 `cryptid`；dump 后再跑一遍确认全为 0，接着 `strings -a App | head` 能读出可读符号且 Ghidra 打开无 `invalid program`，才算砸壳闭环。
+
 ## 攻击链与解题流程
 
 五步是硬依赖：加密状态判错，后面全白做；dump 不完整，静态分析得到的是残缺代码。

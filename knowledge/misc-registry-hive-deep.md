@@ -142,6 +142,20 @@ Windows 8.1 起，注册表使用成对日志 `.LOG1`（主）与 `.LOG2`（辅�
 - `UsrClass.dat\Local Settings\Software\Microsoft\Windows\Shell\Bags` 与 `BagMRU`：Shellbag，记录资源管理器访问过的目录，路径按层级嵌套，节点名是序号。
 - `NTUSER.DAT\...\Explorer\RecentDocs`：`MRUListEx` 是顺序表，`.ext` 子键按扩展名分组。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 文件格式/规范层（MS-RRP 的 base block、hbin、cell 与签名族）｜L2 解析库层（regipy、python-registry、hivex、yarp 的具体版本行为）｜L3 系统/环境层（Win8.1 起的事务日志、NTFS 的 TRIM 与 Storage Sense、Python 3.12 的 distutils 移除）｜L4 题型层（手工解析 cell 还是给日志要求前滚）。格式层二十年未变，环境层一次系统更新就能让删除恢复失效。
+- **L1｜regf/hbin/cell 二进制格式**：仍然成立。base block 固定 4096 字节、0x1FC 是前 0x1FC 字节按 32 位异或、cell size 为 int32 且含自身 8 字节，这些从 Windows 2000 到 Win11 24H2 都没改；正文 §两层寻址 的偏移表可以逐字节照抄。
+- **L1｜nk/vk 的 ASCII 压缩位**：仍然成立。`nk.flags & 0x20` 决定键名按单字节还是 UTF-16LE 读，改这 1 bit 就能让字符串在树里消失，仍是出题人最爱的手法；解析器不判这一位就会得到整片乱码，正文 §签名族 里专门点过。
+- **L2｜regipy 4.0（2024-02）**：窗口收窄。4.0 把最低 Python 提到 3.9 并重排了插件接口，`RegistryHive.get_key` 与 `key.values` 保留，但正文 UserAssist 脚本里的旧导入路径要按 4.x 改；`recurse` 默认仍不返回已释放的 cell，删除恢复仍要自己线性扫。
+- **L2｜python-registry 1.3.x**：已失效（安装路径）。最后一个发布停在 2021 年，Python 3.12 移除 distutils 后 `pip install python-registry` 经常失败，装上了也可能在 `pkg_resources` 处崩；需要按 cell 偏移做低层访问时改用 yarp 或直接用 struct 手写。
+- **L2｜hivex 1.3.x**：条件可用。libguestfs 项目仍在维护，`hivexsh` 可只读挂载并导出键树；但它不校验 0x1FC，坏 hive 会静默读出垃圾，先跑正文的 check 脚本确认校验和与主次序列号，再交给 hivex。
+- **L3｜事务日志 .LOG1/.LOG2**：仍然成立。Win8.1 起的成对日志与 `HvLE` 条目结构在 Win10/11 上沿用，判新旧仍看 0x04/0x08 的序列号，只应用大于主 hive 当前值的条目；重放务必在副本上做，顺序错就会得到半新半旧的混合态。
+- **L3｜$MFT 残留恢复**：条件可用。SSD 的 TRIM 会让删除后的簇很快被复用，只有离线镜像（取证赛的 E01/raw 常见）才值得走 §删除恢复 第 3 条；Win11 默认的 Storage Sense 会进一步缩短这个窗口，写盘过的系统盘基本捞不回。
+- **L3｜校验和"改一个字节即失效"**：仍然成立。0x1FC 是 127 个 little-endian uint32 的异或而不是求和，校验不过就说明文件被截断或手改过；这是 CTF 里最稳定的第一步判据，也是正文 §易错点 表第一行。
+- **L4｜题型**：窗口收窄。纯手工解析 nk/vk 的题在减少，2023 年后更多给"主 hive 加两个 LOG"要求前滚，或要求用 Registry Explorer/RECmd 出 CSV 再分析；但 cell 级视角仍是理解前滚为什么必须按序列号排序的前提。
+- **验证**：`xxd -l 64 SYSTEM` 应见 `regf`，再跑 `python check_regf.py SYSTEM`，只有 `ok=True` 且 primary/secondary 序列号相等时才能直接遍历；不等就先重放日志，最后用 `regipy-dump -o SYSTEM | head` 确认键树能正常展开。
+
 ## 攻击链与解题流程
 
 ### Step 1：确认文件类型与完整性

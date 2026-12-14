@@ -179,6 +179,21 @@ assert p and N % p == 0
 
 失败分支：低位泄露时 x 的界常远大于可达界，需先按 `mod 2^k` 缩小 p 的候选空间，再回代 N 做整除筛选。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 方法层（Howgrave-Graham 条件、Coppersmith 可达界、Coron 界是否仍成立）｜L2 实现/库层（SageMath 的 `small_roots`、defund 实现、fpylll 的 LLL/BKZ）｜L3 工具/环境层（Python 大整数、格维与内存、Singular 后端）｜L4 题型/出题层（RSA 部分泄露、多元方程组、e 异常的分布）；界是死的，实现与题型在变。
+- **L1｜Howgrave-Graham 条件与单变量可达界**：仍然成立。`g(x0)≡0 mod N^m` 且 `||g(xX)||<N^m/sqrt(dim)` 的判据、以及 `x<N^(beta^2/delta)` 的可达界都没有变化，2023 年后的 `small_roots` 仍按这套参数工作；界算错仍是返回空列表的第一大原因。
+- **L1｜Coron 的两变量界**：仍然成立。`XY<N^(2/(3δ))` 与把 `x*y` 线性化的技巧是 2004 年的结论，至今没有更一般的多项式时间替代；变量多于两个时仍要靠 shift 多项式与 resultant/Gröbner 收尾，正文第 5、7 节的路线未过时。
+- **L2｜SageMath 10.4 的 small_roots**：条件可用。`X`、`beta`、`epsilon` 参数仍在，返回空列表通常不是无解而是界过紧；先把 `X` 减半、`epsilon` 放宽到 0.1 复测，再考虑多元构造，别一上来就加大 `m`。
+- **L2｜defund/coppersmith 的多元实现**：条件可用。该仓库多年未更新，SageMath 10.x 上常要小改 `PolynomialRing` 与 `small_roots` 的调用；`small_roots(X=(2^200,2^200), m=3, d=2)` 仍是主流入口，跑不通先看接口而不是怀疑数学。
+- **L2｜fpylll 0.6 的 LLL/BKZ**：仍然成立。SageMath 的 `Matrix.LLL` 仍以 fplll 为后端，`delta` 与 `BKZ(block_size=...)` 的语义未变；格维超过 60 后结果不稳定，多元构造失败时先降 `m` 或删冗余 shift，而不是直接上 BKZ。
+- **L3｜Python 3.11+ 的整数转字符串上限**：窗口收窄。3.11（2022-10）起 `int` 与 `str` 互转默认限制 4300 位十进制，Python 3.13（2024-10）仍默认开启；2048 位模数只有 617 位十进制不触发，但打印大 resultant 系数或乘积时会抛 `ValueError`，脚本应统一 `hex()` 或显式放宽。
+- **L3｜格维与容器的内存边界**：窗口收窄。2024 年后 CTF 容器常见 2–4 GB 内存，多元格维到 60 以上时 LLL 的系数膨胀很容易撞线；正文“降 `m` 或削 shift”的建议比换 BKZ 更有效，先算 `dim` 再决定。
+- **L4｜RSA 部分密钥泄露题**：仍然成立。高位泄露归约到单变量小根、低位泄露带 `2^k` 约束，仍是 2023–2025 的高频题；顺序仍是先 GCD 与小因子排查，再 `small_roots`，最后才多元构造。
+- **L4｜纯单变量 Coppersmith 题**：窗口收窄。出题人现在更常给两个未知量或额外约束，单变量 `small_roots` 退化成中间步骤；只会调 `epsilon` 不够，resultant 收尾与回代验证才是分水岭。
+- **L4｜e=3 直接开方题**：仅历史题。`m^3<N` 的送分题仍在，但 2023 年后更多是 `m^e>N` 需要 `small_roots`，或 e 很大转 Wiener/Boneh–Durfee；看到 e=3 先用 `iroot` 验证，失败再进格。
+- **验证**：先用 `f.small_roots(X=2**100, beta=0.5, epsilon=0.05)` 跑一个已知根的玩具多项式，确认返回根且 `f(root)%N==0`；再 `python -c "import sys;print(sys.get_int_max_str_digits())"` 确认大整数打印策略，并用 `Matrix(ZZ,[[1,0],[0,1]]).LLL()` 检查 fplll 后端可用。
+
 ## 攻击链与解题流程
 
 ### Step 1：确认模数结构与未知量上界

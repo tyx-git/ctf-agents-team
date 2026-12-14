@@ -236,6 +236,21 @@ dmesg -T | grep -iE 'usb [0-9]-|thunderbolt|pcieport|new (high|full)-speed'
 
 失败分支：`/sys/firmware/efi` 不存在说明系统以 Legacy BIOS 启动，Secure Boot 相关结论一律不可下；`nvm_version` 读取返回 `ENODATA` 说明控制器处于 safe mode（NVM 未通过认证或缺失），这本身就是"固件被动过"的强证据，而不是命令写错了。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范层（USB 类别码、PCIe 配置空间、HID 报文格式是否仍这样规定）｜L2 实现层（内核 thunderbolt 驱动、IOMMU 分组、`iommu=pt` 的具体行为）｜L3 环境层（Windows 的 Kernel DMA Protection、Secure Boot 与 lockdown、USB 授权）｜L4 题型层（真做 DMA 的题还剩多少、是否变成日志加设备树的结论题）；规范层几乎不动，失效压力集中在平台默认策略。
+- **L1｜USB 类别三元组**：仍然成立。`bDeviceClass` 为 `0x00` 表示「类别看接口」、`0x03`（HID）与 `0x08`（存储）只能出现在接口描述符，这条规则由 USB-IF 定义且多年未改版；伪装的本质仍是设备描述符写 0x00、真实意图藏在某个接口，判据是逐接口读 class、sub、proto。
+- **L1｜PCIe 配置空间与 Bus Master 位**：仍然成立。前 64 字节标准头、命令寄存器 bit2（Bus Master Enable）、BAR 低 4 位的类型标记在 PCIe 6.0（2022）规范里未变，判断「这设备能不能 DMA」仍只看这两位，与操作系统版本无关。
+- **L1｜HID Boot 键盘报文**：仍然成立。8 字节 `[modifier, reserved, key1..key6]` 与 usage 表自 USB HID 1.11 未变，BadUSB 仍按这个报文构造；变的是主机侧对新键盘的授权策略，不是报文格式本身。
+- **L2｜Thunderbolt `security` 与 `iommu_dma_protection`**：仍然成立。`none`、`user`、`secure`、`dponly`、`usbonly`、`nopcie` 这组枚举在 Linux 6.6 LTS（2023-10）与 6.12 LTS（2024-11）的 thunderbolt 驱动里仍是同一套；`iommu_dma_protection` 读出 1 时安全级别让位于 IOMMU。
+- **L2｜IOMMU group 与 `pcie_acs_override`**：条件可用。`iommu_group` 仍是 VFIO 的最小归属单位，「同组设备不可隔离」的结构性问题没有解决；`pcie_acs_override` 一直是下游补丁，Arch 与 Proxmox 内核带、mainline 不带，不要假设发行版通用。
+- **L2｜`iommu=pt` 直通模式**：仍然成立。6.x 内核里 `iommu=pt` 仍给设备建 1:1 映射，等于把整段物理内存暴露给该设备，这正是「裸 DMA」题的默认设定；判据是 `/proc/cmdline` 里出现 `iommu=pt` 或 `intel_iommu=off`。
+- **L3｜Kernel DMA Protection**：窗口收窄。Windows 10 1803 起对新机型默认启用，Windows 11 24H2（2024-10）的整机默认配置里仍在，锁屏期间的 DMA 读取会被重映射单元挡下；题面若写「锁屏被读内存」，必须假定该机型没开这个功能或 IOMMU 被关。
+- **L3｜Secure Boot 与内核 lockdown**：条件可用。开 Secure Boot 且内核进入 `lockdown=confidentiality` 后，`/dev/mem`、`ioperm` 与未签名模块全被禁，用户态 DMA 工具链直接失效；CTF 的内存 dump 多来自关掉 Secure Boot 的机器或虚拟机。
+- **L3｜USB 设备授权（`usbguard`、`authorized_default`）**：条件可用。企业镜像里常见「新设备默认不授权」，未授权的 HID 不会绑定驱动，BadUSB 第一跳就被挡住；判定看 `/sys/bus/usb/devices` 下各设备的 `authorized` 值与 `usbguard list-devices`。
+- **L4｜题型重心**：仍然成立。2023 年后这类题以「日志加设备树 dump 的结论题」为主，真给一台机器做 DMA 的极少；答案落在植入类型、时间线与证据链，本文的 Triage 顺序仍是主干。
+- **验证**：分别跑 `lspci -tvnn` 与 `lsusb -t` 确认设备挂在 PCIe 桥还是 root hub，再 `cat /proc/cmdline` 看 IOMMU 参数、`dmesg` 里 grep `DMAR` 看有无 fault；四项拼起来能区分「USB 类伪装」与「真 DMA」两条路线，缺一项就先补日志再下结论。
+
 ## 攻击链与解题流程
 
 ### Step 1：从题面与日志确定物理入口

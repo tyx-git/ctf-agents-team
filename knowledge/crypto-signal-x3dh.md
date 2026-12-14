@@ -114,6 +114,21 @@ KDF_CK(ck)         = (HMAC(ck, 0x01), HMAC(ck, 0x02))  → (mk, next_ck)
 | post-compromise security | DH 棘轮换钥 | DH 私钥复用、棘轮停滞 |
 | 可否认性 | 无签名于消息本身（只有 SPK 签名） | 换成消息级签名即丧失 |
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（X3DH 的四重 DH、KDF 的域分离、Double Ratchet 的键推导）｜L2 实现/库层（libsignal、`cryptography`、PyNaCl 的具体行为）｜L3 工具/环境层（Python 版本、HKDF 接口、题目给的会话日志）｜L4 题型/出题层（还考不考经典 X3DH、是否已换成 PQXDH 变体）。
+- **L1｜X3DH 的四重 DH 与认证**：仍然成立。`DH1 = DH(IKA, SPKB)` 提供双向认证、`DH3/DH4` 提供前向保密的结构没变，X3DH 规范 rev 1（2016）仍是经典部分的对拍基准；2023-09-19 之后 Signal 用 PQXDH 在四重 DH 之上追加一次 KEM 封装，四重 DH 本身没有被替换。
+- **L1｜`F = 0xFF…` 的域分离前缀**：仍然成立。KDF 的 IKM 必须以 32 个 `0xFF`（X25519）或 57 个（X448）开头，`salt` 取全零、`info` 取应用串；漏掉 `F` 是「本地算出来解不开密文」的第一原因，和库版本无关，X25519 的 `F` 长度也不会因为新版本变化。
+- **L1｜SPK 签名不可省**：仍然成立。去掉 `Sig(IKB, Encode(SPKB))` 后恶意服务器可以塞自己生成的 `SPKB`，再配合窃取的 `IKB` 私钥算出 `SK`；2023 年后的题仍把这个缺口当「弱前向保密」考点，判据是 bundle 里有没有签名、客户端有没有验。
+- **L1｜Double Ratchet 的 `KDF_RK`/`KDF_CK`**：仍然成立。`KDF_RK(rk, dh_out)` 里 `rk` 是 salt 不是 IKM、`KDF_CK` 用 `HMAC(ck,0x01)`/`0x02` 分出消息键与下一个链键，这两个细节 2023 年后没有改动；写反 salt/IKM 是整条链全错的最常见原因。
+- **L1｜header 进 AD**：仍然成立。`(dh, pn, n)` 必须作为关联数据参与 AEAD，否则攻击者能改棘轮坐标打乱 `MKSKIPPED`；这是协议设计层的要求，任何库都不会替你补，题目里 `AD` 只取公钥拼接时就说明有洞。
+- **L2｜libsignal 的迁移**：窗口收窄。旧的 `libsignal-protocol-java` 已停止更新（以仓库状态为准），主线迁到 Rust 的 `libsignal`，`KDF_RK` 的 `info` 标签（`WhisperRatchet`/`WhisperText` 一类）只在旧实现里严格一致；用 `cryptography` 手写时按规范字符串走，别照抄某个 client 的常量。
+- **L2｜`cryptography` 的 HKDF 接口**：仍然成立。41（2023）之后的 `HKDF(hashes.SHA256(), length, salt, info).derive(ikm)` 签名未变，`X25519PrivateKey.exchange` 也保持「传入对方公钥返回 32 字节共享秘密」；它不做任何域分离，`0xFF` 前缀与 `info` 要自己拼。
+- **L3｜题面给的会话日志**：条件可用。2023 年后的题更喜欢直接给 `session.json` 或一串 `(dh, pn, n)` 头，要求从中间某条消息反推 `SK`；先确认日志覆盖了几次 DH 棘轮，只有一次往返时 `pn` 基本用不上，判据是 `dh` 字段变了几次。
+- **L4｜题型：仍以「少一个参数」为主**：仍然成立。X3DH 题的常见形态是漏 `0xFF`、漏 `AD`、漏 `DH4`、OPK 复用，改对一个常量就能解；2023 年后出现 PQXDH 变体（追加 KEM 共享秘密），识别信号是代码里多了一次 `encapsulate`/`decapsulate`。
+- **L4｜SPQR 与后量子棘轮**：窗口收窄。Signal 公布的 SPQR（Sparse Post-Quantum Ratchet）把 ML-KEM-768 放进棘轮，CTF 里开始出现「后量子棘轮」变体题；遇到时先分清是 PQXDH（握手期）还是 SPQR（棘轮期），两者的密钥注入点完全不同。
+- **验证**：用题目 bundle 复算 `ikm = 0xFF*32 || DH(IKA,SPKB) || DH(EKA,IKB) || DH(EKA,SPKB) [|| DH(EKA,OPKB)]`，再 `HKDF(SHA256, 32, salt=0x00*32, info)` 得 `SK`，能解开首条密文说明握手链路正确；随后按 `(dh,n)` 推进两条消息，若第 `n+1` 条解不开，问题必在 `KDF_CK` 的 `0x01`/`0x02` 分支上。
+
 ## 攻击链与解题流程
 
 ### Step 1：还原会话参数

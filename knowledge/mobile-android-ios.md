@@ -307,6 +307,21 @@ Interceptor.attach(cls['- fileExistsAtPath:'].implementation, {
 
 对抗要点：检测点通常不止一处（Java 层 + native 层 + 服务端），单点 hook 容易漏；先 `frida-trace` 观察哪些检测被触发，再逐个处理。Play Integrity / SafetyNet 属服务端校验，客户端 hook 基本无效，只能换思路（找测试环境、改服务端信任的输入）。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 容器/格式层（APK 的 ZIP+AXML+DEX、IPA 的 Mach-O 与 `Info.plist`、签名块布局）｜L2 工具层（jadx、apktool、Frida、objection、class-dump 的版本行为）｜L3 平台/运行时层（ART、Android 14/15 的权限与存储、iOS 17/18 的越狱与 FairPlay）｜L4 题型层（纯 Java 校验，还是加固壳/Flutter/Unity 载体）。
+- **L1｜APK 容器结构**：仍然成立。APK 仍是 ZIP，`classes*.dex`、`resources.arsc`、`lib/<abi>/` 的布局未变；v2/v3 签名块位于 ZIP 中央目录之前，`unzip -l` 看不到，这也是「明明签名了却没在文件列表里」的原因，判据仍是 `apksigner verify -v`。
+- **L1｜DEX 与 smali 补丁**：仍然成立。`const/4`、`if-eqz`/`if-nez`、`return` 的补丁套路与 `.locals` 同步规则在 API 35 上不变；真正的坑是 R8 full mode（AGP 8 默认，2023 起）把方法内联后补丁点消失，这时要先看有没有 `mapping.txt` 再决定改 smali 还是 hook。
+- **L2｜jadx 1.5 系列**：仍然成立。`--deobf` 对重命名类有效，但对 R8 full mode 的字符串加密与内联无能为力；加固包用 jadx 只能看到壳，判断依据是 `apkanalyzer dex packages` 里只有壳包名，此时应转 `frida-dexdump` 而不是继续读假代码。
+- **L2｜apktool 2.9+ 与资源反编译**：条件可用。资源混淆（AndResGuard）或压缩过的 `resources.arsc` 会让 `apktool d` 报错，退路是 `apktool -r` 只解 smali，或 `--use-aapt2` 换解析器；重打包前先确认 `aapt2` 版本与目标 build-tools 对齐，否则资源 ID 会错位。
+- **L2｜Frida 17 的 API 变更**：窗口收窄。Frida 17（2025）移除了 `Module.findExportByName`，改用 `Module.getExportByName`，旧脚本直接抛 `TypeError`；`Interceptor.attach`/`replace`/`Stalker` 的语义没变，但 `Java.use` 对 hidden API 的访问在新 Android 上更依赖 Frida 自身的 JNI 通道。
+- **L3｜证书固定与用户 CA**：仍然成立。Android 7（API 24）起默认不信任用户 CA，必须改 `network_security_config` 或装系统 CA；Android 14（API 34）起系统 CA 由 Conscrypt APEX 提供，改 `/system/etc/security/cacerts` 不再生效，`<pin-set>` 与 OkHttp `CertificatePinner` 仍要单独绕。
+- **L3｜`run-as` 与 debuggable**：窗口收窄。`run-as` 仍要求 `android:debuggable="true"`；Android 12（API 31）起 `adb backup` 对非 debuggable 应用基本不可用，所以「改 manifest 加 debuggable 重打包」这条路在 2023 年后比找备份更实用，代价是签名变化会触发校验。
+- **L3｜iOS 侧 FairPlay 与越狱**：仍然成立。`LC_ENCRYPTION_INFO` 的 `cryptid=1` 表示 App Store 加密，静态只能看字符串与资源，必须越狱设备 dump；iOS 17/18 上 `frida-ios-dump` 依赖 frida 版本与越狱环境匹配，无设备时只能做静态与备份分析，别在 `class-dump` 空输出上反复试。
+- **L3｜Keychain 与备份**：条件可用。普通备份不含 Keychain，只有加密备份才包含；`Manifest.db` 的 `fileID` 分目录映射仍可用，但 iOS 17/18 的备份格式细节有调整，解析失败时先用 `idevicebackup2 info` 确认加密标志再改脚本。
+- **L4｜题型迁移**：条件可用。纯 Java 字符串比较题在 2023 年后明显减少，主流载体变成 Flutter（`libapp.so`）、RN（`index.android.bundle`）、Unity（`libil2cpp.so` + `global-metadata.dat`）与加固壳；先按文件特征判载体，再决定用 blutter、Il2CppDumper 还是脱壳，比上来就 jadx 快得多。
+- **验证**：`jadx --version`、`apktool --version`、`frida --version` 三条对齐本文适用版本，再用 `frida-ps -Uai` 确认设备侧 `frida-server` 同版本可连；静态侧用 `apksigner verify -v app.apk` 与 `aapt dump badging app.apk | head` 核对签名与入口，iOS 侧用 `plutil -convert xml1 -o - Info.plist` 验证能读到明文 plist。
+
 ## 攻击链与解题流程
 
 ### Step 1：容器指纹

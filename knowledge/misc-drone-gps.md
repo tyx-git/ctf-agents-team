@@ -160,6 +160,21 @@ GPS 无认证、无加密，**只要比真信号强就能覆盖接收机**，这
 
 MAVLink 侧更直接：`GLOBAL_POSITION_INT`/`GPS_RAW_INT` 是普通消息，谁先发包、包从哪来都无所谓，注入即可让地面站显示假位置。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（MAVLink 帧格式与 CRC_EXTRA、NMEA 0183 的语句与校验是否仍成立）｜L2 实现/库层（pymavlink 2.4.4x、ArduPilot 4.5、PX4 1.14、MAVProxy 1.8.7x 的默认行为）｜L3 工具/环境层（Wireshark 的方言配置、gpsd 版本、端口与串口默认值）｜L4 题型/出题层（「解 pcap 还原航线」是否已被「注入 COMMAND_LONG 拿 flag」和 ULog 二进制日志取代）。
+- **L1｜MAVLink v2 帧与 CRC_EXTRA**：仍然成立。0xFD 起始、msgid 占 3 字节、校验用 CRC-16/MCRF4XX（X.25 初值 0xFFFF）再追加一字节 CRC_EXTRA，这套算法自 2013 年起没改，2023 年的规范更新也没动帧层；判据是手算结果与 pymavlink 给出的一致，不一致几乎总是漏了 CRC_EXTRA 那一字节。
+- **L1｜载荷字段按宽度重排**：仍然成立。序列化时按类型宽度从大到小重排是规范的一部分，线上顺序与 XML 定义顺序不同，任何版本的 pymavlink 都不会替你改；手工解帧仍要按重排后的偏移算，这是 2024 年题里最容易算错的一步。
+- **L1｜MAVLink 2 截掉载荷尾部零字节**：条件可用。v2 会把末尾的零字节裁掉、len 表示实际长度，解析时必须按缺省补零；v1 与 v2 混抓的题里「len 小于结构体固定长度」是正常现象而不是坏包，按固定长度硬切会把后面的包全部解错。
+- **L1｜MAVLink 2 签名的默认状态**：条件可用。v2 帧留了 13 字节签名区（incompat_flags 的最低位），但 ArduPilot 4.5 与 PX4 1.14 默认不启用 SIGNING，「能发包就能冒充地面站」这条在 2023 年后仍然成立；判据是连上后看参数表里有没有 SIGNING 相关项。
+- **L2｜pymavlink 2.4.4x 的收发接口**：条件可用。mavutil.mavlink_connection 与 recv_match 的接口稳定，但 udpout 连接要先 wait_heartbeat 才拿得到 target_system；2023 年后大量 tlog 是 v2 带扩展字段，给 robust_parsing=True 更不容易整包丢弃。
+- **L2｜ArduPilot 4.5 的默认流速率**：窗口收窄。4.5（2024）的默认参数里 SRx 流速率偏低，连上后不一定自动收到 GLOBAL_POSITION_INT，要先发 msgid 511 的 SET_MESSAGE_INTERVAL 显式请求；按 3.x 时代「等几秒就有位置包」写的脚本会一直超时，具体值以各机型默认参数为准。
+- **L2｜PX4 的 offboard 切换条件**：条件可用。PX4 1.14 之后 offboard 仍要求持续以 2 Hz 以上发 setpoint 才会切入，注入脚本发一帧 setpoint 就等结果会一直停在 position 模式；要先切模式再持续发，2023 年后的题里这是「注入成功但无人机不动」的常见原因。
+- **L1｜NMEA 0183 的 GGA/RMC 与 XOR 校验**：仍然成立。$ 到 * 之间逐字节异或取两位大写十六进制、字段顺序与定位质量取值（0/1/2/4/5/6）在 0183 3.x 之后没变，多星座的 $GNGGA 只是 talker id 不同，校验算法完全一样。
+- **L3｜gpsd 3.25 与 Wireshark 方言**：条件可用。gpsd 3.25（2023）的 gpsfake 与 gpsmon 仍能回放文本 NMEA；Wireshark 自带的 mavlink 解析器默认只认 common.xml，自定义 msgid 要在首选项里换方言才解得出，2024 年后的题经常用自定义消息绕开现成脚本。
+- **L3｜Remote ID 与 ADS-B 新入口**：条件可用。FAA 的 Remote ID 规则 2023-09 生效后，无人机题开始出现 ASTM F3411 的广播帧（Wi-Fi NAN 或蓝牙），这类包不在 14550 端口上，抓包要先看 802.11 与 BLE，而不是只过滤 UDP。
+- **验证**：`tshark -r flight.pcap -Y mavlink -c 5` 能解出 HEARTBEAT 就说明帧层与方言都对，再 `python -c "from pymavlink import mavutil;print(mavutil.mavlink.WIRE_PROTOCOL_VERSION)"` 确认走的是 v2；最后手工对一帧算一次 CRC_EXTRA 与工具结果比对，一致才说明本文的解帧路径当前可用。
+
 ## 攻击链与解题流程
 
 ### Step 1 定位协议与端点

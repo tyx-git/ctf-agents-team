@@ -156,6 +156,20 @@ CTF 里常要求“自动玩到高分/通关”，协议级最稳。
 
 绕过：找未校验字段；重放合法包；降频。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 协议层（WebSocket、Protobuf、自定义二进制帧有没有稳定规范）｜L2 实现层（Wireshark、Scapy、mitmproxy 对同一帧的解析差异）｜L3 工具/环境层（Android 证书信任、反作弊内核模块、Python 运行时）｜L4 题型层（只给 pcap 的题还剩多少、是否改成直接给源码）；自定义协议没有 L1，层数越高越靠「逐题还原」。
+- **L1｜WebSocket 帧（RFC 6455）**：仍然成立。`FIN`、opcode、mask、length 的帧结构与「客户端必须 mask」的规则自 2011 年未变，浏览器 DevTools 与 mitmproxy 10（2023）看到的帧布局一致；只要题面是 WS，本文「先切帧再解 JSON」的顺序永远成立。
+- **L1｜Protobuf wire format**：仍然成立。字段号加 wire type 的变长编码在 protobuf 3.x、4.x 与 `protoc --decode_raw` 上一致，没有 schema 也能按 tag 拆；不要假设字段顺序，一律按 tag 号读，遇到 `0x00` 结尾的 packed 数组要单独处理。
+- **L2｜自定义帧头（长度、opcode、seq、CRC）**：条件可用。这类布局没有标准，逐题还原仍是唯一办法；CRC32 用 `zlib.crc32` 复算即可，但有些实现用的是 CRC32C 或对结果取反，先拿两帧已知数据对齐再批量解。
+- **L2｜mitmproxy 与 Android 证书链**：窗口收窄。Android 7（API 24）起应用默认不信任用户 CA，Android 14（API 34，2023-10）与 15（API 35，2024-10）没有放宽，抓 HTTPS 仍要改 `network_security_config` 或把证书装进系统分区。
+- **L2｜Frida hook Unity IL2CPP 客户端**：条件可用。IL2CPP 游戏普遍对 `global-metadata.dat` 加密，`Module.findExportByName` 找不到符号，要先 dump metadata 恢复符号表；本文按 Frida 16 写的脚本在 Frida 17（2025）上要按 changelog 改 attach 写法。
+- **L3｜内核态反作弊**：条件可用。EAC、BattlEye、Vanguard 在 2023 年后普遍进 ring0 并拦用户态 hook，真实客户端上 Frida 会被检测并断线；CTF 给的是自研服务端，按协议层发包最稳，别把真实反作弊的结论套到题目上。
+- **L3｜Python 的 socket 与 asyncio**：仍然成立。`socket`、`asyncio.open_connection` 接口未变，协议级 bot 可以直接照本文写；注意 Python 3.12 起无运行循环时 `asyncio.get_event_loop()` 会告警，改成 `asyncio.run` 更省事。
+- **L3｜Scapy**：仍然成立。2.5（2022）到 2.6 系列的 `Raw`、`bind_layers` 用法未变，自定义层仍是重组 UDP 游戏包最快的方式；pcapng 早已是默认格式，`rdpcap` 直接读，不用先转 pcap。
+- **L4｜题型重心**：仍然成立。2023 年后游戏题更多直接给客户端源码或服务端二进制，「逆协议」退化成「读代码加找校验点」；只给 pcap 的题仍在，但通常配一个可交互服务端，考的是重放与降频而不是纯解帧。
+- **验证**：先 `tshark -r game.pcap -q -z follow,tcp,raw,0` 导出首包十六进制确认帧头，再跑 `python3 -c "import scapy;print(scapy.__version__)"` 与 `mitmproxy --version` 核对工具链；最后按本文 Step 2 切出前 20 帧，长度字段与实际边界全部对齐才算还原成功。
+
 ## 攻击链与解题流程
 
 ### Step 1：抓包

@@ -175,6 +175,20 @@ adb shell settings put secure enabled_accessibility_services ""
 - 受限设置入口在"应用信息 → 右上角菜单 → 允许受限设置"，各 ROM 文案不同但路径一致。
 - 声明 `isAccessibilityTool="true"` 的服务开启提示更弱，样本会滥用这个标记，检测时应视为可疑信号。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（无障碍服务的系统绑定模型是否仍成立）｜L2 实现/库层（`AccessibilityServiceInfo`、节点树、手势注入的框架版本行为）｜L3 工具/环境层（adb、secure settings、ROM 受限设置与平台策略）｜L4 题型/出题层（CTF 里还出不出、出成恶意样本还是自动化 bot）；越靠 L1 失效越慢，L3 最容易被一次系统升级整体带走。
+- **L1｜无障碍服务的系统绑定模型**：仍然成立。服务只能由系统 bind，`BIND_ACCESSIBILITY_SERVICE` 是 `signature|privileged` 级权限、应用无法 `startService` 自启，这套模型从 API 21 到 Android 16（API 36，2025-06）没有变化；因此任何"复刻服务"的题都必须落到设置页或 adb 写 secure settings 两条路，别指望应用内直接拉起。
+- **L2｜`AccessibilityServiceInfo` 与 `isAccessibilityTool`**：条件可用。`isAccessibilityTool` 自 API 31（Android 12）引入，Android 14（API 34，2023-10）起 targetSdk 34 且声明 false 的服务在开启时会收到更强的系统提示、部分 ROM 追加二次确认；能力判定仍以 `dumpsys accessibility` 读回的 flags 为准，不看清单文案。
+- **L2｜`getRootInActiveWindow` 与节点树读取**：仍然成立。API 21–36 的方法签名未变，`findAccessibilityNodeInfosByText`/`ByViewId` 仍是定位控件的入口；但节点树只覆盖可见窗口，密码框 `getText()` 返回掩码的现状在 Android 14/15 上依旧，要拿明文只能 hook `getText()` 或改走 `onKeyEvent`（需 `canRequestFilterKeyEvents`）。
+- **L2｜`dispatchGesture` 与 `performAction`**：条件可用。`dispatchGesture` 自 API 24 引入、Android 16 上仍可用，`ACTION_SET_TEXT` 对非 editable 节点静默返回 false；Android 14 起部分厂商 ROM 对注入事件打 `FLAG_INJECTED` 检测，坐标点击比节点点击更脆，用 `getBoundsInScreen()` 动态算坐标是必要步骤。
+- **L3｜adb 写 `secure` 表启用服务**：条件可用。`settings put secure accessibility_enabled 1` 与 `enabled_accessibility_services` 必须同时写，写入后经 `ContentObserver` 异步生效，脚本要留 1–2 秒再断言；Android 13（API 33）起侧载应用还要过"受限设置"，Android 15/16 的部分 ROM 把启用列表迁到厂商自定义键，必须回读 `dumpsys` 才能确认。
+- **L3｜Android 13 受限设置与 Android 16 高级保护**：窗口收窄。2022-08 的 Android 13 起，非商店安装的应用开启无障碍前需在应用信息页手动"允许受限设置"；Android 16（API 36）的 Advanced Protection 模式默认收紧侧载与敏感授权（细节以 Android 16 发布说明为准），预置该模式的比赛镜像会让 adb 直改 settings 失效，只能回 UI 路径。
+- **L3｜`dumpsys accessibility` 作为绑定证据**：条件可用。`Bound services` 段在 Android 12–16 的字段基本稳定，但 OEM 会裁剪或改名；稳妥判据是 `settings get secure enabled_accessibility_services` 回读加 `logcat -s AccessibilityService` 双查，只有配置 XML 里的声明不能算绑定成功。
+- **L3｜`uiautomator dump` 作为无障碍替代**：仍然成立。Android 16 上 `uiautomator dump /sdcard/ui.xml` 仍可用，是无障碍开关被平台策略挡住时的首选替代；但它只给静态快照，验证码类动态界面仍需 `input tap` 加截图循环，别指望一次 dump 拿全。
+- **L4｜题型重心迁移**：仍然成立但重心变了。2023–2026 年"自己写一个无障碍服务代点"的题明显减少，更多是给一个已启用的恶意样本让你还原它读了什么（`dumpsys` + `logcat` + Frida hook）；题目若只要求自动提交，优先用 adb `input`/`uiautomator` 复现，不必复刻服务。
+- **验证**：`adb shell settings get secure enabled_accessibility_services`、`adb shell dumpsys accessibility | sed -n '/Bound services/,/^$/p'` 与 `adb logcat -s AccessibilityService` 三处同时出现目标包名与事件输出，才算本文主路径在当前镜像成立；只有清单与配置 XML 声明不能作为证据。
+
 ## 攻击链与解题流程
 
 ### Step 1：定位服务与配置

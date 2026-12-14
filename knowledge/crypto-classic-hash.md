@@ -325,6 +325,19 @@ def peel(s, depth=8):
 剥到"可打印但语义不通"就停手，转去做古典密码 Triage，别把已是明文的内容再解一次；
 多层嵌套要记录每层用了什么，写 WP 时可直接复现。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Merkle–Damgård、HMAC、CRC 的数学性质）｜L2 实现/库层（`hashlib`、pycryptodome、OpenSSL provider、`passlib`）｜L3 工具/环境层（Python 3.13、镜像的 FIPS 模式、命令行工具）｜L4 题型/出题层（长度扩展与 OTP 复用是否还常见）；L1 稳如磐石，出事的全是 L2 与 L3。
+- **L1｜Merkle–Damgård 长度扩展**：仍然成立。MD5、SHA-1、SHA-256 的 `H(secret || data)` 接口仍可扩展出 `H(secret || data || padding || append)`，SHA-3、SHAKE 与 BLAKE3 因海绵或树结构不受影响；判据永远是源码里有没有 `hashlib.md5(secret + msg)` 这种拼接。
+- **L2｜`hashlib` 的 MD4 依赖 OpenSSL legacy provider**：窗口收窄。OpenSSL 3.0（2021-09）起 MD4 默认不加载，Python 3.13 上 `hashlib.new('md4')` 直接抛 `ValueError`；要么加载 legacy provider，要么改用 `pycryptodome` 的 MD4，别在题解里假设系统自带 legacy。
+- **L2｜HMAC 本身**：仍然成立。RFC 2104 的 `H(K⊕opad || H(K⊕ipad || m))` 结构未变，长度扩展打不穿 HMAC；被绕过的永远是"用 `H(secret||msg)` 冒充 HMAC"或截断 MAC 后逐字节比较，与库版本无关。
+- **L2｜CRC32 的线性伪造**：仍然成立。CRC 是 GF(2) 上的线性变换，给定校验值反解数据仍是解线性方程组；`zlib.crc32` 与 `crcmod.mkCrcFun` 的 `initCrc`、`xorOut` 默认值不同，混用会得到差一位的结果。
+- **L3｜Python 3.13 移除 `crypt` 模块**：已失效。2024-10 起 `import crypt` 报 `ModuleNotFoundError`，`/etc/shadow` 的 `$1$`、`$5$`、`$6$` 爆破脚本要换实现；`passlib` 1.7.4 同样是 2020-10 的最后发布且依赖 `crypt`，直接换 `bcrypt` 或 `cryptography` 更省事。
+- **L3｜FIPS 模式下的 `hashlib`**：条件可用。Python 3.9 起要写成 `hashlib.md5(usedforsecurity=False)` 才能在 FIPS 镜像里用上；2023 年后部分 CI 镜像默认开 FIPS，脚本漏这个参数会直接抛 `ValueError`，本地却复现不了。
+- **L1｜TLS 1.3 移除 MD5 与 SHA-1 签名**：已失效。RFC 8446（2018-08）删掉了 MD5、SHA-1 的签名套件，2023 年后真实协议里已经没有"用 MD5 签证书"的口子；这条只对遗留系统成立，纯古典与哈希题不受影响。
+- **L4｜题型现状**：仍然成立。OTP 复用、单字节 XOR、长度扩展在 2023–2025 仍是高频入门题，但多放在多层编码之后；Enigma、Playfair 这类纯古典题占比下降，更多作为第一层出现。
+- **验证**：`python -c "import hashlib; print(hashlib.algorithms_available)"` 看当前镜像有没有 md4 与 md5，再用 `hlextend` 对 `md5(secret+msg)` 做一次长度扩展，服务端接受即说明本文主路径仍然成立。
+
 ## 攻击链与解题流程
 ### Step 1：定性与长度
 量字节长度、字符集、熵：纯字母指向古典，等长多段指向 OTP 复用，可打印且长度符合

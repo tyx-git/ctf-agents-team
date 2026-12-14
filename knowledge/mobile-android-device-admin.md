@@ -183,6 +183,21 @@ adb shell dumpsys device_policy | grep -iE "Device Owner|Profile Owner|Active Ad
 - 只声明 `<force-lock/>` 的样本破坏性有限，按"骚扰型"处理即可，不要为它上擦除实验。
 - 取证时应记录激活时间、策略字段与 `description` 文案，三者合起来能还原攻击意图。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/语义层（admin 三段式声明与激活模型是否仍成立）｜L2 实现/库层（`DevicePolicyManager` 各 API 的版本可用性与废弃节奏）｜L3 工具/环境层（`dpm` 命令、shell 权限、testOnly 与卸载策略）｜L4 题型/出题层（锁屏勒索题是否还常见）；L1 不动，L2 从 Android 9 起持续向 Device Owner 收敛。
+- **L1｜admin 三段式声明**：仍然成立。`BIND_DEVICE_ADMIN`（signature|privileged）、`meta-data android.app.device_admin` 指向策略 XML、`DEVICE_ADMIN_ENABLED` 的 intent-filter，三件套在 Android 16（API 36）仍是激活前提；缺任一项系统就不会列出该 admin，这是最先要核准的事实。
+- **L2｜`resetPassword` 的废弃**：窗口收窄。API 26（Android 8.0）起 deprecated，Android 14/15 上非 Device Owner 调用基本无效或被静默忽略；勒索型样本的"改密锁屏"在 2023 年后的镜像里只剩 `setPasswordQuality` 加 `lockNow` 的部分效果。
+- **L2｜Device Owner 与 Profile Owner**：条件可用。`dpm set-device-owner` 到 Android 16 仍要求设备无账号、未配置，失败文案仍是 `already some accounts on the device`；`set-profile-owner` 仍是工作资料场景唯一入口，向主用户设置必然失败。
+- **L2｜`wipeData` 与失败计数擦除**：仍然成立（能力本身）。`<wipe-data/>` 加 `setMaximumFailedPasswordsForWipe` 组合在 Android 16 上仍可触发，声明与调用不匹配则抛 `SecurityException`；所有验证必须在快照机做，且先关掉计数擦除。
+- **L2｜Android 14 的 DPM 废弃项**：窗口收窄。`setStatusBarDisabled`/`setKeyguardDisabled` 一类在 API 34 起标注 deprecated（以 API 34 参考文档的标注为准），替代是 lock task 模式；老样本照抄这些 API 在 14+ 上会静默无效，分析时要区分"没生效"与"没调用"。
+- **L3｜`dpm` 命令族**：仍然成立。`set-active-admin` 与 `remove-active-admin` 在 Android 16 的 shell 上仍可用，`remove-active-admin` 仍只对 testOnly 或 debuggable 生效；报 `Attempt to remove non-test admin` 即判死，改走 UI 停用。
+- **L3｜`dumpsys device_policy` 字段稳定性**：仍然成立。Active Admins / Device Owner / Profile Owner 三段仍是权威判据，Android 14/15 上字段顺序有调整但段名未变；用 `sed -n '/Active Admins/,/^$/p'` 按段取，比按行号截取稳。
+- **L3｜`android:testOnly` 与 `adb install -t`**：仍然成立。2023 年后 CTF 样本仍常带 testOnly 方便反复调试与移除，`dumpsys package` 的 TEST_ONLY flag 与 `pm list packages -d` 可交叉确认，这条决定了能否用 `dpm` 快速清理。
+- **L3｜admin 卸载与策略残留**：条件可用。Android 15/16 上已激活 admin 的应用卸载前仍需先停用，且密码质量、相机禁用等策略移除后不一定回滚；取证要逐项回读 `dumpsys device_policy`，不能假设卸载即清理。
+- **L4｜题型**：仅历史题（作为主考点）。2023–2026 年以"激活 admin 锁屏勒索"为主题的 CTF 题明显减少，更多是恶意样本分析题里的一段行为；判据仍是策略 XML 与 dex 调用点是否一一对应，只看 XML 会高估样本。
+- **验证**：`adb shell dumpsys device_policy | sed -n '/Active Admins/,/^$/p'` 出现目标组件，且 `aapt2 dump xmltree app.apk --file res/xml/device_admin.xml` 里确有对应 `uses-policies` 节点、运行时调用不抛 `SecurityException`，才算能力判定成立；Device Owner 身份只认 dumpsys 的 `Device Owner:` 段。
+
 ## 攻击链与解题流程
 
 ### Step 1：定位 admin 接收器

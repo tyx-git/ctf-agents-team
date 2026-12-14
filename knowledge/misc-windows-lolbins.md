@@ -151,6 +151,20 @@ scriptlet 是一个 XML：`<scriptlet><registration progid="..." classid="{...}"
 
 脚本侧的边界：4104 只覆盖 PowerShell；`cscript.exe`/`wscript.exe` 执行的 VBScript/JScript 由 AMSI 在脚本宿主进程内扫描，不进 4104。因此同一条 `.vbs` 落地，4304/4104 都不会有，能看到的只有 4688/Sysmon 1 与文件创建事件。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层是「签名二进制按文档执行」这一信任模型本身，以及脚本宿主的安全区域与脚本引擎可用性；L2 实现/库层是 regsvr32 的 /i: 参数、mshta 的协议前缀、InstallUtil 与 RegAsm 的 /U 入口、MSBuild 的任务工厂；L3 工具/环境层是 4688、Sysmon 1/3/11/22、4104 与 AppLocker 8004/8005；L4 题型/出题层是「父进程与命令行不匹配」——签名程序在做文档里没写的事。
+- **L1｜regsvr32 加 scrobj.dll 的机制没有变**：条件可用。四个参数 /s /n /u /i:<URL 或路径> 让 DllInstall 把参数当 scriptlet 处理，scriptlet 是带 classid 的 XML，脚本语言受本机引擎约束；2026 年在 22H2 与 23H2/24H2 上 scrobj.dll 仍在 System32，阻力来自检测而非 OS，命令行里出现 scrobj.dll 本身就是强特征。
+- **L1｜mshta 的安全区域决定是否静默**：仍然成立。mshta 按 URL 所在区域决定提示，Internet 区域的远程 HTA 通常弹「打开文件 - 安全警告」，只有 Intranet、受信任站点或本地不带 MOTW 的 HTA 才静默；所以「远程 mshta 一定静默」是错的，实际投放多先用容器剥掉 MOTW 或落到本地目录再执行。
+- **L2｜VBScript 引擎从 24H2 起变成按需功能**：窗口收窄。mshta vbscript: 在未装引擎的机器上报脚本引擎缺失，JScript 仍随系统提供；2024 年 5 月微软公布弃用时间线后，依赖 .vbs 与 vbscript: 的链在旧 build 上成立、在新 build 上要按发布说明实测，判断方法是用两种前缀各跑一次看哪条报错。
+- **L2｜MSBuild 的内联任务受版本约束**：仍然成立。系统自带的 v4.0.30319 只支持 CodeTaskFactory，RoslynCodeTaskFactory 需要 MSBuild 15.8 以上（VS 2017 15.8 或 .NET SDK），纯系统环境里用错工厂会报 MSB4067 或 MSB4064，表现为「编译不执行」；写项目文件前先用 -version 确认版本。
+- **L2｜InstallUtil 与 RegAsm 的 /U 入口条件不同**：仍然成立。InstallUtil 的 /U 调 Uninstall(IDictionary)，类型必须派生自 System.Configuration.Install.Installer；RegAsm 的 /U 需要 ComUnregisterFunction 静态方法，否则只反注册类型库不执行任何用户代码，这条常被误判成方法失效；两者都要求目标程序集是托管程序集且位数与框架匹配。
+- **L2｜wmic 在 24H2 上不再默认安装**：已失效。微软自 21H2 起标记弃用，24H2 起作为按需功能提供，wmic process call create 直接报「不是内部或外部命令」；替代是 Invoke-CimMethod -ClassName Win32_Process -MethodName Create，父进程链语义也随之改变，照抄清单不看 build 是这类题的第一大坑。
+- **L3｜AppLocker 默认规则放行 WINDIR 与 PROGRAMFILES**：仍然成立。绝大多数 LOLBAS 正好躺在 System32，所以「上了 AppLocker」不等于链不可用；真正压住它们的是 ASR 规则、WDAC 的哈希与发布者规则以及对脚本宿主的额外限制，判断前先用 Get-AppLockerPolicy -Effective -Xml 取实际生效面。
+- **L3｜4104 只覆盖 PowerShell**：仍然成立。cscript 与 wscript 执行的 VBScript、JScript 由 AMSI 在宿主进程内扫描，不进 4104，所以同一条 .vbs 落地只有 4688、Sysmon 1 与文件创建可见；把「4104 没有记录」当成「脚本没执行」是评估检测面时最常见的错误。
+- **L4｜题型判据：父进程与命令行不匹配**：仍然成立。单看进程名没有意义（msbuild 天天在跑），要看参数指向哪里、子进程是谁、有没有伴随落地与出网；高价值组合是 ParentImage 为 WmiPrvSE.exe、命令行指向 %TEMP% 下的 .proj、或 certutil 伴随陌生域名解析。
+- **验证**：先 `Get-AppLockerPolicy -Effective -Xml` 与 `Get-ExecutionPolicy -List` 定策略面，再 `Test-Path C:\Windows\System32\wmic.exe` 与 `Test-Path C:\Windows\System32\cmstp.exe` 确认二进制在不在；然后用只写文件的 scriptlet 跑 `regsvr32 /s /n /u /i:C:\tmp\probe.sct scrobj.dll` 并 `Test-Path C:\tmp\probe.txt`，最后 `Get-WinEvent -FilterHashtable @{LogName='Security';Id=4688} -MaxEvents 20` 看命令行字段是否为空，为空说明只开了审核没开命令行开关。
+
 ## 攻击链与解题流程
 
 ### Step 1 确认策略实际生效面

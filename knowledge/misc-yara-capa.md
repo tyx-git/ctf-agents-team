@@ -189,6 +189,19 @@ capa -f sc64 -b 0x400000 shellcode.bin
 - Go/Rust 静态链接二进制：函数多、库代码多，capa 结果被库规则淹没，需用 `--library-functions` 类选项或 `lib/` 规则过滤后再看。
 - 对 shellcode：先确定架构与基址（`-b`），再 `capa -f sc32/sc64`；基址错会导致所有 `number` 特征偏移错位、能力全空。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规则/格式层（YARA 四段骨架与 atom 抽取模型、capa 的"特征→能力→ATT&CK"判定模型）｜L2 实现/库层（YARA 4.5.x、YARA-X 1.x、flare-capa 10 的 CLI 参数与 JSON 字段、`yara-python` 绑定）｜L3 工具/环境层（Python 版本下限、capa-rules 与引擎分离、UPX 与 FLOSS 的可用性）｜L4 题型/出题层（题面是"写一条规则"还是"给样本出家族/ATT&CK 结论"）。
+- **L1｜YARA 规则骨架与 atom 抽取**：仍然成立。`meta`/`strings`/`condition` 的四段结构与"抽 4 字节原子、字符串短于 4 字节退化到线性比对"的编译模型，在 4.5.x 与 YARA-X 1.x 上一致；正文"短字符串必然变慢"的判据仍靠编译期 `may slow down scanning` 警告验证，不靠猜。
+- **L2｜`xor` 与 `nocase` 互斥、`base64` 需 ≥3 字节**：仍然成立。这两条是编译器硬约束，4.5.x 未放宽，YARA-X 1.x 反而更严格（未使用字符串、可疑条件会被 lint 拦下）；正文"拆成两条规则分别覆盖大小写与异或"的处置，迁到 `yr` 上同样适用。
+- **L2｜YARA-X（`yr`）与经典 `yara` 的命令不通用**：窗口收窄。`yr scan`/`yr compile`/`yr fmt` 与 `yara -s -C -r` 的短参数不对应，脚本里硬编码 `yara` 的回归会静默失败；迁移前先 `yr fmt` 并让 `yr scan` 与原规则集对拍同一批样本，命中集合一致再换，否则以 YARA-X 发布说明逐项改。
+- **L2｜capa 主版本跨越（7→10）**：窗口收窄。PyPI 的 `flare-capa` 当前是 10.0.0 且要求 Python ≥3.10，8 以后 短参数（`-r`/`-t`/`-n`）的语义与 JSON 顶层键（`ATT&CK`/`mbc`）都调整过；正文"先 `capa -h`、再 `jq keys`"的两步在 10 上仍是唯一稳的做法，别照抄老 writeup 的参数。
+- **L2｜capa-rules 与引擎分离**：仍然成立。规则库独立仓库、按 `anti-analysis/`、`host-interaction/` 等命名空间组织的方式自 7 起固定，8+ 把 `att&ck:`/`mbc:` 元数据汇总到输出顶部；正文"先看能力条数（<5 不可信）→ 看 `anti-analysis/*` → 看 `communication/*`"的判读顺序仍适用。
+- **L3｜Python 版本驱动的可用性分叉**：条件可用。`yara-python` 当前 4.5.4，capa 10 要求 ≥3.10，URH 2.10 要求 ≥3.9；一个 3.8 的旧镜像上 `pip install flare-capa` 会落到老版本，`-f sc64` 行为与 JSON 结构都不一致，先 `python -V` 再定工具链版本。
+- **L3｜UPX 4.x/5.x 与脱壳**：仍然成立。`upx -d` 对标准 UPX 4/5 压缩仍有效，判据还是 `UPX0`/`UPX1` 节区名与入口点位置；改头样本要手工找 OEP，正文 Step 4 的"脱壳前后各跑一次 capa 比能力条数"仍是最省事的验收方式。
+- **L4｜题型重心**：条件可用。2023 年后"给定 pcap/日志 + 样本，问家族、ATT&CK 或 flag 藏在哪"的组合题多于"从零写规则"，正文的 capa 判读与 `strings -el` 捞 flag 比规则工程更常用；纯 YARA 语法题仍会出现，但通常附带"规则不得命中正常 PE"的负样本约束。
+- **验证**：`yara --version` 与 `capa --version` 记版本，跑 `yara -w rules.yar sample.bin` 应无 `may slow down scanning` 警告，`capa -v sample` 的每条能力都要能在 `-v` 视图里找到对应特征；再拿一批正常 PE 做负样本，命中率接近 0 才算规则可用。
+
 ## 攻击链与解题流程
 
 ### Step 1

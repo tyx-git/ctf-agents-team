@@ -99,6 +99,21 @@ awk '{print $4}' evidence/access.log | sed 's/.*\([-+][0-9]\{4\}\)/\1/' | sort |
 - **爆破窗口**：同一 `(src_ip, user)` 的失败事件 ≥5 次且首末跨度 ≤60 秒，且相邻间隔中位数 ≤3 秒。本例 5 次失败、跨度 16.0 秒、间隔 `[1.0, 13.0, 1.0, 1.0]`、中位 1.0 秒 → 命中。
 - **失败→成功**：最后一次失败到首次成功的间隔 ≤120 秒判“爆破成功登录”；本例 1.0 秒，直接可疑。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（syslog、CLF、W3C 扩展日志的字段布局与时间格式是否还成立）｜L2 实现/库层（Python 3.11 起的 `fromisoformat`、`zoneinfo`、plaso 的日期码版本）｜L3 工具/环境层（Windows 缺 tz 数据库、容器 `TZ` 未设、locale 影响 `%b`、排序稳定性）｜L4 题型/出题层（给三份文本日志还是给 evtx 加 JSON 混合包）；归一化模型在 L1 十年未变，真正会咬人的是 L3 的时区与 locale 默认值。
+- **L1｜RFC 3164 与 RFC 5424 的字段布局**：仍然成立。`Dec  4 08:00:01 web01 sshd[1234]: ...` 的五段结构没有修订，`Dec  4` 的两个空格是"日期两位右对齐"而不是笔误，解析时按位置切分比按空白 `split()` 稳；RFC 5424 的 `<134>1 2026-12-04T08:00:01.123Z host app pid msgid` 仍以行首 `<数字>` 加版本号区分，判据看一眼行首即可。
+- **L1｜Apache CLF 的自带时区**：仍然成立。`[04/Dec/2026:15:59:55 +0800]` 至今仍是几种常见文本日志里唯一自带 `%z` 偏移的格式，直接用 `strptime("%d/%b/%Y:%H:%M:%S %z")` 拿 aware 时间即可；IIS W3C 恰好相反，字段固定为 UTC 且头里没有时区列，两者混用时必须先统一到 epoch 毫秒再排序。
+- **L2｜Python 3.11 起 `fromisoformat` 才认 `Z`**：窗口收窄。`datetime.fromisoformat("2026-12-04T08:00:12Z")` 在 3.11（2022-10）及以后能用，3.10 及更早会直接抛 `ValueError`，得手工把 `Z` 换成 `+00:00`；2024-10 的 3.13 没改这个行为，靶机若是 3.10 镜像，本文那一行解析会原地失败。
+- **L2｜`zoneinfo` 与 `tzdata` 的可用性**：条件可用。Python 3.9 起 `zoneinfo` 读系统 tz 数据库，Linux 上开箱可用；Windows 与精简容器没有 `/usr/share/zoneinfo`，必须额外装 `tzdata` 包，否则 `ZoneInfo("Asia/Shanghai")` 抛 `ZoneInfoNotFoundError`；另外容器里未设 `TZ` 时 `astimezone()` 默认落 UTC，不是本地时区。
+- **L2｜plaso 的日期码版本**：条件可用。本文写作 20231218，之后仍按日期码发版，`log2timeline.py` 的 `--storage-file` 与 `psort.py` 的参数名未变；但它解析 EVTX 与 IIS 依赖 libyal 系列库，缺库会静默少解析而不是报错，务必用解析出的条目数与 `wc -l` 对账，具体可用版本以 `pip show plaso` 为准。
+- **L3｜`strptime` 的 `%b` 依赖 `LC_TIME`**：仍然成立。进程 locale 为 `C` 或 `POSIX` 时 `Dec` 才稳定匹配，`LC_ALL=zh_CN.UTF-8` 下 `%b` 可能一个都匹配不上；脚本里显式 `locale.setlocale(locale.LC_TIME, "C")`，或者干脆用「月份英文缩写到数字」的手写映射表，比赌环境 locale 可靠。
+- **L3｜epoch 单位判别**：仍然成立。10 位秒、13 位毫秒、16 位微秒的判据（`1.7e9 < v < 4e9` 为秒）今天仍然成立；但 2023 年后的 JSON 日志常把毫秒写成浮点 `1796457600.25`，要 `round` 之后再取整，用 `int()` 直接截断会少掉 250 毫秒，多源合并时足以颠倒同一秒内的顺序。
+- **L3｜稳定排序键**：仍然成立。只用 `ts` 排序时同毫秒多条记录的顺序依赖底层实现，跨平台结果不稳定；`(ts_ms, source_rank, seq)` 三键排序的理由没有变化，`sort -k1,1n` 只排一列的写法在合并多源时仍会出现同一秒内随机换位，复现性直接归零。
+- **L3｜FILETIME 与 1601 原点**：仍然成立。`ft // 10**7 - 11644473600` 的换算没变，100ns 单位与 1601 起点的组合只在 Windows 系日志（EVTX、注册表时间戳）里出现；注意 Python 的 `datetime` 只到微秒，`// 10**7` 之后还要再除 10 才是秒，漏一步就会差出十年。
+- **L4｜题型迁移**：窗口收窄。2023 年后日志题从"给三份纯文本日志做归一化"变成"给 `.evtx`、`.gz` 与一份 JSON 事件，要求还原完整攻击链"，plaso 与 evtx 的解析量上升、纯 awk 计数题减少；判据是附件里有没有 `Security.evtx` 或 `*.jsonl`，有就先走 plaso 再谈手写解析。
+- **验证**：`python3 -c "import sys, importlib.util; print(sys.version); print(bool(importlib.util.find_spec('plaso')))"` 确认解释器与 plaso 是否装了，`head -3 evidence/*` 看编码与格式，再用 `date -u -d @1796457600` 或 `python3 -c "import datetime;print(datetime.datetime.fromtimestamp(1796457600, datetime.timezone.utc))"` 交叉验证一次时区换算，最后 `wc -l` 与解析出的 JSONL 行数必须相等才算正则没漏行。
+
 ## 攻击链与解题流程
 
 ### Step 1：盘点日志与时区

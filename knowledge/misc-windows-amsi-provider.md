@@ -125,6 +125,21 @@ provider 面剩下的空间在于：它**不需要改任何代码页**，行为�
 
 **进程层**：`amsi.dll` 的 provider 是 in-proc 加载，所以宿主进程的模块列表里会出现一个非 System32、非 Microsoft 签名的 DLL，且该 DLL 导出 `DllGetClassObject`。Sysmon 7（`ImageLoaded`）能抓到加载，`Signed`/`Signature` 字段直接给出签名状态。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/契约层（provider 枚举与结果聚合的语义是否还成立）｜L2 实现/库层（`IAntimalwareProvider`/`IAmsiStream`、Defender 自保护、COM 注册的具体版本行为）｜L3 工具/环境层（WOW64 视图、Code Integrity、进程初始化时机、遥测配置）｜L4 题型/出题层（题面要你改 provider 还是读注册表快照判成败）；聚合规则在 L1 十年不动，L3 的写入门槛却在逐年抬高。
+- **L1｜provider 枚举与"取最大严重度"聚合**：仍然成立。`AmsiInitialize` 会把 `HKLM\SOFTWARE\Microsoft\AMSI\Providers` 下的 provider 全部 `CoCreateInstance` 加载，`AmsiScanBuffer` 逐个调用后取数值最大的 `AMSI_RESULT`，所以"再注册一个永远返回 `NOT_DETECTED` 的 provider"到 2026 年依然无效；要让聚合变干净只能让真实 provider 缺席或让 `AmsiInitialize` 整体失败。
+- **L1｜`IAntimalwareProvider` 与 `IAmsiStream` 契约**：仍然成立。provider DLL 需导出 `DllGetClassObject`/`DllCanUnloadNow` 并实现 `Scan`、`CloseSession`、`DisplayName`，内容通过 `GetAttribute` 与 `Read(position, size, buffer, &read)` 拉取；接口自 Win10 1803 定型后未改，伪造实现的行为边界仍由"能读到多少字节"决定。
+- **L2｜两跳注册（Providers 子键 + `CLSID\InprocServer32`）**：仍然成立。第一跳只用于枚举、AMSI 不读 HKCU，第二跳的默认值给 DLL 全路径、`ThreadingModel` 通常为 `Both`；结构到 2026 年没变，写 HKLM 仍要管理员，GUID 缺花括号会得到 `REGDB_E_CLASSNOTREG (0x80040154)`。
+- **L2｜Defender 自保护（Tamper Protection）**：窗口收窄。`IsTamperProtected=True` 时对 `AMSI\Providers` 的写入直接返回 `Requested registry access is not allowed`，关闭需要 MDE 门户或本地管理员加重启；2023 年后企业终端默认开启，CTF 里遇到这类快照应直接按"注册表不可写"判定。
+- **L2｜provider DLL 的签名与 Code Integrity**：条件可用。微软文档没有把"provider 必须签名"写成硬条款，但启用 WDAC/CI 的终端会拒绝未签名的 in-proc DLL 加载，表现是模块列表里根本没有它；这条必须在目标机上用 `Get-AuthenticodeSignature` 加进程模块列表实测，不能照搬别人的结论。
+- **L3｜WOW64 注册表视图重定向**：仍然成立。32 位宿主读的是 `WOW6432Node` 视图，只写 64 位视图则 `SysWOW64` 下的 `powershell.exe` 看不到，反之亦然；`reg query ... /reg:32` 与 `/reg:64` 各查一次是唯一可靠的确认方式，正文把"注册了但没生效"归因于视图错误是对的。
+- **L3｜provider 只在 `AmsiInitialize` 时枚举一次**：仍然成立。已经在跑的宿主不会因为注册表变化重新加载 provider，.NET 的 `AmsiUtils` 还会把初始化结果缓存在静态字段里，同一个 AppDomain 内更不会重来；改完注册表必须新起进程，这是 2023 年后仍最常见的"改了没用"原因。
+- **L3｜把 HVCI 当成拦注册表的原因**：已失效（作为判断依据）。HVCI 约束的是内核页与驱动，与用户态写 `HKLM\SOFTWARE\Microsoft\AMSI` 没有因果关系，真正拦的是自保护与 DACL；正文专门纠正过这一点，2026 年仍有人据此误判，正确判据是 `Get-Acl` 看 DACL 与 `IsTamperProtected`。
+- **L3｜1116/1117 与 provider 被换的旁证**：条件可用。AMSI 命中时 `Threat Name` 形如 `Trojan:PowerShell/...`，与文件扫描命名空间可区分；provider 被换成"永远干净"之后 1116 会整体消失，"某类脚本从此不再触发 1116"本身就是强信号，但前提是平台日志没被清、1116 通道仍开启。
+- **L4｜题型**：窗口收窄。纯"伪造 provider 绕过"在 CTF 里已不常见（需要管理员加可加载 DLL，成本过高），2023 年后更多是"给注册表导出加 Sysmon 12/13 与 1116，让你判断 provider 是否被改、落到 32 还是 64 位视图"的取证题。
+- **验证**：先用正文 Step 2 的探针扫 AMSI 官方测试串，正常机器必须返回 `0x8000`；返回 0 说明扫描链已断，再去 `reg query "HKLM\SOFTWARE\Microsoft\AMSI\Providers" /reg:32` 与 `/reg:64` 各查一次并 `Get-AuthenticodeSignature` 核对每个 provider DLL，三处一致才算当前结论成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 枚举 provider 与签名

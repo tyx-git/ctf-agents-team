@@ -172,6 +172,20 @@ cycle 结构下 Pallas 的基域与 Vesta 的标量域是同一个域，但实�
 
 失败分支：简化版 Nova 用 `hash(W)` 代替群承诺时，可用长度扩展或哈希碰撞绕过检查——需实测题目的哈希构造。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（折叠等式与 IVC 定义是否仍然成立）｜L2 实现/库层（microsoft/Nova、arecibo、sonobe 的结构体与 trait 细节）｜L3 工具/环境层（Rust 版本、`pasta_curves` 与 `arkworks` 组合、Cargo.lock）｜L4 题型/出题层（是否还把题出成「伪造一个能过 verifier 的实例」）；层越靠上失效越慢，越靠下越容易被一次依赖升级整体带走。
+- **L1｜relaxed R1CS 的 (u,E,W) 折叠等式**：仍然成立。`u′ = u1 + r·u2`、`E′ = E1 + r·T + r²·E2`、`W′ = W1 + r·W2` 出自 Nova 论文（eprint 2021/370），2023 年后的 SuperNova、HyperNova、Sangria 都保留同一形状，「两实例线性组合后仍可验证」的推理不必改；唯一要盯的是把 `u` 固定为 1 的半松弛变体，它会让 `E` 检查被未松弛实例绕过去。
+- **L1｜cross term `T` 的承诺缺失**：仍然成立。`T` 是折叠里唯一携带两实例相乘信息的量，没进 transcript 或没被承诺，`r` 就能在算完 `T` 之后挑选，这是本文 Triage 第一条路线至今有效的原因；判据是 verifier 侧 `fold()` 与 prover 侧 `commit_T` 的字段集合不一致。
+- **L1｜Fiat-Shamir 挑战只喂部分公共输入**：仍然成立。这类缺陷属于哈希输入不完整，与曲线和库版本无关，2023–2024 年审计与赛题里仍反复出现；本地能重算出 `r` 就说明 transcript 闭合，缺字段即可伪造，验证成本只有一次字段比对。
+- **L2｜microsoft/Nova 原仓库与 `nova-snark` crate**：窗口收窄。原仓库在 2023 年后基本冻结，维护重心转到 argumentcomputer/arecibo 与 PSE 的 sonobe，`RelaxedR1CSInstance` 字段、`FoldingScheme` trait 名和 feature gate 都随 fork 变化；题目给 `Cargo.toml` 时必须先确认实际解析到哪个实现，别照旧教程的 API 名硬改。
+- **L2｜sonobe 的 Nova / Sangria / HyperNova 后端**：条件可用。CycleFold（eprint 2023/1192）把附曲线上的 verifier 电路抽成可复用组件，sonobe 随后按 folding 变体拆成不同 type alias，换后端就要改 `comm_T` 的类型与曲线参数；跨曲线字段混淆只在题目真实现了双曲线时成立，单曲线版用 Pallas/Vesta 两个不同特征值即可排除。
+- **L3｜`pasta_curves` 与 `arkworks` 的大版本组合**：条件可用。Pallas/Vesta 的 `p`、`q` 特征值从 2020 年定稿后未变，但 crate 大版本会改序列化格式与 `Group::Scalar` 关联类型，arkworks 0.5（2024）与 0.4 的 `PrimeField` 接口不兼容；题目锁了 `Cargo.lock` 就按锁定版本跑，要求你 `cargo update` 时优先钉回 0.4 系，免得编译错误被误读成逻辑漏洞。
+- **L3｜Rust 工具链与 `generic_const_exprs`**：窗口收窄。Nova 系代码大量依赖 nightly 的常量泛型，2023-12 的 Rust 1.75 之后 stable 仍不提供该特性；容器里只装 stable 时先看 `rust-toolchain.toml` 固化的通道，缺 nightly 就把长度检查改成运行时断言，别因为编译失败判定题目不可解。
+- **L4｜题型从「求 witness」转向「伪造 verifier」**：仍然成立且更极端。2024 年后的 folding 题几乎都写成「给你一个简化 verifier，伪造能通过 IVC verify 的实例」，本文 Triage 五步（FS 缺字段→cross term 未约束→承诺绑定性→跨曲线→老实算）顺序仍适用，先查初始实例绑定远比去解格或离散对数划算。
+- **L4｜教学简化版（单曲线 + hash 承诺）**：仅历史题。2021–2022 年常见用 `hash(W)` 顶替 Pedersen 承诺的写法，2023 年后新题基本换成真群承诺或直接给 arkworks 电路；若仍遇到 hash 承诺版本，主攻面是长度扩展与碰撞而不是折叠代数，「承诺必须同态」的判据在这里退化成一次可绕过的哈希比较。
+- **验证**：在题目仓库 `grep -rn -e absorb -e squeeze -e challenge src/` 把 prover 与 verifier 的 transcript 字段列成两列，差集非空即仍在本文 Step 2 射程内；再 `cargo tree -i nova-snark` 与 `cargo tree -i pasta_curves` 确认实际版本，最后用一条被篡改的 `comm_T` 跑 `cargo test`，verifier 拒绝才说明检查完整。
+
 ## 攻击链与解题流程
 
 以下五步是通用骨架，实际题目的差异通常只体现在 Step 2 的字段列表与 Step 4 的验证入口上。若时间紧张，可直接从 Step 2 切入：FS 漏字段是出现频率最高的一类，且验证成本极低——只需比对 prover 与 verifier 两侧的哈希输入集合。

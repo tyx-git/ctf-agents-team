@@ -201,6 +201,20 @@ print(hashlib.sha3_256(b"").hexdigest())
 - 小端 lane 序在跨语言复现时最容易错：C 的 `uint64_t` 直接 memcpy 到字节数组就是 little-endian，Python 的 `int.to_bytes(8,'little')` 才一致。
 - 轮常数表若少写一位，24 轮里只有 `ι` 出错，表现为"大部分测试向量对、少数不对"，很难查。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（FIPS 202 的置换、rate/capacity 与域分隔是否变动）｜L2 实现/库层（hashlib、pycryptodome、OpenSSL 是否提供 0x01 变体）｜L3 工具/环境层（Python 版本、第三方 sha3 包、Ethereum 工具链）｜L4 题型/出题层（长度扩展、窄状态、削减轮数题还出不出现）；越靠 L1 越稳定，越靠 L3 越容易被一次依赖升级带走。
+- **L1｜海绵结构对经典长度扩展的免疫**：仍然成立。SHA3-256 的 capacity 为 512 位，攻击者只看得到 rate 的 1088 位输出，续算必须补出 512 位隐藏状态；FIPS 202（2015 定稿）至今未改参数，正文第 4 节的“不可扩展”判定可直接照用，遇到 hashpumpy 思路应停手转去找状态泄露或弱 capacity。
+- **L1｜0x06/0x1F/0x01 三种域分隔**：仍然成立。SHA-3 的 `0x06`、SHAKE 的 `0x1F`、Ethereum keccak256 的 `0x01` 在 2023–2026 的主流实现中都没有变化，`sha3_256` 与 `keccak256` 对同一输入仍输出不同摘要；题面混用两者时，按正文第 3 节分别试算是成本最低的判据。
+- **L2｜hashlib 的 SHA3/SHAKE 接口**：仍然成立。Python 3.13（2024-10）的 `hashlib.sha3_256` 与 `shake_128().hexdigest(n)` 语义未变，XOF 仍按“续着状态挤”工作，正文用前缀性质验证 SHAKE 的脚本无需修改；`hashlib.new("keccak256")` 从来不存在，需要 0x01 时退到 pycryptodome。
+- **L2｜pycryptodome 的 Crypto.Hash.keccak**：仍然成立。3.20（2024-05）与 3.21 仍同时提供 `Crypto.Hash.SHA3_256`（0x06）与 `Crypto.Hash.keccak`（0x01），Ethereum 场景必须用后者；从 pycrypto 迁来的老脚本若把 `keccak` 换成 `sha3_256`，摘要会整体错位。
+- **L2｜pysha3 与旧 sha3 包**：已失效。pysha3 1.0.2 自 2017 年后停更，Python 3.11 起在多数平台上无法直接编译安装，2023 年后新建环境应直接用 hashlib 或 pycryptodome；正文里 `import sha3` 的骨架只适用于旧镜像。
+- **L3｜OpenSSL 命令行只有 FIPS 202 变体**：条件可用。OpenSSL 3.4（2024-10）的 `openssl dgst -sha3-256` 走 0x06 填充，没有 keccak256；做 Ethereum 题要用 pycryptodome 或 eth 工具链复算，拿 openssl 的输出比对只会得到“永远不一致”的结论。
+- **L3｜窄状态与削减轮数的自定义实现**：条件可用。Keccak-f[200]/[400] 与 `rounds` 可配的实现不在任何标准库里，仍要按正文的轮常数与 ρ 偏移表手写；b=200 时 lane 只有 8 位、轮数为 18，照抄 64 位版本会直接算错，先按 `12+2·log2(b/25)` 核对轮数。
+- **L4｜“对 SHA3 做长度扩展”类题**：仅历史题。把 SHA3 当 Merkle–Damgård 结构、套 hashpumpy 的题早已不是主流，2023 年后同类题面真正考的是状态泄露、弱 capacity 或域分隔混用；看到 `sha3` 与 `hashpumpy` 同时出现，先怀疑题目实际用的是 SHA-256。
+- **L4｜Ethereum keccak256 题型**：仍然成立。Solidity 与 `abi.encodePacked` 场景固定使用 0x01 版本，2024-03 的 Dencun 升级只改 blob 与预编译，没有动 keccak256 本身；题面给 32 字节摘要且提到合约时，优先按 keccak256 复算而不是 SHA3-256。
+- **验证**：先跑 `python -c "import hashlib;print(hashlib.sha3_256(b'').hexdigest())"` 应得 `a7ffc6f8…f8434a`，再用 pycryptodome 对空串算 keccak256 应得 `c5d24601…5a470`；两条都过说明环境同时具备 0x06 与 0x01 两条路径，最后用 `openssl dgst -sha3-256` 对同一文件比对，确认命令行没有被包装成 Keccak。
+
 ## 攻击链与解题流程
 
 ### Step 1：确定算法身份与参数

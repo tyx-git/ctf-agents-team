@@ -249,6 +249,19 @@ for b in range(16):
 
 真机题的物理前提：能找到 trigger 引脚（GPIO 在关键操作时拉高）、能稳定供电、能重复复位。三者缺一就别在侧信道上耗时间。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/电气层（UART、JTAG、SPI、I2C 的时序与 squashfs/UBI 容器布局）｜L2 实现/库层（binwalk、flashrom、OpenOCD、unsquashfs 的版本行为）｜L3 工具/环境层（发行版打包、udev 规则、qemu-user、板级供电）｜L4 题型/出题层（真机接线题是否还办得起来）。
+- **L1｜UART 8N1 与 JTAG/SPI/I2C 电气语义**：仍然成立。115200/57600 波特率、空闲高电平、只接 GND 与 RX 的两线接法、IEEE 1149.1 的 TCK/TMS/TDI/TDO、SPI 的 CS/CLK/MOSI/MISO、I2C 的 7 位地址加 4.7k 上拉都是物理层约定，正文"先万用表定 GND 再定 TX"仍是唯一稳妥入口，不随工具升级变化。
+- **L1｜squashfs/UBI/JFFS2 容器布局**：仍然成立。`hsqs` 与 `sqsh` 的大小端、`UBI#` 的 2048 字节页加 64 字节 EC 头、JFFS2 的 magic 都是冻结格式，squashfs-tools 4.6（2023）仍能解；例外是固件用 zstd 压缩块时老版 `unsquashfs` 会报不支持的压缩器，需换新构建。
+- **L2｜binwalk 3.x 的 Rust 重写**：窗口收窄。2.3.4 之后的 3.1.0 是完整 Rust 重写且 CLI-only，`import binwalk` 的 Python API 与插件机制整体消失，`-Me` 合并写法要拆成 `-M` 与 `-e`，解包目录层级也与 2.x 不同；正文"逐层手动 -e 最稳"这句反而更该保留，或装 binwalk3 兼容层。
+- **L2｜flashrom 与 ch341a_spi**：条件可用。编程器名 `ch341a_spi` 在 1.3、1.4 未变，SOIC-8 夹子离线读 25Q 系列仍是标配；但新的打包方式把 udev 规则拆到独立包，非 root 直接跑会报找不到设备，题场要先确认规则装没装。
+- **L2｜OpenOCD 0.12 的配置路径**：条件可用。`interface/ftdi/ft232h.cfg` 这类写法在 0.12 之后按 adapter 驱动重组，0.11 时代的部分路径名已对不上；SWD 必须显式 `transport select swd`，否则默认走 JTAG 连 Cortex-M 会直接失败。
+- **L3｜qemu-user 的 -L 用户态仿真**：窗口收窄。`qemu-mipsel -L rootfs rootfs/usr/sbin/httpd` 仍是最快路径，但新发行版的 qemu-user 要装 `qemu-user-static` 并注册 binfmt 才能透明执行；全系统仿真改用 firmAE 或 EMBA，firmadyne 长期停更，别再照老教程装。
+- **L3｜ChipWhisperer 与 trace 数据**：条件可用。给 numpy trace 的题仍是主流，Hamming weight 加 `np.corrcoef` 的 CPA 流程不变；坑在 numpy 2.0（2024-06）移除了 `np.float_` 等别名，抄来的脚本会直接 AttributeError，改 `np.float64` 即可。
+- **L4｜题型结构的变化**：条件可用。真机接线题要物流与硬件，2023 年后主要出现在线下赛；线上赛更多给"单文件固件加加密段"，此时 `binwalk -E` 的熵图与 `file`、`xxd` 的头部判据，比写解包脚本更关键。
+- **验证**：`binwalk --help` 看是否只剩 CLI 选项且出现 `--matryoshka`（是则 3.x），`unsquashfs -s` 与 `openocd --version` 对一次版本，最后在 `flashrom -L` 的输出里确认 `ch341a_spi` 这一项仍在支持列表中。
+
 ## 攻击链与解题流程
 
 ### Step 1：侦察与题型判定

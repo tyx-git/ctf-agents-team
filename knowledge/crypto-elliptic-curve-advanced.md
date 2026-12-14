@@ -168,6 +168,21 @@ k_i = k_known + e_i,  |e_i| < B
 - X25519 只处理 x 坐标，低阶点使共享密钥为 0。
 - 检查 `point * 8 != identity`。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Smart 攻击、奇异曲线同构、RFC 8032 的 Ed25519 验证规则）｜L2 实现/库层（SageMath 的 `Qp` 提升、fpylll 的 HNP 格、配对库）｜L3 工具/环境层（Sage 的安装形态与 `Qp` 精度、随机数源）｜L4 题型/出题层（自造 Weierstrass 题与标准曲线题的比例）；层越靠下，越容易被一次库升级或标准实现替代。
+- **L1｜Smart 攻击的 p-adic 提升**：仍然成立。把异常曲线上的 ECDLP 化成形式群对数的推导没有版本依赖，SageMath 10.7（2025-08）的 `Qp(p, 2)` 仍能跑 1 节模板；要注意 `Qp` 在 9.2 之后默认 `type='capped-abs'`，精度给 2 可能不够，先用 `p*P` 的结果是否落在形式群里验证。
+- **L1｜奇异曲线的 node/cusp 同构**：仍然成立。判别式为 0 时 node 同构于 `Fp*` 或 `Fp* × Fp*`、cusp 同构于加法群，这条代数结论不变；Sage 只给 `is_singular()` 布尔，映射仍要手写，2 节的留白不是文档缺失而是没有通用 API，题面给 `4a^3 + 27b^2 == 0` 就是在提示这条。
+- **L1｜Ed25519 的小阶点**：窗口收窄。RFC 8032 的验证规则与 8 个小阶点的存在没变，但主流库（libsodium、OpenSSL 3.x）已拒绝小阶点或强制 cofactor 乘法；4 节"Ed25519 小阶"只在题目自写的验证器上成立，判据是先看它调的是库函数还是自己写的 `s*B == R + H(R,A,m)*A`。
+- **L2｜SageMath 随机提升写法的边界**：条件可用。1 节模板里 `[ZZ(t) + randint(0,p)*p for t in E.a_invariants()]` 的写法在 10.7 上仍能跑，但 `a_invariants()` 对 Montgomery/Edwards 曲线返回的系数含义不同；换成短 Weierstrass 形式再提升，别直接套到 Edwards 上。
+- **L2｜fpylll 与 ECDSA 偏置 nonce 的格**：仍然成立。HNP 的格在 3–8 组签名时维数很小，fpylll 0.6.x 与 Sage 的 `Matrix(QQ).LLL()` 都能秒解；真正卡人的是 `k` 的已知位要和签名公式对齐，错一位就解不出 `d`，这比格本身更容易出错。
+- **L2｜配对库的选择**：条件可用。MOV 归约需要小嵌入度曲线，`E.embedding_degree()` 仍可用，但 Tate/Weil 配对要自己实现；py_ecc 只给 bn128/bls12_381 的固定配对，构造不出题面的自定义曲线，5 节"`k ≤ 6` 才可行"仍是硬门槛。
+- **L3｜SageMath 10.x 的安装形态**：窗口收窄。官方发行以 conda、源码、Docker 为主，pip 侧是拆分的 `sagemath-standard`（10.7 在 PyPI 上有包但缺 optional 组件）；Windows 原生没有官方二进制、要 WSL 或 Docker，1 节的 `Qp` 模板在原生 Windows Python 里跑不起来。
+- **L3｜ECDSA 随机数源的责任转移**：仍然成立但责任转移。OpenSSL 3.x 用 DRBG 生成 `k`，2020 年后服务端基本不再出现"随机数偏置"，剩下的 nonce 复用来自 VM 快照、fork 与容器克隆；题目若给"同一消息两次签名"，先算 `s1 - s2` 而不是上格。
+- **L4｜从自造 Weierstrass 转向标准曲线**：仍然成立。2023 年后更多题直接给 Curve25519/Ed25519 参数并问"这里为什么能伪造"，考的是标准文档里的实现约束（cofactor、全零输出、低阶点）而不是自造曲线；本文 4 节与 7 节因此比 1 节更常被命中。
+- **L4｜MOV/配对题的出题频率**：仅历史题。要构造嵌入度 `k ≤ 6` 的超奇异曲线并让 `p` 足够大，出题成本高，2023–2026 基本被"低熵 nonce + 格"和"小阶点"替代；遇到 `embedding_degree()` 很大就直接放弃配对，转 Pohlig-Hellman。
+- **验证**：先 `sage -c "E=EllipticCurve(GF(p),[a,b]); print(E.discriminant(), E.order(), E.embedding_degree())"` 判定是异常、奇异还是小嵌入度，再用 1 节的 `Qp` 模板对已知 `P, Q` 跑一次 Smart 攻击并回代 `k*P == Q`；回代成立说明本文 L1/L2 路径仍可用，`Qp` 侧失败先调精度而不是换算法。
+
 ## 攻击链与解题流程
 
 ### Step 1：读参数

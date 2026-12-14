@@ -137,6 +137,21 @@ AMSI 侧：.NET Framework 4.8 起，CLR 在程序集加载路径上调用 AMSI�
 | `COR_PROFILER` 无注册路径加载 | Framework 4.x / Core 2.1+ | 条件可用，需成对变量 |
 | Defender 对 AppData 下托管程序集的 ASR | 平台 4.18+，Win11 22H2+ | 部分场景拦截（ASR 规则覆盖脚本与 Office 子进程，不覆盖普通宿主） |
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/契约层（.NET Framework 的配置节语义与 CoreCLR 的能力边界）｜L2 实现/库层（CLR 版本、`mscoree.dll`、host 对 `runtimeconfig.json` 的解析）｜L3 工具/环境层（宿主落地目录 ACL、AMSI 与 ETW 遥测、ASR 规则、可选特性）｜L4 题型/出题层（题面要你落地配置还是读 Sysmon 三事件判原语）；L1 的"Framework 有、CoreCLR 没有"这条分界最稳，L3 的检测面年年加码。
+- **L1｜`appDomainManagerAssembly` 配置节与执行时序**：仍然成立。配置必须落在 `<configuration><runtime>` 下、文件名必须是 `<宿主>.exe.config`，CLR 的 `_CorExeMain` → 建默认域 → 读 config → 激活类型 → 校验继承 → `InitializeNewDomain` → `Main` 这条顺序到 .NET Framework 4.8.1 没有变化；类型找不到就 `TypeLoadException` 提前退出，仍是最好的失败信号。
+- **L1｜CoreCLR 忽略该元素**：已失效（设计使然，不是补丁）。.NET Core 2.x 起没有 `SystemDomain::SetupAppDomainManager` 这一段，`AppDomain.CreateDomain` 直接抛 `PlatformNotSupportedException`，把配置写进 `*.dll.config` 或用 `dotnet.exe` 启动都无效；判据是 `COREHOST_TRACE=1` 的日志里只有 `runtimeconfig.json` 与 `deps.json`。
+- **L2｜`DOTNET_STARTUP_HOOKS`**：仍然成立。.NET Core 3.0 到 .NET 9/10 都支持，程序集必须含 `internal static class StartupHook` 与 `public static void Initialize()`，运行时在 `Main` 之前调用；缺这两个签名会完全静默跳过，所以落地后必须用 ILSpy 核对类型与方法签名，而不是看有没有报错。
+- **L2｜`COR_ENABLE_PROFILING` + `COR_PROFILER(_PATH)`**：条件可用。`CORECLR_PROFILER_PATH` 必须与 `CORECLR_ENABLE_PROFILING` 成对出现，缺一个 CLR 会以 `0x80131700` 直接退出；.NET 6+ 用 `dotnet.exe` 启动时 `CORECLR_*` 才是可靠的那一组，`DOTNET_` 前缀只在 apphost 转发的场景生效。
+- **L2｜`runtimeconfig.json` 的 `configProperties`**：条件可用但收益有限。Core 3.0+ 只影响托管配置项（如 `System.GC.Server`），不能指定启动类型或加载器回调；属性名写错会被 host 静默忽略，2023 年后它更多是辅助面而不是主路径，正文把它列在等价原语表末尾是准确的。
+- **L3｜复制签名宿主到可写目录**：仍然成立。Authenticode 是对 PE 内容的散列而非路径，复制后签名依旧有效，`MSBuild.exe`/`InstallUtil.exe` 出现在 `%TEMP%` 仍能通过签名检查；检测面在 Sysmon 1 的 `Image` 路径与 Sysmon 7 的 `Signed=true` 但路径不在 `C:\Windows\`，这条从 2020 年至今没变。
+- **L3｜.NET Framework 4.8 起 CLR 在程序集加载路径上接 AMSI**：条件可用。走 binder 的加载与走 `Assembly.Load` 的加载在 AMSI 覆盖上并不一致，正文强调"必须用 1116 的 `Path` 字段确认实际扫到哪个文件"是对的；2024 年后 Defender 对临时目录托管程序集的拦截率上升，落地前先按 1116 反查。
+- **L3｜ETW `Microsoft-Windows-DotNETRuntime` 的 LoaderKeyword**：仍然成立。`logman start ... -p "Microsoft-Windows-DotNETRuntime" 0x8` 抓到的程序集加载事件带 `AssemblyName` 与 `ModuleILPath`，能直接看到 `%TEMP%\*.dll`；该 provider 在 2023 年后字段未变，但策略禁用时整条通道为空，需要改用 Sysmon 7 兜底。
+- **L3｜ASR 与可写目录策略**：窗口收窄。Defender 平台 4.18+ 与 Win11 22H2+ 的 ASR 规则覆盖脚本与 Office 子进程，不覆盖普通 .NET 宿主，所以"复制宿主 + config"在多数终端仍可行；但企业侧一旦启用"阻止可执行文件除非满足普遍性/年龄/受信任列表"，`%TEMP%` 下的宿主会被直接拦。
+- **L4｜题型**：窗口收窄。CTF 里已从"写 config 落地"转为"给 Sysmon 1/7/11 与 ETW 让你判断用的是 AppDomainManager、startup hook 还是 profiler"，因为前者的前置条件（Framework 4.x 加可写目录）在容器化环境里越来越难满足。
+- **验证**：`reg query "HKLM\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" /v Release` 拿到 528040（4.8）或 533320（4.8.1）确认 Framework 在位，再用 `COREHOST_TRACE=1` 起一次 `dotnet <app>.dll`，日志里若只出现 `runtimeconfig.json` 解析就说明 CoreCLR 路线不会读 config；最后用正文 Step 3 的 `fuslogvw /logpath` 复现一次绑定，日志非空才证明配置真的被解析。
+
 ## 攻击链与解题流程
 
 ### Step 1 确认目标运行时与可用宿主

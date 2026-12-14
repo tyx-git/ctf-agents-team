@@ -184,6 +184,21 @@ iOS 的混合应用有两层信任边界：WebContent 进程（渲染）与 App 
 - 无法用 Safari 时，`ios_webkit_debug_proxy` 把 WebKit Remote Inspector 协议转成 Chrome DevTools 协议，可在桌面浏览器里调。
 - WebContent 进程崩溃后页面会白屏，`webViewWebContentProcessDidTerminate:` 是唯一可靠的重载时机。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（JS bridge 的信任边界、`WKContentWorld` 隔离、同源与 opaque origin 这些「模型事实」是否仍成立）｜L2 实现/库层（WebKit 的 `WKScriptMessageHandler`/`WKURLSchemeHandler` 行为、`isInspectable`、Frida 与 class-dump 的版本行为）｜L3 工具/环境层（iOS 版本、Release 包是否可调试、进程隔离与沙盒、ATS 与 `WKAppBoundDomains` 默认值）｜L4 题型/出题层（CTF 里还考不考「静态找 bridge 名」，是否已转成远程页面注入）；层越靠上越稳，L3 的 `isInspectable` 一项就能让整条动态路线作废。
+- **L1｜bridge 的信任边界（正文「2. JS Bridge 的消息路径」）**：仍然成立。`addScriptMessageHandler` 注册的通道对同一 `WKWebView` 内所有 frame 可见，`frameInfo.request.URL` 与 `securityOrigin` 仍是判断「谁在调用」的唯一可靠依据；只校验 `message.name` 等于 Universal XSS，这条在 iOS 14 到 iOS 18（2024-09）、iOS 26（2025-09）都没有变化。
+- **L1｜`evaluateJavaScript` 拼接 vs `callAsyncJavaScript`**：仍然成立。iOS 14 起的 `callAsyncJavaScript:arguments:inContentWorld:` 以对象传参、不拼字符串，仍是官方推荐写法；`evaluateJavaScript:` 仍执行在页面主世界、返回值仍须 JSON 可序列化，用户输入进字符串依旧是 JS 注入。
+- **L1｜`WKContentWorld` 的世界隔离**：仍然成立。`.page` 与页面脚本共享全局对象、`.defaultClient` 隔离、`+worldWithName:` 之间互不可见，这套语义从 iOS 14 到 iOS 18 未改；判据是页面脚本能否读到注入世界定义的全局变量，能读到就说明注入世界选错了。
+- **L2｜`isInspectable` 与调试（正文「6. Cookie、存储与调试」）**：仍然成立。iOS 16.4（2023-03）起必须显式 `isInspectable = true` 才能用 Safari Web Inspector 连接，Release 包默认关闭；Debug 签名（`get-task-allow`）默认放行，所以正文「Release 包只能 Frida hook」的判断在 iOS 18 上依然成立。
+- **L2｜`WKURLSchemeHandler` 的 scheme 限制与路径穿越**：仍然成立。`http`/`https`/`file`/`about`/`data` 注册仍抛 `NSInvalidArgumentException`，`task.request.URL.path` 仍已做百分号解码，必须先 `standardizedFileURL` 再校验前缀；不校验就能用 `../../` 读到容器外文件，这条在 iOS 18 上没有修补，是本文最稳的利用点。
+- **L2｜`loadFileURL:allowingReadAccessToURL:` 与 `loadHTMLString:baseURL:`**：仍然成立。iOS 18（2024-09）上授权目录仍是 `file://` 的读取边界，传容器根即越界；`file://` 仍被当作 opaque origin，页面内 `fetch('file:///...')` 仍被拒，但 `<img>`/`<script>` 仍能加载授权目录内资源——这条差异决定了「读文件」要用哪种标签。
+- **L2｜Frida 17 对 bridge 枚举脚本的影响（正文工具节 Frida Python 脚本）**：已失效（旧脚本）。Frida 17.0.0（2025-05-17）把 ObjC/Swift/Java bridge 从 GumJS runtime 拆出，`ObjC.enumerateLoadedClasses` 需先 `import ObjC from 'frida-objc-bridge'` 再用 frida-compile 打包；直接 `-l script.js` 加载会得到 `ObjC is not defined`，而不是 hook 失败。
+- **L3｜`WKProcessPool` 废弃与 `WKWebsiteDataStore`**：窗口收窄。`WKProcessPool` 自 iOS 15 标废弃，iOS 17/18 SDK 上仍能用但不再推荐；共享登录态应改共享 `WKWebsiteDataStore`，且 `httpCookieStore` 与 `dataRecords` 是两个维度——只清 cookie 不清 localStorage 的现象在 iOS 18 上依旧。
+- **L3｜`WKAppBoundDomains`**：条件可用。iOS 14+ 的域名白名单只限制脚本注入的域名集合，不阻止页面导航；只在 Info.plist 声明了该键时生效，未声明时可完全忽略，别把它当成「跨域 iframe 被拦」或「bridge 不可用」的原因。
+- **L4｜题型判据迁移**：条件可用。2023 年后 WebView 题更常考「远程页面 + 中间人改响应调 bridge」或「本地 HTML 读容器文件」，只靠静态 `strings` 找 handler 名已不够；判据是先确认加载源（远程 / `file://` / `localhost`）再决定注入方式，加载源判错会让整套 payload 无效。
+- **验证**：`frida-trace -U -f <bundle> -m '-[* userContentController:didReceiveScriptMessage:]'` 能抓到至少一条完整 body，同时在页面里执行枚举脚本拿到 `window.webkit.messageHandlers` 的 name 集合，且该集合与 `strings -a <binary> | grep -i messageHandlers` 的结果有交集——两者对上，才说明本文「静态找桥名 + 动态验 body」的主路径在当前 iOS 与 Frida 版本上仍成立。
+
 ## 攻击链与解题流程
 
 五步有依赖：不知道谁在加载页面，就无法判断注入点；不抓消息，就不知道 body 的字段名。

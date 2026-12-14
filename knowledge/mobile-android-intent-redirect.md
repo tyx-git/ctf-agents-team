@@ -187,6 +187,21 @@ adb shell am start -n <pkg>/<pkg>.ProxyActivity \
 adb shell dumpsys activity top | grep -E "ACTIVITY|<pkg>"
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 平台语义层（Intent 解析优先级、`fillIn` 的字段覆盖规则、导出判定）｜L2 框架/库层（Android 12/14 的 PendingIntent 校验、`getParcelableExtra` 弃用、androidx 组件）｜L3 工具/环境层（API 34 设备、`am` 命令、Frida 注入、包可见性）｜L4 题型层（给导出组件让你跳私有组件，还是给 PendingIntent 让你填字段）。
+- **L1｜`EXTRA_INTENT` 透传**：仍然成立。这是代码形态问题而不是版本问题：`getParcelableExtra(Intent.EXTRA_INTENT)` 后直接 `startActivity`，内层 `component` 完全由调用方决定；Android 14（API 34）的「隐式 Intent 只能投递给导出组件」只约束 `component` 为空的情形，显式 component 仍按调用方权限判定，转发链没有被堵死。
+- **L1｜`Intent.fillIn` 的覆盖语义**：仍然成立。它只补目标为空的字段（action、data、type、package、component、categories、flags），extras 不做覆盖；所以 `FLAG_MUTABLE` 的攻击价值在改 component/action，不在注入 extras，把「改 extras」当成主路径是最常见的误判。
+- **L1｜显式与隐式解析优先级**：仍然成立。显式 `setComponent` 直接命中、跳过 filter 匹配；隐式按 `android:priority` 降序，同优先级按匹配质量与包名排序，跨设备不保证一致；`selector` 的字段优先于主 Intent，这一层语义从 API 21 到 API 35 未变。
+- **L2｜PendingIntent 可变性**：窗口收窄。Android 12（API 31，2021-10）起 targetSdk ≥ 31 必须显式给 `FLAG_IMMUTABLE` 或 `FLAG_MUTABLE`，否则 `IllegalArgumentException`；Android 14（API 34，2023-10）起禁止 `FLAG_MUTABLE` 加隐式 Intent，剩下可变加显式，只能改 action/data 不能改 component，利用点要往「按 action 分发的 switch」上找。
+- **L2｜`getParcelableExtra(String)` 弃用**：窗口收窄。API 33（Android 13）起该重载 deprecated，推荐带 `Class` 参数的版本，返回值不再靠泛型擦除在运行期炸；旧签名在 API 34 上仍可用，所以「类型混淆」判据不变，只是新编译的包会多出编译告警，别把告警当行为变化。
+- **L2｜`Intent.parseUri` 保留 component**：仍然成立。`URI_INTENT_SCHEME` 解析会把 `component=` 原样带进来，只校验 scheme 或 action 的白名单形同虚设；最小修复是 `setComponent(null)` 加 `setSelector(null)`，只清 component 不清 selector 是实战中最常见的「修了没修住」。
+- **L3｜包可见性与 `resolveActivity`**：条件可用。Android 11（API 30）起未在 `queries` 中声明的包可能查不到，`queryIntentActivities` 返回空但 `startActivity` 仍可能成功；所以「resolveActivity 为 null」不能判死刑，判据要看 `dumpsys activity top` 的实际 resumed 组件。
+- **L3｜ClipData 与 URI 授权**：仍然成立。授权随 Intent 走，接收方换 data 或复制 Intent 都不继承原授权；只 `putExtra(EXTRA_STREAM, uri)` 而不 `setClipData` 会在新 targetSdk 上抛 `SecurityException: Permission Denial`，这条在 Android 14 上依旧成立，是区分「授权链断了」与「路径写错」的关键。
+- **L3｜`am` 命令的投递能力**：条件可用。`am start --es` 只能传原始类型，塞不进 `Parcelable`，所以 `EXTRA_INTENT` 型转发点必须写 helper APK 或用 Frida 在进程内构造；Android 12 起 `am` 对非导出组件的报错文案从 `Permission Denial` 变成 `not exported`，排查时按新文案 grep。
+- **L4｜题型重心**：条件可用。2019–2023 的主流是「导出 Activity + `EXTRA_INTENT`」，2023 年后更多题把入口放在 PendingIntent 填充、selector 绕过与 provider URI 授权上；判据从「能不能拉起私有组件」变成「能不能在权限边界内改到一个字段」，先确认入口再选形态。
+- **验证**：先 `adb shell am start -n <pkg>/.PrivateActivity` 确认直连报 `not exported`，再经 proxy 投同一个 component，最后 `adb shell dumpsys activity top | head -30` 看 resumed 是否为私有组件；两条路径结果不同才算重定向成立，只有「没崩溃」不算。
+
 ## 攻击链与解题流程
 
 ### Step 1 — 定位接参点与转发点

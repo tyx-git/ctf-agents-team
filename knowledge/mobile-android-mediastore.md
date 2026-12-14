@@ -191,6 +191,20 @@ print(blob)
 - `_data` 列在 API 29 后官方不保证准确，但实测仍是真实路径；用它做「URI → 文件」映射比 `relative_path` 拼串可靠。
 - 应用自建缩略图目录往往不随相册删除而清理，`find /data/data/<pkg> -name '*.jpg' -newer` 可按时间筛出最近访问的原图副本。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 数据模型层（MediaStore 的列与 URI 语义、SQLite 的注入语义）｜L2 实现/库层（MediaProvider 的列白名单、FileProvider 的前缀校验、androidx 组件行为）｜L3 环境层（Scoped Storage 四代、媒体权限细分、picker 授权、`content` 命令）｜L4 题型层（provider 注入题，还是分区存储下的路径/授权题）。
+- **L1｜MediaStore 列模型**：仍然成立。`_id`、`_data`、`display_name`、`mime_type`、`size`、`date_added` 这些列在 API 35 上仍在，`_data` 自 API 29 弃用但可读；Android 10 起新增的 `relative_path`、`volume_name`、`is_pending`、`is_trashed` 才是分区存储下的主表达，判据是「能不能从 URI 拿到真实路径」而不是「列还在不在」。
+- **L1｜查询注入的三个入口**：仍然成立。`projection` 与 `sortOrder` 完全不做转义，`selection` 只有 `selectionArgs` 走绑定参数；SQLite 没有 `SLEEP()`，时间盲注靠 `randomblob` 制造延迟，布尔盲注靠 `CASE WHEN`，这些语义不随 Android 版本变化。
+- **L2｜系统 MediaProvider 的列白名单**：窗口收窄。系统 provider 内部对 `selection`/`projection` 做列校验，非法列直接拒绝，注入基本只在「应用自写 provider 包了一层 MediaStore」时成立；2023 年后系统侧校验更严，命中 `no such column` 就该转去 `projection` 枚举列名而不是硬试 `UNION`。
+- **L2｜FileProvider 的 paths 配置**：仍然成立。`<root-path path=".">` 把整个文件系统映射进 authority，`<external-path path=".">` 映射整个外部存储，两者都是危险配置；内部用 `getCanonicalPath()` 规范化后做前缀校验，`../` 不直接穿透，但 symlink 能否绕过取决于 androidx 版本，实测比推理可靠。
+- **L3｜Scoped Storage 的分水岭**：仍然成立。Android 10（API 29）引入、Android 11（API 30）对 targetSdk ≥ 30 强制、`requestLegacyExternalStorage` 从此被忽略；Android 13（API 33）把读权限拆成 `READ_MEDIA_IMAGES`/`VIDEO`/`AUDIO` 并让 `WRITE_EXTERNAL_STORAGE` 变 no-op，判据要先看 targetSdk 再谈路径。
+- **L3｜Android 14 的部分照片访问**：窗口收窄。API 34（2023-10）新增 `READ_MEDIA_VISUAL_USER_SELECTED`，未申请时系统弹选择器，应用只拿选中项；picker 返回的 URI 形如 `content://media/picker/...`，用 `_data` 反查常失败，必须先 `openFileDescriptor` 再读，这条改变了「拿到 URI 就能拼路径」的老套路。
+- **L3｜`content` 命令与 shell 权限**：条件可用。`content query --uri ... --projection "*"` 仍是验证 provider 可读的最快手段，但 Android 11 起 `--where` 的原文注入受 shell 域 SELinux 与 provider 权限双重限制，同一载荷在真机与模拟器上结果可能不同，判据要区分「权限拒绝」与「语法拒绝」。
+- **L3｜缩略图与残留取证**：条件可用。系统 `.thumbnails` 目录在 Android 10 后不再维护，残留主要落在应用自己的 `cache/`；`is_trashed=1` 的行在清理前仍可查，`_data` 悬空行说明文件已删但记录还在，这三类残留的判据都是 mtime 与行数对比，而不是「还能不能打开」。
+- **L4｜题型重心**：条件可用。2023 年后「导出 provider + SQL 注入」题减少（系统 provider 更难注入），主流转向 FileProvider 的 URI 转发/授权链、分区存储下的「路径对但落点错」以及 picker 授权范围；先跑 `aapt2 dump xmltree --file res/xml/file_paths.xml` 能一步定方向。
+- **验证**：`adb shell content query --uri <uri> --projection "_id"` 至少返回一行 `Row:`，且 `aapt2 dump xmltree app.apk --file res/xml/file_paths.xml` 能看到映射表；注入类题目再补一条布尔表达式，真/假两种取值下行序不同才算盲注通道成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 定位存储模型与权限面

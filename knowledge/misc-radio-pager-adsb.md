@@ -164,6 +164,20 @@ AIS 在 VHF 87B（161.975MHz，信道 A）与 88B（162.025MHz，信道 B）广�
 
 **NOAA APT** 是模拟气象传真：NOAA-15/18/19 在 137.1/137.9125MHz 播 AM，副载波 2400Hz，约 2 行/秒、每行 2080 像素；靠 7 行 1040Hz Sync A 与 7 行 832Hz Sync B 交替同步。重采样到 20800Hz 后交 `noaa-apt`。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 协议/规范层（POCSAG 帧结构、ADS-B 1090ES、AIS armoring 这些帧格式本身）｜L2 解码器实现层（multimon-ng、dump1090-fa/readsb、noaa-apt 的具体版本行为）｜L3 工具/环境层（rtl-sdr 驱动、内核对 DVB 驱动的抢占、在轨卫星状态）｜L4 题型层（现场 SDR 抓包还是离线 IQ/wav）。L1 冻结三十年不动，L3 换个内核或一颗卫星退役就能让整条链路归零。
+- **L1｜POCSAG 帧结构与 BCH(31,21)**：仍然成立。协议锁定在 ITU-R M.584，同步字 `0x7CD215D8`、生成多项式 `0x769`、空闲码字 `0x7A89C197` 从未改动；只要按 32bit 码字对齐，正文 Step 3 的手搓位流在任何年份都成立。
+- **L1｜ADS-B 1090ES 与 CPR**：仍然成立。DF17 的 112bit 布局与 CPR 的 NZ=15、偶帧 6°／奇帧 360/59 来自 ICAO Annex 10 与 DO-260B；2020 年全球 ADS-B Out 强制后空口流量只增不减，真实抓包素材比 2019 年更容易找，`0x8D` 开头的判据依旧。
+- **L1｜AIS 的 NMEA armoring**：仍然成立。ITU-R M.1371 的"减 48、大于 40 再减 8"规则与 Type 1/2/3 的位偏移未变；经纬度单位是 1/10000 分、要除 600000 这一点仍是最常见的错，和正文 §易错点 表里那行完全对应。
+- **L2｜multimon-ng 的版本**：条件可用。正文标的 1.1.9 是 2021 年的包，2024 年后已到 1.3.x；`-t wav -a POCSAG1200 -a FLEX -a AIS` 的参数兼容，变化主要在 CMake 构建与对 16bit 单声道 WAV 的硬要求，喂 cu8 之前仍要先过 rtl_fm 或 sox。
+- **L2｜dump1090-fa 与 readsb 的分叉**：窗口收窄。FlightAware 的 dump1090-fa 在 2023 年后维护明显放缓，社区主力转向 wiedehopf 的 readsb；`--ifile` 两边都有，但 readsb 要求显式 `--iformat` 且只认 2.4 Msps 的无符号 8bit IQ，格式猜错就是全零输出。
+- **L3｜rtl-sdr 驱动与内核抢占**：条件可用。osmocom 的 librtlsdr 最后一个 tag 停在 0.6.0（2018），2023 年后的实机多用 rtlsdrblog 分支；Linux 6.x 的 `dvb_usb_rtl28xxu` 会先抢走设备，必须先 blacklist，否则 `rtl_test` 直接报 device busy，这与解码器版本无关。
+- **L3｜NOAA APT 的在轨卫星**：窗口收窄。NOAA-15/18/19 都已进入寿命末期，具体可用状态以 NOAA 官方状态页为准；NOAA-20/21 不播 APT，替代的 Meteor-M LRPT 是 137.9MHz 的 OQPSK，noaa-apt 解不了，所以 CTF 里基本都直接给 20800Hz 的 wav。
+- **L2｜noaa-apt 1.4.x**：仍然成立。1.4 是 2023 年的版本，仍能读 20800Hz／16bit／单声道 WAV，`-o out.png` 的参数未变；弱信号下 sync 检测失败要靠手动调对比度而非升级版本，正文那条 `sox ... && noaa-apt` 流水线照旧可用。
+- **L4｜题型**：窗口收窄。需要现场 SDR 的题在线上赛几乎绝迹，2023 年后主流是"给离线 IQ/wav + 明确采样率"；正文 Step 1/2 的极性反转、512、1200、2400 三种波特率全试，仍是最省时间的起手式。
+- **验证**：先 `multimon-ng -t wav -a POCSAG1200 -a FLEX -a AIS target.wav` 看是否出帧，再 `python3 -c "d=open('x.raw','rb').read();print(d.count(b'\x7c\xd2\x15\xd8'))"` 计数大于 0 证明同步字对齐假设成立；ADS-B 则用前 88bit CRC 异或末 24bit 是否等于 ICAO 做校验，AIS 用 `*` 后的 XOR 校验比对。
+
 ## 攻击链与解题流程
 
 ### Step 1 定型输入并扫解码器

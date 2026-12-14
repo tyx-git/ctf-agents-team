@@ -165,6 +165,20 @@ F = GF(2**128, 'x'); x = F.gen()
 - **重复密钥 XOR**：按密钥长度分列，频率分析。
 - **Feistel**：轮函数可逆，注意轮密钥顺序。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（模式与攻击的数学性质是否仍成立）｜L2 实现/库层（OpenSSL、pycryptodome、cryptography 的具体版本行为）｜L3 工具/环境层（Python 版本、竞赛镜像、预言机限速）｜L4 题型/出题层（题面是自实现服务还是真实协议栈）；越往下越容易被一次镜像升级整体带走。
+- **L1｜CBC padding oracle**：仍然成立。这是"错误可区分"带来的密码学性质，与库版本无关；真正收窄的是真实协议面——TLS 1.3（RFC 8446）已无 CBC 套件，所以 2023 年后的题基本只剩自实现服务，正文 Step 4 的逐字节恢复仍是主力。
+- **L1｜ECB 逐字节恢复与剪切粘贴**：仍然成立。判定只看 16 字节块是否重复，与密钥和库版本都无关；真实系统 2019 年后新协议不再用 ECB，但 2023–2025 的入门题仍大量用 `profile_for(email)` 这一形态，正文第 1、2 节可照抄。
+- **L1｜CTR/GCM 的 nonce 重用**：条件可用。`C1 xor C2 = P1 xor P2` 与 GHASH 求 H 的数学没变，但真实 TLS 1.3 记录层的 nonce 由 64 位序列号构造，不会给复用机会；只有题面出现固定 nonce 常量或自己拼 AAD 时，才值得套正文第 5、6 节。
+- **L1｜Square 四轮积分攻击**：窗口收窄。性质本身没变，但 0CTF 2016 之后完整四轮 AES 积分题在 2023 年后的新赛中已少见，多数换成"给 4 轮自实现分组密码"的换皮题；遇到时仍按正文第 7 节猜末轮子密钥、验 256 值和为 0。
+- **L2｜OpenSSL 3.x 的 legacy provider**：窗口收窄。3.0（2021-09）起 DES、RC4、MD4、Blowfish 移入 legacy provider，`openssl enc -des-ecb` 默认报 unknown cipher，3.4/3.5 仍是这个行为；脚本要么加 `-provider legacy -provider default`，要么直接换 pycryptodome。
+- **L2｜pycryptodome 3.20–3.23**：仍然成立。`AES.MODE_ECB/CBC/CTR/GCM` 与 `pad/unpad` 在这几个版本间没有破坏性变化，仍是本文脚本的首选；反倒是 `cryptography` 43（2024）已把 TripleDES/Blowfish/ARC4 标为弃用，3DES 题更要留在 pycryptodome。
+- **L3｜pycrypto（2013 停更）**：已失效。Python 3.11 起构建环境不再暴露 `longintrepr.h`，老 pycrypto 从源码编译直接失败，本文提到的"从 pycrypto 迁过来"的脚本在 3.12/3.13 镜像上连装都装不上；正确路径是装 pycryptodome 并改 `import Crypto`。
+- **L3｜PadBuster 与 padoracle 一类现成工具**：条件可用。PadBuster 已多年未更新（最后一版停在 2019 年前后），依赖 Perl 5 的 LWP 与 `MIME::Base64`，新镜像默认不带；本文 Step 4 的三十行 Python 骨架反而更稳，2023 年后建议用 pwntools 自写。
+- **L4｜出题形态迁移**：仍然成立但重心变化。2015–2019 是"给密文推模式"，2023 年后更多是"给带限速和校验的 oracle 接口"，正文 Step 2 的 oracle 判定比模式识别更值钱；远程题普遍限 30–60 秒，脚本要先测单次查询耗时再定并发。
+- **验证**：`openssl version -a` 看是否 3.x 并确认 legacy provider 是否编进来，`python -c "import Crypto; print(Crypto.__version__)"` 确认 pycryptodome 版本，再用同一 16 字节明文分别走 `openssl enc -aes-128-ecb -K ... -nopad` 与 pycryptodome 的 ECB，密文逐字节相同才说明两条路径等价。
+
 ## 攻击链与解题流程
 
 ### Step 1：确定模式

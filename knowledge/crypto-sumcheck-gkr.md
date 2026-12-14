@@ -215,6 +215,20 @@ print("挑战来源字段 =", [k for k in d if "seed" in k or "rand" in k])
 PY
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（sumcheck 的可靠性界、GKR 的逐层归约结构）｜L2 实现/库层（Plonky3、Winterfell、arkworks 的接口与 transcript 顺序）｜L3 工具/环境层（Rust MSRV、离线靶机、Python 教学实现）｜L4 题型/出题层（手写 sumcheck、Rust verifier 伪造题，还是 zkVM 的传参题）。
+- **L1｜Sumcheck 的可靠性界**：仍然成立。1992 年的协议定理不变，作弊通过概率仍被 `Σ deg_i / |F|` 控制；2023 年后小域实现靠扩张域取挑战补安全位，题目若在 31 位基域取挑战且 `n·deg` 约为 `2^10`，单次成功率约 `2^-21`，重试几百次就能过。
+- **L1｜GKR 的分层归约**：仍然成立。分层电路加 wiring predicate 的结构自 2008 年未变，`add_i`/`mult_i` 必须由 verifier 自己算多线性扩展，这一点仍是判定漏洞的核心；2024 年后 zkVM 把 GKR 放到外层、内层换 logup，攻击面整体外移到传参与公开输入绑定。
+- **L2｜Plonky3 的 sumcheck 接口**：窗口收窄。2024 年起 Plonky3 成为主流 Rust 实现，把 `round_polys` 改成 `SumcheckProver` 加求值回调，轮数不再显式传参；照本文“数一元多项式个数等于变量数”的判据时要从 `challenges.len()` 反推 `n`，按数组长度硬编码的老脚本会读错。
+- **L2｜同族 Winterfell 0.13（2025）的 transcript 变更**：窗口收窄。0.13.0（2025-06-13）起 OOD 求值只吸收一次进 transcript，0.13.1（2025-07-19）修 `rand_vector` 的 panic 并把 MSRV 提到 Rust 1.87；它虽走 AIR 加 FRI 而非 GKR，但 transcript 顺序变化同样会让本文“重放挑战”的脚本失效。
+- **L2｜小域与扩张域挑战的取样位置**：条件可用。Mersenne-31 只有 31 位，2023 年后实现普遍从 `F_{p^2}` 或 `F_{p^4}` 取挑战；verifier 若仍在基域取样，Schwartz–Zippel 只给 31 位安全，可以直接枚举或找碰撞，判定点就是 `challenge = rand() % p` 这类代码。
+- **L2｜度数上界检查**：仍然成立。每轮的 `len(coeffs) <= deg+1` 必须由 verifier 自己查，缺这一行 prover 就能用高次多项式在 `0`、`1`、`r` 三点打补丁；这条与库版本无关，自己写 verifier 的题目最常漏。
+- **L3｜Rust 工具链 MSRV**：窗口收窄。Plonky3 与 winterfell 0.13 都要求 Rust 1.87（2025-05）以上，Ubuntu 24.04 自带 1.75，老题在离线靶机上常直接编译失败；要么预置 toolchain，要么 vendor 依赖，别在现场等 cargo 更新。
+- **L3｜Python 3.12 与 3.13 的教学实现**：仍然成立。Thaler 教材风格的纯 Python sumcheck 在 3.12 跑通，本文补测清单前四条（数轮数、打印随机源、把末轮求值改成 0、多加一个系数）都能直接跑；3.13（2024-10）的移除项与本题无关，域元素也远小于 4300 位的转换上限。
+- **L4｜题型迁移**：条件可用。2018–2021 是“手写 sumcheck 让你证明错误的和”，2023 年后改成“给 Rust verifier 或 proofs.json 让你伪造”，2024–2026 更多是 zkVM 的 host 传参与公开输入未绑定，本文“挑战可预测”与“转录未绑定”两条判据仍是最先要看的。
+- **验证**：先跑一次诚实证明确认 verifier 接受并打印每轮 `g_i` 与 `r_i`，再把末轮的 `f(r)` 换成常量 0、把某轮系数个数加 1、把 `claim_0` 改成错误值各试一次；三次里任一仍通过，就说明本文对应的伪造路径在当前实现上还活着。
+
 ## 攻击链与解题流程
 
 ### Step 1 · 识别协议与参数

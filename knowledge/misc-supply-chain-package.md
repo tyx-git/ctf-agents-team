@@ -150,6 +150,21 @@ pip 侧对应 `==` / `>=` / `~=`（兼容 release，如 `~=1.4.2` 等价 `>=1.4.
 - PyPI 的 `*.whl` 内 `*.dist-info/RECORD` 列出全部文件与哈希，`METADATA` 含 `Requires-Dist`；对比 RECORD 能发现「打包后被塞进去的文件」。
 - 版本号 `0.0.1-security` 是 npm 官方对下架包的占位版本，见到它说明原包已被移除或转移。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/机制层（生命周期脚本、PEP 517 构建后端、`go.sum`/`autoload.files` 这些「代码在什么时刻被执行」的约定）｜L2 实现/包管理器层（npm 10、pip 24/25、setuptools、RubyGems、Composer 2.x、Maven 3.9 的具体行为）｜L3 工具/环境层（Node 版本、Python 版本与 `-S`、容器断网、`~/.m2` 本机配置、CI 的 `NODE_OPTIONS`）｜L4 题型/出题层（CTF 里是「审包」还是「复现安装副作用」）；L1 的能力面十年只增不减，真正决定题目能不能做出来的是 L3。
+- **L1｜npm 生命周期脚本的执行时机**：仍然成立。`preinstall`→`install`→`postinstall` 的顺序、`prepare` 只在 git/本地路径依赖与 publish 前运行、`prepublishOnly` 只在 publish 时触发，这些约定在 npm 10（2023-08，随 Node 21 发布）到 npm 11 之间没有变化，本文「npm：生命周期脚本与 lockfile 字段」一节可直接用；唯一的操作要点是 `npm ci --ignore-scripts` 仍是唯一可靠的关闭开关，不要指望配置项。
+- **L1｜`.pth` 在解释器启动期执行**：仍然成立。`site.addpackage()` 逐行读 `site-packages/*.pth`、以 `import ` 开头的行直接 `exec`、`python -S` 可整体关闭，这条链路在 CPython 3.12（2023-10）与 3.13（2024-10）中没有改变（以 `Lib/site.py` 源码为准）；CTF 里「装完包 flag 在下次启动 Python 时出现」的题仍然成立，判据是 `ls site-packages/*.pth` 加 `grep '^import'`。
+- **L1｜lockfile 的 integrity 只自证不他证**：仍然成立。`packages["node_modules/x"].integrity` 是 tarball 的 `sha512-<base64>`，`npm ci` 只比对 lockfile 里写的值，所以「改 `resolved` 到攻击者域名 + 同步换 integrity」依旧能通过校验；判据不是 integrity 是否存在，而是 `resolved` 的主机名是否在白名单里，这条在 npm 10 的 lockfileVersion 3 上依然成立，也是本文 Step 6 脚本的全部意义。
+- **L2｜pip 的 PEP 517 隔离构建**：条件可用。`pyproject.toml` 的 `[build-system] requires`、`build-backend`、`backend-path` 让 pip 在隔离环境里 import 仓库内模块，这条路在 pip 24/25 上依旧可行；但 pip 23.1（2023-04）起弃用 `--no-use-pep517` 一类旧开关，25.x 已移除部分 legacy 路径（以 pip 发布说明为准），复现时用 `pip install --no-build-isolation .` 显式说明假设，别依赖默认值。
+- **L2｜`pip download` 对 sdist 的副作用**：仍然成立。取元数据会触发构建后端，`pip download --no-binary :all:` 一个恶意 sdist 等于在自己的审计机上执行它；安全路径是 `curl` PyPI JSON 取 `urls[].url` 直接下载 tarball，或全程 `--only-binary :all:`。pip 24（2024-02）之后没有改变这个语义，本文 Step 3 的那张「安全/不安全」对照表仍然是本域最容易踩的坑。
+- **L2｜`--extra-index-url` 的跨源取最高版本**：仍然成立。pip 会在所有索引里选版本号最高的那个，而不是优先私有源；这条解析语义在 pip 24/25 上未变，所以 dependency confusion 的成立条件仍是「内部包名未在公共源注册」+「允许跨源」。判别动作是 `pip config list` 加 `pip install -v` 看候选 URL 顺序，别只看 `PIP_INDEX_URL`。
+- **L2｜Maven 3.9 的 http 仓库阻断**：窗口收窄。Maven 3.8.1 起默认注入 `maven-default-http-blocker` 镜像，3.9（2023-01）沿用，本文「`~/.m2/settings.xml` 的 mirror 劫持 central」在 http:// 地址上会直接被拒；要么改成 https，要么显式覆盖 blocker，题目里看到 `Blocked mirror for repositories` 就是撞上这条策略，而不是配置写错了。
+- **L3｜Go 1.21+ 的 `toolchain` 行**：窗口收窄。Go 1.21（2023-08）引入 `GOTOOLCHAIN`，`go.mod` 里出现 `toolchain go1.23.x` 时 go 会尝试下载对应版本，断网容器里 `go mod download` 直接失败；Go 1.23（2024-08）之后这条更常见。复现时显式 `GOTOOLCHAIN=local`，并把 `go mod verify` 与 `go.sum` 缺行一起作为替换判据。
+- **L3｜断网容器复现安装**：仍然成立。`docker run --rm -it --network none -v "$PWD:/w" -w /w python:3.12 bash -c 'pip install --no-build-isolation .'` 仍是唯一安全的做法；2023 年后镜像默认的 Node 20/22 与 Python 3.12/3.13 都仍然尊重 `--ignore-scripts` 与 `--no-build-isolation`，区别是 Python 3.12 起 `distutils` 已从标准库移除，老 `setup.py` 会以 `ModuleNotFoundError: distutils` 失败，别误判成题目坏了。
+- **L4｜题型从「审脚本」转向「审二进制分发」**：仍然成立但重心变化。2019 年前后多是 `postinstall` 里 `curl | sh`，2023 年后更多只给 `.whl` 或 `node_modules` 里的 `.node`，执行点变成 `PyInit_<mod>` 构造函数与预编译产物替换；判据是 `readelf -d`/`nm -D` 看导出与构造函数，再比对 `*.dist-info/RECORD` 与实际文件列表，多出来的文件就是被塞进去的。
+- **验证**：先跑 `npm --version` 与 `pip --version` 记录实际版本，再做一次最小复现——把 `import os; os.system("id > /tmp/pwned")` 写进 `site-packages/zz-evil.pth`，`python -c "print('hello')"` 后 `/tmp/pwned` 存在、`python -S -c "print('hello')"` 后不再更新，即证明本文 `.pth` 路径当前仍成立；随后用 `npm ci --ignore-scripts` 与不加开关各跑一次，对比 `hasInstallScript` 包的副作用是否如预期被抑制。
+
 ## 攻击链与解题流程
 
 ### Step 1：盘点生态与入口文件

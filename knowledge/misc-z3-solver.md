@@ -203,6 +203,18 @@ if s.check() == unsat:
 - 两者共同的死穴是「不可逆终值比较」：一旦校验只有哈希/加密输出，换 patch 或 hook 才是正解。
 - 反例：哈希终值、大整数分解、加密轮函数（未知密钥），任何 SMT 都无能为力，应换思路。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 理论/标准层（SMT-LIB 2.6 的 `QF_BV` 语义、`bvudiv x 0` 等边界行为、`QF_NIA` 的可判定性）｜L2 实现/库层（`z3-solver` 的 PyPI 版本与 `Solver`/`Optimize`/`SolverFor` API、claripy 与 angr 的接口）｜L3 工具/环境层（Python 3.11+ 的整数位数上限、3.13 的 `f_locals` 语义、镜像里的 z3 二进制）｜L4 题型/出题层（逐字节线性校验、CRC 展开、哈希终值三类题在 CTF 里的占比）。
+- **L1｜`QF_BV` 的位向量语义**：仍然成立。`bvudiv x 0` 返回全 1、`bvurem x 0` 返回 x、`>>` 默认算术右移、无符号比较必须用 `ULT`/`ULE`，这些是 SMT-LIB 2.6 的规定，与 Z3 主版本无关；正文"位向量语义与 Python 陷阱"里每一条都能用一次 `s.check()` 单独复现。
+- **L2｜`z3-solver` 的 PyPI 版本跳跃**：窗口收窄。PyPI 当前已是 5.5.0.0（正文写作时是 4.8–4.13），`Solver`/`Optimize`/`assert_and_track`/`unsat_core` 这些入口仍在，但 tactic 名称、默认 `smt.random_seed` 与 `to_smt2()` 输出细节以 5.x 发布说明为准；脚本开头先 `z3.get_version_string()` 落一行日志，免得上游 5.x 与本地 4.x 的 `unknown` 对不上。
+- **L2｜`z3 -smt2` 命令行对拍**：仍然成立。`s.to_smt2()` 导出后 `z3 -smt2 out.smt2` 复跑，是排除 Python 侧写错的最快手段；5.x 解析器仍接受 2.6 语法，若导出里多了注释行，剥掉再喂给旧版 CLI，否则会报语法错并误判成模型有问题。
+- **L2｜angr/claripy 与 Z3 的约束互换**：条件可用。`state.solver.constraints` 导出再 `z3.parse_smt2_string` 仍然可行，但 angr 9.2.x 对 Python 3.12/3.13 的支持要到较新的小版本，`unicorn`/`cle` 的轮子在 3.13 上要单独确认；镜像里跑不通就退回手写 Z3 建模，正文的分工判断本身不变。
+- **L3｜Python 3.11+ 的 4300 位整数转换上限**：窗口收窄。`as_long()` 之后 `str()`/`print()` 一个超过 4300 位的十进制数会抛 `ValueError`，大位宽 `BitVec` 的模型打印要在开头 `sys.set_int_max_str_digits(0)`，或全程 `hex()`/`sexpr()`；这条与 Z3 无关，是 2022-10 起来的解释器层变化。
+- **L3｜Python 3.13 的 `frame.f_locals` 语义（PEP 667）**：窗口收窄。3.13 起 `f_locals` 返回写通快照，靠 `locals()` 回写改变执行的技巧行为随之改变；与本文的关系是"用 trace/调试器读中间值验证模型"的脚本要按新语义改，别把语义差异当成约束写错。
+- **L4｜三类题型的现状**：条件可用。逐字节线性校验仍是主力（正文模板可直接用），CRC32/murmur 展开题稳定出现，而"只给哈希终值"的题一律应转 patch 或 hook；2023 年后非线性题变多，但多为可切成 32 位分组的形式，`Int` 乘法且不设 timeout 的写法基本等于卡死。
+- **验证**：`python -c "import z3;print(z3.get_version_string())"` 记版本，然后把已知正确输入代入约束应得 `sat` 且模型等于该输入，`len(s.assertions())` 与你逐条翻译的校验点数相等，最后用 `z3 -smt2` 复跑同一约束结果一致，三条都过才算模型可信。
+
 ## 攻击链与解题流程
 
 ### Step 1：定位校验点

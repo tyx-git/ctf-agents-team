@@ -167,6 +167,20 @@ git unpack-objects -r < pack-xxx.pack                        # 还原成 loose
 
 `git fsck --unreachable` 只列不可达对象，`--dangling` 只列"曾经可达、现在无引用"的 commit/tree/blob，两者常一起用。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 对象格式层（loose object、pack、idx、tree/commit 的字节布局）｜L2 实现层（`git fsck`、`cat-file`、`verify-pack` 在不同 Git 版本下的行为）｜L3 工具/环境层（Git for Windows 的换行转换、git-dumper、Python 运行时）｜L4 题型层（给完整 `.git` 还是给碎片对象）；对象格式二十年没动，风险几乎全在 L3。
+- **L1｜对象格式（SHA-1 加 zlib 加 `<type> <size>\0`）**：仍然成立。Git 2.4x 的 loose object 与 pack 格式未变，`objects/<2>/<38>` 的路径与 `blob 3\0abc` 这个例子今天仍可复现；`--object-format=sha256` 自 2.29 起仍是实验特性，CTF 附件基本全是 SHA-1 仓库。
+- **L1｜tree/commit 结构与 mode 取值**：仍然成立。`100644`、`100755`、`120000`、`040000`、`160000` 这组 mode 在 Git 2.45（2024-04）之后未改，手工解析仍按「mode 空格 name NUL 20 字节 sha」逐条读，条目之间没有长度字段。
+- **L2｜`git fsck --lost-found` 与 `--unreachable`**：仍然成立。它仍是「历史被 reset 或 amend 掉」的第一入口，输出目录 `.git/lost-found/` 的结构未变；不过先跑 `git reflog --all` 更省事，reflog 里直接就有旧 sha。
+- **L2｜cruft pack**：窗口收窄。Git 2.37（2022-06）引入 cruft pack（`pack-*.mtimes`），之后的 2.4x 里 `git gc` 默认走这条路，所以 `objects/` 下没有 loose 文件不等于对象已被删；`git fsck --unreachable` 仍能列出，只有 `gc --prune=now` 才是真删。
+- **L2｜`git verify-pack -v` 与 delta 链**：仍然成立。idx v2 的 fanout 表与 delta 指令流未变，`verify-pack -v` 的第六列仍是链深度；深度大说明历史被强压缩，恢复时要按 base 链从根往下解，直接 `cat-file` 会慢但结果一致。
+- **L3｜Windows 上的 `core.autocrlf`**：条件可用。Git for Windows 默认 `core.autocrlf=true`，`checkout -f` 会把 LF 改成 CRLF，工作区文件哈希与 blob 对不上；取证一律走 `git cat-file` 或 `git show`，不要直接 `cat` 工作区文件再算哈希。
+- **L3｜`git-dumper` 与 GitTools**：条件可用。两者都依赖目标 `/.git/` 可读，2023 年后主流框架与 CDN 默认拦截该路径，扫描器还会把它当高危告警；CTF 里通常直接给压缩包，抓取脚本只在真实站点题上有用。
+- **L3｜Python 3.12 移除 `distutils`**：已失效。依赖 `distutils` 的老式安装脚本在 Python 3.12（2023-10）上 `pip install` 会直接失败，部分 2010 年代的 Git 取证小工具就在此列；改用 `zlib` 加 `hashlib` 手写二十行解包更省事。
+- **L4｜题型重心**：仍然成立。2023 年后 Git 题从「给完整 `.git` 目录」转向「给部分对象加悬空 commit」，`git fsck` 与 `cat-file --batch-all-objects` 的枚举顺序仍是解题主干，先枚举再按类型筛选比逐个试 sha 快一个量级。
+- **验证**：跑 `git --git-dir=.git fsck --lost-found --unreachable` 看是否有悬空对象，再用 `git --git-dir=.git cat-file --batch-all-objects --batch-check` 统计对象类型分布；两条都能出结果，说明对象库可用，接着按 commit 时间排序重建提交图。
+
 ## 攻击链与解题流程
 
 ### Step 1 建立可用仓库

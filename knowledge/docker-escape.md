@@ -739,3 +739,19 @@ chmod +x linpeas.sh
 - [badpods](https://github.com/cyberark/badpods) — K8s privileged pod deployment
 - [kdigger](https://github.com/quarkslab/kdigger) — K8s context digger
 - [how2keap](https://github.com/gfelber/how2keap) — Linux kernel heap exploitation cheat sheet
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（capability 与 namespace 的内核语义、CVE 的根因是否被从机制上堵死）｜L2 实现/库层（runc、Docker Engine、containerd 的具体版本与修复边界）｜L3 工具/环境层（cgroup v1/v2、AppArmor 对 userns 的限制、seccomp 默认策略、socket 是否被 bind 进来）｜L4 题型/出题层（是"给了 privileged 让你直接挂盘"还是"按版本判 CVE"）；底层机制活得最久，运行时补丁一打整条 payload 就废。
+- **L1｜capability 逃逸面（CAP_SYS_ADMIN / SYS_MODULE / DAC_READ_SEARCH）**：仍然成立。能力编号与判定语义自 Linux 2.6 起没变，`CapEff=0000003fffffffff` 依旧是 privileged 的标志；真正变的是宿主机默认把哪些能力收掉，所以本文第 58 行那套"先看 CapEff 再选路径"的 triage 顺序仍然最省时间。
+- **L3｜cgroup v1 的 `release_agent` 逃逸**：窗口收窄。systemd 247（2020）起默认挂 unified，Ubuntu 22.04、Debian 12、RHEL 9 全是 cgroup v2，`/sys/fs/cgroup/*/release_agent` 根本不存在，正文第 202 行也写了"cgroup v2 大大收紧，优先尝试 v1"；v2 上改走 `CAP_SYS_ADMIN` 加 `mount` 或 `nsenter`，判据是 `ls /sys/fs/cgroup/cgroup.controllers` 有没有输出。
+- **L2｜runc CVE-2024-21626（Leaky Vessels）**：已失效。runc 1.1.12（2024-01）修复了工作目录 fd 泄漏，Docker Engine 25.0.2 与 containerd 1.7.13 起内置修复版；判据是 `runc --version` 是否到 1.1.12，或进容器后 `ls -l /proc/self/fd` 里还有没有指向宿主机 `config.json`/`/sys/fs/cgroup` 的 fd。
+- **L2｜2025 年那批 runc CVE（31133 / 52881 / 52565）**：窗口收窄。三条都属 runc 1.2.x 周期修复的 mount 竞态类问题，触发条件依赖具体的挂载配置，不能照抄 payload；先 `runc --version` 再对发行版公告，修复版本以各发行版的 backport 说明为准，别信 writeup 里写的版本号。
+- **L3｜Docker socket 逃逸**：仍然成立。`/var/run/docker.sock` 一旦 bind 进容器，`docker run -v /:/mnt`、塞静态二进制、裸 HTTP API 三条路径都还在；但 Docker 27（2024-05）与 28（2025-02）默认只监听 unix socket，正文第 81 行探 `172.17.0.1:2375` 在默认配置下必然失败，要 daemon 显式加 `-H tcp://` 才开。
+- **L3｜Kubernetes 里的 docker.sock**：已失效（多数场景）。k8s 1.24（2022-05）移除 dockershim 后节点运行时默认 containerd，新集群里 `/var/run/docker.sock` 基本不存在；应该先探 `/run/containerd/containerd.sock` 并用 `ctr`，再退回 `crictl`。
+- **L3｜非特权 user namespace**：窗口收窄。Ubuntu 23.10 与 24.04（2024-04）默认 `kernel.apparmor_restrict_unprivileged_userns=1`，未带 AppArmor profile 的 `unshare -Ur` 会被直接拒；依赖 userns 的提权链要先 `sysctl kernel.apparmor_restrict_unprivileged_userns` 看值，为 1 时整条链不成立。
+- **L3｜eBPF 容器逃逸**：条件可用。Ubuntu 22.04 以后与 Fedora 默认把 `kernel.unprivileged_bpf_disabled` 设为 2，普通用户拿不到 `bpf()`；但 privileged 容器同时有 `CAP_BPF` 与 `CAP_SYS_ADMIN`，正文的 eBPF 路径仍然成立，判据是 `capsh --print` 里有没有 `cap_bpf`（内核 5.8 起才有这个能力位）。
+- **L2｜CDK / deepce 两个检测脚本**：窗口收窄。它们最后更新停在 2021–2022 年，对 cgroup v2 与 containerd 1.7 的检测项不全，跑完必须人工核 `mount` 与 `/sys/fs/cgroup`；把工具当加速器而不是判据，最终结论仍由 `capsh --print`、`mount`、socket 三项给出。
+- **L4｜题型**：仍然成立但题眼换了。2019–2021 的"privileged 容器直接 mount 宿主机磁盘"仍是入门模板，2023 年后更多考"按版本判 CVE"（Leaky Vessels 与 2025 年那批 runc 公告）和"cgroup v2 下找替代链"，第一步从 `mount` 变成了 `grep CapEff` 加看 cgroup 版本。
+- **验证**：进容器先跑 `cat /proc/self/status | grep CapEff`、`ls /sys/fs/cgroup/cgroup.controllers`、`mount | grep -E 'docker.sock|/sys/fs/cgroup'` 三条定环境，宿主机侧再 `runc --version` 与 `sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_bpf_disabled` 对修复状态，五项齐了才能判断本文的哪条逃逸路径还成立。
+

@@ -139,6 +139,20 @@ MOTW 的写入发生在"某个解析器处理某类文件"的代码路径里。�
 - **SmartScreen**：判定走 AppRep，事件落在 `Microsoft-Windows-SmartScreen/Debug`（默认禁用，`wevtutil sl Microsoft-Windows-SmartScreen/Debug /e:true` 打开），内容含 URL 与判定结果。
 - **Defender**：1116/1117 记录扫描结果；ASR 规则"Block executable files from running unless they meet a prevalence, age, or trusted list criterion"对无信誉文件生效，与 MOTW 是两条独立判据。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（`Zone.Identifier` 流的 INI 结构与 `ZoneId` 0–4 语义，属未文档化的事实标准）｜L2 实现/库层（附件管理器 `IAttachmentExecute::Save`、`IZoneIdentifier::Set`、Office 受保护视图、7-Zip 与 Sysmon 的流处理）｜L3 工具/环境层（Windows 10 19045 / 11 22631 / 26100 的 Shell 合成逻辑、NTFS 与 exFAT/UDF 的 ADS 能力、PowerShell 下载 API）｜L4 题型/出题层（正文"删流 / 换载体 / 换下载 API"三条路在 CTF 里还剩几条可走）。
+- **L1｜`Zone.Identifier` 与 `ZoneId` 语义**：仍然成立。`[ZoneTransfer]` 单节加 `ZoneId`/`HostUrl`/`ReferrerUrl` 三键到 2026 年仍未被微软文档化为正式规范，但 Edge/Chrome/Outlook 依旧按此写入，正文"三层判断（流是否存在、`ZoneId` 是几、由哪条通道写入）"仍是唯一正确的顺序；判据不随 build 变化，变的只是消费者。
+- **L2｜解析层绕过（CVE-2022-41091 与 CVE-2025-24061）**：已失效。前者在 2022-11 补丁日修复（Win11 22H2 → 22621.819、Win10 22H2 → 19045.2251），后者在 2025-03 修复（Win11 24H2 → 26100.3476、Win10 22H2 → 19045.5608），打过补丁的 build 上"从带标记容器里提取出的文件不带流"整条路断掉，只在识别 2022–2024 年旧样本时值得回查。
+- **L2｜不走附件管理器的下载与解压 API**：仍然成立。`curl.exe`、`Invoke-WebRequest`、`Expand-Archive`（.NET `ZipArchive`）、`tar.exe` 都不调用 `IAttachmentExecute::Save`/`IZoneIdentifier::Set`，产物天然无流；这不是漏洞而是语义空白，2023–2026 的补丁不会改变它，代价是命令行与 UA 在 Sysmon 1 里比浏览器显眼得多。
+- **L2｜7-Zip 的区信息传播**：条件可用。21.07（2021）之后默认复制区信息，更早版本不复制；用 `7z x` 解一个带 MOTW 的 zip 时产物带不带流取决于目标机装的版本，取证时不能按"解压即无流"断言，必须对每个产物跑 `Get-Item -Stream Zone.Identifier` 逐个复核。
+- **L3｜ISO/IMG 只读卷的容器传播**：窗口收窄。ISO9660/UDF 承载不了 ADS，Win10 21H2 及更早不传播（历史上的主要绕过点），Win11 22H2 起 Shell 会按容器 MOTW 合成区信息，24H2（26100）还要求容器文件本身带 `ZoneId=3`；"ISO 能不能用"已从可背的结论退化为必须在目标 build 上跑一次的实验。
+- **L3｜非 NTFS 卷（exFAT/FAT32/UDF）**：仍然成立但换了检测面。这些文件系统没有 ADS，MOTW 物理上无法存在，`Get-Item -Stream` 报"不支持"就是预期结果；绕过成立的同时检测重心从流转向介质接入与卷挂载事件，实际暴露面并不比删流小。
+- **L3｜Sysmon 15 的 `FileCreateStreamHash`**：仍然成立。Sysmon 15.x（2024 起的 15 号事件线，含 26 号 `FileDeleteDetected`）在命名流被创建时记录 `TargetFilename` 与流内容哈希，是唯一能直接看"谁打了标记"的事件；它只记创建不记删除，删流只能靠 26 号或 `LastWriteTime` 差异倒推，且要求配置里显式包含该规则。
+- **L3｜Office 受保护视图与 SmartScreen 的消费判据**：条件可用。Office 2016–2024/365 仍是"流存在即进 PV"，SmartScreen 走 AppRep 信誉（删流后照拦属正常现象），而 `SaveZoneInformation=2` 让附件根本不写流、把"绕过"与"未标记"在日志上抹成一样；判断前先读 `Attachments` 与 `ProtectedView` 两处策略再谈绕过。
+- **L4｜题型迁移**：条件可用。2023 年后的 CTF 里 MOTW 更多作为取证与免杀评估题出现（给一组落地文件判断来源与消费者），而不是现场做一个绕过；正文 Step 1–Step 3 的判定流程仍是主线，变体表里第 3–9 条（换载体、换下载 API、非 NTFS 卷）才是当前真正可用的部分。
+- **验证**：`Get-Item <file> -Stream *` 与 `cmd /c dir /r <file>` 交叉确认流存在，`Copy-Item` 一份到同卷临时目录确认副本无流（`Copy-Item` 不复制 ADS），再 `fsutil fsinfo volumeinfo <盘符>` 看文件系统是否支持 ADS；三步在任一 19045/22631/26100 机器上五分钟内可跑完。
+
 ## 攻击链与解题流程
 
 ### Step 1 确认流是否存在（三种手段交叉）

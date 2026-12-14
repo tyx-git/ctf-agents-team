@@ -146,6 +146,20 @@ Avro datum 完全依赖 schema、无自描述性：`string = varint 长度 + UTF
 
 CTF 里 schema 常需要从题面/元数据反推：拿到 `avro.schema` JSON 就能用 `fastavro.schemaless_reader` 逐条解；拿不到时按字段顺序试长整型最可能的组合（**仅推测**：无 schema 时只能穷举）。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 格式规范层（MessagePack spec 2.0、CBOR 的 RFC 8949、BSON 1.1、Protobuf 编码规则、Avro 规范）｜L2 实现/库层（msgpack-python、cbor2、pymongo 的 bson、protobuf 运行时、fastavro）｜L3 工具/环境层（`protoc` 与 `--decode_raw`、`bsondump`、镜像里装没装这些库）｜L4 题型层（给无 schema 二进制硬解 vs 给服务端构造畸形包打差异）；规范层几乎不动，L3 的"工具没装、版本不匹配"才是昨天能解今天报错的来源。
+- **L1｜Protobuf 的 wire type 与 varint**：仍然成立。`key = (field_number << 3) | wire_type`、7 位一组低位在前、负数是 10 字节符号扩展，这三条是编码层不变量，`protoc --decode_raw` 到今天仍按同一规则输出；"后面全乱"的第一嫌疑永远是负数 varint 被当成 1 字节长度。
+- **L1｜CBOR 的 major type 与不定长**：仍然成立。首字节高 3 位定 major type、低 5 位的 24/25/26/27 表示后跟 1/2/4/8 字节大端、31 表示不定长，RFC 8949（STD 94，2020-12 定稿）之后没有修订版；与 MessagePack 的判别仍看 `0xff` 结束符与 `0xf6`/`0xc1` 这几个字节。
+- **L1｜MessagePack 的 `0xc1` 与超长 fixstr**：条件可用。规范把 `0xc1` 标为 never used、合法实现必须拒绝，靠"非法字节"做反序列化差异题仍成立，但前提是题目给的是自实现解析器；换成标准库只会得到一致的异常，本文 Triage 的判据要结合"服务端用什么写的"一起看。
+- **L2｜Protobuf Editions 与运行时大版本**：窗口收窄。2023 年后 Protobuf 引入 Editions 作为 proto2/proto3 之后的第三代语法，Python 运行时的主版本线也在 2024–2025 间连续上调（具体以发布说明为准）；`protoc` 与运行时版本错配时报错信息很绕，现场先对齐两者再看数据。
+- **L2｜msgpack 与 cbor2 的流式接口**：仍然成立。`msgpack.Unpacker(raw=False)` 与 `cbor2.CBORDecoder` 逐条读多记录拼接的能力没变，`ExtraData` 依旧是"多记录或前置自定义头"的判据；但纯 Python 实现与 C 扩展在异常类上不完全一致，脚本按 `Exception` 兜而不是按具体类名。
+- **L2｜BSON 的长度前缀与 `bsondump`**：条件可用。`total_len` 含自身 4 字节与末尾 `0x00` 的语义在 BSON 1.1 未变，但 `bsondump` 随 MongoDB 发行版走、版本差异大且常在比赛镜像里缺位；稳的路径是按元素表手写遍历，并用 `struct.unpack_from("<i", d, 0)` 与实际长度对拍判断是否被篡改。
+- **L3｜`protoc` 在比赛环境里的可获得性**：窗口收窄。pip 装的 `protobuf` 包不含编译器，官方预编译包又要单独下载，很多离线镜像里只有运行时没有 `protoc`；本文工具段那段 varint 与 wire type 遍历脚本因此仍是主力，`--decode_raw` 只当交叉验证。
+- **L3｜Avro 容器与 codec**：条件可用。`Obj\x01` 魔数加 metadata map 加 16 字节 sync marker 的布局稳定，`avro.codec` 为 deflate 时是裸 deflate（`zlib.decompressobj(-15)`）、snappy 还需额外库；无 schema 的纯 datum 题只能穷举字段组合，2023 年后这类题明显变少，见到多半是容器格式。
+- **L4｜题型从"识别格式"迁到"构造畸形包"**：仍然成立。早期多是给一段二进制让你认格式，2023 年后更多是给一个用某格式通信的服务，让你造 CBOR 不确定编码、BSON 长度不一致、packed repeated 边界去打实现差异；此时本文 Step 6 比 Step 2 更关键。
+- **验证**：先用 `xxd -l 32 target.bin` 数首字节，再让 `msgpack.unpackb` 与 `cbor2.loads` 各解一次，只有一边成功才说明格式判对；随后 `python -c "import google.protobuf; print(google.protobuf.__version__)"` 与 `protoc --version` 对齐版本，两者能跑通同一份数据才算环境可用。
+
 ## 攻击链与解题流程
 
 ### Step 1 定型

@@ -150,6 +150,19 @@ explorer 运行在 Medium IL，用户登录后长期存在，因此扩展一旦�
 
 补充审计面：4657（注册表值修改）需要先给 `HKLM\SOFTWARE\Classes` 配 SACL 才会记录，默认不开；Defender 侧用 `Get-MpThreatDetection` 与事件 1116/1117 交叉确认。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层是注册表合并视图的语义（HKCR 由 HKCU 与 HKLM 两份物理键合并、同名子键用户级胜出）；L2 实现/库层是具体 CLSID 的 InprocServer32、LocalServer32、TreatAs、AppID 语义与 Shell 扩展审批；L3 工具/环境层是 OleViewDotNet、Autoruns、Sysmon 12/13/14 能证明到哪一步；L4 题型/出题层是「双份注册 + 加载进程 + 模块来源」三件套是否同时成立。越靠 L1 越难被补丁带走，越靠 L3 越容易被一次 EDR 配置更新整体抹平。
+- **L1｜HKCR 是合并视图而不是可写物理键**：仍然成立。该规则自 Windows 2000 起未变，2026 年在 Win10 22H2 与 Win11 23H2/24H2 上一致；直接写 HKCR 会落到 HKLM 并需要管理员，写 HKCU\Software\Classes 才是无提权路径，这也是判断题里「哪一步需要管理员」的唯一依据。
+- **L1｜TreatAs 重定向只对支持 OLE 仿真的类生效**：条件可用。它改的是「本类由另一 CLSID 模拟」这层关系而不是目标类自身的实现，纯 IClassFactory 调用不一定触发，表现为注册表写了却没加载；先用 OleViewDotNet 确认目标类支持嵌入或仿真，再决定走 TreatAs 还是 InprocServer32 覆盖。
+- **L2｜InprocServer32 的位数约束与 WOW64 视图**：仍然成立。64 位 explorer 只加载 64 位 DLL，32 位宿主走 Wow6432Node；不要凭记忆推断 HKCU 是否被 WOW64 重定向，用 reg query 带 /reg:32 与 /reg:64 各查一次，再用 dumpbin /headers 对比宿主位数，位数不符的典型现象是右键无反应加事件 1000 里的 0x800700C1。
+- **L2｜Shell 扩展的 Approved 白名单是硬门槛**：条件可用。新 CLSID 不在 Shell Extensions\Approved 里 explorer 直接不加载，而往列表里加需要管理员；可行做法是复用已在列表中的 CLSID，再用 HKCU 把它的 InprocServer32 指到自有 DLL，加载前还要查同路径的 Blocked 子键，因为 Blocked 的优先级高于加载。
+- **L2｜ComHandler 计划任务的宿主是 taskhostw.exe**：仍然成立。任务 XML 的 ComHandler 与 ClassId 由 Task Scheduler 加载对应 DLL 并调用 ITaskHandler::Start，只实现 DllGetClassObject 会在 Start 处失败并留下 0x80004005；模块列表要查 taskhostw.exe 而不是 explorer，4698 里记录的完整任务 XML 是这条链最显眼的特征。
+- **L3｜auto-elevated COM 提权的可用方法随 build 变化**：窗口收窄。UACME 的方法表按 Windows build 分批失效，2023–2026 年间每次功能更新都会封掉若干 CLSID，照抄两三年前的 CLSID 基本拿不到高完整性令牌；判定必须对照 UACME 当前 master 的方法列表与本机 build，并接受「目标类在 HKLM 被标记为系统类时 HKCU 覆盖被忽略」这条边界。
+- **L3｜Sysmon 12/13/14 是这条链的主要遥测**：条件可用。12 记键创建、13 记值写入、14 记键值改名，默认配置并不保证三类都开，先 sysmon64 -c 确认；高价值规则是 TargetObject 匹配 `\\CLSID\\\{[0-9A-Fa-f-]+\}\\(InprocServer32|LocalServer32)$` 且 Image 不是安装器，或 Details 落在 AppData、Temp、ProgramData。
+- **L4｜题型判据：双份注册、加载进程、模块来源**：仍然成立。只有三者同时对上才说明劫持成功——HKCU 与 HKLM 存在同名 CLSID、加载进程是 explorer 或 taskhostw 或 dllhost 之一、模块路径落在用户可写目录且签名主体与系统类不符；缺任何一条都应先怀疑「注册表写了但没人调用」，而不是怀疑技术本身失效。
+- **验证**：对同一 CLSID 依次跑 `reg query "HKLM\Software\Classes\CLSID\{...}" /s` 与 `reg query "HKCU\Software\Classes\CLSID\{...}" /s` 确认双份注册，再 `reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked"` 排除策略禁用，最后用 `Get-Process explorer,taskhostw -ErrorAction SilentlyContinue | ForEach-Object { $_.Modules } | Where-Object { $_.FileName -like "*\Users\*" }` 看模块是否真进场；改完未重启 explorer 时模块为空属正常，重启后仍为空才是被判据挡下。
+
 ## 攻击链与解题流程
 
 ### Step 1 选目标 CLSID 并确认可覆盖

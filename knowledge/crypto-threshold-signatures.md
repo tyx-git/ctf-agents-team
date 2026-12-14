@@ -118,6 +118,20 @@ ECDSA 的 $k^{-1}$ 无法在分享态下直接算，需要 **MtA（multiplicativ
 | 同一多项式跨会话复用 share | 范德蒙德解方程组 | 低 |
 | 小 nonce（高位为 0） | 格攻击（HNP） | 中 |
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Shamir 插值、Schnorr/ECDSA 的代数关系）｜L2 实现/库层（RFC 9591、MuSig2 的 libsecp256k1、GG18/GG20 的 Paillier 参数）｜L3 工具/环境层（Sage、py_ecc、字节序与曲线阶常量）｜L4 题型/出题层（给 shares 直接插值，还是给一套跑错的协议实现）。
+- **L1｜Shamir 在 0 点的 Lagrange 恢复**：仍然成立。`λ_i = Π x_j/(x_j - x_i)` 只依赖参与者集合，与曲线和库都无关；2023 年后的门限题仍有大量"给 t 个 share 直接插值"的送分形态，正文第 1 节与 Step 2 可原样照用，唯一要盯的是 λ 只在本次签名者集合上成立。
+- **L1｜ECDSA/Schnorr 的 nonce 复用**：条件可用。数学没变，但真实实现从 RFC 6979（2013）起普遍用确定性 nonce，复用只出现在自实现或 RNG 故障里；CTF 里的判据仍是同一 `r`（ECDSA）或同一 `R`（Schnorr）出现两次，正文 Step 4 的联立方程照样秒解。
+- **L2｜RFC 9591（FROST，2024-06）**：仍然成立。它把两轮 Schnorr、binding factor 与 `encode(commitments)` 的升序序列化都定死了，正文第 2 节与附录 E 的 Ed25519 2-of-3 向量一一对应；但 RFC 9591 只规范 Ed25519 与 ristretto255 两个 ciphersuite，secp256k1 上的 MuSig2 门限实现不在其覆盖内。
+- **L2｜MuSig2 与 BIP 327**：条件可用。BIP 327 在 2023 年进入 BIPs 仓库后，`libsecp256k1` 0.4（2023）的 musig 模块才成为可用的参考实现，但它不在共识层，钱包采用仍有限；题面给 `KeyAgg coefficient` 和两段 nonce 承诺时，按正文第 3 节重算系数即可。
+- **L2｜GG18/GG20 的 MtA 与 Paillier**：窗口收窄。2023 年 BitForge 一类攻击把"Paillier 范围证明写松"直接变成密钥恢复，生产实现已转向 CMP/CGGMP21 的加固版本；CTF 里仍按正文第 4 节看 range proof 的界，只是"实现看起来完整"不再等于安全。
+- **L3｜曲线阶 L 与字节序**：仍然成立。Ed25519 的 `L = 2^252 + 27742317777372353535851937790883648493` 是常量，坑在序列化——RFC 9591 的 `SerializeScalar` 是小端，ECDSA 侧是大端，正文易错点表第一条今天仍然适用。
+- **L3｜py_ecc 与 Sage 10.4 的点运算**：仍然成立。`D_i + ρ_i·E_i + λ_i·c·PK_i` 这类点加在 Sage 的 `EllipticCurve` 或 py_ecc 上都能直接算，注意 py_ecc 的 `multiply` 只接受标量在前，跨库比对时先对齐参数顺序。
+- **L3｜模逆写法 `pow(a, -1, n)`**：仍然成立。Python 3.8 起模逆不再需要 `gmpy2.invert`，3.12/3.13 镜像上 `pow(den, -1, L)` 仍是最短路径；若题目环境是 3.7 以前，这行会直接 `ValueError`，脚本里加一个 `hasattr` 判断更稳。
+- **L4｜题型分布**：窗口收窄。2022–2023 还常出"完整复现 FROST 两轮"的重题，RFC 9591 定稿并公开测试向量后，2024–2025 更偏"在正确实现里改一行"（漏 `λ_i`、漏 `H4(msg)`、commitment 乱序），正文 Step 5 的差分方法比从零实现省时间。
+- **验证**：用 RFC 9591 附录 E 的 `share_1` 与 `share_3` 跑正文的 `recover()`，输出应等于 `7b1c33d3f5291d85de664833beb1ad469f7fb6025a0ec78b3a790c6e13a98304`；再对恢复出的 `x` 验一次 `x·G == group_public_key`，两条都过才说明插值系数与字节序都没抄错。
+
 ## 攻击链与解题流程
 
 ### Step 1 判定方案类型

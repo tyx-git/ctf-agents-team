@@ -176,6 +176,21 @@ print(bytes(x ^ y for x, y in zip(a, b)).hex())
 - 绕过签名校验的常规手段是 hook `PackageManager.getPackageInfo` 返回原签名，或直接 patch 比较函数的返回值；这条路和证书固定是两条独立的绕过线。
 - `android:debuggable="true"` 时 `run-as` 可直接读 `shared_prefs` 与 `databases`，密钥材料根本不用走备份；只有非 debuggable 且 `allowBackup` 为真时，备份才是唯一数据出口。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 密码学/格式层（GCM 的 nonce 唯一性、JKS/PKCS12 的编码与魔数）｜L2 实现/库层（AndroidKeyStore Provider、`KeyGenParameterSpec`、`Cipher`、`keytool` 的版本行为）｜L3 环境层（TEE/StrongBox、keystore2、`allowBackup`、APK 签名校验写法）｜L4 题型层（给密钥库爆破口令，还是给密文让你 hook 解密）。
+- **L1｜GCM 的 IV 唯一性**：仍然成立。NIST SP 800-38D 要求同一密钥下 nonce 不得复用，复用会同时破坏机密性与完整性（可恢复 GHASH 子密钥并伪造 tag）；这条是密码学性质，不随 Android 版本变化，变的是「实现有没有给你固定 nonce」。
+- **L1｜JKS/PKCS12 格式识别**：仍然成立。JKS 头是 `FE ED FE ED`、口令用 SHA-1 校验，PKCS12 是 `30 82` 开头的 DER；JDK 17/21（2021/2023）仍能读 JKS，但 Java 9 起 `keytool` 默认生成 PKCS12，所以 2023 年后新导出的 `.p12` 更多，`-storetype` 用错是最常见的开局错误。
+- **L2｜AndroidKeyStore 的不可导出性**：仍然成立。`getKey(alias, null)` 拿到的是句柄，`getEncoded()` 返回 null；API 31（Android 12）起用 `getSecurityLevel()` 区分 StrongBox/TEE/软件，`isInsideSecureHardware()` 仍可用；判据不变，路线就必须从「提取密钥」转到「hook `Cipher.doFinal` 截明文」。
+- **L2｜认证绑定的 API 演进**：窗口收窄。`setUserAuthenticationValidityDurationSeconds` 自 API 30（Android 11）起被 `setUserAuthenticationParameters(timeout, allowedAuthenticators)` 取代，`timeout=0` 等价每次认证；`setInvalidatedByBiometricEnrollment` 默认 true，新录入指纹会让密钥永久失效，这解释了「重启后解不开」的题为什么必然不走这条路。
+- **L2｜`setRandomizedEncryptionRequired` 的默认值**：仍然成立。AndroidKeyStore 生成的 GCM 密钥默认要求随机 IV，调用方自行传 IV 会抛 `InvalidAlgorithmParameterException: Caller-provided IV not permitted`；题目里出现固定 IV，基本等价于代码显式关掉了这个开关，是「故意留洞」的强信号。
+- **L2｜APK 签名校验的现代写法**：窗口收窄。`GET_SIGNATURES` 已废弃，API 28（Android 9）起推荐 `GET_SIGNING_CERTIFICATES` 配合 `SigningInfo.getApkContentsSigners()`；2023 年后新包若只用旧 API 比对，改包后可能拿到空数组而不是旧签名，绕过脚本要按目标写法分支处理。
+- **L3｜备份与 `allowBackup`**：窗口收窄。`allowBackup` 默认仍为 true，但 Android 12（API 31）起 `adb backup` 对 targetSdk ≥ 31 的非 debuggable 应用限制明显，云备份与 D2D 迁移才是主通道；题目若只给 APK，先看 `targetSdk` 再决定要不要走备份，别默认 `adb backup` 一定出数据。
+- **L3｜keystore2 与 keymint HAL**：条件可用。Android 12 起密钥服务换成 keystore2 + KeyMint，`/data/misc/keystore` 的 blob 形态随版本变化，跨版本通用脚本不可移植；无 TEE 的模拟器上 `isInsideSecureHardware()` 为 false，blob 仍有机会提取，这才是软件实现与硬件实现的真实分界。
+- **L3｜证书固定与签名校验是两条线**：仍然成立。`<pin-set>` 只影响 TLS 校验，APK 签名校验保护的是完整性，两者互不替代；2023 年后常见误判是「以为绕过了 pin 就能改包」，实际重打包后仍被 `getPackageInfo` 拦下，反之亦然。
+- **L4｜题型重心**：条件可用。给 `.jks` 让你爆破口令（`keystore2john` + `john`、`pyjks`）仍是高频；2023 年后「AndroidKeyStore + 固定 IV 的 GCM」组合题增多，考的是 hook 与 forbidden attack 而不是静态提取，先判「密钥在不在 TEE」能省掉一半弯路。
+- **验证**：`xxd -l 16 app.jks` 确认魔数，`keytool -list -v -keystore app.jks -storepass <pwd>` 能列出别名与指纹，`apksigner verify --print-certs app.apk` 对比包内证书；解出的明文以 `{`/`flag{` 开头、且 Python 与 openssl 两条路径结果一致，才算 key/iv/模式同时正确。
+
 ## 攻击链与解题流程
 
 ### Step 1：定位密钥载体

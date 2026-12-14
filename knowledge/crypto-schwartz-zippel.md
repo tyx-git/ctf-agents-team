@@ -132,6 +132,20 @@ CTF 变体：验证器只做一次 Freivalds 检查且 `q` 很小（如 `q = 2`�
 
 Freivalds 与 Schwartz–Zippel 同族：都是"用随机线性泛函检测矩阵/多项式是否为零"，`Dr = 0` 的概率界就是单变量 Schwartz–Zippel。理解这一点后，很多"随机化验证"的题可以统一处理。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Schwartz–Zippel 界、FRI/sumcheck 的健全性、Freivalds）｜L2 实现/库层（Python 的 `random` 与 `secrets`、numpy 的 RNG、SageMath 的域构造）｜L3 工具/环境层（Python 版本、`PYTHONHASHSEED`、CTF 平台的随机源）｜L4 题型/出题层（少量点验证器、可预测挑战、小域玩具实现）；L1 的概率界不随版本变，L2/L3 的随机源才是真正的失守点。
+- **L1｜Schwartz–Zippel 的 D/q 上界**：仍然成立。界是总度数 D=n·d 除以域大小，不是单变量次数除以 q，这一条自 1980 年起没变；CTF 里九成的误判来自把 D 当成 d，从而高估了验证器的健全性。
+- **L1｜小域叠加高次数导致界退化**：仍然成立。`d ≥ q` 时上界饱和为 1，`x^q − x` 在 GF(q) 上处处为零，任何点检查都通过；2023 年后的 FRI 玩具实现仍常见 `GF(2^8)` 配 d=2^10，先查 d 与 q 的大小关系再谈攻击。
+- **L1｜Fiat–Shamir 的挑战绑定**：窗口收窄。2022 年 Frozen Heart 披露后，主流证明系统已把 commitment 纳入 challenge 哈希，公开实现里的弱 FS 基本被修；CTF 则继续故意写成 `c=H(statement)`，判据是 challenge 的输入是否包含承诺。
+- **L2｜Freivalds 的 AB=C 抽查**：仍然成立。随机向量 r 使 `Dr=0` 的概率不超过 1/q，k 次独立后不超过 q^-k；真实系统多改用 sumcheck，但 q=2 且只查一次的玩具验证器通过率仍有 1/2，重复提交即可。
+- **L2｜Python `random` 的 MT19937**：窗口收窄。`random.randrange(q)` 在 q 非 2 的幂时有模偏，且 624 个 32 位输出足以恢复内部状态；2023 年后题目普遍改用 `secrets.randbelow`，看到 `random` 就直接走状态恢复。
+- **L2｜numpy 的 RNG**：条件可用。`np.random.seed(0)` 与 `RandomState` 仍可预测，numpy 2.0（2024-06）起推荐 `default_rng` 但并未移除旧接口；题目若用 numpy 抽验证点，先确认是不是固定种子。
+- **L3｜Python 版本与随机源**：仍然成立。`PYTHONHASHSEED` 的随机化只影响 `hash()`，与 `random` 模块无关，3.12/3.13 都没有把 MT19937 换成 CSPRNG；把"哈希随机化"当成随机源安全性是常见误判。
+- **L3｜SageMath 10.x 的域构造**：仍然成立。`GF(2^8,'a')`、`GF(257)` 与 `PolynomialRing` 的构造语义在 10.x 不变，`random_element()` 用的是 Sage 自身的 PRNG、可被固定种子复现——这既是复现题目的便利，也是出题人埋点的来源。
+- **L4｜sumcheck/FRI 参数题**：条件可用。2023 年后 sumcheck 因 Jolt、Spartan 一类系统回潮，题面从"抽查 k 个点"变成"每轮 d/q 累乘"，判据是轮数乘上单轮界是否仍低于可接受阈值。
+- **验证**：先数验证器实际求值的点数 k、再从源码估次数 d 与域大小 q，若 d/q 不小于 2^-20 就构造一个在公开点集上插值、次数不低于 k 的多项式提交，accept 即说明验证器没有约束次数或挑战点可预测。
+
 ## 攻击链与解题流程
 
 ### Step 1：定位验证器的"点数"

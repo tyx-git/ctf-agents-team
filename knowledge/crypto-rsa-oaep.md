@@ -240,6 +240,20 @@ def bleichenbacher(n, e, c0, oracle, k, max_iter=100000):
 - 检测库版本行为：用固定 `c` 与固定随机源无法复现，改用"同参数两次解密结果是否相同"判断是否隐式拒绝（相同则说明返回确定值）。
 - CTF 中最常见的降级不是库漏洞，而是**出题人自己写的 `rsa_decrypt`**：直接 `pow(c,d,n)` 后 `long_to_bytes`，连填充都不校验。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（EME-OAEP 编码与 Manger、Bleichenbacher 的数学）｜L2 实现/库层（OpenSSL 3.2 起的隐式拒绝、pycryptodome 与 cryptography 的默认哈希、Java 的 MGF1）｜L3 工具/环境层（CTF 平台的查询预算与限速）｜L4 题型/出题层（打库还是打题目自写的校验）。
+- **L1｜Manger 的前导零 oracle**：仍然成立。2001 年的算法没变，Y 是否为 0 就是单比特 oracle，约 8k 次查询恢复 2048 位明文；收窄的是服务端，现代库把 Y 非零与 lHash 不匹配归并成同一错误，oracle 就断了。
+- **L1｜PKCS#1 v1.5 的区间收窄**：仍然成立（数学层）但载体消失。TLS 1.3（RFC 8446，2018-08）删掉 RSA 密钥交换，2023 年后新服务基本不用 TLS_RSA_WITH 套件；CTF 里打的是题目自写的 00 02 前缀判断，不是真实协议栈。
+- **L2｜OpenSSL 3.2 起的 PKCS#1 v1.5 oracle 路径**：已失效。3.2.0（2023-11）起解密改为常量时间并返回伪随机明文，经典 Bleichenbacher 与 Marvin 时序在 3.2 以上不再成立，且该修复已回补到 3.0 与 1.1.1 分支；题目跑 openssl pkeyutl -decrypt 时两类 oracle 都没有。
+- **L2｜Marvin 时序（2023-12 披露）**：窗口收窄。它打的是填充校验早退的时间差，OpenSSL 的常量时间实现与各发行版回补让它在 2024 年后基本不可用；但 Java、Go 与 Python 绑定层以及自写的提前返回仍可打，判据是 1000 次重复测量的均值偏移。
+- **L2｜Java 的 OAEP MGF1 默认 SHA-1**：仍然成立。RSA/ECB/OAEPWithSHA-256AndMGF1Padding 在 JDK 8 到 23 上 MGF1 仍默认 SHA-1，必须显式传 OAEPParameterSpec；这条从 2005 年错到现在，2024 年后也没改，是相互解密失败最常见的单点。
+- **L2｜pycryptodome 与 cryptography 的默认哈希**：条件可用。PKCS1_OAEP.new() 默认 SHA-1，cryptography 的 padding.OAEP 必须显式给 mgf；两边哈希不一致时得到的是填充失败而不是异常，很容易被误判成 oracle，先对齐参数再谈攻击。
+- **L2｜手写降级校验仍占主流**：仍然成立。em 首字节判断、00 02 前缀判断这类校验在 2023 年后的题目里仍是主流，因为库都修了；所以 OAEP 题的重心从攻库变成攻自写代码，Triage 只看错误文案条数与响应长度差异。
+- **L3｜CTF 平台的查询预算**：条件可用。1024 位模长的 Bleichenbacher 要 2^20 量级查询，2023 年后平台普遍加了限速与 2 到 3 分钟时限；脚本要先测单次往返再决定并发连接数，否则逻辑对了也打不完。
+- **L4｜题型迁移**：仍然成立。2016–2020 的 OAEP 题多为给源码找 bug，2023 年后更多是给一个只能回答真假的接口，oracle 判定比填充结构更重要；看到两种错误文案就直接走区间分类，省掉 blinding。
+- **验证**：openssl version 确认是否 3.2 以上（决定 PKCS#1 v1.5 是否隐式拒绝），再用 openssl pkeyutl -decrypt -inkey k.pem -pkeyopt rsa_padding_mode:pkcs1 对同一条伪造密文解两次，返回相同但无意义的明文即隐式拒绝、直接报错即显式拒绝；最后对目标服务打 100 次非法密文记录错误文案种类数，一种走 Manger 或 Bleichenbacher，两种以上走区间分类。
+
 ## 攻击链与解题流程
 
 ### Step 1：确认 oracle 类型与查询接口

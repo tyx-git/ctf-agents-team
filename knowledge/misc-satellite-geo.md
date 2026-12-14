@@ -156,6 +156,21 @@ cos(A) = (sin(δ) - sin(α)sin(φ)) / (cos(α)cos(φ))   # A 为方位角，H>0 
 
 ---
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 格式/标准层（GeoTIFF 的 tag 语义、RFC 7946 的坐标顺序、TLE 的 69 字符布局）｜L2 处理库层（GDAL 3.x、python-sgp4 2.2x、pyproj 3.x、ExifTool 13.x）｜L3 数据/环境层（Sentinel-2 的处理基线、瓦片源的鉴权、卫星产品的退役）｜L4 题型层（算四角坐标、从 tag 取 flag，还是由阴影反推时间）。L1 定义了公式，L3 决定公式里的输入还对不对。
+- **L1｜GeoTIFF 的三组 tag**：仍然成立。OGC GeoTIFF 1.1（2019）仍是现行标准，33550/33922/34264/34735 的编号与 DOUBLE×3、DOUBLE×6、SHORT×N 的布局未变；正文 §三组 tag 的判读顺序与 `lon = X0 + col*ScaleX`、`lat = Y0 - row*ScaleY` 可以照用，注意 ScaleY 本身通常是正数。
+- **L1｜GeoJSON 与 KML 的坐标顺序**：仍然成立。RFC 7946（2016）固定 `[经度, 纬度]` 并要求 WGS84，KML 的 `<coordinates>` 同样是 `lon,lat,alt`；把顺序当"经纬度"仍是最高频的翻车点，正文 §易错点 表里"点到南极或太平洋"那条说的就是它。
+- **L1｜TLE 两行根数**：窗口收窄。69 字符格式本身没变，但 CelesTrak 近年主推 OMM（CCSDS 502.0-B）替代 TLE 分发，历史 TLE 的可获取窗口在收窄；python-sgp4 仍只吃 TLE，题目给 OMM 时要自己转成两行根数再用。
+- **L2｜GDAL 3.x**：条件可用。3.11（2025）的 `gdalinfo -json`、`-mdd all`、`cornerCoordinates` 输出结构稳定，但 3.9 起 COG 成为默认写路径，部分旧格式的 `AUTHORITY` 显示受 PROJ 9 数据影响；读 CRS 要以 WKT 为准，不能只看 EPSG 号。
+- **L2｜python-sgp4 2.2x**：仍然成立。`Satrec.twoline2rv` 与 `sgp4(jd, fr)` 的接口未变，输出仍是 TEME，转经纬度必须自己做 GMST 旋转——2024 年后的版本里也没有"自动给 ECEF"的捷径，正文那句"把 TEME 当 ECEF 会差十几度经度"依旧成立。
+- **L2｜pyproj 3.x**：仍然成立。`Transformer.from_crs(..., always_xy=True)` 在 PROJ 9 下仍是必须的，否则 axis order 会把经纬度对调；UTM 的 `32600 + zone`／`32700 + zone` 编码规则与"假东 500000 米"没变。
+- **L3｜Sentinel-2 的 DN 偏移**：窗口收窄。Processing Baseline 04.00（2022-01）起 L2A 的 DN 整体加 1000，老脚本的 `/10000` 反射率换算要改成 `(DN-1000)/10000`；后续基线继续微调，具体数值以 Copernicus 产品说明为准，别照抄 2020 年的教程。
+- **L3｜瓦片与底图源**：条件可用。XYZ 与 TMS 的换算公式（含 `y_tms = n - 1 - y_xyz`）没变，但 2023 年后国内公开瓦片源普遍要 token、OSM 也收紧了 UA 策略；离线题改为直接给瓦片文件，按 `z/x/y` 反算范围即可，不再需要联网拼图。
+- **L3｜ExifTool 与 tifffile**：仍然成立。ExifTool 13.x（2024）的 `-a -u -g1` 仍能列出被重复写入的私有 tag，tifffile 2024.x 的 `page.tags` 接口稳定；`-b` 取二进制再 `strings` 仍是找"tag 里藏 flag"最快的一条路。
+- **L4｜题型**：窗口收窄。2023 年前多是"算四角坐标、从 tag 取 flag"，2024 年后偏向"由阴影反推拍摄时间"与"用 TLE 算星下点"，纯 tag 读取题在降权；正文 §太阳几何 与 §轨道 两节的权重在上升，地标比对仍要配合 OSINT 那篇。
+- **验证**：`gdalinfo target.tif | head -20` 应给出 CRS 与 Origin/Pixel Size，用正文公式算出的四角要与 `gdalinfo -json` 的 `cornerCoordinates` 对齐（误差小于 1 像素）；若报 `not georeferenced`，再用 `python -c "import tifffile;print(tifffile.TiffFile('t.tif').pages[0].tags)"` 确认 33550/33922 是否真的缺失。
+
 ## 攻击链与解题流程
 
 ### Step 1：定文件类型与是否带地理参考

@@ -131,6 +131,20 @@ for (LIST_ENTRY *e = head->Flink; e != head; e = e->Flink) {
 
 `Microsoft-Windows-Threat-Intelligence`（GUID `{F4E1897C-BB5D-5668-F1D8-040F4D8DD344}`）在 `NtAllocateVirtualMemory`/`NtProtectVirtualMemory` 上带内核栈，能把"申请 → 改权限 → 执行"的因果串起来；Sysmon 7 缺席恰恰证明没有加载新模块，是"进程内解析"而非"外部注入库"。**当前状态**：靠哈希隐藏导入本身不再算绕过，只算降噪。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/结构层（PE 格式、PEB/Ldr 结构与导出目录语义是否还成立）｜L2 实现/库层（MSVC/Clang 的 `constexpr`、pefile、capa、pe-sieve 的版本行为）｜L3 工具/环境层（CFG、ETW-TI、EDR 策略、Windows build）｜L4 题型/出题层（题面给样本让你还原常量，还是给内存 dump 让你判注入链）；L1 十年不变，L3 一次系统更新就能让整条解析链从"可用"变成"显眼"。
+- **L1｜PEB 与 Ldr 三层偏移**：条件可用。x64 的 `gs:[0x60]`、`PEB.Ldr` 0x18、`InMemoryOrderModuleList` 0x20、`LDR_DATA_TABLE_ENTRY.DllBase` 0x30 与 `BaseDllName` 0x58 在 Win7 到 Win11 24H2 上实测未变，但 `Ldr` 是私有结构、微软从未承诺稳定，Win10 1809 后内部改用 `LdrpModuleIndex` 索引；判据仍是 WinDbg 里 `dt ntdll!_PEB` 现场核一遍。
+- **L1｜导出表四个 RVA 与转发器**：仍然成立。`AddressOfNames` → `AddressOfNameOrdinals` → `AddressOfFunctions` 的解析顺序没变，`NumberOfNames` 小于 `NumberOfFunctions` 的纯序号导出、以及 `AddressOfFunctions[idx]` 落在导出目录 `[RVA, RVA+Size)` 内即为转发器字符串，这两条仍是必查项；kernel32 转发到 kernelbase 的格局从 Win7 延续至今，递归限 4 层防环即可。
+- **L2｜ROR13 哈希**：仍然成立。`h = ror(h,13); h += c` 的循环语义与 `LoadLibraryA` 得 `0xEC0E4E8E` 的常量到 2026 年未变，反汇编特征仍是 `ror eax,0x0d` 紧跟 `add`；大小写必须两端一致，正文把"编译期写 `CreateFileW`、运行时算 `CREATEFILEW`"列为调不通 API 的第一大原因，这条没有时效性。
+- **L2｜DJB2 / djb2a / FNV-1a 与碰撞边界**：条件可用。`h*33+c` 与 `h*33^c` 是两个不同结果，看 `add` 还是 `xor` 就能区分；32 位哈希在单模块 2000 个导出时碰撞约 `1e-4`，把 System32 全量四万导出放一张表则接近 0.19，跨模块共表必须换 FNV-1a 64 或加模块 seed，这个量级判断在 2026 年没变。
+- **L2｜`constexpr` 编译期哈希表**：条件可用。MSVC 2019 16.8+ 与 Clang 12+ 的常量求值支持完整，产物是 `.rdata` 里一组 4 字节对齐、附近没有任何字符串的常量数组；它本身就是最强的静态特征，capa 的 "resolve function by hash" 规则族持续更新，2023 年后纯静态表基本等于自曝，正文"常量表本身是特征"的提醒仍然成立。
+- **L3｜CFG 对间接调用的约束**：窗口收窄。Win10 15063 起系统模块默认 `/guard:cf`，调用未登记的间接目标会 fast fail `0xC0000409`，解析出函数指针后直接 `call [rax+idx*8]` 在 Win11 上更容易被判违规；缓解是 `SetProcessValidCallTargets` 或改走 `LdrGetProcedureAddress`，但要实测具体模块是否插桩。
+- **L3｜ETW-TI 与"隐藏导入"的含金量**：仍然成立（作为检测面）。`Microsoft-Windows-Threat-Intelligence` 在 `NtAllocateVirtualMemory`/`NtProtectVirtualMemory` 上带内核栈，能把"申请→改权限→执行"串起来；正文"靠哈希隐藏导入只算降噪不算绕过"的判断在 2023 年后被反复验证，Sysmon 7 缺席恰恰是进程内解析的证据而非清白证明。
+- **L3｜capa / pe-sieve / FLOSS 的版本行为**：条件可用。capa 的规则目录需手动解压并用 `-r` 指定，规则名与 `--tag anti-analysis` 的覆盖范围随版本变化；pe-sieve 0.3.x 的 `/dmode 3` 仍能 dump 出运行时解密或拼接的 API 名，FLOSS 对延迟加载字符串有效但对纯哈希常量无用，三者要配合用。
+- **L4｜题型**：仍然成立。CTF 里 API 哈希题绝大多数是"给样本与常量，让你还原成 API 名并判断能力"，而不是真写一个可用 loader；判据是导入表只剩 3–8 项且没有 `GetProcAddress`，`.text` 里能不能找到 `ror 0x0d` 或 `imul ...,0x21`。
+- **验证**：用正文 Step 2 的脚本从数据段抽常量，跑 `hashmap_build.py --algo ror13 --consts consts.txt --system32 C:\Windows\System32`，stderr 的 `# matched n/m` 命中率非零才算算法与大小写都对齐；再用 cdb 在首次 `call rax` 处断下，`rax` 与静态还原的地址一致才排除碰撞误判。
+
 ## 攻击链与解题流程
 
 ### Step 1 建立静态画像

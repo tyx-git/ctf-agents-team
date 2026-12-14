@@ -123,6 +123,21 @@ CNG 侧要注意模式支持：`BCryptEncrypt` 支持 `BCRYPT_CHAIN_MODE_CBC`/`C
 
 脚本宿主侧则是 AMSI：PowerShell 里的 `-enc`/拼接串在 `AmsiScanString` 之前就会展开，命中时 Defender 记 **1116**（检测）与 **1117**（处置），`Threat Name` 形如 `Trojan:PowerShell/...`。原生 PE 没有 AMSI，只能靠内存扫描；扫描时机通常是进程创建后、模块加载后、以及周期性节律扫描，所以"解密后 50 ms 内擦除"确实能降低命中率，但无法覆盖"解密→调用"之间必然存在的那一次 API 参数传递。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（明文残留的四个面、XOR/RC4/AES 的形态与密钥模型、解密窗口的生命周期）｜L2 实现/库层（MSVC 的常量折叠与 DSE、`SecureZeroMemory` 与 `RtlSecureZeroMemory` intrinsic、CNG `BCryptEncrypt` 的模式集、Go garble 与 Rust obfstr）｜L3 工具/环境层（MSVC 2015–2022 的 `/O2` 与 `/GF`、Go 1.20–1.24、Rust 1.70–1.85、FLOSS 的仿真预算）｜L4 题型/出题层（"`strings` 干净但行为可疑"的题在 2023 年后怎么判）。
+- **L1｜明文残留的四个面**：仍然成立。`.rdata` 窄串、UTF-16LE 宽串（每字符后跟 `0x00`，`strings` 默认 4 字节可打印判据几乎抓不到）、编译器注入元数据（`__FILE__`、assert 表达式、RTTI、PDB 路径）、运行时堆中间态；"`strings` 干净"只说明第一面过了，`strings -a -el -n 4` 两条都清空才算静态过关。
+- **L2｜栈字符串被常量折叠**：仍然成立。`/O2` 下 MSVC 2019 16.8+ 与 2022 会把连续字符数组初始化折叠成 `mov qword ptr [rsp+20h], imm64`，折叠后 `strings` 抓不到属侥幸而非设计生效，FLOSS 与 Defender 的 MP engine 仿真都能还原；要阻止折叠必须让初值编译期不可知（密文异或、`GetTickCount` 派生、`volatile` 源、`__declspec(noinline)` 逐字节循环）。
+- **L2｜DSE 吃掉 `memset` 擦除**：仍然成立。对象即将销毁时 `memset` 会被 dead store elimination 整段删除，MSVC 2015–2022 行为一致；可靠写法只有 `SecureZeroMemory`（展开为 `RtlSecureZeroMemory`，MSVC 视作 intrinsic）或 `volatile` 写循环，验证时 `dumpbin /disasm` 搜不到 `memset`/`rep stos` 就说明擦除被优化掉了。
+- **L2｜解密窗口的暴露面**：仍然成立。`VirtualAlloc` 可写页→解密写入→调用 API→释放，这段区间常持续到函数返回甚至更久（`HeapFree` 后内容不清零）；三条硬规则（解到栈上定长缓冲、调用后立即擦除、缓冲覆盖真实长度而非 `strlen` 之后的部分）2023–2026 未变，周期扫描总能撞上其中一次。
+- **L2｜CNG 的模式支持与导入线索**：条件可用。`BCryptEncrypt` 支持 CBC/CFB/GCM/ECB，CTR 必须自实现（ECB 加密计数器再异或），误用 CTR 返回 `STATUS_NOT_SUPPORTED (0xC00000BB)`；Vista 起都有 CNG，但 `bcrypt.dll` 的导入本身就是静态画像的一条反常特征，强度换来了可见度。
+- **L3｜Go 二进制的泄漏面**：窗口收窄。`-ldflags="-s -w"` 只去符号不去字符串，`-trimpath` 才去源码路径，`.go.buildinfo` 里的模块路径与依赖版本仍在；Go 1.20–1.24 上真正做字面量混淆只能靠 `garble -literals`，否则 grep 出 `src/*.go` 与函数名是常态而非失误。
+- **L3｜Rust obfstr 与 .NET `#US` 堆**：条件可用。Rust 的 `&'static str` 落 `.rodata`、`String` 在堆，`obfstr` 用 `const fn` 编译期加密且每字面量独立密钥，但 `panic = "abort"` 只减栈展开、去不掉 `src/main.rs:LINE` 消息；.NET 用户字符串在 `#US` 堆以 UTF-16 存放，`strings -el` 或 dnSpy 直接可见，ConfuserEx 类工具把 `ldstr` 换成解密调用后运行时仍要压栈明文。
+- **L3｜FLOSS 仿真预算的边界**：条件可用。FLOSS 用 vivisect 模拟执行还原栈串、XOR 与部分 RC4，上限约 200 万条指令（`-n` 与超时参数可调）；把解密摊到几十万次循环能拖过预算，这属"条件可用"而非稳定绕过，Defender 的 MP engine 同样超时后转静态判定，所以 `floss` 报 `No decoded strings found` 只代表预算内没解出。
+- **L3｜AMSI 与 1116/1117 的覆盖面**：条件可用。AMSI 只覆盖脚本宿主，PowerShell 的 `-enc` 与拼接串在 `AmsiScanString` 之前展开，命中时 Defender 记 1116（检测）与 1117（处置），`Threat Name` 形如 `Trojan:PowerShell/...`；原生 PE 没有 AMSI，只能靠内存扫描，"解密后 50 ms 内擦除"能降命中率但覆盖不了"解密→调用"之间那次必然的参数传递。
+- **L4｜题型迁移**：条件可用。2023 年后这类题多给"`strings` 干净但行为可疑"的样本让你判断明文从哪一面漏、构造是否真的落地，而不是要求现场写加密框架；Step 1 的面清点与 Step 4 的逐串 `grep -c` 计数仍是主线，`capa --tag anti-analysis` 用来量化"被抓的概率"。
+- **验证**：`strings -a -n 4` 与 `strings -a -el -n 4` 双跑并对 `cmd.exe`、`http://`、`powershell` 逐串 `grep -c`，`dumpbin /disasm <pe>` 管道 `findstr /i "memset rep stos"` 确认擦除真的生成，再 `floss <pe> -n 6` 看仿真预算内能否还原；三点在同一台机器上五分钟内可跑完。
+
 ## 攻击链与解题流程
 
 ### Step 1 清点明文面

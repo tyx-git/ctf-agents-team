@@ -185,6 +185,20 @@ dark   #C00000 #C0C000 #00C000 #00C0C0 #0000C0 #C000C0
 
 文本类元语言靠关键字识别：Rockstar 用 `Whisper`/`Say`/`Put`/`Into`（数字取词长）；Shakespeare 有角色名 + `Speak your mind`（栈是"角色"）；Chef 是 `Ingredients`/`Method`/`Serves`；LOLCODE 是 `HAI`/`VISIBLE`/`KTHXBYE`。这类题先抽字符串常量常直接出 flag。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 语言语义层（BF/Malbolge/Piet 的语义有没有正式标准，实现分歧算不算「规范」）｜L2 解释器实现层（npiet、cfunge、JSFuck 在 Node 上的具体版本行为）｜L3 工具/环境层（GCC、Python、Node 的默认值变化让老解释器装不上）｜L4 题型层（纯 esolang 题是否还在出、是否被多层编码取代）；esolang 没有标准化组织，L1 这一层天生比别的主题弱。
+- **L1｜Brainfuck 语义**：条件可用。Brainfuck 没有正式标准，8 bit 回绕、EOF 返回 0、指针左越界这三大分歧从未统一，同一份 `.bf` 在不同解释器上输出不同；本文「位宽、EOF、越界、阻塞」四项确认清单仍是唯一可靠办法，别信任何自称「标准实现」的解释器。
+- **L1｜Malbolge 自修改语义**：仍然成立。59049 格三进制、指令执行后就地再加密、启动要求 `(0 + mem[0]) % 94 == 4`，这些是 1998 年定死的机器语义，不随实现变化；但「只给输出反推程序」在计算上不可行，这类题只在 2010 年代出现过，今天按仅历史题处理。
+- **L1｜Piet 色块命令表**：仍然成立。色相环乘明度环推导指令、黑块为墙、白块为滑道的规则在官方规范里稳定；真正会翻车的是「一个 codel 等于几个像素」，题面把图放大过就会让 `push` 的数值整体偏移，先确认 1 codel 等于 1 像素再跑。
+- **L2｜JSFuck 与 `Function` 构造器**：仍然成立。ES2023、ES2024 都没有移除 `Function`，Node 22（2024-04）下 `node file.js` 仍可直接执行，本文 `[]["filter"]["constructor"]` 取构造器的写法有效；会失效的是浏览器侧 CSP 禁 `unsafe-eval`，那时只能断网离线跑。
+- **L2｜`cfunge` 与 `npiet` 一类 C 解释器**：窗口收窄。两者都是 2000 年代的单文件 C 程序，GCC 14（2024-05）把隐式函数声明从警告升级为默认错误，直接 `make` 会中断；要么补 `-std=gnu89 -Wno-implicit-function-declaration`，要么改用发行版二进制或按命令表自己重写。
+- **L2｜Whitespace 解释器**：仅历史题。官方 `wspace`（Haskell）多年未更新，新版 GHC 编译要先改 `Data.Map` 与 `System.IO` 的导入；实际做题更常直接按 20/09/0a 三字节手写 tokenizer，本文的指令表比解释器本身更值钱。
+- **L3｜Python 3.12 移除 `distutils`**：已失效。2023-10 起依赖 `setup.py` 加 `distutils` 的老 esolang 包在 `pip install` 阶段直接失败，`ModuleNotFoundError: No module named 'distutils'` 是最常见的报错；改从源码目录 `python3 xxx.py` 跑，别在装包上耗时间。
+- **L3｜Node 与 Python 的版本基线**：仍然成立。本文写的 Node 20 与 Python 3.12 在 2026 年仍是可用基线，JSFuck 与自写 BF 解释器都不依赖新特性；升到 Node 22、24 或 Python 3.13、3.14 也不会破坏这些脚本，可以放心跟版本。
+- **L4｜题型重心**：仍然成立。2023 年后纯 esolang 题从「给一段 BF 让你跑」转成「符号替换加多层编码嵌套」，第一步永远是本文的字符集定位（uniq 字节 3 种指向 Whitespace，8 种指向 BF 族）；纯 Malbolge 反推题基本绝迹。
+- **验证**：先跑 `python3 -c "import collections;d=open('chall','rb').read();print(len(set(d)),collections.Counter(d).most_common(3))"` 定字符集，再用 `gcc --version` 与 `node --version` 确认两条执行链可用；最后拿一份已知输出的 Hello World BF 程序跑通当前解释器，能复现 8 bit 回绕才说明语义对齐。
+
 ## 攻击链与解题流程
 
 ### Step 1 字符集定位

@@ -131,6 +131,19 @@ Unhook 的收益在下降、成本在上升，原因全在副作用上：
 
 反过来，EDR 只做 deep hook（在 `syscall` 指令前插桩）时，恢复函数入口没有任何作用，还会破坏 EDR 的预期状态——这种情形应当直接走 syscall，而不是继续在 ntdll 上加戏。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（hook 的三种字节形态、`\KnownDlls` 重映射语义、`.reloc` 与 `delta` 修正规则是否仍成立）｜L2 实现/库层（`NtMapViewOfSection`/`NtCreateSection` 的 API 语义、pe-sieve 0.3.x 的 `/hooks`/`/shellc` 判读口径）｜L3 工具/环境层（Windows 11 24H2/26100 的 VBS 与内存完整性、ETW-TI 消费端的 ELAM 门槛、PowerShell 语言模式）｜L4 题型/出题层（题面是"给你一个被 hook 的进程"还是"给 hook 清单与日志让你判断要不要 unhook"）；越靠 L3 越容易被一次系统默认策略整体带走。
+- **L1｜ntdll 入口的三种 inline hook 形态（`E9 rel32`、`68 imm32 C3`、`FF 25 disp32`）**：仍然成立。Windows 11 24H2（26100）与 Server 2025 上 `Nt*` 的原始 stub 前导仍是 `4C 8B D1 B8`，形态判定只看入口前 8 字节、与 build 号无关；把 `Bytes('ntdll.dll', fn, 8)` 的十六进制与正文形态表对照即可，别用"内存与磁盘不一致"直接下结论。
+- **L1｜`\KnownDlls\ntdll.dll` 重映射与 `.reloc` 修正**：条件可用。该节对象在 19045/22631/26100 上仍可由 `NtOpenSection` 以 `SECTION_MAP_READ` 取得，但两次映射基址不同，`.text` 里的绝对地址引用必须按 `delta` 修 `.reloc`；正文"大部分函数能用"的错觉仍会出现在异常分发与 `Rtlp*` 内部表上，恢复后先压测 `NtCreateFile` 再继续。
+- **L2｜磁盘副本 `NtCreateSection(SEC_IMAGE)` 路径**：条件可用。Win11 24H2 仍要求以 `FILE_EXECUTE` 打开 `System32\ntdll.dll`，WRP 只保证文件不被改写、不保证 EDR 不拦读；它的优势仍是"loader 帮你重定位"，代价是进程里多一个文件映射对象，`/modules` 与 `VirtualQuery` 都能看到第二份 IMAGE 视图。
+- **L2｜pe-sieve 0.3.x 的检测面**：仍然成立。`/hooks` `/shellc` `/modules` 与新版 `--hooks` 两套写法都接受，核心判据仍是 `QueryWorkingSetEx` 的 `Shared=0`（私有脏页）在操作结束后持续存在；正文 Step 5 用它量化"有多显眼"依然有效，只是注入式扫描在 26100 + 实时保护下更容易被拦，失败就转外部分析或离线镜像。
+- **L3｜ETW-TI 消费端门槛**：窗口收窄。`Microsoft-Windows-Threat-Intelligence` 的 `TASK_PROTECTVM`/`TASK_MAPVIEW` 只对 ELAM 签名并注册为 PPL 的消费端开放，普通管理员进程开不了这个会话；CTF 环境通常没有这类消费端，正文 Step 5 的 `Get-WinEvent` 只能查 Sysmon 7/8/10 近似事件，不能据此下"没有痕迹"的结论。
+- **L3｜Windows 11 22H2 起新装机默认启用 VBS/内存完整性**：条件可用。2022-10 之后的新装系统默认开虚拟化安全，内核对未签名驱动与内核可写可执行页更严；本文纯用户态的扫描与恢复不受影响，但任何把 unhook 与驱动/内核回调结合的变体，要先确认 HVCI 状态，否则在加载阶段就失败。
+- **L3｜PowerShell 语言模式与 `Add-Type`**：条件可用。正文 `NtdllScan.ps1` 靠 `Add-Type` 现场编译 C#，在 WDAC/AppLocker 把 PowerShell 切到 ConstrainedLanguage 的镜像上会直接失败；先看 `$ExecutionContext.SessionState.LanguageMode`，是 `ConstrainedLanguage` 就改用预编译的小工具或 `csc` 交叉编译后投递。
+- **L4｜题型判据**：窗口收窄但未消失。2023 年后"整段恢复 ntdll 拿 flag"的题变少，更多是"给 hook 清单/ETW 日志，判断该 unhook、只恢复少数函数还是走 direct syscall"；正文"何时不该 unhook"那一节反而是当前最常用的部分，题面只要求绕过一两个函数时先考虑等价导出与 indirect syscall。
+- **验证**：`(Get-Item $env:SystemRoot\System32\ntdll.dll).VersionInfo.FileVersion` 记下 build，再跑 `[W.Nt]::Scan()` 与 `[W.Nt]::PageInfo('ntdll.dll','NtCreateFile')`，未改动导出前 8 字节应为 `4C 8B D1 B8` 且 `Shared=1`；随后 `.\pe-sieve.exe /pid $PID /hooks /out .\sieve.json` 的清单要与 `Scan()` 对得上，对不上就是 pe-sieve 版本太旧或 hook 落在 `kernelbase`。
+
 ## 攻击链与解题流程
 
 ### Step 1 枚举被 hook 的导出并记录基线

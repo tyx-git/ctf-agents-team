@@ -212,6 +212,19 @@ import os;print('frames=',(os.path.getsize('a.db-wal')-32)//(ps+24))"
 - 页大小被改（比如把 4096 改成 1024）：所有页偏移全错，表现为「magic 对但读不出表」；按 512/1024/2048/4096/8192 逐个试即可。
 - 双库拼接：把两个不同库的页拼在一起会造成 `sqlite_master` 与数据页不匹配，`PRAGMA integrity_check` 会报 `Page N is never used` 或 `fails to match`。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/格式层（SQLite 文件格式、WAL、rollback journal 的字节布局是否仍成立）｜L2 实现/库层（sqlite3 CLI 版本、Python `sqlite3` 模块、SQLCipher 4.x 的 KDF 参数与默认值）｜L3 工具/环境层（只读挂载、缺失的 `-shm`、发行版编译开关、Python 版本）｜L4 题型/出题层（真实业务库 vs 手工拼接的合成库）；层越靠 L1 越十年不动，越靠 L3 越容易被一次镜像升级整体带走。
+- **L1｜100 字节头与 b-tree 页格式**：仍然成立。SQLite 官方自 3.0 起承诺文件格式冻结，格式版本仍是 1–4，偏移 16 的 page size（值 1 表示 65536）、偏移 56 的 text encoding、偏移 96 的写库版本号语义在 3.45（2024-01）到 3.50（2025）之间没有任何变化，本文「100 字节文件头逐字段」整节可以照抄；唯一的新情况是新库把该字段写成 3045000 这类七位数版本号，别误判为损坏。
+- **L1｜WAL 32 字节头与 24 字节帧**：仍然成立。magic `0x377f0682`/`0x377f0683`、format version `3007000`、帧头的「db size after commit」非零即事务结束、累计校验算法自 3.7 定稿后未变，SQLite 3.45（2024-01）的 `PRAGMA wal_checkpoint(TRUNCATE)` 行为与本文 Step 3 描述一致；WAL2 至今仍在实验分支，magic 不是这两个值的文件一律按「非标准日志」走字节扫描，不要硬套帧解析。
+- **L2｜`sqlite3` CLI 的 `.recover` 与 `.dbinfo`**：仍然成立。`.recover` 自 3.29（2019-07）加入，3.45（2024-01）之后输出格式没变，仍是删表/坏页场景的第一选择；它只导出能解析的行、把坏页写进注释，所以「`.recover` 出来是空」不等于数据没了，必须回退到本文 Step 4 第二条的 freelist 页扫描与 `grep -abo`。
+- **L2｜`secure_delete` 与 `VACUUM` 的默认值**：条件可用。SQLite 3.45（2024-01）仍默认 `secure_delete=OFF`，被删的字节留在 freeblock 里，本文「freelist、freeblock 与删除残留」的判断继续有效；但发行版可在编译期打开 `SQLITE_SECURE_DELETE`，镜像里的行为可能与本机不同，先跑 `PRAGMA secure_delete` 读实际值，再决定值不值得做页级恢复。
+- **L2｜SQLCipher 4.x 的 KDF 参数**：窗口收窄。SQLCipher 4 默认 PBKDF2-HMAC-SHA512、256000 次迭代、页大小 4096，4.6 系列（2023 后）未改默认值，所以「无 magic + 高熵就先试 `PRAGMA key`」的判据成立；但单次派生成本比 SQLCipher 3（64000 次 SHA1）高一个量级，离线爆破要把字典收到题目名/flag 前缀这个量级，别指望全量跑 rockyou。
+- **L3｜Python `sqlite3` 的默认时间适配器**：窗口收窄。Python 3.12（2023-10）起默认的 `datetime` adapter/converter 被标记弃用，恢复脚本用 `detect_types=PARSE_DECLTYPES` 读时间列会开始抛 `DeprecationWarning`，3.13（2024-10）继续保留但不保证长期存在；脚本里显式注册 adapter，或干脆按整数读。本文的纯 struct 页解析不受影响。
+- **L3｜只读目录与缺失的 `-shm`**：条件可用。SQLite 3.45 打开 WAL 库时仍要求同目录可写以重建 wal-index，取证机上把证据挂成只读会直接打开失败；解法是 `cp` 到可写目录再 checkpoint，或用 `file:...?immutable=1` 只读 URI 跳过 WAL，后者看不到 WAL 里的最新帧，报告里要写明「读的是 checkpoint 后的快照」而不是「最新数据」。
+- **L4｜题型从「手写页解析」转向「工具链组合」**：仍然成立但重心变化。2023 年后的题更多直接给 `-wal`/`-journal` 伴生文件让你先判恢复方向，而不是让你逐字节解 b-tree；判据仍是偏移 18/19 的写读版本、`-wal` 与主库的体积比、`PRAGMA freelist_count`，先定量再决定是否值得手写扫描器，这比背结构体偏移更快出结论。
+- **验证**：`sqlite3 --version` 与 `python3 -c "import sqlite3;print(sqlite3.sqlite_version)"` 各读一次确认 ≥3.29（`.recover` 可用）；再对样本 `cp` 一份，`PRAGMA journal_mode;` 与 `PRAGMA wal_checkpoint(TRUNCATE)` 前后比对 `select count(*)` 和 `md5sum`，差值应等于 `-wal` 中已提交事务数，对不上说明帧被校验丢弃、本文 Step 3 的主路径在该版本上不成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 判型与备份

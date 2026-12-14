@@ -550,3 +550,17 @@ Measure `CELL` once by inspecting the first row of the image; then every maze in
 See also: [games-and-vms-2.md](games-and-vms-2.md) for cookie checkpoint brute-forcing, Flask cookie game state leakage, WebSocket game manipulation, server time-only validation bypass, De Bruijn sequences, Brainfuck instrumentation, and WASM memory manipulation.
 
 See also: [games-and-vms-3.md](games-and-vms-3.md) for memfd_create packed binaries, multi-phase crypto games with HMAC commitment-reveal and GF(256) Nim, emulator ROM-switching state preservation, Python marshal code injection, Benford's Law bypass, parallel connection oracle relay, nonogram solver pipelines, 100 prisoners problem, C code jail escape via emoji identifiers, and BuildKit daemon build secret exploitation.
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（WASM 字节码语义、IEEE 754 舍入、SAT 可解性是否仍成立）｜L2 实现/库层（PyInstaller、wabt、z3-solver、marshal 与 pyc 的版本行为）｜L3 工具/环境层（Python 解释器版本、容器沙箱、平台接口风控）｜L4 题型/出题层（游戏 pwn 与沙箱逃逸是否还这么出）。
+- **L1｜WebAssembly 二进制与 WAT 往返**：仍然成立。`wasm2wat main.wasm -o main.wat` 改立即数、再把 `i64.lt_s` 翻成 `i64.gt_s` 的补丁手法，依据的是 WAT 属于规范文本格式这一事实，wabt 1.0.3x（2024）仍能稳定往返；但 2023 年后带 GC 或组件模型的结构要用新版 wabt 或 wasm-tools，老版本解析会直接报错。
+- **L2｜PyInstaller 6.0 之后的加密 exe**：已失效。6.0（2023）移除了 legacy `--key` 选项，官方构建不再产出加密 CArchive，"解开加密 payload"只剩 5.x 时代的老题；6.x 仍是 bootloader 加 TOC 加 PYZ，主体可抽，但要用维护中的 pyinstxtractor 分支，否则 TOC 偏移解析错位。
+- **L2｜marshal 与 .pyc magic**：窗口收窄。正文的 opcode remapping 与 marshal 反序列化仍是主流做法，但 Python 3.13（2024-10）换了 magic 与部分 opcode，decompyle3 只到 3.8、uncompyle6 更早，3.12+ 基本只能靠 pycdc 或直接读 `co_code`；拿到样本先对齐 magic，再决定装哪个反编译器。
+- **L2｜z3-solver 的 BitVec/Solver 接口**：仍然成立。4.13 起的 pip 包 `Solver`/`BitVec`/`Bool` 接口未变，125 个输入、250 个门的布尔网络仍在毫秒级出解；坑在 `model()[x]` 对无约束变量返回 None，`as_long()` 前必须判空，否则脚本要到 sat 之后才崩。
+- **L1｜浮点精度的不对称舍入**：仍然成立。float64 只有 15–16 位有效数字，`(5.0-0.56)*1e15` 与 `0.56*1e15` 的舍入方向不同，这在 IEEE 754 上是可复现性质；只有当目标换成 BigInt/Decimal 实现时整条链才断，题面出现 `toFixed`、`Decimal` 就是断点信号。
+- **L3｜Python 环境变量 RCE（PYTHONWARNINGS、PYTHONSTARTUP）**：条件可用。`PYTHONWARNINGS=ignore::antigravity.Foo::0` 触发 `import antigravity` 再经 `$BROWSER` 执行，在 3.13 上仍成立；但进程若以 `-E` 或 `-I` 启动、或容器里没有 xdg-open，全链失效，判据是能否控制 env 且会派生新解释器。
+- **L3｜Roblox Asset Delivery 与 .ROBLOSECURITY**：窗口收窄。`assetdelivery.roblox.com/v2/assetId/<id>/version/<n>` 仍能取历史 place，rbxlbin 的 INST/PROP/PRNT 分块解析也不受版本影响；但 2023 年后 cookie 风控与两步验证收紧、异地会话即失效，正文的批量拉版本脚本要先确认会话是否还活着。
+- **L4｜Lua/Ruby 沙箱逃逸类考点**：仅历史题。CSAW 2016 的函数名注入与 HITCON 2017 的 `TracePoint.trace` 在当年运行时有效，今天的 Lua 5.4 与 Ruby 3.x 已把这类入口堵上，原样照抄只能当阅读材料；2023 年后同类考点转向自定义汇编沙箱与 WASM 补丁。
+- **验证**：先 `wasm2wat --version` 与 `python -c "import z3;print(z3.get_version_string())"` 确认 L1、L2 两个主力工具在不在，再 `python -m PyInstaller --version` 看是否大于等于 6.0（是则加密 exe 那条直接跳过），最后用 `python -c "import importlib.util;print(importlib.util.MAGIC_NUMBER)"` 对一次目标解释器的 magic 再选反编译工具。
+

@@ -142,6 +142,20 @@ FF 25 <disp32>    jmp qword ptr [rip+disp32]   ; → ntdll!...0F 05 C3
 
 硬件断点门控的细节值得记：`EXCEPTION_SINGLE_STEP` 在 `syscall` 之前触发（断点命中在指令执行前），此时 `eax` 还是你的值，VEH 可以改写它再 `Continue`，于是「指令在 ntdll 内、SSN 是你选的」同时成立。代价是 `DR0`–`DR3` 可被 `GetThreadContext` 读到，且新线程不继承断点，需要每线程设置。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层是 x64 系统调用的 ABI 与 ntdll stub 的字节结构（mov r10,rcx / mov eax,SSN / syscall / ret，按 0x20 对齐排布）；L2 实现/库层是 Hell's Gate、邻居推算、Tartarus、RecycledGate、FreshyCalls 五类 SSN 解析与直接、间接两种调用形态；L3 工具/环境层是 x64dbg 断点、pe-sieve 的 shellc 与 hooks、ETW-TI 会话；L4 题型/出题层是「stub 长什么样、syscall 在哪、栈顶是谁」三条线索。
+- **L1｜stub 结构与 0x20 间隔是不变式，SSN 不是**：仍然成立。地址相差 0x20 的两个 stub SSN 恰好相差 1，这条从 Win10 19041 到 Win11 26100（2024 年） 都成立，是整个解析体系的地基；但立即数本身随 build 变，把 NtAllocateVirtualMemory 为 0x18、NtProtectVirtualMemory 为 0x50 这类基线硬编码进二进制，是跨版本必翻车的写法。
+- **L2｜硬编码 SSN 跨 build 使用已经不可行**：已失效。错位的表现不是崩溃而是调用返回 0xC0000003（非法参数），极难定位；正确做法是运行时解析，并在启动时用两条独立方法互校，一旦不一致就先停下，这比事后调试省时间。
+- **L2｜Halo's Gate 的邻居推算只在「邻居干净」时成立**：条件可用。沿地址按 0x20 的正负整数倍找形态完好的 stub，用 s 减 dir 乘 delta 回推 SSN；关键校验是 +12 与 +13 必须是 0F 05，只校验前 4 字节会把 EDR 的 trampoline 当干净 stub，算出的 SSN 偏一位而调用仍返回错误码而不是崩溃。
+- **L2｜批量 hook 下 Tartarus 与 RecycledGate 是两条补救**：条件可用。Tartarus 对邻居做二次校验并处理落点仍在 ntdll 内的情况，RecycledGate 顺 trampoline 找被搬走的原始 mov eax,imm32；两者都依赖 hook 形态，遇到「吃掉前 5 字节直接跳评估函数」的实现就失效，判断前要先看目标 EDR 的 hook 类型。
+- **L2｜FreshyCalls 完全不读 stub 字节**：条件可用。把 Nt 系列导出按函数地址升序排列，序号即 SSN，对入口 hook 免疫；代价是依赖导出表完整，遇到裁剪过的导出表或 win32u 转发会漏项，且必须处理 Zw 与 Nt 同址去重，否则排序整体偏移。
+- **L2｜直接 syscall 的两个破绽里栈顶更难绕**：窗口收窄。0F 05 落在私有页会被指令指针校验发现；更致命的是进入内核时栈顶指向自己的模块或堆而不是 ntdll stub 的 ret，任何能展开用户栈的消费者一次读内存就能判定，2022 年之后大量直接 syscall 样本正是败在这一条。
+- **L2｜间接 syscall 只降低可疑度，不消除痕迹**：条件可用。做法是自己填 SSN、用 jmp qword ptr [rip+disp] 跳进 ntdll 的 0F 05 C3，让 syscall 指令地址回到映像内；必须用 jmp 而不是 call，否则栈上多出一帧假 ntdll。第二个破绽仍在，所以只对做指令指针校验的环境成立，对展开用户栈的环境条件可用。
+- **L3｜门控手段都带各自的 IOC**：条件可用。硬件断点门控让 DR0 指向 ntdll 的 0F 05、由 VEH 捕获 EXCEPTION_SINGLE_STEP 后改 eax，零代码改动但调试寄存器可被读、新线程不继承；InstrumentationCallback 一次注册对所有线程生效，但回调地址本身可枚举；伪造栈帧属实验性，还会留下语义不通的 ntdll 帧。
+- **L3｜WOW64 走的是另一条路径**：仍然成立。32 位 ntdll 的 stub 调 SharedUserData+0x300 处的 Wow64SystemServiceCall，由 wow64cpu!CpupSyscallStub 切到 64 位再执行 syscall，参数表还要翻译一次；在 32 位进程里套 x64 stub 一定失败，返回的是参数类型错误而不是「找不到函数」。
+- **验证**：读 `[W.Ssn]::Bytes('ntdll.dll','NtClose',16)` 确认 +12 与 +13 是 0F-05、前四字节是 4C-8B-D1-B8，再用 `[W.Ssn]::WhereIs([W.Ssn]::SyscallAddr())` 确认跳板页属性为 MEM_IMAGE 且带 EXECUTE，最后 `pe-sieve /pid <pid> /shellc /hooks` 看私有页是否被列出；注意 Sysmon 没有 syscall 事件，查不到任何记录不能当作「无检测」的证据。
+
 ## 攻击链与解题流程
 
 ### Step 1 建立本机 SSN 基线

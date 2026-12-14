@@ -103,6 +103,20 @@ PY
 | 验证 | O(log² n) 哈希 | O(1) 配对 |
 | 递归 | 哈希友好 | 曲线与配对友好 |
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（FRI 低度测试、折叠等式与 Schwartz–Zippel 界）｜L2 实现/库层（Winterfell、Plonky2/Plonky3、哈希与 transcript 的具体版本行为）｜L3 工具/环境层（Rust MSRV、离线靶机、Python 教学实现的版本）｜L4 题型/出题层（stark101 教学题、Rust verifier 伪造题还是 zkVM 传参题）。
+- **L1｜FRI 低度测试与可靠性界**：仍然成立。2018 年的协议定理不变，`deg f < d` 的误判概率仍由 `d/|F|` 控制；但工程上把 `q·log2(1/ρ)` 当安全位在 blowup 与 proximity gap 边上偏乐观，题目给 `num_queries ≤ 8` 且 `blowup ≤ 2` 时基本可以直接打。
+- **L1｜域选择与 2-adicity**：仍然成立。Goldilocks `p = 2^64-2^32+1`（2-adicity 32）与 BabyBear `15·2^27+1`（27）仍是主流求值域；Mersenne-31 `p = 2^31-1` 的 2-adicity 只有 1，必须配 circle group，2023 年后 Plonky3 一系正是这么做的，看到 `p = 2^31-1` 就不能套普通 FRI 的 `ω^k` 子群。
+- **L2｜Winterfell 0.13（2025）的 transcript 变更**：窗口收窄。0.13.0（2025-06-13）把 OOD 求值改成只吸收一次进 transcript，属于 breaking change，0.13.1（2025-07-19）修了 `rand_vector` 在 `n = 0` 时的 panic 并把 MSRV 提到 Rust 1.87；题目锁 0.12 时挑战顺序与 0.13 不同，照本文重放 transcript 会对不上。
+- **L2｜Winterfell 没有零知识模式**：仍然成立。0.13.1 依旧不对 trace 加随机化、不对承诺加盐，证明里带着执行轨迹的求值，手握 proof 就能读回 witness；所以“伪造证明骗过 verify”与“从 proof 反推 witness”是两类题，本文的伪造路径只解决前者。
+- **L2｜Plonky2 到 Plonky3/stwo 的参数迁移**：窗口收窄。2024 年起新实现普遍改用 `log_blowup`/`num_queries` 的显式参数与 Poseidon 或 Blake3 的 transcript，Plonky2 时代写死参数组合的脚本在 Plonky3 里不再等价；读参数要按代码里的实际常量，不要按老旧教程里的默认值。
+- **L2｜哈希与 Fiat–Shamir 绑定**：仍然成立。SHA-256 仍是教学实现的默认，Rust 侧多用 Blake3（Winterfell 的 `RandomCoin` 默认就是 Blake3），真正决定安全性的是 transcript 有没有吸收公开输入与电路描述；不吸收就能跨 statement 重用证明，这条与库版本无关。
+- **L3｜Rust 工具链 MSRV**：窗口收窄。winterfell 0.13 要求 Rust 1.87（2025-05 发布），Ubuntu 24.04 自带 1.75，`cargo build` 会直接失败；离线靶机要预置 toolchain 或 vendor 依赖，2024 年前的老题在 CI 上也常因此编译不过。
+- **L3｜Python 3.12.6 的教学实现**：仍然成立。stark101 风格的纯 Python verifier 在 3.12 跑通，本文 5 分钟清单里的 `grep -nE 'p *=|blowup|num_queries'` 照跑即可；3.13（2024-10）的移除项与本题无关，4300 位的整数转字符串限制也碰不到 64 位域元素。
+- **L4｜题型迁移**：条件可用。2019–2021 多为 stark101 教学题（改一个参数让 verify 通过），2023 年后出现“给 Rust verifier 与 proof.json 让你伪造”，2024–2026 更常是 zkVM（RISC Zero、SP1）的 host 与 guest 分离题，攻击面从 FRI 参数转到传参与公开输入绑定。
+- **验证**：先用 `python3 -c "p=2**64-2**32+1; print(((p-1)&-(p-1)).bit_length()-1)"` 确认域的 2-adicity，再 `grep -n "num_queries\|log_blowup\|rate" verify.py` 对齐参数，最后 `cargo tree -i winterfell` 或 `pip show` 锁定版本；三者与本文假设不符时按实际参数重算安全位，再决定伪造策略。
+
 ## 攻击链与解题流程
 
 ### Step 1 读验证器、锁定参数

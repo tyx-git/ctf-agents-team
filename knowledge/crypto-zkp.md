@@ -253,6 +253,20 @@ open("exploit.wtns", "wb").write(data)
 
 路线 B：不改 witness，改 statement。若 verifier 只校验 `public.json` 的前几项、或链上 `IC` 长度没校验，直接构造 `public.json` 与已有 proof 匹配。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Σ-protocol、Fiat–Shamir、Groth16/PLONK 的数学性质）｜L2 实现/库层（snarkjs 0.7、circomlib 2.0、导出的 Solidity verifier）｜L3 工具/环境层（Node、EVM 预编译与链上 gas、本地链工具）｜L4 题型/出题层（假 witness、nullifier 双花、公开输入错位）；L1 的漏洞永远不会被补，L2/L3 的差异才是 PoC 跑不起来的真正原因。
+- **L1｜Σ-protocol 与 Fiat–Shamir**：仍然成立。三段式 `a=rG`、`e`、`z=r+e·x` 与 special soundness 不随实现变化；2022 年 Frozen Heart 之后主流库已把 commitment 纳入 challenge 哈希，但 CTF 仍大量故意写成 `e=H(statement)`，判据是 challenge 的输入里有没有承诺。
+- **L1｜Groth16 可延展性**：仍然成立。对任意标量 s 取 `B'=B+s·δ₂`、`C'=C−s·A` 仍能得到另一份合法 proof，与库版本无关；只能在应用层把 proof 与 statement 绑定，题目若要求"提交第二份不同 proof"就是直接套这条。
+- **L2｜snarkjs 0.7.x 全流程**：仍然成立。`powersoftau`→`groth16 setup`→`zkey contribute`→`export verificationkey` 的命令链未变；`zkey export solidityverifier` 输出现已是 0.8.x pragma 并依赖 `Pairing` 库，接进老合约前先看导出文件的 pragma 再定编译器版本。
+- **L2｜PLONK 与通用 SRS**：条件可用。PLONK 的通用 SRS 可复用、换电路不必重做仪式，但 snarkjs 的 PLONK 实现自 0.7 后基本冻结，2023 年后新项目多转 Halo2 与 Plonky3；CTF 里的 PLONK 题更常考"自定义门约束写错"而不是证明系统本身。
+- **L2｜链上 verifier 与 BN254 预编译**：仍然成立。BN254 的 pairing/ecAdd/ecMul 预编译在 2019 年 EIP-1108 降价后一直是链上验证的最省路径，绝大多数题也把曲线锁死在 bn128；2025 年 Pectra 引入 BLS12-381 预编译（EIP-2537）后才有第二条路，CTF 迁移很慢。
+- **L3｜Node 与 ffjavascript**：窗口收窄。snarkjs 依赖 ffjavascript 的 BigInt 与 `worker_threads`，Node 18 于 2025-04 结束维护，镜像升到 Node 20/22 后锁在 0.6 线的脚本会先撞运行时问题；复现前先跑 `snarkjs --version`。
+- **L3｜Foundry 与本地链**：条件可用。Foundry 1.x（2025 年起）的 cheatcode 名称与 `forge test` 默认行为与 0.2 线不同，老 PoC 直接编译会报未知 cheatcode；纯离线题可以只用 `python3` 复现 pairing 等式，不必起链。
+- **L4｜计分板型 ZK 题**：仍然成立但变难。2023 年后更多题只给 `.zkey` + `verifier.sol` 而不给 `.circom`，逼你从 `.sym` 与 `wtns export json` 反推信号布局；目标也从"伪造 proof"扩到"超额取款/重复领取"，需要同时读合约。
+- **L4｜nullifier 双花**：仍然成立。`nullifier <== H(secret)` 但 secret 未约束、或链上 `used[nullifier]` 在转账之后才置位，这两类写法在 2023 年后的链上题里依旧高频；判据是置位与余额扣减的先后顺序。
+- **验证**：`snarkjs zkey verify circuit.r1cs pot_final.ptau circuit_final.zkey` 能过说明仪式链完整，`snarkjs wtns check circuit.r1cs w.wtns` 能过说明 witness 满足全部约束，两条都过再谈伪造路线。
+
 ## 攻击链与解题流程
 
 ### Step 1：本地复现

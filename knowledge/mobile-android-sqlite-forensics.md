@@ -168,6 +168,21 @@ sqlite3 recovered.db "SELECT * FROM sqlite_master WHERE type='table';"
 - tar 结构：`apps/<pkg>/db/<name>.db`、`apps/<pkg>/sp/<name>.xml`、`apps/<pkg>/f/`、`apps/<pkg>/r/`、`_manifest`。
 - `_manifest` 记录各应用的版本号、APK 签名、备份时间，可用于建立时间线。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（SQLite 文件格式与 WAL/journal 的字节布局是否仍成立）｜L2 实现/库层（sqlite3 CLI、SQLCipher、abe、undark 的具体版本行为）｜L3 工具/环境层（/data/data 布局、adb backup、Auto Backup、分区存储等平台默认值）｜L4 题型/出题层（给镜像、给 .ab、给加密库三种题面各自考什么）；越靠 L1 越稳，越靠 L3 越容易被一次系统升级整体带走。
+- **L1｜WAL 的字节级结构**：仍然成立。`SQLite format 3\0` 文件头、偏移 16 的页大小、WAL magic `0x377f0682/683` 与格式版本 `3007000`、32 字节 WAL 头加 24 字节帧头，这套布局在 SQLite 3.45（2024-01）之后的版本里没有改动，正文的帧解析脚本可以照抄；真正会变的是 salt 世代，换过 WAL 后只取当前 salt 的帧。
+- **L1｜rollback journal 的 8 字节 magic**：仍然成立。`d9 d5 05 f9 20 a1 63 d7` 这个头从 SQLite 3.x 早期固化至今，DELETE/TRUNCATE 模式下 journal 保存的是「修改前的旧页」，所以它仍是恢复上一条记录最便宜的路；Android 15/16 上应用侧 `SQLiteDatabase` 依旧只可能落 `persist` 或 `wal`，不会出现新日志格式。
+- **L2｜`.recover` 命令（SQLite 3.29+）**：仍然成立。3.29 于 2019-07 引入，如今主流发行版与新版 macOS 自带的 `sqlite3` 都已包含，`.dump` 遇坏页会中断而 `.recover` 不会；但部分精简过的 Android 自带 CLI 仍报 unknown command，脚本里先 `sqlite3 --version` 探测再决定走哪条。
+- **L2｜SQLCipher 4 的默认参数**：条件可用。4.x 默认 PBKDF2-HMAC-SHA512 迭代 256000、页 4096、每库独立 16 字节 salt，与 3.x 的 SHA1/64000 不同，`PRAGMA cipher_migrate` 仍是 3 升 4 的唯一路径；Android 侧旧的 `android-database-sqlcipher` 已停更，新工程换成 `net.zetetic:sqlcipher-android`（4.5.x 起，2023–2024），库名与初始化方式变了，hook 脚本里的类名要重新对齐。
+- **L2｜EncryptedSharedPreferences**：窗口收窄。AES256-GCM 加密值、AES256-SIV 加密键名的结论没变，但 androidx.security-crypto 长期停在 1.1.0 的 alpha 阶段（以发布说明为准），2023 年后的题更常见自己封装的 Keystore + GCM；判据要从「XML 键名是 base64」改成「值前缀带 12 字节 IV、键名不可读」两条一起看。
+- **L3｜`adb backup` 与 .ab 解析**：已失效（对非 debuggable 应用）。Android 12（API 31，2021）起 `adb backup` 默认不再导出应用数据，题里还出现「只有 .ab」基本是 2021 年前的材料或应用已开 debuggable；`.ab` 头仍是 `ANDROID BACKUP\n` + 版本行 + 压缩标志 + `none|AES-256`，`abe` 解包流程原样可用，只是来源变少了。
+- **L3｜Auto Backup 与 `dataExtractionRules`**：窗口收窄。Auto Backup 自 API 23 起把数据传到云端，Android 12（API 31）用 `android:dataExtractionRules` 取代 `fullBackupContent` 的部分语义；这条路本地拿不到可解包的归档，取证题里它只能告诉你「哪些目录被排除」，替代路径仍是物理镜像或 debuggable + `run-as`。
+- **L3｜undark / epilog / bring2lite**：条件可用。三者源码多年未更新、编译依赖旧工具链，在 2024 年后的 SQLite 库上仍能扫 freelist 与未分配 cell，但对 JSON 列、虚拟表和换代后的 WAL 要人工复核；拿不到编译环境时，直接按页解析加 `strings` 兜底往往更快。
+- **L3｜`/data/data` 与 `/data/user_de` 双路径**：仍然成立。`/data/data/<pkg>` 是 `/data/user/0/<pkg>` 的兼容软链、Android 7.0 起的设备加密存储落在 `/data/user_de/0/<pkg>`，这两条到 Android 15（API 35）/16（API 36）都没变；Direct Boot 应用的数据只在前者之外，采集时两处都要 tar，漏一处就会得出「应用没存数据」的错结论。
+- **L4｜题型重心迁移**：窗口收窄。2018–2021 的题以「给 .db 三件套让你合并 WAL」为主，2023 年后更常见「给镜像 + 加密备份 + key 藏在 BuildConfig 或 native 层」，纯模式识别题明显减少；遇到 targetSdk 34+ 的模拟器题，先确认应用是否还开着 Auto Backup，再决定走备份还是走镜像。
+- **验证**：先 `sqlite3 --version` 确认 ≥3.29，`xxd -l 16 target.db` 看是否为 `SQLite format 3\0`，三件套拷齐后 `sqlite3 work.db "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA integrity_check;"`，再 `.recover` 重建并比对 `SELECT count(*)` 与 `PRAGMA freelist_count`，两者对得上才说明「合并 + 恢复」链路在当前离线版本上成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 取得应用数据

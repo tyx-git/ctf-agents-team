@@ -133,6 +133,20 @@ FILETIME = 自 1601-01-01T00:00:00Z 起的 100ns 计数。两个换算方向：
 - `next_record_id` 与现存最大 `record_id` 不符（差值 > 现存条数）。
 - chunk 内 `free_space_offset` 回到 0x200（记录区被清空）而 `last_event_record_id` 仍是大数。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 格式层（EVTX 容器与 BinXML 的字节布局是否还这样规定）｜L2 实现层（python-evtx、libevtx、EvtxECmd 对新样本的解析行为）｜L3 工具/环境层（Windows 版本、PowerShell 7、binutils 的默认值）｜L4 题型层（硬解偏移题还剩多少、是否被「时间线还原」取代）；格式层从 Vista 至今没动，失效压力全在工具层。
+- **L1｜EVTX 容器格式（major 3、minor 1）**：仍然成立。Windows 11 24H2（2024-10）与 Windows Server 2025 仍是 4096 字节文件头加 65536 字节 chunk 的布局，`ElfFile\0`、`ElfChnk\0`、记录头 `2a2a0000` 与 24 字节头结构未变，本文的偏移表可以直接用。
+- **L1｜FILETIME 换算**：仍然成立。1601 纪元与 100ns 计数是 Win32 常量，`ft // 10**7 - 11644473600` 在 Python 3.12、3.13 上结果一致；超过 2^32 的时间戳必须按 64 位读，任何 32 位截断都会落到 1970 年附近的错值。
+- **L1｜1102 事件语义**：条件可用。`wevtutil cl Security` 仍会写 1102 并重置记录编号，但现代默认策略是「写满覆盖最旧」而不是清空，chunk 被整体清零的样本更多来自出题人手工构造；判据要把 `next_record_id` 与现存最大 id 一起看，单看一条 1102 不足以定案。
+- **L2｜BinXML 模板与替换数组**：仍然成立。`0x0c` 模板实例、4 字节 size 加 1 字节 type 的替换槽结构在 Windows 10、11 全系一致，只改替换数组就能伪造事件内容，这也是 EVTX 伪造题的主要入口；同一模板在文件内复用，改一处会影响多条记录。
+- **L2｜`python-evtx`**：条件可用。它的 `evtx_dump.py` 仍能把记录转成 XML，但对损坏 chunk 的容错差，遇到截断文件要退回本文的偏移硬解；库本身更新缓慢，Python 3.13 环境里建议锁版本或直接抄它的 BinXML 解析逻辑。
+- **L3｜PowerShell 7 的 `Clear-EventLog`**：已失效。PowerShell 7.4 LTS（2023-11）与 7.5（2025-01）只保留 `Get-WinEvent`，`Clear-EventLog` 仅存在于 Windows PowerShell 5.1；要复现清除行为得用 `wevtutil cl`，脚本里按旧 cmdlet 写的会直接 CommandNotFound。
+- **L3｜`strings -el` 与 binutils**：仍然成立。GNU binutils 2.4x 的 `strings -el` 仍按 UTF-16LE 抽串，是五分钟内判断 1102、4624 是否存在的最快手段；注意 musl 或 BSD 工具链的 `strings` 没有 `-e` 选项，跨平台脚本要退回 Python 手工解码。
+- **L3｜日志轮转与 EDR 采集**：窗口收窄。`AutoBackup` 产生的 `Archive-Security-*.evtx` 仍会保留旧 chunk，但 2023 年后的云托管与 EDR 会先一步把原文件搬走、压缩或转成 JSON，取证前先确认手里是原始 `.evtx` 而不是导出件。
+- **L4｜题型重心**：仍然成立。2023 年后 EVTX 题更多是「给一批日志还原时间线、判断是否被清除」，纯手撕 chunk 的题变少；先上 EvtxECmd 一类工具出 CSV，再对异常记录按本文偏移复核，是最省时的路线。
+- **验证**：跑 `python3 -c "import struct;d=open('chall.evtx','rb').read();print(d[:8],len(d),(len(d)-0x1000)//0x10000,hex(struct.unpack_from('<I',d,0x7c)[0]))"`，magic、长度整除、头校验和三条都应命中；再用 `python3 -c "import evtx;print(evtx.__file__)"` 确认解析库可用，两条都过才动手解记录。
+
 ## 攻击链与解题流程
 
 ### Step 1：验证容器完整性

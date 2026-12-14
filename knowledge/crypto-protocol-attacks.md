@@ -221,6 +221,20 @@ PAC 关键：`PAC_CREDENTIAL_INFO` 与两个校验和（KDC checksum 用 krbtgt 
 
 CTF 形态：给一段 NTLM 报文或要求“无签名目标上提权”，重点是**判 signing 是否开启**（`smb2` negotiate 的 `SecurityMode` 位）。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Bleichenbacher 与 POODLE 的密码学性质）｜L2 实现/库层（OpenSSL 3.x 的协议开关与 SECLEVEL、hashcat 的 mode）｜L3 工具/环境层（tshark、hcxpcapngtool、发行版默认策略）｜L4 题型/出题层（真实协议栈还是自写的精简服务）。
+- **L1｜Bleichenbacher 的 PKCS#1 v1.5 填充 oracle**：仍然成立。密码学性质不变，收窄的是载体：TLS 1.3（RFC 8446，2018-08）删掉 RSA 密钥交换，TLS 1.2 的 TLS_RSA_WITH 套件在 2023 年后主流客户端已默认禁用，能打的基本只剩自建服务与题目给的 oracle。
+- **L1｜POODLE 与 SSL 3.0 的 CBC**：已失效。RFC 7568（2015-06）禁止 SSLv3，OpenSSL 3.0（2021-09）起不再编译 SSLv3，s_client -ssl3 直接报未知选项；给 SSLv3 抓包的题属历史题，解法仍是末字节填充加 1/256 猜中。
+- **L2｜Heartbleed 的可复现性**：仅历史题。只影响 OpenSSL 1.0.1 到 1.0.1f，1.0.1g（2014-04）修复，1.1.1 与 3.x 不复现；现代等价面是应用层越界读，不再由 TLS 库承担。
+- **L2｜OpenSSL 3.x 的协议与安全级别默认值**：窗口收窄。3.0 起 SSLv3 移除、TLS 1.0 与 1.1 需显式开启，Debian、Ubuntu 与 RHEL 9 默认 SECLEVEL=2 会拒掉 1024 位 RSA 与 SHA-1 证书；复现老握手要显式写 DEFAULT@SECLEVEL=1，否则本地连不上会误判成题目环境问题。
+- **L2｜ROBOT 的 oracle 分类**：仍然成立。强 oracle 与弱 oracle 的判据（超时差异、alert 类型、连接重置）与 2018 年一致，仍是打自建 TLS 服务的第一手段，配合 tlsfuzzer 一类的脚本化探测比手搓有效得多。
+- **L3｜WPA2 四次握手与 PMKID**：条件可用。hc22000 格式与 hashcat 6.2 的 -m 22000 仍有效，但 WPA3-SAE（2018 起）与 802.11w 让被动抓 PMKID 的成功率下降，2023 年后家用路由多是 WPA2 与 WPA3 混用；判据是 RSN IE 里 AKM suite 是 PSK 还是 SAE。
+- **L3｜Kerberos 的 RC4 与 roasting**：窗口收窄。-m 18200 的 AS-REP etype 23 与 -m 13100 的 TGS-REP etype 23 仍然可用，但微软已把 Kerberos RC4 列入弃用路线，Windows 11 24H2 与 Server 2025 之后纯 RC4 票据会变少；AES 的 etype 17 与 18 要换对应 mode，不能沿用 13100 与 18200。
+- **L3｜NTLM relay 的前提**：条件可用。微软 2023-10 起把 NTLM 列入弃用计划、Windows 11 24H2 关闭部分 NTLM 功能（具体阶段以微软公告为准），但企业内网与靶场仍在用；relay 的两个前提没变，SMB signing 关闭、LDAP signing 未强制开启，先确认这两项再谈利用。
+- **L4｜题型迁移**：仍然成立。2020 年前的协议题多是给 pcap 求明文，2023 年后更多是给精简协议栈源码加一个 oracle；SSLKEYLOGFILE 泄漏仍是 pcap 题最快的解法，先找密钥材料再考虑打协议本身。
+- **验证**：openssl ciphers -v 'DEFAULT' 看 TLS_RSA 套件是否还默认启用，tshark -r x.pcap -Y "tls.handshake.type==1" -T fields -e tls.handshake.extensions.supported_version 看实际协商版本，hcxpcapngtool -o out.hc22000 x.pcapng 确认 WPA 题能转成 hash，三条都过才说明本文的入口判据仍然成立。
+
 ## 攻击链与解题流程
 
 ### Step 1：定协议与版本

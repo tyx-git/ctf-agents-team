@@ -173,6 +173,21 @@ python3 -c "import json;json.load(open('/tmp/aasa.json'))" || exit 1
 curl -fsSI https://example.com/.well-known/apple-app-site-association | grep -qi 'application/json' || exit 1
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（AASA 结构、`components` 匹配语义、降级规则这些「协议事实」是否仍成立）｜L2 实现/库层（Apple 抓取器与 CDN 的行为、`swcutil`、`WKWebView` 对 Universal Link 的转交）｜L3 工具/环境层（iOS 版本、`mode=developer`、签名与默认浏览器策略、模拟器与真机差异）｜L4 题型/出题层（CTF 里还考不考「配错 AASA 导致降级」，是否已转成参数注入）；层越靠上越稳，L3 的一次策略调整就能让「本地能唤起、真机全降级」。
+- **L1｜AASA 结构与部署硬约束（正文「AASA 文件结构与部署硬约束」）**：仍然成立。路径仍是 `/.well-known/apple-app-site-association`、无扩展名、`Content-Type: application/json`、HTTPS 443 且不允许任何 301/302、未压缩上限 128 KB，iOS 13 到 iOS 18（2024-09）与 iOS 26（2025-09）都没改；`appIDs` 仍是 `TeamID.BundleID`，TeamID 10 位写错一位即整条失效，这仍是最常见的失效原因。
+- **L1｜`components` 的匹配语义（正文「components 与 paths 的匹配语义」）**：仍然成立。按顺序求值、首条命中即停、不做「最具体优先」，`*` 跨路径分隔符，`exclude: true` 命中即拒绝，`{"?": {}}` 表示不允许任何 query 参数——这些规则在 iOS 18 上逐条实测均未变；顺序写反导致排除规则永远不生效，仍是最高频的配置事故。
+- **L1｜`paths` 旧格式与 `NOT ` 前缀**：仅历史题。iOS 13 起同时存在 `components` 时以 `components` 为准，2023 年后新出的题基本只给 `components`；只有面对 iOS 9–12 时代的老 ipa 才需要按 `paths` 语义读，判据是 AASA 里只有 `paths` 而没有 `components` 键。
+- **L2｜Apple CDN 端点与缓存时机（正文「AASA 缓存、CDN 与更新时机」）**：仍然成立。`app-site-association.cdn-apple.com/a/v1/<域>` 仍是抓取器实际取用的版本，源站改动到生效仍是小时到一天级；iOS 18 上没有变快，所以「改了 AASA 没生效」的排障顺序仍是先 diff CDN 与源站，再怀疑客户端代码。
+- **L2｜`mode=developer` 与签名前提**：条件可用。`applinks:example.com?mode=developer` 仍能绕过 Apple CDN 直连源站、改动立即生效，但要求 provisioning 与签名有效；iOS 17/18 上自签或企业签抓取失败仍是静默降级，日志里只有 `swcd` 的一行 warning，没有可读的报错。
+- **L2｜`swcutil` 强制刷新关联缓存**：条件可用。macOS 15/26 上 `swcutil dl -d <域>` 仍是刷新域–App 绑定的最快手段，但 iOS 侧没有等价命令，只能卸载重装 App 或重启设备；正文把它写成「macOS/越狱设备」是准确的，别指望在普通 iPhone 上跑。
+- **L3｜`simctl openurl` 与真实点击的差异（正文 Step 3）**：窗口收窄。iOS 17/18 上 `simctl openurl` 打开 https 链接并不保证走完整的 Universal Link 解析路径，冷启动与来源判定尤其不可靠；正文「结论以真机为准」必须保留，验证唤起只能靠真机 Safari 点击或直接构造 `NSUserActivity`。
+- **L3｜容器差异：WKWebView 不转交 / SFSafariViewController 转交**：仍然成立。WKWebView 内点击关联链接仍在 WebView 内加载，`SFSafariViewController` 内点击会唤起 App，这条相反行为在 iOS 18 上未变；它是判断「页面里为什么不唤起」的第一分叉，解法仍是 `decidePolicyForNavigationAction` 手动 open。
+- **L3｜iOS 17.4 起的默认浏览器与 DMA**：条件可用。iOS 17.4（2024-03）在欧盟区引入默认浏览器选择与第三方浏览器引擎，但 Universal Link 的解析仍由系统按 AASA 决定、不随浏览器切换；非欧盟区可忽略这一条，不要把它当成「链接不再唤起 App」的解释。
+- **L4｜题型判据迁移**：条件可用。2019–2021 的题多是「AASA 少个 `Content-Type` → 链接全进 Safari」，2023 年后更多是「`components` 通配 + `?next=` 透传到 WKWebView」的注入链；判据从「能不能唤起」转到「`webpageURL` 的 query 有没有被拼进 `loadHTMLString` 或 `evaluateJavaScript`」。
+- **验证**：`curl -sS -D- <域>/.well-known/apple-app-site-association` 应返回 200、`application/json` 且无 `Location`；再取 `app-site-association.cdn-apple.com/a/v1/<域>` 与源站分别 `python3 -m json.tool` 后 diff 为空，且 `appIDs` 含目标 `TeamID.BundleID`——三条同时满足，才说明本文 Step 2 的部署合规判据在当前仍成立，否则先按「降级利用」处理而不是继续调客户端。
+
 ## 攻击链与解题流程
 
 ### Step 1 确认 entitlement 与域名清单

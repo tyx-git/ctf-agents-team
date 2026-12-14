@@ -154,6 +154,21 @@ HMAC：`H((K' ⊕ opad) ‖ H((K' ⊕ ipad) ‖ m))`。它**天然免疫长度�
 
 CTF 判据：如果服务在解密后先检查 padding 再检查 tag，且两种错误返回不同，那就是 MtE + oracle，走 `crypto-block-ciphers`；如果先验 tag，则 oracle 不存在，转去找 nonce 重用或密钥泄露。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 算法层（CBC-MAC/CMAC/GMAC/Poly1305/HMAC 的构造性结论是否变化）｜L2 实现/库层（pycryptodome、cryptography、OpenSSL 的接口与默认值）｜L3 工具/环境层（TLS 版本、tag 长度策略、常量时间比较）｜L4 题型/出题层（MtE、nonce 重用、截断 tag 哪类还常见）；MAC 的代数性质几乎不动，组合模式与库默认值变得最快。
+- **L1｜CBC-MAC 的定长前提**：仍然成立。变长裸 CBC-MAC 的拼接伪造是链式结构性质，NIST SP 800-38B 仍只对定长消息给安全证明；正文第 2 节的“两问伪造”在任何实现了裸 CBC-MAC 的 oracle 上都成立，与年份无关。
+- **L1｜CMAC 的 K1/K2 子密钥**：仍然成立。RFC 4493 与 SP 800-38B 的 `L=E_K(0)`、GF(2^128) doubling（溢出 xor `0x87`）规则未变；2023 年后实际比赛的 bug 仍集中在“完整块用 K1、填充块用 K2”写反，或把大端 `0x87` 方向搞错。
+- **L1｜GHASH 的 nonce 重用恢复 H**：条件可用。数学上同 key 同 nonce 的两条消息足以解出 `H` 并补齐 `E_K(J0)`，但真实 TLS 1.3（RFC 8446）记录层用 64 位序列号构造 nonce，浏览器与 OpenSSL 不会复用；只有自实现 GCM 封装才给这个机会。
+- **L1｜Poly1305 的 clamp 与一次性密钥**：仍然成立。clamp 掩码 `0x0ffffffc0ffffffc0ffffffc0fffffff` 与 mod `2^130-5` 的代数关系未变，RFC 8439 仍是现行标准；同 `(r,s)` 认证两条消息即可反解 `r`，但 ChaCha20-Poly1305 的 `r,s` 由 `E_K(nonce)` 派生，nonce 不同就换密钥。
+- **L2｜pycryptodome 3.20/3.21 的 MAC 接口**：仍然成立。`Crypto.Hash.CMAC.new(key, cipher=AES)`、`Crypto.Hash.Poly1305`、`AES.MODE_GCM` 在 3.19–3.21 间未变，正文脚本可直接跑；GCM 默认 `mac_len=16`，要截断 tag 得自己取 `digest()[:n]`。
+- **L2｜cryptography 42–44 的 AEAD 与 CMAC**：仍然成立。`AESGCM`、`ChaCha20Poly1305`、`CMAC` 仍在 hazmat 层，2024 年的 44.x 没有改动这些类的语义；但老脚本若依赖 Blowfish/CAST5 一类已弃用算法做 MAC，升级前要按发布说明核对。
+- **L3｜tag 截断策略**：窗口收窄。SP 800-38D 允许最短 32 位的 GCM tag，但 2024 年后主流库默认 128 位、多数封装也不接受短 tag；CTF 里 4 字节 tag 的题要手动截断比较，不能指望 `AESGCM.decrypt` 直接支持。
+- **L3｜常量时间比较**：仍然成立。`hmac.compare_digest` 在 Python 3.13（2024-10）仍是标准做法；用 `==` 比较 tag 的脚本本地能过、远端会因时序差异偶发失败，正文的伪造脚本提交前应统一替换。
+- **L4｜MAC-then-Encrypt 加 padding oracle 题**：仅历史题。真实 TLS 1.3 已全 AEAD，1.2 的 CBC 套件也被浏览器逐步禁用；CTF 仍按正文第 6 节出题，但 2023 年后更多改成 EtM 漏检、tag 截断或 nonce 重用。
+- **L4｜GMAC/GCM nonce 重用题**：仍然成立。自实现封装加固定 96 位 nonce 仍是 2023–2025 的高频题，判据是两条密文 nonce 相同而 tag 不同；先按正文解 `H`，再由 `T1⊕GHASH_H(A1,C1)` 拿到 `E_K(J0)`。
+- **验证**：先用 RFC 4493 的 CMAC 测试向量与 RFC 8439 的 Poly1305 向量各跑一遍，再与 `openssl mac -cipher AES-128-CBC CMAC` 用同一密钥和消息比对；三者一致说明库与环境语义未变，若 openssl 报 `MAC parameter error` 则说明该版本不支持这组参数。
+
 ## 攻击链与解题流程
 
 ### Step 1：确定 MAC 算法与 oracle 形状

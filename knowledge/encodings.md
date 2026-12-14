@@ -453,3 +453,17 @@ file out.bin
 **Key insight:** base64 expands 3 bytes → 4 chars; base65536 expands 2 bytes → 1 *Unicode codepoint*, and since a codepoint renders as 1–4 UTF-8 bytes the encoded stream actually *expands* by ~2× on disk — but visually it looks compact, which is the CTF trick. Any wall of Unicode that lacks variance across the Basic Multilingual Plane and is dominated by CJK, Hangul, or Tibetan is a candidate. Also check base1024 (BMP), base2048, base4096, and base32768 for related tricks.
 
 **References:** IceCTF 2018 — Rabbit Hole, writeup 11421
+
+## 时效性与失效分层
+
+- **分层口径**：L1 编码规范层（Base64/UTF-16 等标准是否还在）｜L2 实现/库层（Python `base64`/`codecs`、Pillow、zbar/zxing-cpp）｜L3 工具/环境层（在线工具、CyberChef、容器镜像）｜L4 题型/出题层（纯编码题是否还在、加了什么约束）。
+- **L1｜Base64 与 RFC 4648**：仍然成立。URL-safe 变体、无填充（`=` 省略）、mime 型换行都是规范内的合法形态，解码时先 `strip()` 换行再试 `validate=False`；这类判定与工具版本无关，是本文最稳定的部分。
+- **L1｜UTF-16 端序与 BOM**：仍然成立。无 BOM 的 UTF-16 只能靠字节分布猜端序（ASCII 区高字节 0x00），题目里常把端序反转当考点；Python 侧 `encoding='utf-16'` 会吃 BOM，无 BOM 时必须显式 `utf-16-le/be`，别指望自动识别。
+- **L1｜base65536（qntm，2016）**：条件可用。它不是 IETF 标准，只有参考实现 + 若干语言移植，2023 年后 Rust/Go 实现质量参差；解码前先用码点数与代理对检查是否符合 2 字节一组的映射，遇到异体字直接换回 Python 实现复核。
+- **L2｜Pillow 10（2023-07）**：窗口收窄。10.0 移除了 `Image.ANTIALIAS` 等旧常量，二维码预处理的 `resize(..., Image.ANTIALIAS)` 会抛 `AttributeError`；改为 `Image.Resampling.LANCZOS`，并在脚本里兼容 `hasattr(Image, 'Resampling')`。
+- **L2｜zbar / pyzbar**：条件可用。`pyzbar` 最后稳定版本 0.1.9（2021）之后基本停更，Windows 需要手动放 `libzbar-64.dll`，容器镜像里也常缺；2023 年后更省事的路径是 `zxing-cpp` 的 Python wheel 或 `opencv-contrib` 的 `QRCodeDetector`，遇到 `pyzbar` 导入失败先换库而不是修环境。
+- **L3｜Python 3.12+ 的 `codecs` 细节**：仍然成立。`base64.b64decode(validate=True)`、`binascii.unhexlify` 对奇数长度/非法字符的报错类型不同（`binascii.Error` vs `ValueError`），脚本按异常分支分流；`codecs.decode(..., 'unicode_escape')` 在 3.12 起对无效转义更严格，老 payload 可能直接报错。
+- **L3｜在线解码器与 CyberChef**：窗口收窄。CyberChef 的 Magic 操作在 2023 年后对多层编码的自动识别常给出"看似合理"的错误链路；纯编码题建议本地脚本按候选编码枚举 + 可打印率/CRC 约束筛选，别把在线工具的猜测当结论。
+- **L4｜题型变化**：仍然成立但加了约束。2018–2021 的纯 Base64 套娃题仍会出现，2023 年后更常见"编码 + 长度/CRC/文件头校验"组合，暴力套娃会被约束卡住；本文的 Multi-Layer Encoding Detection 需要把"可打印率 + 魔数 + 校验和"三条判据一起用，而不是只看能不能解出 ASCII。
+- **验证**：`python -c "import base64; print(base64.b64decode('SGVsbG8=', validate=True))"` 确认解码路径；`python -c "import PIL; print(PIL.__version__)"` 与 `python -c "import pyzbar"`（或 `zxingcpp`）确认二维码工具链；再对一个已知二维码图跑一次识别，能出结果才说明环境可用。
+

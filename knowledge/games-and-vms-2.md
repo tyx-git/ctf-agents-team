@@ -273,3 +273,18 @@ const result = instance.exports.flipCoin();
 ---
 
 See also: [games-and-vms.md](games-and-vms.md) for WASM patching, Roblox reversing, PyInstaller, Z3, K8s RBAC, floating-point exploitation, custom assembly sandbox escape, and multi-phase crypto games.
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（De Bruijn 构造、Brainfuck 语义、WASM 线性内存模型）｜L2 实现/库层（flask-unsign 与 itsdangerous、WABT 工具版本、Node 运行时）｜L3 工具/环境层（浏览器 DevTools 能否挂上全局对象、WebSocket 帧格式、靶机限速）｜L4 题型/出题层（游戏逻辑放在前端还是服务端）；越靠数学越稳，越靠浏览器/框架版本越容易被一次升级带走。
+- **L1｜De Bruijn 序列覆盖**：仍然成立。k 进制 n 阶序列长度 k^n、每个 n-gram 恰好出现一次，这条性质与实现无关；BearCatCTF 2026 那种"最短串覆盖所有密码组合"的题仍按 `de Bruijn(k, n)` 生成，判据是长度等于 k^n 且去重后 n-gram 数相同。
+- **L1｜Brainfuck 解释器插桩**：仍然成立。BF 只有八个指令、磁带单元按惯例是 8 bit，插桩记录 `>`/`<` 的移动轨迹与输出不依赖具体解释器；用 angr 做符号执行在循环多的程序上会状态爆炸，手写插桩反而更快。
+- **L1｜WASM 线性内存平坦**：仍然成立。WASM 规范没变，`new Uint8Array(instance.exports.memory.buffer)` 拿到的仍是同一块平坦地址空间，Node 22（2024-04 起的 LTS）与浏览器都能直接改；这类"改内存让状态变成必胜"的路径不依赖游戏逻辑本身。
+- **L2｜flask-unsign 与 Flask 3.x**：条件可用。工具最后版本是 0.6（2021），在 Flask 3.0（2023-09）与 3.1（2024-11）上 `-d` 解签名 cookie 仍可用，因为默认还是 HMAC-SHA1 加 itsdangerous 的 `URLSafeTimedSerializer`；但 `--unsign` 爆破模式对新版 itsdangerous 的参数变化敏感，爆破建议直接用 Python 调 itsdangerous。
+- **L2｜Flask session 只签名不加密**：仍然成立。默认 `salt='cookie-session'`、序列化用 TaggedJSON，所以 `flask-unsign -d` 不需要密钥就能读到 `correct_food_pos` 之类服务端状态；Flask 3.x 没有改成加密 cookie，判据仍是 cookie 呈三段点分隔的 base64。
+- **L3｜DevTools 直接改全局对象**：条件可用。游戏把 `player` 挂在 window 上时 `player.x = 1883` 立刻生效，正文的 teleport 就是这条；改用 ES module 或 IIFE 包起来后全局不可达，要在 Sources 里下断点改局部变量，或 hook WebSocket 的 `onmessage` 再改帧。
+- **L3｜WebSocket 帧检查**：仍然成立。RFC 6455 未变，DevTools 的 Network → WS → Messages 仍能逐帧看；但很多题目用 socket.io，帧是 `42["event",{...}]` 的 JSON 包裹，要先剥掉前缀再改坐标，直接改裸 JSON 会被服务端丢掉。
+- **L3｜WASM 工具链**：窗口收窄。`wasm-objdump` 属 WABT（1.0.34 与 1.0.36，2023–2024），`-x` 看导出表与内存段仍是最快入口；Node 22 上多数 `--experimental-wasm-*` 标志已默认开启，老脚本里再传这些 flag 可能直接报 unknown option。
+- **L4｜题型**：仍然成立。2025–2026 的 BYPASS CTF 与 BearCatCTF 把游戏状态搬进 WebSocket 加 WASM，纯改 `localStorage` 已经不够；cookie 存盘/回滚这类爆破依赖服务端不做限速，公开靶机一旦加频控就得改用"一次性拿全部 cookie 再离线回放"。
+- **验证**：`node -e "console.log(process.versions.node)"` 确认 Node 版本，`flask-unsign --version` 确认工具在，`wasm-objdump --version` 确认 WABT 可用，再在浏览器里对目标页开一次 DevTools 看 WS 帧与 Sources 里能否读到游戏对象，四项决定本文的哪条路径还走得通。
+

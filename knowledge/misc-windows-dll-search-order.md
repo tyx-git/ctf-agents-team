@@ -169,6 +169,19 @@ Sysmon 7（`ImageLoad`）可用字段：`Image`、`ImageLoaded`、`FileVersion`�
 
 缓解面：`PreferSystem32` 进程缓解（`Set-ProcessMitigation -Name app.exe -Enable PreferSystem32`）把 System32 提到最前，可直接压掉 app 目录劫持；WDAC/AppLocker 的 DLL 规则默认不启用，实际兜底仍靠签名策略与行为检测。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层是 loader 的六层搜索顺序、SafeDllSearchMode 默认值与 KnownDLLs 的强绑定语义；L2 实现/库层是 SetDefaultDllDirectories 与 LoadLibraryEx 的 LOAD_LIBRARY_SEARCH_* 旗标、代理 DLL 的转发导出与幻影实现；L3 工具/环境层是 Procmon 的 Load Image 轨迹、dumpbin 与 pefile 的导入导出表、Sysmon 7；L4 题型/出题层是「已加载模块表与 KnownDLLs 两个前置检查是否已经把劫持点排掉」。顺序错一层，结论就整条反转。
+- **L1｜六层顺序与 SafeDllSearchMode 默认值**：仍然成立。XP SP2 起因 SafeDllSearchMode=1 生效，Win7 到 Win11 24H2（2024 年）行为一致：exe 目录 → System32 → 16 位系统目录 → Windows → CWD → PATH；把它设为 0 会把 CWD 提到第 2 位，等于「从哪个目录启动」直接决定加载结果，改完只对新进程生效。
+- **L1｜KnownDLLs 的强绑定无法用同目录投毒绕过**：仍然成立。这些模块从 \KnownDlls\ 的 section 对象直接映射，loader 不按路径解析磁盘；version.dll、winmm.dll、dbghelp.dll、TextShaping.dll 之所以常被选作目标，正因为它们不在列表里。ExcludeFromKnownDlls 能把名字从强绑定中排除，但重启后才生效，改完立刻测试再判「无效」是常见误判。
+- **L2｜SetDefaultDllDirectories 关掉了 CWD 与 PATH 两层**：条件可用。Win8 起内置、Win7 需 KB2533623；调用后裸名 LoadLibrary 只查 app 目录、System32 与 AddDllDirectory 注册目录。导入表里出现该 API 只证明「某个调用用了安全旗标」，不证明每次都用，最终仍要回到 Procmon 的 Load Image 路径或 LdrLoadDll 的 SearchPath 参数上确认。
+- **L2｜代理 DLL 只能转发函数，不能转发数据导出**：仍然成立。全局变量与常量表必须在代理里真实定义，否则链接期 LNK2001 或运行期取到错误地址；转发目标只能写模块名不能写路径，而且要把原 DLL 改名成 version_orig.dll 之类避免转发到自己触发 ERROR_CIRCULAR_DEPENDENCY，序号与 W/A 后缀还要逐字对齐。
+- **L2｜幻影 DLL 保「加载」，代理保「功能」**：条件可用。适用前提是宿主只 LoadLibrary 不立即调用，或调用前先 GetProcAddress 判空；一旦宿主真的调用（例如 version.dll 的 GetFileVersionInfoSizeW），返回 0 会让后续逻辑拿到空缓冲区，表现为功能失效或 0xc0000005，所以先用 Procmon 看该 DLL 的调用频率再决定降到哪一档。
+- **L3｜PreferSystem32 进程缓解把 app 目录劫持压掉**：窗口收窄。Set-ProcessMitigation -Enable PreferSystem32 把 System32 提到最前，安装目录投毒直接失效；这条缓解在新版 Windows 上并非全局默认，判断时必须对本机 Get-ProcessMitigation 取实际值，不能按「默认开」或「默认关」任一侧假设。
+- **L3｜Sysmon 7 是唯一能证明模块来源的遥测**：条件可用。字段是 Image、ImageLoaded、Signed、Company、Hashes，但 7 号事件在默认配置里常被裁剪，先 sysmon64 -c 确认；高价值组合是 Signed=false 且 ImageLoaded 不在 C:\Windows\ 下，或 Company 为 Microsoft 而路径在 AppData，这比看进程名可靠得多。
+- **L4｜题型判据：先过两个前置检查再谈搜索顺序**：仍然成立。同 basename 已在进程里（哪怕加载的是干净副本）就直接复用、不再碰磁盘，这是「放了没反应」的第一大原因；其次是 KnownDLLs 命中。把这两条排除后仍然没加载，才轮到讨论六层顺序、CWD 与 PATH 污染。
+- **验证**：先 `reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\KnownDLLs"` 与 `Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name SafeDllSearchMode` 排除两个前置条件，再 `dumpbin /imports app.exe | findstr /i "SetDefaultDllDirectories LoadLibraryEx"` 看宿主是否已启用安全加载；最后把 DLL 放进 exe 目录启动一次，以 `(Get-Process app).Modules | Where-Object ModuleName -eq 'version.dll' | Select-Object FileName` 的 FileName 是否仍指向 System32 作为唯一结论，Procmon 里的 SUCCESS 不能单独作数。
+
 ## 攻击链与解题流程
 
 ### Step 1 枚举裸名导入与候选模块

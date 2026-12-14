@@ -200,6 +200,19 @@ print("recovered x =", x)   # 只要 k 相同，两条 proof 就够
 - draft-03 的 `hash_points` 输入顺序与 9381 不同，proof 不能跨版本复用。
 - 若题目给了 `suite` 却没给版本号，用 `proof` 长度反推：80 字节多为 9381 Ed25519。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（ECVRF 的证明与验证方程、唯一性）｜L2 实现/库层（RFC 9381、go-algorand、Trillian 的 suite 与字节格式）｜L3 工具/环境层（Ed25519 库的 API、哈希拼接与字节序）｜L4 题型/出题层（抽签/选举外壳下缺了哪一项绑定）。
+- **L1｜ECVRF 的验证方程与唯一性**：仍然成立。`U = s·B - c·PK`、`V = s·H - c·Gamma`、`c' == c` 这套判定是 Schnorr 类证明的直接推论，2024 年定稿的 RFC 9381 没有改动数学部分；唯一性仍是"计算意义"上的，不等同于签名。
+- **L2｜RFC 9381（2024-02）取代 draft-15**：窗口收窄。定稿后 suite 字符串、`c` 的 16 字节截断、`beta = H(cofactor·Gamma)` 都被固定，draft-03 的 proof 与 9381 不能互换；2023 年前的题若按 draft-03 出，正文"用 proof 长度反推版本"仍是第一步。
+- **L2｜TAI 与 ELL2 两套 hash_to_curve**：条件可用。RFC 9380（2023-08）的 `expand_message_xmd` 加简化 SWU（ELL2）是常量时间友好的路径，TAI 的循环次数会泄漏 alpha 信息；RFC 9381 两套都收，但跨实现比对时 DST 与 ctr 起始值必须逐字节对齐。
+- **L2｜go-algorand 的 `crypto/vrf`**：条件可用。它是生产级 Ed25519 VRF，但自定义了 `HashToCurve`，proof 长度与 RFC 9381 的 80 字节不完全一致；2023 年后的跨实现题若拿 Algorand 的 proof 喂给 9381 验证器，先对齐 suite 与 cofactor 处理。
+- **L2｜Trillian 的 P-256 VRF**：条件可用。它用 `crypto/ecdsa` 的点运算，子群校验依赖调用方自己补；RFC 9381 的 P-256 suite 要求校验 `PK` 在素数阶子群内，这一步在 Trillian 路径上必须显式做，正文"子群未校验"的攻击面因此更常见。
+- **L3｜cryptography 40.0（2023）的 `public_bytes_raw()`**：仍然成立。取 32 字节 Ed25519 公钥从 40.0 起有稳定 API，老写法 `public_bytes(Encoding.Raw, PublicFormat.Raw)` 仍可用但不推荐；正文 Step 2 的本地复现脚本按新 API 写即可，`cryptography` 43（2024）未改这一层。
+- **L3｜libsodium 主线**：窗口收窄。libsodium 的 VRF 至今只在实验分支，主线 1.0.x 没有公共 `crypto_vrf` API，正文实现差异表里"未合并主线、API 不稳定"的判断在 2023 年后依然成立；要生产级 VRF 就用 go-algorand 或 CFRG 参考代码。
+- **L4｜题型分布**：仍然成立。2023 年后 VRF 题的主流仍是抽签/选举外壳：alpha 可 grinding、`c` 漏绑 PK 或 Gamma、cofactor 未乘、beta 由客户端提交；RFC 9381 定稿反而让出题人更容易写"只错一项"的实现，正文 Step 3 的逐项删除法最省时间。
+- **验证**：用同一 `(PK, alpha)` 连发两次，`beta` 必须逐字节相同而 `proof` 可不同；再把 `PK` 换成 `(0,1)` 这类小阶点，正规实现必须拒绝；最后改 `alpha` 一个字节，旧 proof 必须失效——三条都过才说明 suite、cofactor 与域分离都没写错。
+
 ## 攻击链与解题流程
 
 ### Step 1：识别 suite 与 proof 结构

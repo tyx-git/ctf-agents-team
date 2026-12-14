@@ -130,6 +130,21 @@ AMSI 的定位是"给应用一个送扫接口"，所以覆盖边界很清晰：�
 
 Defender 侧看 `Microsoft-Windows-Windows Defender/Operational` 的 1116（检出）/1117（处置），事件 XML 里有 `Detection Source`、`Process Name`、`Path`、`Threat Name`；脚本类检出常见 `Path` 为空。PowerShell 侧看 `Microsoft-Windows-PowerShell/Operational` 的 4104（ScriptBlock）与 400/403（引擎起停），`Windows PowerShell` 经典日志的 800 记录管道执行。AMSI 本体通过 `Microsoft-Antimalware-Scan-Interface` ETW provider 输出扫描事件，默认不落盘，需要显式开会话。Sysmon 侧能补的是 1（进程创建，看 `-Version 2`、`-EncodedCommand`）、7（`amsi.dll` 加载路径）、11（文件落地）、15（`Zone.Identifier`）。EDR 侧的额外判据是 `amsi.dll` 代码页哈希、`MEM_PRIVATE` 可执行页、VEH 链表与调试寄存器状态——这四类都不进 Windows 事件日志，只能靠 EDR 自己的遥测。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/接口层（AMSI 的 API 契约与结果码语义是否还成立）｜L2 实现/库层（amsi.dll 版本、PowerShell 5.1 与 7.x 的 `AmsiUtils`、Defender 平台版本）｜L3 工具/环境层（Windows build、可选特性、语言模式、EDR 与遥测配置）｜L4 题型/出题层（题面要你写绕过还是读日志判层）；越靠 L1 越稳，L2 的半衰期约一到两年，L3 会被一次累积更新整体带走。
+- **L1｜AMSI 的 API 契约与结果码**：仍然成立。`AmsiInitialize`/`AmsiOpenSession`/`AmsiScanBuffer`/`AmsiScanString` 的签名与"返回值是 HRESULT、结论在出参"的分离自 Win10 1507 起未变，`AMSI_RESULT_DETECTED=0x8000` 与 `BLOCKED_BY_ADMIN` 的 0x4000–0x4FFF 区间也没动；正文那句"S_OK 只代表调用成功、结论在 out 参数"到 2026 年仍是判读探针结果的第一原则。
+- **L2｜2018 式 `AmsiScanBuffer` 前 8 字节补丁**：已失效。Defender 平台 4.18 起把补丁字节序列纳入 `Behavior:Win32/AmsiTamper` 行为签名族，主流 EDR 又周期性比对 `amsi.dll` 的 `.text` 与磁盘副本，改页属性本身还会在 ETW-TI 的 `NtProtectVirtualMemory` 上显形；正文 Step 4 之所以换成硬件断点，正是因为这条路在 2023 年后已不可走。
+- **L2｜硬件断点 DR0–DR3 + VEH**：条件可用。它不写代码页，能躲过 CRC 比对，x64 下 `CONTEXT` 的 `Dr0` 在 0x48、`Dr7` 在 0x70、`Dr7=0x1` 即执行断点，命中后把 `Rax` 置 0 再模拟 `ret` 就能让本次扫描干净返回；代价是调试寄存器按线程生效且只有 4 个，VEH 链表位于 ntdll 数据段，驱动级 EDR 可直接枚举。
+- **L2｜反射改 `amsiInitFailed` 等字段**：已失效。`AmsiUtils` 的私有字段名在多个 PowerShell 5.1 累积更新里改过，7.x 又换了一套实现，任何硬编码类型名或字段名的反射脚本都会在不同 build 上随机失败，失败串还会完整落进 4104；2026 年的正确做法是先枚举 `GetTypes()` 再判断，失败就换路线而不是原地重试。
+- **L3｜PowerShell v2 引擎降级**：已失效。微软从 2025-08 起在 Windows 11 24H2 与 Windows Server 2025 中不再包含 Windows PowerShell 2.0，`powershell -Version 2` 直接起不来，`MicrosoftWindowsPowerShellV2` 可选特性也一并消失；Win10 上仍需 .NET 2.0/3.5，且 4688 里的 `-Version 2` 本身就是高置信特征。
+- **L3｜把 `ConstrainedLanguage` 当成关 AMSI**：已失效（作为绕过）。语言模式限制的是可调用的 .NET 类型与 `Add-Type`，扫描照常发生；正文把它列进"常见误判"是对的，2023 年后仍有大量题解在此处错判，正确判据是 `$ExecutionContext.SessionState.LanguageMode` 与探针 `result` 的对照，而不是看有没有报错。
+- **L3｜`-EncodedCommand` 与 `FromBase64String`**：已失效（作为绕过）。Base64 属于传输编码，PowerShell 在解析出 ScriptBlock 之后才送扫，4104 里记录的永远是解码后的明文；它只能延迟静态特征匹配，正文"编码只延迟检测、不绕过"的结论在 2026 年没有反例。
+- **L3｜.NET 自定义宿主与 `Assembly.Load(byte[])`**：仍然成立（边界仍在）。宿主不显式 P/Invoke `amsi.dll` 就不会有 AMSI 扫描，这条覆盖边界未变；但 CLR 侧的 `Microsoft-Windows-DotNETRuntime` ETW 与模块加载事件仍在，正文"绕过 AMSI 只是绕过一层"的判断依然适用。
+- **L3｜WoW64 下的 32/64 位 provider**：条件可用。32 位宿主加载 `SysWOW64\amsi.dll`，provider 位数不匹配会静默不扫，探针在 64 位返回 `0x80070057` 而 32 位正常就是典型症状；Win11 24H2 仍保留 WoW64，但纯 32 位 PowerShell 宿主已不再默认安装。
+- **L4｜题型**：仍然成立但形态变了。2023 年后的 AMSI 题很少要求真的写绕过，更多是"给 Defender 1116/1117 与 4104 日志，判断绕过落在哪一层、是否真的生效"；判据是 1116 的 `Path` 是否为空（内存命中）与 4104 是否出现明文。
+- **验证**：在目标机跑正文 Step 1 的三段（`(Get-Process -Id $PID).Modules` 查 `amsi.dll`、`Get-MpComputerStatus` 看 `IsTamperProtected`、`$PSVersionTable.PSVersion`），再用 Step 2 的无害探针打一次 `hello amsi`——`hr=0` 且 `result=0/1` 说明链路正常且未被短路，`0x80070057` 说明参数校验被补丁残留，`>=0x8000` 说明送扫内容已被判定。
+
 ## 攻击链与解题流程
 
 ### Step 1 环境测绘：宿主、版本、provider、防护状态

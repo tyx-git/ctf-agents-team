@@ -103,6 +103,20 @@ bloom 定位规则：对 address 与每个 topic 取 keccak256，用 `(h[0]<<8|h
 静态（读 bytecode 与 ABI）：出现 `SELFDESTRUCT(0xff)`、`DELEGATECALL(0xf4)`、`CALLCODE(0xf2)`；`transfer` 内 `require(msg.sender == owner)` 或 `require(!blacklist[x])`；存在 `tradingEnabled` 开关；卖出税率远高于买入（`_taxes[1] > _taxes[0]`）；`balanceOf` 读可变存储而 `pair.sync()` 从不被调用。
 动态：小额买入成功、同额卖出 revert；卖出那笔 `Transfer` 的 `to` 是 0 地址；`approve` 后由第三方 `transferFrom` 必 revert。二者同时成立才判蜜罐。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（RLP、EIP-2718 类型化交易、EIP-1014 CREATE2、EIP-6780 这类共识层规则）｜L2 实现/库层（keccak 实现、eth-utils/eth-abi、pycryptodome、Python 版本）｜L3 工具/环境层（节点与 RPC 的 archive 能力、Foundry 本地链、十六进制落盘工具）｜L4 题型/出题层（给原始字节还原字段，还是给 bytecode 做静态审计）。
+- **L1｜RLP 的四段前缀与边界值**：仍然成立。首字节五分区间（单字节、短串、长串、短列表、长列表）与"整数零编码为 0x80 而不是 0x00"自黄皮书起没改过；CTF 里最常见的错仍是把 nonce=0 编成 0x00 导致 CREATE 地址全错，这一点在 2026 年的题里照样是第一个坑。
+- **L1｜交易类型前缀与字段数**：窗口收窄。EIP-2718 让首字节不再一定是 RLP 列表：0x01（EIP-2930）11 项、0x02（EIP-1559）12 项、0x03（EIP-4844，Cancun 2024-03）在尾部追加 maxFeePerBlobGas 与 blobVersionedHashes、0x04（EIP-7702，Pectra 2025-05）插入 authorization_list；按"legacy 9 字段"硬编码的解析器遇到 0x04 会把授权列表当签名解，判据是剥掉类型字节后首个 RLP 前缀是否在 0xc0 以上。
+- **L1｜收据结构**：窗口收窄。收据仍是 `[status, cumulativeGasUsed, logsBloom, logs]`，但 Cancun（2024-03）之后的 0x03 收据在末尾追加 blobGasUsed 与 blobGasPrice；按四字段解会剩下两个未消费元素，解析完若 trailing 不为 0，先怀疑是 blob 收据而不是长度前缀被篡改。
+- **L2｜keccak256 与 SHA3 的区别**：仍然成立。`hashlib.sha3_256` 与 keccak256 的域分隔字节不同（0x06 对 0x01），空串分别得 a7ffc6f8 与 c5d24601，永不相等；Python 3.12（2023-10）上 pysha3 已经装不上（项目停更、编译失败），脚本一律用 `Crypto.Hash.keccak` 或 `eth_utils.keccak`。
+- **L2｜CREATE / CREATE2 地址推导**：仍然成立。`keccak256(rlp([sender, nonce]))[12:]` 与 EIP-1014 的 `0xff ++ sender ++ salt ++ keccak256(init_code)` 都没变，2023 年后扫 nonce 0..N 仍是拿部署地址的标准做法；CREATE2 的坑在 init_code 必须与部署时逐字节一致，编译产物差一个 metadata 尾巴地址就完全不同。
+- **L1｜SELFDESTRUCT 作为"能自毁跑路"的判据**：已失效。EIP-6780 在 Cancun（2024-03）后把 SELFDESTRUCT 限制为"仅同一交易内创建的合约才真正删除"，本文蜜罐静态判据里"看到 0xff 就说明能清空代码"不再成立；现在见到 0xff 只能说明存在该指令，判蜜罐要回到动态行为（小额买入成功、同额卖出 revert）。
+- **L2｜calldata selector 碰撞**：仍然成立。4 字节 selector 只有 2^32 空间，生日界下约 7.7 万个候选签名就有 50% 概率撞一次；2023 年后 CTF 玩法仍是把 data 前 4 字节做成另一个函数，让"看起来是 transfer"实际走进 owner 改写分支，防守方必须按参数个数与 ABI 布局交叉验证，不能只信 selector。
+- **L3｜节点与 RPC 的 archive 能力**：条件可用。公共 RPC 在 2023 年后普遍收紧 archive 与 debug 接口，查历史状态常被限流；比赛给静态字节时，用 Foundry 的 `anvil` 起一条本地链复现交易最稳，`cast 4byte` 查 selector、`cast decode-calldata` 解参数也比手写解析快。
+- **L4｜题型迁移**：窗口收窄。2019–2021 的链上题多是"解 RLP 拿字段"，2023 年后变成三类：给 blob 交易 sidecar、给 7702 授权列表、给 bytecode 做静态审计判蜜罐；纯 RLP 解码已经退化成第一步，真正拿分的是对 EIP 变更的熟悉程度。
+- **验证**：先 `python -c "import Crypto.Hash.keccak as k;print(k.new(b'').hexdigest())"` 确认输出是 c5d24601 而不是 a7ffc6f8；再把题给 hex 落盘后 `xxd -l 8` 看首字节，0x01–0x04 先剥类型字节再解 RLP，解完核对顶层元素个数是否与该 EIP 的字段数一致。
+
 ## 攻击链与解题流程
 
 ### Step 1：hex 落盘并确认编码域

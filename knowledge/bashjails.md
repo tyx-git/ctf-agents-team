@@ -344,3 +344,19 @@ exec 1>&0              # duplicate the socket fd onto stdout for future cmds
 ## References
 
 - 0xL4ugh CTF "HashCashSlash": Filter `^[\\#\$]+$`, payload `\$$#`, internal socat flag service
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（bash 展开语法与受限模式语义是否仍成立）｜L2 实现/库层（bash 5.x 具体版本的 builtin、loadable builtin ABI、ctypes.sh/pwntools 行为）｜L3 工具/环境层（镜像默认 shell、`/dev/tcp` 编译开关、noexec 挂载、靶机连接频控）｜L4 题型/出题层（是否还是"三字符逃逸 + 内网 socat 服务"的老结构）；层越靠语法越稳，越靠镜像越容易被一次基础镜像升级整体带走。
+- **L1｜`\$$#` 三字符逃逸（HashCashSlash 型）**：仍然成立。双引号 eval 里 `\$` 给出字面 `$`、`$#` 给出 `0`，拼成 `$0` 后由 eval 二次展开为 `bash`，依赖的是 bash 的展开顺序而不是某个漏洞，Bash 5.2（2022-09，Ubuntu 24.04 的默认版本）与 Bash 5.3（2025-07 发布）上行为未变；判据是 `bash -c 'echo $0'` 仍输出 `bash` 而不是绝对路径。
+- **L1｜`${##}` 与 `${$$:0:1}` 的数字构造**：仍然成立。`$#`=0、`${##}`=1（取字符串 "0" 的长度）、`$$` 的 PID 按位取值，全是 POSIX 参数展开，bash 5.3 与 dash 一致；会收窄的是过滤正则本身，2023 年后不少题把白名单压到只剩 `$`、`#`、`\`，此时还需要 `{`、`}` 才能拼数字，动手前先按字符逐个探测确认。
+- **L1｜`$'\NNN'` ANSI-C 八进制引用**：仍然成立。34C3 2017 的 `$'\057\147...'` 全部基于 ANSI-C quoting，Bash 5.2/5.3 未改；但同一个 payload 换个 shell 就废——dash 完全不支持 `$'\NNN'`，busybox ash 要看版本，题目若用 `sh -c` 包裹必须先 `echo $0` 判 shell 再决定用不用这条路径。
+- **L2｜rbash 允许变量前缀下的 `LD_PRELOAD` 钩子**：条件可用。rbash 只过滤 argv，不过滤环境，`LD_PRELOAD=x.so cat` 这种前缀赋值仍被接受，所以只要能写一个 `.so` 就能劫持允许清单里的 `cat`/`id`；2023 年后的加固镜像常把 `/tmp`、`/dev/shm` 挂成 noexec，落盘失败时退化成 `HISTFILE` 或 `bash -v` 读文件。
+- **L2｜ctypes.sh 的 `dlcall` 直调 libc**：窗口收窄。`dlcall` 是 bash loadable builtin，必须用与目标 bash 同大版本的头文件编译，Bash 5.2/5.3 上加载 5.0 时代编出来的 `.so` 会在 `enable -f` 阶段报 invalid builtin；该项目长期未更新，遇到加载失败就改走两条纯语法路径，别在题目环境里现场编译。
+- **L3｜`/dev/tcp` 内置重定向**：条件可用。它是 bash 编译期开关 `--enable-net-redirections` 的产物，Debian/Ubuntu 的 bash 包默认开启，但 `sh`(dash) 与部分精简镜像没有；判据是 `exec 3<>/dev/tcp/127.0.0.1/1` 报 `No such file or directory`（无此特性）还是 `Connection refused`（有特性但端口关），两者对应完全不同的后续路径。
+- **L3｜`bash -v` 与 `HISTFILE` 读文件**：仍然成立。`bash -v flag.txt` 逐行回显、`HISTFILE=/flag bash` 之后 `history` 把文件内容当历史打印，两条都是纯 bash 行为，5.2/5.3 上照旧；唯一要改的是 bash 不带 `-i` 时默认不读 HISTFILE，必须显式起一个交互实例，否则命令跑完什么都不发生。
+- **L3｜关闭 stdout 后的 `1>&0` 与 `\r` 截断**：仍然成立。Insomnihack 2019 那套"命令确实执行了但没有输出"的判据（fd 1 与 fd 2 都关）在现代镜像上依旧成立，stdin 连着网络套接字时 `cat flag 1>&0` 能回显，`cat -A`/`od -c` 仍会把 `\r` 显示成 `^M`；但换成 socat 分配 pty 后行为会变，先确认有没有 tty。
+- **L3｜pwntools 逐字符探测脚本**：条件可用。`remote(level='error')` 的语义在 pwntools 4.x 未变，Python 3.12 与 3.13（2024-10 发布）上可直接跑；真正的限制来自平台，2023 年后公开靶机普遍加连接频控，95 次逐字符连接会先撞上限速而不是过滤器，探测间隔拉到 0.3–0.5 秒或复用同一条连接更稳。
+- **L4｜题型重心**：仍然成立但结构变了。2016–2019 的"三字符逃逸 + 内网 socat 服务"仍是主模板，2023 年后更多把 jail 塞进容器、用 seccomp/AppArmor 掐掉 `/dev/tcp` 与 fork，于是正文"逃逸后探测 `/proc/*/cmdline` 找 flag 服务"这一步比逃逸本身更常决定成败。
+- **验证**：先 `bash --version | head -1` 确认是 5.2 还是 5.3，再 `printf '%s\n' $'\101'` 应输出 `A`、`bash -c 'echo $0'` 应输出 `bash`，最后 `bash -c 'exec 3<>/dev/tcp/127.0.0.1/1'` 看报错是 `No such file` 还是 `Connection refused`，三条一起判定本文的语法路径与网络路径是否可用。
+

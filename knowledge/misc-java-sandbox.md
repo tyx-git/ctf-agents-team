@@ -187,6 +187,20 @@ p.parseExpression("T(java.lang.Runtime).getRuntime().exec('id')")
  .getValue(new StandardEvaluationContext());
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（JEP 与序列化规范本身是否还成立）｜L2 实现/库层（JDK 8u191/17/21/24/25、Shiro、Fastjson、CommonsCollections 的具体版本行为）｜L3 工具/环境层（容器 base image、`--add-opens`、过滤器配置、模块系统）｜L4 题型/出题层（CTF 里还打不打 gadget 链）；四层里最先被一次 JDK 大版本升级整体带走的是 L3，最慢的是 L1 的序列化语义。
+- **L1｜SecurityManager 的 `checkPermission` 栈遍历模型**：已失效。JDK 17 用 JEP 411 把它标记为 deprecated for removal，JDK 18 起 `System.setSecurityManager` 默认抛 `UnsupportedOperationException`（要 `-Djava.security.manager=allow` 才放行），JDK 24（2025-03）按 JEP 486 永久禁用；本文"栈帧遍历 + doPrivileged 截断"的分析只对 JDK 23 及更早的镜像成立，新题只能靠进程或容器隔离。
+- **L2｜JNDI 远程 codebase**：仅历史题。`com.sun.jndi.rmi.object.trustURLCodebase` 自 8u121、`com.sun.jndi.ldap.object.trustURLCodebase` 自 8u191 起默认 false，2023 年之后的镜像基本是 JDK 17/21，远程加载 jar 这条路已经封死；题面仍写 `ldap://` 加外部 jar 时，先 `java -version` 确认是不是故意降到 8u181 的老环境。
+- **L2｜CommonsCollections gadget 链**：条件可用。CC1 依赖 `AnnotationInvocationHandler`，8u71 起失效；CC6（`TiedMapEntry` 加 `HashSet`）与 CC5 在 JDK 21 上仍能打通，前提是 classpath 上真有 commons-collections 3.1/4.0 且没开 JVM 级 `jdk.serialFilter`；2023 年后新题更爱把链藏进应用自己的 `readObject`。
+- **L2｜Shiro 的 `rememberMe` 默认密钥**：窗口收窄。1.2.4 及更早用硬编码默认 key（即公开的那串 Base64，对应 CVE-2016-4437，1.2.5 修复），之后的版本改为启动时生成随机密钥；所以"默认 key 直接打"只对 1.2.4 一类老版本成立，新题更多考 CBC 无 MAC 的 padding oracle，具体以 Shiro 的 RELEASE-NOTES 为准。
+- **L2｜Fastjson 的 `@type` 与 autoType**：窗口收窄。1.2.25 起默认关闭 autoType 并加黑名单、1.2.68 引入 safeMode、1.2.83（2022-05）之后 1.x 只做安全修复；2023 年后新项目基本改用 Fastjson 2，autoType 要显式开 `JSONReader.Feature.SupportAutoType`，拿老 `@type` 直打之前必须按目标版本重新确认。
+- **L2｜Nashorn 与表达式引擎沙箱**：已失效。Nashorn 随 JDK 15（JEP 372）移除，JDK 17/21/25 上 `getEngineByName("js")` 返回 null，本文的 `Java.type` 路线只在 JDK 11 及更早成立；替代是 GraalJS，但 `allowAllAccess(false)` 之后仍要单独关掉 Polyglot 的 host 访问，SpEL 侧则应换 `SimpleEvaluationContext`。
+- **L3｜JDK 16/17 的强封装**：窗口收窄。JEP 396（16）默认拒绝深度反射、JEP 403（17）取消 `--illegal-access=permit` 的宽松档，`setAccessible` 打 `java.base` 内部必须显式 `--add-opens`；JDK 23 又用 JEP 471 把 `sun.misc.Unsafe` 的内存访问方法标记为待移除，本文的 `theUnsafe` 反射写法在 JDK 21 上仍可用、到 JDK 25 要盯弃用警告。
+- **L3｜JDK 25（2025-09 LTS）的镜像基线**：条件可用。`--add-opens` 与 `--add-exports` 仍然生效，但 `Unsafe.defineClass`（JDK 11 移除）与 `Unsafe.defineAnonymousClass`（JDK 17 移除）会让老 payload 直接 `NoSuchMethodError`；构造 gadget 要改用 `MethodHandles.Lookup.IMPL_LOOKUP` 或 `ReflectionFactory`，本文的 `ClassLoader.defineClass` 那条逃逸路径反而更稳。
+- **L4｜题型重心**：仍然成立。2023 年后 Java 题从"手搓 gadget 链"转向"给源码找 `ObjectInputFilter` 配置漏洞"和"表达式引擎黑名单绕过"，JDK 24 之后 SecurityManager 题基本绝迹；判据是入口给的是 `aced0005` 字节流还是 `@type`、`T(` 这类字符串。
+- **验证**：先 `java -version` 与 `java --list-modules | grep -c jdk.scripting.nashorn` 定版本与引擎，再在 jshell 里执行 `System.setSecurityManager(new SecurityManager())`，JDK 18 起不加 `-Djava.security.manager=allow` 必抛 `UnsupportedOperationException`、JDK 24 起加了也抛，两步就能确认本文 SecurityManager 章是否还适用。
+
 ## 攻击链与解题流程
 
 ### Step 1 定性：入口与 JDK 版本

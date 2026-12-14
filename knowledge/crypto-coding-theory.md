@@ -215,6 +215,19 @@ Google CTF 2024 crypto-mceliece 的 `square_dimension(G)` 正是该秩。Wiesche
 
 恢复 `α` 的套路（该题 solve.sage）：由 `M[0][i]/M[1][i]` 比值构造 `alpha[i] = c/(c-b)`，再用 2×2 比值递推 `alpha[i] = (A·alpha[q] - alpha[p])/(A-1)`。拿到 `α` 后 `codes.GeneralizedReedSolomonCode(alpha, k)` + `GRSBerlekampWelchDecoder` 解码，最后 `pubkey.solve_left(codeword)` 还原消息。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（线性码、RS 与 BCH、McEliece 的数学是否仍成立）｜L2 实现/库层（SageMath、`galois`、`reedsolo`、`commpy` 的版本与 API）｜L3 工具/环境层（Python 3.11–3.13、容器镜像、NumPy 与 SciPy 版本）｜L4 题型/出题层（码基题还有没有人出）；L1 全是代数，失效只发生在 L2 与 L3。
+- **L1｜线性码与伴随式译码**：仍然成立。`s = H y^T` 与最小重量约束是定义，Prange 信息集译码的成功概率 `C(n-k,t)/C(n,t)` 也不变；`n = 60`、`t = 3` 只有 34220 种错误图样，直接枚举仍是首选，别一上来就上结构攻击。
+- **L1｜RS 与 BCH 的 BM-Forney 流程**：仍然成立。`t = ⌊(n-k)/2⌋`、二元 BCH 的 `S_{2i} = S_i^2`、`g(x)` 整除 `x^n - 1` 这些关系与实现无关；Chien 搜根加 Forney 求错误值的三步在任何版本上都能照跑。
+- **L2｜SageMath 10.x**：条件可用。10.0（2023-05）到 10.4（2024-07）的 `ReedSolomonCode` 与 `BCHCode` 接口稳定，但 10.4 起默认 Python 3.11 以上，老脚本的整数除法与 `print` 要改；容器里直接跑 `sagemath/sagemath:10.4` 比自建环境省事。
+- **L2｜`galois` 0.4（2024）**：条件可用。纯 Python 的 `GF(2^m)` 与 `GF(p^m)` 实现能替代 Sage 做 BM 与 Forney，但域较大（`m = 13` 以上）时性能掉得厉害；McEliece 那类从 `GF(2^11)` 起步的参数题还是得回 Sage。
+- **L1｜McEliece 与 Niederreiter 的标准化状态**：窗口收窄。NIST 在 2025-03-11 公布的第 4 轮结论（NIST IR 8545）里只标准化 HQC，Classic McEliece 是被"暂缓"而非入选；所以 CTF 里的 McEliece 全是教学参数或自造 GRS，Wieschebrink 2006 的结构攻击仍是主解。
+- **L3｜`reedsolo` 与 `commpy` 的维护状态**：条件可用。`reedsolo` 1.7（2022-10）纯 Python、够用；`commpy` 的 Viterbi 多年未更新，Python 3.13 下要重装匹配的 SciPy 才能导入，卷积码题最好自己写二十行的 Viterbi。
+- **L3｜NumPy 2 与老题解脚本**：窗口收窄。NumPy 2.0（2024-06）删掉了一批别名（`np.float_`、`np.int0` 之类），2019 年前后写的纠错码脚本会在导入阶段就抛 `AttributeError`；跑老 wp 前先 `pip install "numpy<2"` 或用独立虚拟环境隔离。
+- **L4｜题型现状**：仍然成立。Google CTF 2024 的 crypto-mceliece 说明码基题还在出，但 2023 年后更多是"交织与 puncturing 之后的差错控制"和"结构攻击"，常规纠错译码题退化成第一层。
+- **验证**：`sage -c "print(version())"` 或 `python -c "import galois; print(galois.__version__)"` 确认环境，再对题目给的 `H` 算一次 `H * y` 并与题面伴随式比对，不相等就说明码长或域参数取错了。
+
 ## 攻击链与解题流程
 
 ### Step 1：判型与取参数

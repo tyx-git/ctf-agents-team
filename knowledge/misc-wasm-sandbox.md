@@ -190,6 +190,20 @@ wasm2c challenge.wasm -o challenge.c && gcc challenge.c wasm-rt-impl.c -o challe
 - 自定义 VM：wasm 只实现一个解释器，真正的字节码在数据段；此时应把 opcode 分派表抽出来，写脚本反汇编字节码而不是读 wasm 本身。
 - stripped 模块靠 import/export 名字与常量表定位函数，配合 `wasm-tools objdump` 的 name section 恢复辅助。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（WebAssembly Core Spec 与 WASI 接口契约是否仍成立）｜L2 实现/库层（wabt、Binaryen、wasmtime、Node 的具体版本行为）｜L3 工具/环境层（浏览器与 Node 的默认开关、CTF 容器的运行时）｜L4 题型/出题层（题面给的是裸 wasm、WASI 命令行模块还是二次加载的自定义 VM）；越靠 L1 失效越慢，越靠 L3 越容易被一次运行时升级整体带走。
+- **L1｜Core Spec 1.0/2.0 的 section 模型**：仍然成立。1.0 于 2019-12 成为 W3C Recommendation，2.0 把 bulk memory、reference types、SIMD 并入核心，但 1 Type 到 12 DataCount 的 id 编号、LEB128 编码与"非 custom 段按 id 升序"的规则到 2026 年没变；正文那段手写 `leb_u32` 与 `sections()` 可直接复用，只需补上 2.0 新增 DataCount 段出现在 Code 之前时的顺序校验。
+- **L1｜WASI preview1（`wasi_snapshot_preview1`）**：窗口收窄。2024 年起 WASI 0.2（preview2）以 component model 形态进入 wasmtime 主线，新工具链产物的 import 段写成 `wasi:cli/run` 这类带冒号命名空间的形式，不再有 `fd_write(fd, iovs_ptr, iovs_len, nwritten_ptr)` 的 iovec 约定；CTF 里仍以 preview1 为主，但看到冒号命名空间就别按正文的指针布局硬读。
+- **L2｜wabt 的 wasm2wat / wat2wasm / wasm-objdump**：仍然成立。1.0.36+ 之后 `-o`、`--dwarf`、`-d` 的输出格式稳定，`wasm2c` 仍要求配套 `wasm-rt-impl.c` 才能链出可执行文件；2026 年各发行版仓库的 wabt 普遍在 1.0.3x，正文那套"wat 改完再 wat2wasm 回二进制"的 patch 流程没有变。
+- **L2｜Binaryen 的 wasm-opt**：条件可用。116+ 的 `--flatten` 是造混淆的 pass，`-O3` 只能消掉不透明谓词与部分指令替换，对控制流平坦化基本无效——正文"逆操作不现实、改动态插桩"的判断在 2026 年依旧正确；跑优化前先用 `wasm-opt --print` 确认模块能过验证，否则会把畸形文件误判成混淆。
+- **L2｜wasmtime 的 `run --invoke`**：仍然成立。20+ 起 `wasmtime run --invoke check x.wasm 1234` 仍是免写 JS 调单函数的最快路径，`--dir=.` 给 WASI 模块开目录权限的写法未变；wasmtime 已转按月发布、子命令偶有重命名，拿不准时以该版本发布说明与 `wasmtime run --help` 为准。
+- **L3｜Node 22 与浏览器对 wasm 特性的默认开关**：条件可用。Node 22 起 SIMD、bulk memory、exception handling（`try_table`）默认开启，正文列的"异常处理提案"变体可以直接跑；但 `memory.grow` 后旧 `ArrayBuffer` 被 detach 的语义没变，harness 每次 grow 后必须重新 `new Uint8Array(memory.buffer)`，否则读到的永远是旧视图。
+- **L3｜运行时对 section 顺序的严格度差异**：条件可用。规范要求非 custom section 按 id 升序且最多出现一次，浏览器与 `wasm-tools validate` 会直接拒绝，wabt 相对宽容——正文说的"故意错序"变体只在 wabt 分析侧成立，别指望同一文件在浏览器里能实例化，复现前先 `wasm-tools validate` 过一遍。
+- **L3｜angr 对 wasm 的支持**：窗口收窄。其 wasm 架构支持长期停在实验状态，SIMD、memory64、多内存基本不可用，2023 年后只对小规模无 SIMD 的校验函数值得一试；复杂模块按正文改用动态插桩或直接爆破，别把时间花在让 angr 吃下整个模块上。
+- **L4｜题型迁移**：仍然成立但重心变化。2023 年后的 wasm 题更多落在 WASI 文件系统交互、自定义 VM 解释器与"wasm 套 wasm"的二次加载上，纯"读 wat 推算法"的比例下降；判据仍是 data 段里能否搜到第二个 `\0asm`，以及 wat 里是否存在巨大的 `br_table` 分派循环。
+- **验证**：`wasm-tools validate x.wasm` 返回 0 且 `wasm-objdump -h x.wasm` 能列出全部 section，再用正文 Step 4 的 Node harness 实例化一次——成功分支与失败分支都跑到、且 `wasmtime run --invoke` 对同一导出函数给出相同结果，才说明当前运行时下这条链仍成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 指纹与载荷提取

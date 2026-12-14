@@ -286,6 +286,20 @@ def rc4(key, data):
 assert rc4(b"Key", b"Plaintext").hex() == "bbf316e8d940af0ad3"   # 官方测试向量
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（MT19937 状态机与 LCG 递推是否仍成立）｜L2 实现/库层（CPython 的 random、numpy 的 bit generator、java.util.Random、libstdc++ 与 MSVC 的 mt19937）｜L3 工具/环境层（randcrack、Dual_EC 的移除、RC4 进 legacy provider）｜L4 题型/出题层（裸 624 输出还是截断与浮点之后的输出）。
+- **L1｜MT19937 的 624 字状态恢复**：仍然成立。状态机与 temper 自 1997 年未变，CPython 的 random、PHP 的 mt_rand、std::mt19937 是同一套；randcrack 0.3 仍按 624 个连续 32 位字喂状态，判据不变，难点只在拿到连续的原始字而不是被截断或映射过的值。
+- **L2｜CPython 的 random.seed(int) 走 init_by_array**：仍然成立。3.8–3.13 都是 version=2 的 init_by_array，不是 C 的 srand，所以拿 C 版 MT 复现 Python 序列必然错；复现要用 random.Random(seed)，跨语言时先确认种子注入函数而不是只对齐种子值。
+- **L2｜numpy 的 bit generator 分叉**：窗口收窄。np.random.default_rng() 自 numpy 1.17 起默认 PCG64，已经不能用 untemper 恢复；而 np.random.RandomState 与 np.random.rand 仍是 MT19937，判据是看代码里用的是 RandomState 还是 default_rng。
+- **L2｜java.util.Random 的 48 位 LCG**：条件可用。next(31) 的截断 LCG 恢复没变，但 Java 17（2021-09，JEP 356）引入 RandomGenerator 接口，新代码可能用 L64X128MixRandom 一类算法；先看类名是不是 java.util.Random 或 ThreadLocalRandom，再决定能不能套 48 位恢复。
+- **L2｜C++ random 的跨实现差异**：窗口收窄。std::mt19937 的 seed(uint32_t) 是标准化的 init_genrand，但 seed_seq 版本、以及 MinGW 下 random_device 恒定的实现，会让同一种子在 libstdc++ 13 或 14 与 MSVC 19.x 上产出不同序列；跨平台复现必须锁实现，不能只锁种子。
+- **L1｜Dual_EC_DRBG**：仅历史题。SP 800-90A Rev.1（2015-06）已移除该 DRBG，OpenSSL 更早就删了；今天只出现在自实现题里，判据仍是 30 字节输出、常数点 P 与 Q、已知 Q 的离散对数，枚举高 16 位分支的做法没变。
+- **L2｜RC4 的可用性**：窗口收窄。RFC 7465（2015-02）禁止 TLS 使用 RC4，OpenSSL 3.0（2021-09）把它挪进 legacy provider，openssl enc -rc4 默认直接报 unknown cipher；CTF 里的 RC4 题都是自实现或直接给密钥流，不依赖系统库。
+- **L3｜时间种子爆破**：仍然成立。srand(time(NULL)) 或 int(time.time()) 的时间窗仍可枚举，按正负 300 秒扫一遍配合已知明文 flag{ 校验即可；前提是题面能给出大致时间（文件名、date 输出、比赛公告），给不出就退回固定种子字典。
+- **L4｜题型迁移**：仍然成立。2016–2020 的给 624 个输出裸题在 2023–2026 已基本绝迹，改成给截断位、浮点或模运算后的值，untemper 仍是核心但预处理占了主要工作量；看到 0 到 1 之间的小数先反推 32 位字，别直接套逆函数。
+- **验证**：python -c "import random; r=random.Random(0); print([r.getrandbits(32) for _ in range(3)])" 与目标实现的同种子输出逐字比对，再用 python -c "import numpy; print(numpy.__version__, type(numpy.random.default_rng().bit_generator).__name__)" 确认是 PCG64 还是 MT19937，两步都对上才说明本文的恢复路径在当前环境成立。
+
 ## 攻击链与解题流程
 
 ### Step 1：确认 PRNG 类型

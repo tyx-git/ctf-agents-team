@@ -180,6 +180,21 @@ if (cnt) Interceptor.attach(cnt, { onLeave(r) { this.n = r.toInt32(); } });
 frida-trace -U -f com.example.app -i 'stat' -i 'access' 2>&1 | grep -c 'Cydia'
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（越狱判据本身的系统语义是否仍成立，比如沙盒是否禁 fork、私有目录是否可写）｜L2 实现/库层（Frida 的 ObjC bridge 与 Module API、dyld 的镜像枚举、Security.framework 的签名校验）｜L3 工具/环境层（iOS 大版本、越狱工具与机型覆盖、`__RESTRICT` 与签名策略）｜L4 题型/出题层（CTF 里还考不考纯五类检测点）；层越靠上失效越慢，越靠下越容易被一次 iOS 大版本或一次 Frida 大版本整体带走。
+- **L1｜文件路径型检测（正文「文件与路径型检测」表格）**：仍然成立。iOS 18（2024-09）到 iOS 26（2025-09）的未越狱机上 `/Applications/Cydia.app`、`/bin/bash`、`/var/lib/dpkg/status` 仍不存在，`stat`/`access` 的判据不随版本变；变的是越狱侧痕迹——rootless 越狱把包管理器放到 `/var/jb`，Sileo/Zebra 取代 Cydia，表格里的 `/Applications/Cydia.app` 只是「经典项」而非全集。
+- **L1｜sandbox 写盘与 `fork()` 检测（正文「sandbox、fork 与进程型检测」）**：仍然成立。App 沙箱仍禁止写 `/private/jailbreak.txt`、`fork()` 仍返回 -1 并置 `EPERM`，这是内核策略而非库行为；`posix_spawn` 启动 `/bin/ls` 同样失败，所以正文那套「hook 返回 -1 并置 errno」的做法在 iOS 18 上不需要改。
+- **L1｜`canOpenURL` + `LSApplicationQueriesSchemes`（正文「URL scheme 型检测」）**：仍然成立。iOS 9 起的白名单限制到 iOS 18（2024-09）仍是硬约束，未声明的 scheme 恒返回 false，列表上限仍是 50 条；因此「样本没声明 `cydia://`，这条检测就是死代码」的判断可以直接照用，判据是 `plutil -p` 里没有对应条目。
+- **L2｜Frida 17 的 bridge 拆分与 Module API 移除（正文 `hook_exit.js` 片段）**：已失效（旧脚本）。Frida 17.0.0（2025-05-17）起 ObjC/Swift/Java bridge 不再随 GumJS runtime 打包，需显式引入 `frida-objc-bridge` 并用 frida-compile 打包；同一版本移除了静态 `Module.findExportByName`/`getExportByName`，正文里的 `Module.findExportByName(null, "fork")`、`Module.findExportByName(null, "_dyld_image_count")` 直接跑会报 `TypeError: not a function`，改用 `Module.getGlobalExportByName` 或 `Process.getModuleByName`。
+- **L2｜`frida-trace -m '-[NSFileManager *]'` 动态定位**：条件可用。frida-tools 17.x 仍支持按 ObjC selector 自动生成 handler，是正文 Step 3 里最快的定位手段；但要求 frida-core、frida-tools 与设备端 server 三者版本匹配，否则 handler 生成成功却不加载，表现为「trace 无输出」而非报错。
+- **L2｜patch 后重签（`codesign -f -s -` / `ldid -S`）**：仍然成立。iOS 17/18 上 ad-hoc 签名仍无法直接装进未越狱机，必须开发者签或企业签；`ldid -S` 仅在越狱机有效，正文「改完必须重签否则安装即失败」的结论没有变化，只是可用的签名路径更窄。
+- **L3｜越狱工具与机型覆盖（决定本文能否动态验证）**：窗口收窄。checkra1n 停在 A11 与 iOS 14；palera1n 官网（2026-12 仍在维护）覆盖 A8–A11 与 T2、iOS 15 及以上；A12 及更新机型在 iOS 17/18 上无公开完整越狱。所以「适用版本 iOS 9–18」里的 17/18 只能做静态分析与无越狱重签验证，动态 hook 机仍集中在 iOS 12–16，具体以各工具 release 说明为准。
+- **L3｜`__RESTRICT` 段与 `get-task-allow`**：仍然成立。带 `__RESTRICT,__restrict` 的包会让 `DYLD_INSERT_LIBRARIES` 失效，重签后若缺 `get-task-allow` 仍 attach 不上；iOS 17/18 对未签名 dylib 的加载更严，正文「哪些包根本无法 hook，只能 patch 后重签」的判断需要在每个样本上单独确认，不能按机型一概而论。
+- **L3｜检测时机与结果缓存（`dispatch_once`、`NSUserDefaults`）**：仍然成立。检测在 `+load`/`constructor` 阶段跑仍是主流，Frida `-f` 启动即注入可能晚于它，需要用 gadget 静态注入；结果缓存导致「首次生效、二次失效」的现象在 iOS 18 上依旧，判据是冷启动三次只有第一次通过。
+- **L4｜题型判据迁移**：条件可用。2023 年后 CTF 里纯「五类检测点逐个绕过」的题明显变少，更常见的是检测叠加反调试（`ptrace(PT_DENY_ATTACH)`、`sysctl` 查 `P_TRACED`）与完整性校验；判据从「找一个 `isJailbroken`」变成「先定位检测时机，再判断能否一次性 patch 掉统一判定函数」。
+- **验证**：`frida --version` 与设备端 server 版本对齐到 17.x 后，把正文 `hook_exit.js` 用 frida-compile 打包成 `_agent.js`，执行 `frida -U -f <bundle> -l _agent.js --no-pause`，日志里能同时看到 `stat`/`access` 的路径入参与首次 `exit` 的调用栈，且命中 `Cydia`/`Substrate` 关键字时该路径返回 -1 —— 三条同时满足，才说明本文的 hook 层在当前 Frida 与 iOS 版本上仍成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 复现检测行为并抓首现场

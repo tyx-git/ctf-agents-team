@@ -144,6 +144,21 @@ load_when: "目标为 Android 应用且需要还原 HTTPS 业务流量、判断�
 - keylog 与 pcap 必须来自同一次连接，`CLIENT_RANDOM` 是关联键，混用不同会话会导致 Wireshark 解密失败。
 - 老版本 Android（API < 24）的 BoringSSL 无 `SSL_CTX_set_keylog_callback` 导出，需改用 `SSL_CTX_set_info_callback` 旁路或直接 hook `SSL_write` 抓明文。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 协议层（TLS 1.3 全加密握手、QUIC/UDP 443、pin 的 SPKI 语义）｜L2 实现/库层（Conscrypt、BoringSSL、OkHttp、mitmproxy 的版本行为）｜L3 平台层（Android 7 的用户 CA 策略、Android 14 的 APEX CA 路径、VpnService 与代理设置）｜L4 题型层（纯抓包题，还是 pin + 请求签名 + mTLS 的组合题）。
+- **L1｜TLS 1.3 与 QUIC**：仍然成立。RFC 8446（2018-08）把握手除 ClientHello/ServerHello 外的部分全部加密，证书不再明文；QUIC 跑在 UDP 443（RFC 9000）、HTTP/3 是其上映射（RFC 9114），传统 HTTP 代理不处理 UDP，所以「代理零请求」既可能是 pin 也可能是 QUIC，先看 `tcpdump` 有没有 UDP 443。
+- **L1｜证书固定的语义**：仍然成立。`<pin-set>` 里的 digest 是 SubjectPublicKeyInfo 的 SHA-256 base64，不是整证书摘要，所以换证书但公钥不变时 pin 仍然通过；`expiration` 到期后 pin 自动失效，这条在 2023–2026 的题目里仍是「抓包突然通了」的常见原因。
+- **L2｜用户 CA 默认不受信**：仍然成立。Android 7（API 24）起应用只信任系统 CA，用户 CA 落在 `/data/misc/user/0/cacerts-added/`；Android 14（API 34，2023-10）起 targetSdk 34 的应用默认连用户 CA 也不信，必须在 `network_security_config` 里显式写 `<certificates src="user"/>`，装用户 CA 就能抓包的时代早已结束。
+- **L2｜系统 CA 的落盘位置**：窗口收窄。Android 14 起系统 CA 由 Conscrypt APEX 提供，实际路径是 `/apex/com.android.conscrypt/cacerts/`，只改 `/system/etc/security/cacerts` 不生效；Magisk 的 overlay 模块仍是真机上最稳的方案，OTA 与 APEX 更新会覆盖改动，复现时要记录 `ro.build.fingerprint`。
+- **L2｜OkHttp `CertificatePinner`**：仍然成立。hook `check(String, List)` 直接 return 即可，objection 的 `android sslpinning disable` 覆盖的是同一批 Java 实现；它和 `network_security_config` 的 pin 是两套机制，前者在 Java 层、后者在 Conscrypt 层，只绕一个仍会失败。
+- **L2｜Conscrypt 与 keylog**：条件可用。Android 的 Conscrypt 默认不读 `SSLKEYLOGFILE`，要靠 hook `SSL_CTX_set_keylog_callback` 或改 Conscrypt；TLS 1.3 下没有 keylog 就只能看 SNI 与包长分布，这也是「装了 CA 仍然只有 Application Data」的根本原因。
+- **L3｜Flutter/原生网络栈**：窗口收窄。Flutter 用自带 BoringSSL，不读系统代理，设了 `http_proxy` 也看不到流量；判据是 `libflutter.so`/`libapp.so` 存在且 `tcpdump` 只见直连；可行路线只剩透明代理、VpnService 全量接管，或 hook Dart 侧的网络调用。
+- **L3｜代理链路与 `adb reverse`**：仍然成立。`settings put global http_proxy` 在 API 35 上仍对 OkHttp/HttpURLConnection/WebView 生效，对自建 socket 无效；`adb reverse tcp:8080 tcp:8080` 能规避模拟器网络隔离，透明代理需要 `--mode transparent` 加 `connection_strategy=lazy` 才处理得了先连后发 SNI 的客户端。
+- **L3｜VpnService 兜底**：条件可用。`VpnService.Builder.setHttpProxy` 自 API 29（Android 10）才有，PCAPdroid 一类工具在 Android 14/15 上仍能全量接管，但需要用户手动授权且部分 ROM 限制后台存活；它解决的是「应用不服从代理」，不解决 pin，两者要分开验证。
+- **L4｜题型重心**：条件可用。2023 年后「装个 CA 就能抓」的题基本消失，主流是 pin + 请求签名 + mTLS 的组合，或者干脆考 QUIC/mTLS 的取证；先按「代理有没有 response」定位到 CA 层还是 pin 层，再决定改 XML、hook 还是上 tcpdump，比逐层试错快。
+- **验证**：`adb shell settings get global http_proxy` 确认代理已写入，`aapt2 dump xmltree app.apk --file res/xml/network_security_config.xml` 读信任策略，`tcpdump -i any -n udp port 443` 判断有没有 QUIC；mitmproxy 的 flow 里出现目标域名且有状态码才算信任被破解，只有 `CONNECT` 没有 `response` 属于未破解。
+
 ## 攻击链与解题流程
 
 ### Step 1 建立设备与环境基线

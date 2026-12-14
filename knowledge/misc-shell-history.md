@@ -185,6 +185,19 @@ def unified(path, lines):
 - 时间伪造：`touch -d`、`cp -p` 可改 mtime；`ctime` 只能通过改 inode 时间（root + debugfs）或重新创建文件来「制造」，与 mtime 不一致就是线索。
 - 检测组合：文件 0 字节但 ctime 新、mtime 早于最后 `#` 时间、`#` 时间戳跳变、命令数与 `HISTSIZE` 矛盾、历史里残留清理命令。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 格式/规范层（bash 的 `#<epoch>` 行约定、zsh 的 `: <epoch>:<duration>;` 前缀、fish 的 YAML `when:`）｜L2 实现层（bash 5.x、zsh 5.9、fish 4.x 的写入时机与覆盖语义）｜L3 工具/环境层（gawk 的 strftime、debugfs、auditd 与 journald、Plaso）｜L4 题型层（给家目录备份还原时间线 vs 给镜像判"到底有没有被清理"）；格式层二十年没动，真正会变的是 shell 大版本与文件系统特性。
+- **L1｜bash 的 `#<epoch>` 时间戳行**：仍然成立。只有 `HISTTIMEFORMAT` 非空时 bash 才写 `#` 行、记的是命令开始时刻的 UTC 秒，这个约定从 bash 3.0 一路到 5.3（2025-07 发布）未变；没有 `#` 行就是"无绝对时间"，只能退到 mtime 与登录区间做区间估计。
+- **L1｜zsh 的 extended 前缀与 metafy 编码**：仍然成立。`: <epoch>:<duration>;<command>` 的落盘格式自 3.1 稳定，中文参数写成 `0x83` 加（byte 异或 0x20）的 metafied 形态也没改；解析脚本必须同时包含 `^: (\d+):(\d+);` 与 demetafy 两步，否则 grep 中文恒空。
+- **L2｜bash 的覆盖语义与 `histappend`**：条件可用。"退出时整表覆盖、开 `histappend` 才追加"的默认值在 5.2/5.3 里没变，但发行版与 macOS 自带的 bash 3.2.57 默认配置差异很大；判据是文件条目数明显少于会话内命令量且首个时间戳晚于登录时间，别凭"文件看起来很短"就下结论。
+- **L2｜bash 5.3（2025-07）对解析的影响**：窗口收窄。5.3 引入了 `${|CMDS;}` 等新语法，但不改变历史的落盘格式；风险在于老 writeup 用 4.4/5.0 的行为描述 `cmdhist` 与 `lithist` 怎么合并多行，不同版本把换行替换成 `;` 的细节有差异，脚本要先 `bash --version` 再定切分策略。
+- **L3｜`gawk` 的 strftime 依赖**：仍然成立。把 `#` 时间戳转成可读时间的标准写法依赖 gawk 而非 mawk（Debian 系默认的 `awk` 可能就是 mawk），mawk 下没有 `strftime`，脚本会退回输出原文而不报错；现场先 `awk --version | head -1`，不行就换 Python 的 `datetime.fromtimestamp(t, timezone.utc)`。
+- **L3｜ext4 上的 `debugfs lsdel`**：已失效（作为默认路径）。extents 加 delayed allocation 的 ext4 上 `lsdel` 基本给空结果，这条从 ext3 时代传下来的步骤只是"尝试"；主路径应是 `grep -abo` 对整盘 carving、`ils -e` 按 inode 枚举，以及备份与快照，报告里要写清"lsdel 空不等于没删过"。
+- **L3｜auditd 与 sudo 日志对账**：条件可用。精简镜像与容器常常没有 `/var/log/auth.log`（已改 journald），`ausearch -m execve` 也要求 auditd 在采集时就开着；两者都缺时只能靠 `~/.viminfo`、`~/.lesshst`、`script` 留下的 typescript 做旁路证据，结论可信度要相应下调。
+- **L4｜题型从"读命令"迁到"判清理"**：仍然成立。2023 年后多数题不再问"用户执行了什么"，而是问"哪一步清理了历史、清理发生在几点"，答案落在 0 字节加 ctime 变新、或多会话覆盖导致的首个时间戳跳变上；纯"读历史抄命令"的题基本绝迹。
+- **验证**：`stat -c '%i %s %y %z' ~/.bash_history` 与 `grep -ac '^#[0-9]\{10\}$' ~/.bash_history` 各跑一次，时间戳条数与命令条数能一一对应、且末条 `#` 时间早于 mtime，才算时间线自洽；再 `python3 -c "d=open('/root/.zsh_history','rb').read(); print(0x83 in d)"` 判断是否需要 demetafy。
+
 ## 攻击链与解题流程
 
 ### Step 1 清点家目录与历史资产

@@ -121,6 +121,21 @@ RFC 9497 的 `contextString = "OPRFV1-" ‖ I2OSP(mode,1) ‖ "-" ‖ identifier
 | 无限流 `BlindEvaluate(x)` | 是（每候选一查） | 逐候选求值比对 |
 | 只有 `client_public_key`+`envelope` | 否 | 只能打协议逻辑或侧信道 |
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（SPAKE2、OPAQUE、OPRF、RSA 盲签名的 RFC 定稿状态）｜L2 实现/库层（opaque-ke、libopaque、cryptography 的原语覆盖）｜L3 工具/环境层（Python 包生态、`pow(x,-1,n)`、构建系统）｜L4 题型/出题层（两阶段口令协议还是裸 OPRF oracle）；本文最大的时效变化是 2023–2025 年这批 RFC 全部定稿。
+- **L1｜SPAKE2（RFC 9382，2023-09）**：仍然成立。`X = xG + wM`、`Y = yG + wN`、`K = h·x·(Y − wN)` 的结构定稿后不再变，固定点 `M`、`N` 的离散对数不可知是唯一安全前提；题目若自造 `M = 2G`，方案当场崩掉，这与 RFC 无关。
+- **L1｜OPAQUE（RFC 9807，2025-07）**：条件可用。定稿后 HKDF 标签（`HandshakeSecret`、`SessionKey`、`ClientMAC`、`ServerMAC`、`ExportKey`）与 `ikm = dh1‖dh2‖dh3‖mac` 的拼接顺序固定，本文「标签逐字对照」的提醒可以简化为「按 RFC 9807 核对」；但它只是 Informational，实现仍可能落后于草案时代的变体。
+- **L1｜OPRF 与 VOPRF（RFC 9497，2023-12）**：仍然成立。`contextString = "OPRFV1-" ‖ mode ‖ "-" ‖ identifier`、`mode` 取 0x00/0x01/0x02、Finalize 的 I2OSP 长度前缀都已固定；客户端校验 DLEQ 后本文 Step 4 的恶意服务器攻击即失效，不校验则依然成立。
+- **L1｜RSA 盲签名（RFC 9474，2023-09）与 one-more forgery**：仍然成立。`m' = m·r^e`、`s = s'·r^{−1}`、验 `s^e ≡ m` 三段不变，边界仍是「只查 ℓ 次却要 ℓ+1 个签名」；`r` 必须 `gcd(r,n)=1` 且绝不重用，`r` 固定或来自弱 PRNG 时本文 Step 3 仍可直接打。
+- **L2｜`opaque-ke`（Rust）与 `libopaque`（C）**：条件可用。Rust 侧 `opaque-ke` 按 RFC 定稿改过 ciphersuite 名与序列化，2.x 的示例代码在新版本上编不过；C 侧 `libopaque` 同样处在从草案迁到 RFC 的接口期，工程题照抄旧 demo 前先看 release note。
+- **L2｜cryptography 43（2024-07）的原语覆盖**：窗口收窄。`cryptography` 至今不提供 PAKE 与 OPRF 原语，ECC 与 RSA 运算只能自己拼；43.0 起把 ARC4、TripleDES 等低强度算法迁到 `hazmat.decrepit.ciphers`（以 changelog 为准），用它们模拟老协议的脚本会 ImportError。
+- **L3｜Python 3.8+ 的 `pow(x, -1, n)`**：仍然成立。模逆内建后，盲化与去盲的两行代码不必再手写扩展欧几里得；3.13 行为未变，`gcd(r,n)!=1` 时抛 `ValueError`，正好用来筛非法盲化因子。
+- **L3｜`pysrp` 一类老包与 Python 3.12**：已失效。2023-10 的 Python 3.12 移除 `distutils`，只靠 `setup.py` 的老包在 `pip install` 阶段就会失败；要复现 RFC 2945 与 RFC 5054 的 SRP 题，改用纯 `pow` 手写 `v = g^{H(salt,pw)}`，十几行就够。
+- **L4｜题型：注册与登录两阶段且只存 verifier**：仍然成立。2023 年后这类题更多直接把 OPRF 私钥 `k` 或 `BlindEvaluate` 接口给出来，考的是「能不能离线验证口令」这个判定而不是协议细节；先跑本文 Step 1 的家族识别，再决定打 oracle 还是打协议逻辑。
+- **L4｜静态 DH oracle 与 Cheon 类攻击**：仅历史题。128 位群上 `2^20` 次查询只降约 10 bit，现实不可行；只有 64 位 toy 群且允许大批量查询时才值得投入，2023 年后的题基本不再用这个方向。
+- **验证**：先 `grep -nE "oprf|opaque|spake|srp|blind|envelope|verifier" chal.py` 做家族识别，再跑一次自检——`pow(pow(r, e, n) * m % n, d, n) * pow(r, -1, n) % n == m` 成立即盲化去盲互逆；最后看 `session_key` 派生前是否把 `dh1`、`dh2`、`dh3`、`mac` 全喂进 HKDF，漏项即本文 Step 3 的路线成立。
+
 ## 攻击链与解题流程
 
 ### Step 1：判定家族与抽参数

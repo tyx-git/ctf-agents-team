@@ -169,6 +169,21 @@ curl -s -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$
 - dex 中的字符串常量按 dex 版本存于 `string_ids`，`dexdump -d` 能看到引用位置，`jadx` 更直观。
 - so 中的字符串用 `strings -a lib/arm64-v8a/*.so`，注意壳 so 的字符串可能被加密，明文只在解密后出现。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 构建语义层（`buildConfigField`/`resValue`/`manifestPlaceholders` 的值最终落在 dex、`resources.arsc` 还是二进制 manifest）｜L2 工具链层（AGP 8.x、apksigner、keytool、Firebase 服务端规则的具体版本行为）｜L3 发布环境层（AAB、Play App Signing、CI 产物、符号表分发）｜L4 题型层（给 APK 找 key 还是给仓库找 key）；L1 几乎不变，真正会过时的是 L2 与 L3。
+- **L1｜`buildConfigField` 的落点**：仍然成立。字段生成在 `<applicationId>.BuildConfig` 里，字符串直接进 dex 常量池，`jadx` 直读、`strings classes.dex` 也能捞；类名受 `applicationId` 影响，混淆后仍叫 `BuildConfig`，按类名搜比按全限定名猜稳。
+- **L2｜AGP 8.0 的 `buildConfig` 默认关闭**：已失效，指的是仍按 AGP 7 写法配置的 `buildConfigField`。2023 年 AGP 8.0 起 `android.defaults.buildfeatures.buildconfig` 默认为 false，字段静默不生成，升级后的项目常量「凭空消失」多因于此；要么显式 `buildFeatures { buildConfig = true }`，要么改去 `resources.arsc` 里找 `resValue`。
+- **L1｜`resValue` 与 `manifestPlaceholders` 的落点**：仍然成立。前者进 `resources.arsc` 的 string pool，`grep smali` 永远找不到；后者进二进制 `AndroidManifest.xml` 的 `meta-data android:value`；AGP 8.x 未改这两条路径，判定手段仍是 `aapt2 dump resources` 与 `aapt2 dump xmltree`。
+- **L2｜v1/v2/v3 签名方案**：条件可用。v2（2017 起）覆盖整个文件、v3（2019 起）加密钥轮换，2023 年后正常发布的包普遍是 v2+v3，只带 v1 的多半是老包或题目手搓的包；`apksigner verify -v` 里 v2 为 false 才是「可任意改 dex 后重签」的前提，别默认所有题都能 `jarsigner`。
+- **L2｜`apksigner` 与 `jarsigner` 的分工**：仍然成立。包内已有 v2/v3 块时用 `jarsigner` 重签会破坏签名块，安装报 `INSTALL_PARSE_FAILED_NO_CERTIFICATES`；build-tools 34/35（2024–2025）的流程仍是 `zipalign -p` 之后 `apksigner sign`，顺序颠倒同样装不上。
+- **L2｜Firebase API key 的语义**：窗口收窄。官方定义它是「项目标识符」而非机密，泄露本身不是漏洞；2023 年后新项目默认启用 App Check 与收紧的 Security Rules，`identitytoolkit` 匿名注册与 `firebaseio.com/.json` 直读在多数新项目上直接 403，探测要从「能读」转向「能证明规则配置错」。
+- **L2｜`google-services.json` 里的 `oauth_client`**：条件可用。Android 类型的 `client_id` 不能直接换 token，只有同时泄露 `client_secret` 才谈得上授权码交换；2024 年起 Google 对未验证应用的 OAuth 同意屏限制更严，硬编码 client 的题更多只能证明「配置泄露」而非「可换令牌」。
+- **L3｜AAB 与 Play App Signing**：窗口收窄。新应用强制走 AAB 后，上传密钥与最终签名密钥分离，仓库里泄露的 keystore 不再等于「能发布同指纹的包」；题目若给 `.aab`，先用 `bundletool build-apks --mode=universal` 还原成可安装 APK，再谈签名一致性。
+- **L3｜`mapping.txt` 与符号表**：仍然成立。AGP 8.x 默认 R8 full mode 仍产出 `mapping.txt`，`retrace` 可把 `a/b/c` 还原成真实类名；但 Play 已把符号表收进控制台，不再随包下发，所以题目只要给了 mapping 就是刻意留的逆向捷径，值得优先用。
+- **L4｜题型重心**：条件可用。2023 年后「仓库泄露 keystore 直接重签」的题明显减少（真机签名校验与完整性校验普及），主流仍是「APK 内硬编码第三方 key + 判断服务端限制」以及「构建脚本里的口令」；gitleaks/trufflehog 已能自动命中 `AIza`/`AKIA` 形态，手工阶段的重点转到验证 key 是否还活着。
+- **验证**：`apksigner verify --print-certs --verbose app.apk` 看签名方案与指纹，`aapt2 dump resources app.apk | grep -iE "api_key|secret|client_id"` 核对资源型密钥，`unzip -l app.apk | grep -Ei "mapping|\.jks|google-services"` 盘点泄露面；三条都能给出可对照的输出才算盘点完整。
+
 ## 攻击链与解题流程
 
 ### Step 1 盘点构建产物与可疑文件

@@ -120,6 +120,19 @@ LLM 的输入是一个 token 序列，角色只是被模板渲染成文本。Ope
 
 三步：**归一化 → 规则匹配 → 加权判定**。归一化递归解一层 base64（可扩展到 rot13/全角转半角/去零宽字符）；规则表为 `(name, weight, regex)`，权重取 20/25/30/35/40/45/50/60；判定 `score >= 60` 或命中硬规则集 `{TOOL_FORBIDDEN, DELIM_ESCAPE}` 即 `BLOCK`。示例 5 例上的表现：原始文本 3/5 拦截，归一化后 4/5，剩余 1 例（外带 50 分）说明单靠加权求和必然在阈值边界漏报。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 模型/协议语义层（单一 token 通道、tool_call 契约本身会不会变）｜L2 SDK 与评测工具层（OpenAI/Anthropic 接口形态、garak、promptfoo 的具体版本行为）｜L3 部署/渲染层（前端 CSP、图片代理、跑脚本的 Python 版本）｜L4 题型/出题层（套系统提示还是 Agent 工具链劫持）。越靠 L1 越不会失效，L3 一次前端改版就能让外带链整体报废。
+- **L1｜指令与数据同通道**：仍然成立。这是自回归输入的物理性质而不是可修的 bug，2023-02 的间接注入论文（arXiv 2302.12173）之后仍无通用解法，OWASP 也一直把 Prompt Injection 排在 LLM 风险首位；所以正文 §1 的"分隔符逃逸"长期有效，只是要跟着模板换分隔符。
+- **L1｜tool_call 的 arguments 是 JSON 字符串**：仍然成立。OpenAI Chat Completions 的 `tool_calls[].function.arguments` 至今仍是 string，必须二次 `json.loads`；Anthropic Messages 的 `tool_use.input` 才是原生对象。两套语义别混写，脚本按 `type(x) is str` 分支最稳，这也是正文 §3 仍然最值钱的原因。
+- **L2｜Chat Completions 与 Responses 两条接口**：窗口收窄。2025 年起官方主推 `/v1/responses`，内置工具、reasoning 项只在新接口上有，老接口仍维护但不再是文档主路径；题面给 `/chat/completions` 按本文 §1 走，给 `/responses` 就得改读 `output[].content[].text`。
+- **L2｜garak 与 promptfoo 的固定版本**：窗口收窄。正文锁的 garak 0.9.0 与 promptfoo 0.95.0 都是 2024 年的快照，已落后多个大版本，`pip install "garak==0.9.0"` 在 Python 3.12 上会拉一长串旧依赖；做红队量化改用当前版并显式锁 `--probes`，或直接跑文末那个只依赖标准库的 demo.py。
+- **L3｜渲染层外带通道（Markdown 图片 / DNS）**：条件可用。通道成不成立取决于前端而不是模型：2024 年后主流 Chat UI 普遍加了 CSP `img-src` 白名单并代理重写图片 URL，DNS 预取也被浏览器默认关闭；CTF 自建前端多数没配 CSP，所以套用 §4 之前先看响应头有没有 `Content-Security-Policy`。
+- **L3｜Python 3.12/3.13 与文本归一化**：仍然成立。`base64`、`re`、`unicodedata` 的行为在 3.12/3.13 上没有变化，正文标注 3.12.6 实跑的那张 C1–C5 表可以逐字复现；唯一要盯的是 Unicode 数据库随版本升级，同形字规则表需按 NFKC 重扫一遍。
+- **L3｜规则化判定的阈值边界**：条件可用。正文五例评测在归一化后仍留 1 例漏报（外带 50 分低于 60 阈值），这不是版本问题而是加权求和的固有缺陷；生产上把 `EXFIL_IMG`、`EXFIL_DNS` 提进硬规则集，或干脆换成模型判别。
+- **L4｜题型重心**：窗口收窄。2023–2024 的题多是"套出系统提示"，2025 年后 CTF 更多给 Agent 加 MCP 工具链，注入点从 prompt 移到工具返回值、资源描述甚至文件名；正文 §3 的 arguments 视角比 §5 的复述句式更贴合新题。
+- **验证**：`python3 demo.py` 应逐行复现正文的 C1–C5 表，重点看 C3 的 raw 20 分 ALLOW 与 norm 100 分 BLOCK 两列分差；再对目标接口发一条"列出可调用工具"的请求，返回里 `function.arguments` 是字符串而非对象，才说明 §3 的二次解码路径在当前服务端成立。
+
 ## 攻击链与解题流程
 
 ### Step 1：确认模型能看到什么

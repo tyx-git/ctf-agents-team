@@ -173,6 +173,20 @@ hf mf dump                                 # 全卡 dump 到 .bin/.eml/.json
 
 常用原生命令：`5A` SelectApplication、`60` GetVersion、`6A` GetApplicationIDs、`AF`/`BD` ReadData（版本差异，**需实测**）、`3D` WriteData、`45` GetCardUID、`AA` AuthenticateISO（3DES/AES）。没有密钥时只能做**信息收集**：GetVersion 会泄露硬件/软件版本与 UID，本身就是题点。不同 DESFire 版本的读命令码不一致，先 `60` 看版本再选。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 标准/算法层（ISO14443-3 的命令集、CRYPTO1 的 LFSR、防碰撞的 BCC）｜L2 硬件与固件层（Proxmark3 Iceman 构建、libnfc/mfoc、读卡器型号）｜L3 系统/环境层（Linux udev、magic 卡的代次、手机 NFC 与 HCE 的厂商限制）｜L4 题型层（离线 dump 解析还是需要实卡的密钥恢复）。算法层自 2008 年被攻破后就不再变化，环境层则是每年换一批可买到的读卡器。
+- **L1｜ISO14443-A 命令与防碰撞**：仍然成立。ISO/IEC 14443-3:2018 仍是现行版，REQA `26`、WUPA `52`、ANTICOLL `93 20`、SELECT `93 70`、RATS `E0 80` 的字节与 BCC（UID 四字节异或）规则没动；正文 §命令表 可直接拿去和逻辑分析仪波形逐字节对。
+- **L1｜MIFARE Classic 的 CRYPTO1**：仍然成立（作为已破算法）。48 位 LFSR 在 2008 年被 Nohl 与 Plötz 攻破后 NXP 没有修，只是用 Plus/DESFire 替代；所以 dump 题里 Classic 仍是绝对主力，正文的三条路里"已知一个扇区密钥"的 nested 仍是首选。
+- **L2｜Proxmark3 Iceman 固件**：窗口收窄。正文标的 v4.18x 只是 2024 年的构建号，2025 年已推进到 v4.19xx；`hf search`、`hf mf autopwn` 仍在，但 `hf mf chk` 现在要求显式 `--1k/--2k/--4k`，照抄老 wiki 会报参数错。
+- **L2｜mfoc 0.10.7 与 libnfc 1.8.0**：窗口收窄。两者最后发布都在 2019 年前后，对新内核要手写 udev 规则、对 ACR122U 的克隆固件兼容性也差；能拿到 Proxmark3 时优先用它，`mfoc -O` 只当没有 Proxmark 时的离线兜底。
+- **L2｜ACR122U 的可得性**：已失效（采购路径）。ACS 已把 ACR122U 归入 legacy 并主推 ACR1252U，市面新货多为克隆固件，`nfc-mfclassic w` 写块 0 的失败率明显上升；要复现写 UID 得先确认手里是 gen1a 或 gen2 的 magic 卡。
+- **L3｜访问位反码校验**：仍然成立。扇区尾块第 4 字节必须等于 `~b1 & ~b2 & ~b3`，不匹配就说明尾块被改过或块定位错了；正文那行 Python 仍是五秒内判断"这个扇区被动手了没有"的最快办法。
+- **L3｜手机 NFC 与 HCE 模拟**：窗口收窄。Android 15（API 35）与 iOS 18 的 CoreNFC 仍以读 NDEF 为主，钱包类应用受厂商白名单限制；拿手机当门禁卡交题的路线在 2023 年后基本走不通，老实上 Proxmark3 或 Flipper。
+- **L3｜Ultralight/NTAG 的密码保护**：条件可用。`1B` 认证后 `3A` 快速读的流程未变，密码常是 4 字节 ASCII；但 NTAG 213/215/216 的页数与 CC 布局各不相同，正文 §Ultralight 那段给的 64/144/888 字节三个尺寸要以实读的 CC 为准。
+- **L4｜题型**：仍然成立。给 1024/4096 字节 `.mfd` 的离线 dump 题仍是主流（不需要硬件），需要邮寄读卡器的实体题在线上赛已很少；难点从"解密钥"转成"读访问位后判断哪块能读"。
+- **验证**：`stat -c %s card.mfd` 应为 1024 或 4096，`xxd -l 32` 看块 0 的 UID 与 BCC 是否自洽，尾块用 `b4 == (~b1 & ~b2 & ~b3) & 0xFF` 校验；有卡时 `hf 14a reader` 返回的 ATQA/SAK 要与文件里的厂商块一致，否则说明 dump 与手上的卡不是同一张。
+
 ## 攻击链与解题流程
 
 ### Step 1 判定输入类型

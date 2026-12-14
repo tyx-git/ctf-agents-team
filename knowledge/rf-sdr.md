@@ -406,3 +406,17 @@ python3 flowgraph.py
 - 是否需要频率校正?
 - 字节序 (MSB first vs LSB first)?
 - 数据是否还有编码层 (差分编码、Gray mapping、交织)?
+
+## 时效性与失效分层
+
+- **分层口径**：L1 信号/数学层（IQ 采样格式与归一化、星座点与瞬时频率、符号率与滚降的关系）｜L2 实现/库层（NumPy 2.x 的别名与 dtype、SciPy 的 `signal`/`io.wavfile`、GNU Radio 3.10 的 block）｜L3 工具/环境层（`pysstv`/`pyModeS`/`dump1090` 的维护状态、采样率与 SDR 硬件限制）｜L4 题型/出题层（"给 IQ 解 flag"与"音频 + 频谱隐写"的复合题分布）。
+- **L1｜IQ 文件格式与 `load_iq` 判据**：仍然成立。`cf32`/`cs16`/`cu8`/`cs8` 的字节序与归一化与库版本无关，正文 `(uint8-127.5)/127.5`、`int16/32768` 的换算仍是标准做法；`file` 认不出类型时用"文件大小能否被 2/4/8 整除 + 前几百字节幅度分布"两条判据交叉确认。
+- **L1｜星座与瞬时频率的调制识别**：仍然成立。`np.angle(iq[1:]*np.conj(iq[:-1]))` 取瞬时频率、`np.abs(iq)` 取包络、星座圆环代表固定频偏，都是信号层事实；正文"圆环=频偏、螺旋=频偏叠加幅度漂移、方格=同步正确"的读图口诀在 2026 年仍适用。
+- **L2｜NumPy 2.x 的别名移除**：窗口收窄。2.0（2024-06）删除 `np.float_`/`np.complex_`/`np.string_` 一类别名，老脚本里的 `np.complex_` 直接 `AttributeError`；改成 `np.complex128`/`np.float64` 即可，`np.fromfile(dtype=np.complex64)` 与 `np.fft` 不受影响。
+- **L2｜SciPy 的 `signal.spectrogram`/`stft` 进入 legacy**：条件可用。1.12（2024-01）起官方推荐 `scipy.signal.ShortTimeFFT`，`spectrogram` 仍能跑但按发布说明会逐步弃用；正文的瀑布图代码短期不用改，长期应把 `nperseg`/`noverlap`/`return_onesided` 迁到 `ShortTimeFFT`。
+- **L2｜`scipy.io.wavfile.read` 与位深**：条件可用。24-bit WAV 返回 `int32`，要右移 8 位再归一化；浮点 WAV 直接是 `float32`；双声道当 IQ 时左 I 右 Q。这条与 SciPy 版本无关，但采样率元数据读错会让所有频率整体偏移，先 `print(sr)` 再算。
+- **L3｜GNU Radio 3.10 的 OOT 与 `grcc`**：窗口收窄。`grcc` 生成脚本的路线仍可用，但 `gr-lora`/`gr-sstv` 这类 OOT 多为 3.7/3.8 时代产物，在 3.10 上重编容易失败；正文"Python 脚本 + numpy 更快"的判断在当前更成立，GNU Radio 只在给 `.grc` 或需要实时链时才必要。
+- **L3｜周边工具的维护状态**：条件可用。原版 `dump1090` 已停更，ADS-B 走 `dump1090-fa`/`readsb`；`pyModeS` 2.x 支持 Python 3.9+，`pysstv` 长期无更新且只做编码；SSTV 解码优先 `qsstv`，别指望一个 Python 库全包。
+- **L4｜题型分布**：仍然成立。2023 年后仍是"给 `.cu8`/`.wav` 解出 flag"，但复合题比例上升（SSTV 图 + 频谱画字 + 二次编码）；判据是"先看 waterfall 有没有字/图，再回调制层"，不要一上来就写解调器。
+- **验证**：`python -c "import numpy,scipy;print(numpy.__version__,scipy.__version__)"` 记版本，加载 IQ 后打印 `len(iq)`、`max(abs(iq))` 与 FFT 峰值位置，峰值落在题目给出的带宽内、幅度不为 0 或 NaN，才算格式与采样率都对，再存一张 waterfall 目视确认。
+

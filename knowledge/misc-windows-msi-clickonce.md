@@ -158,6 +158,21 @@ MOTW 是 NTFS 备用数据流（`Zone.Identifier`），**只有显式写入才�
 - **SmartScreen**：`.msi` 的 `ZoneId=3` 触发 AppRep 查询，判定结果落在 `Microsoft-Windows-SmartScreen/Debug`（默认未启用，`wevtutil sl` 打开）。
 - **AppLocker**：8003/8004（被阻止的 exe/msi），WDAC 3077。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（MSI 数据库表结构与 CustomAction 位掩码、ClickOnce 部署清单与应用清单两级模型、MSIX 包签名语义）｜L2 实现/库层（msiexec 承载的 Windows Installer 5.0、dfsvc 与 `System.Deployment`、App Installer、WiX 3.14/4.x 的产物）｜L3 工具/环境层（Win11 24H2 的按需功能裁剪、`DisableMSI` 策略、ASR 与 SmartScreen）｜L4 题型/出题层（安装器形态投递题在 CTF 里是否还值得作为主线）。
+- **L1｜CustomAction `Type` 位掩码**：仍然成立。低 3 位形态加 `0x400` InScript、`0x800` NoImpersonate 的编码自 Windows Installer 5.0（Win7 起）未变，Win11 24H2 仍是 5.0，所以 `34` = EXE+Directory、`18` = EXE+SourceFile、`17` = DLL+SourceFile、`3072` = 延迟+不降权 的解码表可直接照用；变的只是"哪个动作还能跑"。
+- **L2｜脚本动作与 VBScript 按需功能**：窗口收窄。Win11 24H2 起 VBScript 是 Feature on Demand，精简镜像里可能没有 `vbscript.dll`，`Type=5/6` 的 JScript/VBScript 动作会以 `1722` 失败；用前先 `Test-Path "$env:WINDIR\System32\vbscript.dll"`，或改走 `Type=2` 的 Binary 表 EXE。
+- **L2｜deferred 动作的 `CustomActionData` 语义**：仍然成立。含 `0x400` 的动作在 installer service（SYSTEM）里跑，直接读 `[Property]` 得到空串、只能拿 `CustomActionData`，这是 `/l*vx` 日志里"动作不报错但什么也没干"的第一号原因；日志里搜 `CustomActionData:` 与 `Return value 3` 的配对仍是最快定位法。
+- **L3｜`msiexec /a` 管理安装**：仍然成立。`/a` 只把 `Binary` 表与文件释放到 `TARGETDIR`、不执行任何自定义动作，是"不动手安装就读 payload"的正路；`DisableMSI=1` 不拦 `/a`、`=2` 才全禁，取证时先 `reg query HKLM\SOFTWARE\Policies\Microsoft\Windows\Installer /v DisableMSI` 再决定用 `/a` 还是 7-Zip/`dark.exe` 直接解 OLE 流。
+- **L2｜ClickOnce 与 dfsvc**：条件可用。ClickOnce 仍依赖 .NET Framework（Win11 自带 4.8.1，Server Core 与精简镜像可能没有 `dfsvc.exe`），部署清单与应用清单都必须签名且证书链可信；2023 年后企业环境对它限制更多，但"给一个 `.application` 让你读更新源"的题不受影响。
+- **L2｜MSIX 签名要求与 `0x800B0109`**：仍然成立。Win10 2004 起已签名 MSIX 侧载默认允许、不再强制开发者模式，未签名包仍需开发者模式或 `AllowAllTrustedApps`；证书不在信任链时的 `0x800B0109` 仍是最高频失败码，用 `certutil -verify -urlfetch` 查根证书是否缺失。
+- **L2｜`.appinstaller` 的 `OnLaunch` 更新语义**：条件可用。App Installer 1.22+ 仍按 XML 里的 `MainPackage Uri` 与 `UpdateSettings` 决定更新源，装一次后更新不再需要交互（新包仍要过签名）；Win11 24H2 对 URL 的校验更严，要求 HTTPS 且 `Content-Type` 与文件名匹配，拿老 `.appinstaller` 在 24H2 上测往往先栽在校验而不是签名。
+- **L3｜安装器落地产物的 MOTW**：仍然成立。`msiexec`、`dfsvc`、MSIX 解包都走不感知 ADS 的写入路径，下载来的包带 `ZoneId=3` 而落地产物通常无流，这正是安装器形态的工程价值；该结论必须逐文件 `Get-Item -Stream Zone.Identifier` 复核，不同 build 的 Installer 对 ADS 的处理有差异。
+- **L3｜`MsiInstaller` 1040/11707/11708 与 Sysmon 1/11 对账**：仍然成立。1040 到 11707 的时间差就是安装时长，异常短说明动作被条件跳过；Sysmon 1 里 `msiexec.exe` 的子进程（`cmd`/`rundll32`/`powershell`）与 Sysmon 11 的 `%TEMP%\MSI*.tmp` 落地是自定义动作执行的最直接信号，2023–2026 这些字段未变。
+- **L4｜题型迁移**：条件可用。2023 年后 CTF 里"MSI 投递"更多以"读表回答执行点与执行身份"的取证题出现，而不是真去装一个包；正文 Step 2 的 COM 只读导表与解码脚本仍是主力，`AlwaysInstallElevated` 这条历史提权路已被 ASR 与默认关闭双重覆盖，只在旧题里出现。
+- **验证**：`msiexec /a <pkg>.msi /qn TARGETDIR=<dir>` 释放后用 `dark.exe -x` 或 `lessmsi x` 对照文件清单，再 `Get-AuthenticodeSignature` 看签名状态、`Test-Path "$env:WINDIR\System32\vbscript.dll"` 确认脚本动作可用性；最后 `Get-WinEvent -ProviderName MsiInstaller` 确认 1040 与 11707 是否成对出现。
+
 ## 攻击链与解题流程
 
 ### Step 1 判定安装器类型、来源与签名状态

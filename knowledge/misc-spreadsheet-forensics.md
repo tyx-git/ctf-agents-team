@@ -202,6 +202,20 @@ for name in wf.sheetnames:
 - 批注：`cell.comment.text`；openpyxl 3.x 里批注对象是 `openpyxl.comments.Comment`。
 - 合并区域：`ws.merged_cells.ranges` 列出 `A1:D4`，被合并者的值只保留左上角。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范层（ECMA-376 的 OOXML 部件模型、BIFF8、ODF 1.3 的可见性属性）｜L2 实现层（openpyxl、olevba 与 msoffcrypto-tool、LibreOffice 的重算开关）｜L3 环境层（Excel 365 与 WPS 对 `_xlfn.` 与公式注入的支持、`calcChain.xml` 是否被写出）｜L4 题型层（给纯空白表找隐藏数据 vs 给表格复算公式）；规范层稳，L2/L3 的差异才是"同一份表算出两个答案"的原因。
+- **L1｜OOXML 部件模型与两套字符串池**：仍然成立。`[Content_Types].xml` 加 `_rels` 的部件寻址、`<c t="s"><v>idx</v></c>` 指向 `sharedStrings.xml` 第 idx 个 `<si>`、以及 `t="inlineStr"` 的 `<is><t>` 不进字符串池，这些从 ECMA-376 第 5 版起未变；只 grep sharedStrings 一定会漏 inlineStr 与 `<r><t>` 拆开的富文本。
+- **L1｜三类显示层遮蔽的判据**：仍然成立。`formatCode=";;;"` 四段全空、`<color rgb="FFFFFFFF"/>` 白字、`state="veryHidden"` 三种遮蔽都只是显示层属性，单元格值仍在 `<v>` 里；判据是"`cell.value` 非空但导出 CSV 为空"，与 Excel 版本无关。
+- **L1｜公式 `<f>` 与缓存 `<v>` 的关系**：条件可用。`<f>` 是公式文本、`<v>` 是上次计算的缓存，二者可以矛盾；`calcChain.xml` 在 Excel 2010 之后可能被省略、缺它时反而会全量重算，所以"有缓存值"不等于"值是对的"，重算才是唯一可信路径。
+- **L2｜openpyxl 3.1.5（2024-06）的接口行为**：仍然成立。`data_only=False/True` 两态、`sheet_state` 返回 visible/hidden/veryHidden、`cell.number_format` 直接给 `;;;`，这几个接口在 3.1.x 内稳定；注意 `data_only=True` 在"文件从未被 Excel 打开过"时给 `None`，不是 0 也不是空串。
+- **L2｜`_xlfn.` 新函数与重算开关**：窗口收窄。`_xlfn.CONCAT`、`XLOOKUP`、`TEXTJOIN` 这类"比文件格式新的函数"在老 Excel 与部分 LibreOffice 上直接 `#NAME?`，而 LibreOffice 对 xlsx 默认"从不重算"、`--convert-to csv` 拿到的是缓存值；要真算得改 `OOXMLRecalcMode` 或用 Basic 宏调 `calculateAll()`，否则会把 `#NAME?` 当答案。
+- **L2｜VBA 与 `vbaProject.bin`**：条件可用。`vbaProject.bin` 是 OLE 复合文档（`d0 cf 11 e0` 头），`olevba --decode` 仍能列出模块并反混淆；宏密码多数只是"工程锁定"而非真加密，2023 年后新版 Office 对宏的默认封禁只影响执行、不影响静态提取。
+- **L3｜公式注入的实际触发条件**：窗口收窄。CSV 里以 `=`、`+`、`-`、`@` 开头的单元格会被当公式，但 `=cmd|`（DDE）在新版 Office 默认被拦并弹安全提示，`=WEBSERVICE` 与 `=HYPERLINK` 的外带能力也随版本收窄；CTF 里通常只需"构造出会被解析成公式的单元格"，不必真求外带成功。
+- **L3｜LibreOffice 与 Excel 的结果差异**：仍然成立。浮点求和、1900/1904 日期基准、`_xlfn.` 函数支持度三处差异会让同一张表在两套工具里算出不同值；结论里必须写明用了哪个工具与哪个版本，否则 flag 形态对但值不对时无法归因。
+- **L4｜题型从"白字加隐藏表"迁到组合遮蔽**：仍然成立。早期多为单一手法，2023 年后更多是 `;;;` 格式遮蔽加公式拆常量加图表缓存 `<c:v>` 的组合，需要同时读字节层（XML）与显示层（CSV 导出）；只解包 grep 一遍就能过的题已经很少。
+- **验证**：`unzip -t a.xlsx` 无 CRC 错误后，用 `python -c "import openpyxl; wb=openpyxl.load_workbook('a.xlsx'); print([(w.title,w.sheet_state) for w in wb.worksheets])"` 列出全部表与状态，`sheet_state` 为 visible 的表数必须等于 `workbook.xml` 里 `<sheet>` 的数量；再把 `number_format == ';;;'` 的单元格值与 `soffice --headless --convert-to csv` 的结果比对，两者不一致才说明确实被格式遮蔽。
+
 ## 攻击链与解题流程
 
 ### Step 1 定型与解包

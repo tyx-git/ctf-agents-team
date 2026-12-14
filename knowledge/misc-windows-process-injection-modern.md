@@ -131,6 +131,21 @@ ETW-TI 事件号（`Microsoft-Windows-Threat-Intelligence`，GUID `{F4E1897C-BB5
 
 扫描节律：EDR 在 `NtProtectVirtualMemory` 返回后通常立即对新页做一次定向扫描（判 PE 头、判 `MZ`/`PE\0\0`、判高熵私有页），这与"写入后马上执行"的注入直接对撞；把写入与执行间隔拉长、或改用 section 映射可降低被即时扫描命中的概率，但会增加 TI 事件数。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（注入五要素、APC 投递与 alertable 语义、`CONTEXT` 与线程环境）｜L2 实现/库层（`VirtualAllocEx`/`WriteProcessMemory`/`NtQueueApcThreadEx`/`NtCreateUserProcess`、Sysmon 8/10 字段）｜L3 工具/环境层（ETW-TI 订阅权限、PPL、MIC、CET 与 24H2 默认缓解）｜L4 题型/出题层（"哪种注入最安静"在 CTF 里是否还是有效出题点）。
+- **L1｜五要素与访问掩码**：仍然成立。打开、分配、写入、改保护、触发这五件事一件不少，`0x1F0FFF` 全权限与 `0x043A`（VM_OPERATION|VM_READ|VM_WRITE|QUERY）的掩码语义未变；`VirtualAllocEx` 先 `PAGE_READWRITE` 再 `VirtualProtectEx` 到 `PAGE_EXECUTE_READ` 的顺序仍比一步 RWX 少一条"私有可执行页"告警。
+- **L2｜APC 与 alertable 前置条件**：条件可用。`QueueUserAPC` 只在目标线程 alertable 等待时执行，`NtQueueApcThreadEx` 的 `QUEUE_USER_APC_FLAGS_SPECIAL_USER_APC` 才不要求 alertable（Win10 1809 起），`NtQueueApcThreadEx2` 要 22621 以上；在 24H2 上先 `GetProcAddress` 探测导出是否存在，比按版本号猜更稳。
+- **L3｜"APC 注入没有事件"这一说法**：已失效。Win10 之后内核在 `NtQueueApcThread` 的跨进程分支里记 TI 事件 4（`QUEUEUSERAPC_REMOTE`），带 `TargetProcessId`、`ApcRoutine` 与内核 `CallStack`；APC 只是"没有 Sysmon 事件"，对订阅了 ETW-TI 的 EDR 仍留一条，正文按可见度排序的那张表到 2026 年依然成立。
+- **L2｜Early Bird 的抢跑价值**：窗口收窄。`NtCreateUserProcess` 返回时进程已建、主线程未执行首条指令的窗口仍在（Win10 1809–Win11 24H2 可用），但 EDR 的 hook DLL 注入通常早于 `LdrpInitialize` 末尾的 `NtTestAlert`，所以 2020 年后它的实际收益是"少一条 Sysmon 8"而不是"绕过 hook"，失败形态是进程挂在初始化。
+- **L2｜线程劫持与 `StartAddress` 判据**：仍然成立。`SuspendThread`→`GetThreadContext`→改 `Rip`/`Rsp`→`SetThreadContext` 的路径未变，`ContextFlags` 漏 `CONTEXT_CONTROL` 仍返回 FALSE 且 err=5；关键判据仍是 `Rip` 与 `StartAddress`（`ThreadQuerySetWin32StartAddress=9`）不一致，只改 `Rip` 不会改 `StartAddress`，所以"起点在模块内"证明不了没被劫持。
+- **L2｜线程劫持的死锁风险**：仍然成立。被挂起线程若正持 `LdrpLoaderLock`、堆锁或 `kernelbase` 临界区，改走 `Rip` 等于把锁永久留下，目标进程随后任何 `LoadLibrary` 或堆操作都会卡死；挂起前看栈顶是否在 `RtlEnterCriticalSection`/`LdrpFindOrMapDll` 附近，这条经验在 2023–2026 没有变化。
+- **L3｜PPL 与 MIC 的限制矩阵**：仍然成立。`lsass.exe`、`MsMpEng.exe` 以 PPL 运行，管理员 `OpenProcess(PROCESS_ALL_ACCESS)` 也返回 `ERROR_ACCESS_DENIED`；低 IL 写高 IL 被 MIC 拒（错误码 `5`），跨 Session 得 `STATUS_ACCESS_DENIED`；24H2 上 Defender 的 PPL 配置更普遍，向受保护进程注入应先从候选里划掉。
+- **L3｜CET 与硬件缓解对上下文改写的约束**：窗口收窄。Win11 24H2 上 CET 影子栈在更多进程上生效，直接改 `Rip`/`Rsp` 的线程劫持更容易触发控制流保护而崩溃；在目标进程内自建 `CONTEXT` 后触发 `NtContinue`、或改走 section 映射的变体相对稳，代价是 TI 事件从 5 换成 3。
+- **L2｜检测工具与残留判据**：仍然成立。pe-sieve 0.3.9+ 的 `/threads /hooks /shellc /dmode 3` 与 hollows_hunter 全机扫描仍覆盖"线程起点不在模块内"和"私有可执行页"两类痕迹，`Get-InjectedThread` 的模块区间比对思路未变；Sysmon 8 的 `StartModule` 为空依旧是硬信号，但只在能解析符号时才填 `StartFunction`。
+- **L4｜题型迁移**：条件可用。2023 年后 CTF 的注入题更常给"一段 Sysmon/ETW-TI 日志加一个 dump"让你判断用了哪种原语，而不是要求现场写注入器；正文那张按可见度排序的表仍是解题主线（`CreateRemoteThread` 最响、section 映射最轻），但答案要落在事件号 1/2/3/4/5/7 的组合上。
+- **验证**：先 `whoami /priv` 与 `whoami /groups` 确认 `SeDebugPrivilege` 状态与 Mandatory Label，再用线程起点枚举脚本取 `ThreadQuerySetWin32StartAddress` 与模块区间比对，最后 `Get-WinEvent` 取 Sysmon 8/10 与同一 PID 的 ETW-TI 事件对时间序；三步在 19045/22631/26100 任一台机器上五分钟内可跑完。
+
 ## 攻击链与解题流程
 
 ### Step 1 建立权限与会话基线

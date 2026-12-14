@@ -182,6 +182,20 @@ GUID + age 还能做样本聚类：同一项目不同版本的 GUID 不同但 PD
 
 真正有效的静态处理是**让文件看起来像它声称的东西**：签名主体、版本信息、PDB、节区画像、导入组合五者互相自洽，且与目标环境的常见软件分布一致。这也是为什么"白加黑"（合法签名程序 + 侧载恶意 DLL）长期有效——被侧载的 DLL 往往继承宿主程序的合法外观，静态侧只剩"DLL 无签名"这一个破绽。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（PE/COFF 头与节区对齐规则、Authenticode 哈希覆盖范围、`RSDS` 调试记录格式）｜L2 实现/库层（MSVC 链接器开关、pefile/LIEF/dumpbin 的解析行为、`signtool` 的验证策略）｜L3 工具/环境层（Defender 云查与 ASR、HVCI/CET、CodeIntegrity 事件）｜L4 题型/出题层（"改文件骗引擎"的题在 2023 年后是否还被出）。
+- **L1｜PE/COFF 结构自洽性**：仍然成立。`e_lfanew`、Machine 与 `OptionalHeader.Magic` 的匹配、`SizeOfImage` 按 `SectionAlignment` 取整、节区 `VirtualAddress + align(VirtualSize)` 不重叠这些约束由加载器定义，PE32/PE32+ 规范在 2023–2026 未改；任何"手工拼头"的样本仍会在这几条上露馅，`dumpbin /headers` 就能查。
+- **L1｜节区熵作为加密/压缩代理**：条件可用。判读区间（代码节 5.8–6.5、`.rdata` 到 6.8、大于 7.2 判压缩或加密）不变，但 Go/Rust 静态二进制的整文件熵已到 6.9–7.1，单看整文件熵会误判；有效判据改成"单节区 7.5+ 而其余正常"，用 pefile 逐节区算仍是最快路径。
+- **L2｜Authenticode 与 RFC3161 时间戳**：仍然成立。签名仍在数据目录索引 4、以 overlay 里的 `WIN_CERTIFICATE` 加 PKCS#7 承载，`signtool verify /pa /all /v` 的判定逻辑未变；2023 年后主流签发已全面 SHA-256，改字节不重签必然 `HashMismatch`，而"追加 overlay 不影响签名有效性"仍成立，仍是"保留签名外观 + 追加载荷"的基础。
+- **L2｜`/GUARD:CF` 与 HVCI/CET**：条件可用。`DllCharacteristics & 0x4000` 与 Load Config 的 `GuardFlags & 0x100` 仍是 CFG 的可查痕迹（VS2015 Update 2+ 链接、Win10 1607+ 运行）；Win11 24H2 默认开 HVCI 的机器更多，往开了 CFG 的进程里打 inline hook 会直接终止，"去掉 CFG 再 hook"这条路在受管终端上窗口明显收窄。
+- **L2｜Rich 头与 PDB 溯源**：仍然成立。`Rich` 头（XOR 密钥为 `Rich` 后 4 字节）与 `RSDS` 的 GUID+age 仍是反推工具链、聚合同一构建机的最快手段，`/PDBALTPATH:%_PDB%` 与 `/Brepro` 只是把痕迹缩小；"PDB 为空且 `TimeDateStamp` 非零"依然是"作者做过清理"的反向信号，2023 年后的样本里这种组合更常见。
+- **L3｜Defender 云查与沙箱**：已失效（作为静态免杀的对抗面）。高熵 PE 的默认动作是上报云端跑行为，`MpCmdRun -Scan -ScanType 3` 本地不报不等于线上不拦；改头、加壳、导入最小化在云端沙箱面前收益接近零，这条 2023 年后只会更严，验证要同时看 `Get-MpThreatDetection` 与 Defender 的 1116/1117。
+- **L3｜导入表最小化与 API 哈希**：窗口收窄。只留 `LoadLibraryA`/`GetProcAddress` 再运行时解析，静态规则命中率确实下降，但"导入极少 + 字符串含 `VirtualAlloc`/`CreateThread`"是引擎的显式交叉判据，ROR13 的 13、djb2 的 `5381` 这些常量本身就是特征；延迟加载（数据目录 13）也早被 pefile/LIEF 正常解析，藏不住。
+- **L3｜CodeIntegrity 与 App Control**：条件可用。签名结论只在启用 WDAC/App Control 的环境成立，`Microsoft-Windows-CodeIntegrity/Operational` 的 3033 才是"被策略拦下"的实证；普通机器上 `Win32_DeviceGuard` 查不到 `SecurityServicesRunning` 时，本文关于"无签名会被拦"的推论不适用，别把策略结论当成引擎结论。
+- **L4｜题型迁移**：条件可用。2023 年后 CTF 的 PE 静态题多是"判断这个文件被改过哪里、为什么引擎放行"，而不是现场做免杀；正文 Step 1–Step 3（基线、头与节区、导入与调试目录）仍是主线，"白加黑侧载"在题面里通常退化成"DLL 无签名但宿主合法"的单点判断。
+- **验证**：`dumpbin /headers <pe>` 与 `python pe_inspect.py <pe> --tables` 对同一文件各跑一次，比对 Machine/Magic、`SizeOfImage` 与逐节区熵；再 `signtool verify /pa /all /v <pe>` 看签名是否因改动失效，三者结论一致才说明结构判断无误。
+
 ## 攻击链与解题流程
 
 ### Step 1 建立文件基线

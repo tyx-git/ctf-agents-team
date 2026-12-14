@@ -193,6 +193,19 @@ print("尾部标量数 =", (len(d) - 2) % 32, "（0 表示整份是点+标量的
 PY
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（内积论证与范围证明的多项式恒等是否仍成立）｜L2 实现/库层（dalek bulletproofs、curve25519-dalek、libsecp256k1-zkp 的 API 与默认参数）｜L3 工具/环境层（Rust 工具链、Python 求解器、链上序列化格式）｜L4 题型/出题层（"从零伪造范围证明"是否还常见）；L1 是数学性质，真正失效的永远在 L2 与 L4。
+- **L1｜内积论证的递归折半**：仍然成立。eprint 2017/1066 的 `⌈log2 n⌉` 轮折半、`a' = a_L·u + a_R·u^{-1}` 与 `b'` 的对称式都没变，`n = 64` 时 `L`、`R` 各 6 个点，证明长度指纹仍是正文 Triage 的第一判据。
+- **L1｜范围证明的 `t_0 = δ(y,z) + z^2·v` 恒等式**：仍然成立。这条群等式是验证方唯一的校验点，`t̂·G + taux·H = z^2·V + δ·G + x·T1 + x^2·T2` 两侧对不上就直接失败；`n` 必须由 verifier 决定，prover 声明 `n = 8` 而 verifier 用 `2^64` 必然对不上。
+- **L1｜Monero 的 674 字节单证明**：仅历史题。Monero 在 2020-10 的 CLSAG 升级后，又于 2022-08 的网络升级里全面切到 Bulletproofs+，64 位范围证明降到 576 字节；674 字节这个指纹只对 2018–2020 的老交易和自实现题有效，别拿它当标准 Bulletproofs 的通用判据。
+- **L2｜dalek bulletproofs 4.x 的 `BulletproofGens`**：条件可用。4.0 与 4.1 搭 `curve25519-dalek` 4.x，`BulletproofGens::new(capacity, party_capacity)` 要求 `capacity` 是 2 的幂且不小于 `n`，越界直接 panic；`party_capacity` 与实际方数不一致时会复用生成元，那就是可伪造的洞。
+- **L2｜libsecp256k1-zkp 的 rangeproof 模块**：条件可用。`secp256k1_rangeproof_verify` 与 `secp256k1_pedersen_commit` 仍是 Elements 系的接口，但生成元由 `secp256k1_bulletproof_generators` 显式管理；"生成元由 prover 传入"这种最严重形态只出现在自实现题里，官方 API 不会给。
+- **L1｜Fiat-Shamir 转录必须绑定 `V` 与生成元**：仍然成立。挑战只 hash 了 `A`、`S`、`T1`、`T2` 而漏掉 `V`，就能把同一份证明移植到另一个承诺上，这是正文统计里九成的漏洞来源；`u_i` 固定为 1 会让折半退化成恒等变换，等于没做约束。
+- **L3｜Python 侧求解器的现状**：窗口收窄。纯 Python 的 Bulletproofs 实现多为 2019 年前后停更，Python 3.13 下未必装得上；低熵 blinding 恢复要走 BSGS，`2^40` 以上仍得靠 C 或 Sage 的椭圆曲线群运算，别指望脚本硬跑。
+- **L4｜题型迁移**：条件可用。2019–2021 的题是"从零伪造范围证明"，2023 年后更多是"证明移植、截断降级、`assert_eq!(proof.len(), 674)` 式硬编码"；拿到题先做正文补测清单第 2 步（官方库跑基线），能省掉一半误判。
+- **验证**：先用 `python -c "import importlib.metadata as m; print(m.version('py-ecc'))"` 或 `cargo tree -i curve25519-dalek` 确认实现版本，再取一条已知 `(V, proof)` 用官方库跑 verify 并记录错误文本，然后把 `V` 换成 `V + G` 重跑，通过即说明转录没有绑 `V`。
+
 ## 攻击链与解题流程
 
 ### Step 1 · 解析证明并确定参数

@@ -193,6 +193,21 @@ fn hunt<C: Circuit<Fp>>(circuit: C, k: u32, instance: Vec<Vec<Fp>>) {
 }
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（门方程、置换论证、公开输入绑定是否仍成立）｜L2 实现/库层（circom 与 snarkjs、halo2_proofs、gnark、arkworks 的版本行为）｜L3 工具/环境层（Node、`jq`、验证脚本的默认检查）｜L4 题型/出题层（给完整电路还是只给 verifier）；L1 的约束语义几乎不变，收窄全在「工具链换了几代、默认检查变严了」。
+- **L1｜PLONK 门方程与选择子**：仍然成立。`q_L·a + q_R·b + q_O·c + q_M·a·b + q_C + PI(X) = 0` 出自 eprint 2019/953，2024 年后的 UltraPlonk 与各类 fork 仍兼容这个形状；真正可利用的仍是选择子错位与 `q_C` 被误设，而不是方程本身。
+- **L1｜置换论证与 copy constraint 断裂**：仍然成立。漏一条 `constrain_equal` 就让两个逻辑上同一的变量变成独立变量，Grand product 的边界条件 `Z(ω^{n+1}) = 1` 写成 `Z(1) = 1` 仍是手写实现的经典错误；判据始终是「本应相等的两个 cell 赋不同值后 verifier 是否还过」。
+- **L1｜公开输入必须进 `PI(ζ)` 与最终 pairing**：仍然成立。只在算 `PI(ζ)` 时用了公开输入、最终等式里却没有这一项，任意公开输入都能通过，这是跨 circom、gnark、Halo2 的通用漏洞；改 `public.json` 后验证仍过即命中。
+- **L1｜零证明（点全为 `(0,1)`）**：条件可用。PLONK 的 pairing 在两侧都是无穷远点时恒成立，verifier 不检查点在曲线上或非零就会被全 0 证明打穿；2023 年后 `snarkjs` 导出的 Solidity verifier 已内建曲线检查，手写合约仍是高发区。
+- **L2｜circom 2.1.8 与 snarkjs 0.7.x**：仍然成立。这是 2023–2024 年的事实标准组合，`snarkjs plonk verify vk.json public.json proof.json` 与 `zkey export verificationkey` 的 CLI 名未变；但 snarkjs 0.7 起对 `publicSignals.length` 与 `vk.nPublic` 的一致性更严，旧题的多余信号技巧会直接报错而不是静默通过。
+- **L2｜circom 2.2.x 的 `--O2` 与 signal 消除**：窗口收窄。新版编译器的优化会消除未被约束的输出信号，`nPublic` 与电路布局随之变化；用旧 `.zkey` 配新编译器产出的 `r1cs` 会尺寸不符，先 `snarkjs r1cs info` 对齐再谈漏洞。
+- **L2｜halo2_proofs 0.3.0（2024-03）**：窗口收窄。0.3 起 `MockProver`、`Value`、`AssignedCell` 的 API 与 0.1/0.2 有出入，`enable_equality` 未调用时 `constrain_equal` 的 panic 行为在 PSE fork 里也被改过；题目锁 `halo2_proofs = "0.3"` 就按 0.3 的语义读，别拿 0.1 的教程判断这里该不该 panic。
+- **L3｜Node 22（2024-04）与 snarkjs 的模块加载**：条件可用。snarkjs 0.7 的 witness generator 仍是 wasm 加 ESM，Node 22 对 `require` 与 ESM 混用的限制更严，老脚本要改成 `import` 或在 `package.json` 里声明 `"type": "module"`；本地跑不通先查 Node 版本，不要怀疑证明。
+- **L4｜题型：从完整电路审计到只给 verifier**：窗口收窄。2023 年后更多只给 `verification_key.json`、`public.json` 与合约，此时攻击面收缩到公开输入绑定与 precompile 调用地址；有完整源码的题仍按「输出反推约束」走，两条路线的成本差一个数量级。
+- **L4｜MockProver 反向测试法**：仍然成立。把本该失败的非法 witness 喂进 `MockProver::run` 再 `verify()`，仍是五分钟内定位欠约束的标准手法；`assert_satisfied` 通过即说明约束真缺，比读代码快。
+- **验证**：`jq .protocol verification_key.json` 确认是 `plonk` 还是 `groth16`，再 `snarkjs plonk verify vk.json public.json proof.json` 跑通基线；随后把 `public.json` 每个值加 1 重跑、末尾再追加一个元素重跑，两者仍通过就分别对应公开输入未绑定与长度未校验。
+
 ## 攻击链与解题流程
 
 ### Step 1 · 判定栈与协议

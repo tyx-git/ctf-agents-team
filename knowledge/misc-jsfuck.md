@@ -198,6 +198,20 @@ fs.writeFileSync("out.txt", out.join("\n"));
 - 形态五：Node 题，脚本读 `process.argv` 做校验，需要把混淆还原成算法再用 z3 求解。
 - 形态六：JSFuck 的体积本身就是考点，要求写解码器把体积降下来，或要求在 1 秒内完成求值（性能题）。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（JSFuck 依赖的 ECMAScript 类型转换与构造器语义是否还成立）｜L2 实现/库层（Node 的 `vm` 与 V8、javascript-obfuscator 4.x、Babel 7.24 的具体行为）｜L3 工具/环境层（Node 18–24 的全局对象、浏览器 CSP、离线环境里的 npm 依赖）｜L4 题型/出题层（纯六字符签到题还是混淆器组合题）；L1 的原子表十年没动，失效压力全压在 L3 的执行环境上。
+- **L1｜六字符原子表与取字符手法**：仍然成立。`![]` 为 false、`[]+[]` 为空串、`[]["filter"]["constructor"]` 取到 `Function`，这些是 ES2023/ES2024 的类型转换与内建方法语义，没有哪个引擎会"修掉"它们；本文第 2 节的原子表可以直接照抄，膨胀比仍是 150–250 倍量级。
+- **L2｜`node:vm` 的上下文隔离**：已失效。Node 20/22/24 的文档继续声明 `vm` 不是安全机制，默认上下文里 `[]["filter"]["constructor"]("return process")()` 照样拿到宿主 `process`；只有给 `vm.createContext` 传 `codeGeneration: {strings: false, wasm: false}` 才拦得住 `eval` 与 `Function` 构造，本文"用 vm 受控执行"必须带上这两个开关才算真隔离。
+- **L2｜javascript-obfuscator 4.x 的产物结构**：仍然成立。4.1（2024）输出仍是 `_0x` 前缀的字符串数组加旋转循环、`while(!![])` 控制流平坦化，`selfDefending` 依旧会让格式化后语法崩坏；本文"先删自校验段再 `js-beautify`"的顺序今天仍然有效，直接上 AST 遍历会被它自身的 `Function.prototype.toString` 检测打断。
+- **L2｜`@babel/parser` 7.24 以上的 `path.evaluate()`**：仍然成立。常量折叠对 `'a'+'b'`、`!0`、`0x10^0x01` 仍返回 `confident: true`，对引用外部变量或 `this` 的表达式返回 `confident: false`；但 7.24 之前的老版本解析不了 `??`、`?.` 与静态块，遇到新语法先升到 7.24 以上再谈去混淆。
+- **L2｜jjencode 与 aaencode**：仅历史题。两个编码器都是 2010 年前后的作品，2023 年后新题几乎不用；一旦出现 `$=~[]` 或颜文字标识符，按本文展开 `$` 表仍能还原，但它考的是耐心而不是新知识，遇到两层壳（颜文字包 packer）要由外向内逐层剥。
+- **L3｜Node 18–24 的全局 `atob` 与 `fetch`**：仍然成立。Node 16 起 `atob`、18 起 `fetch` 都是全局对象，混淆脚本里的 `atob` 可以原地求值、不必替换成 `Buffer.from(x, "base64")`；但 `atob` 只认 latin1 语义，遇到 UTF-8 中文 payload 仍要手工解码，别把 Node 的行为当成浏览器行为。
+- **L3｜浏览器侧 CSP 对 `unsafe-eval` 的收紧**：窗口收窄。浏览器里跑 JSFuck 必须有 `eval` 或 `Function`，2023 年后默认带 CSP 的站点普遍禁掉 `unsafe-eval`，所以"在页面里贴 payload"的路线基本只剩本地 `about:blank` 与 devtools 控制台；Node 侧不受 CSP 约束，仍是主战场。
+- **L3｜离线环境的 npm 依赖**：条件可用。2023 年后 CTF 靶机常断网，`npx js-beautify` 与 `@babel/*` 拉不下来；这时先用 `node --check` 过语法门禁、再用 `tr -d` 加 `sort -u` 统计字符集判族，把 AST 去混淆那一步留到有网的机器上做，别在靶机上卡二十分钟。
+- **L4｜题型组合化**：仍然成立但重心变化。纯六字符题退化为签到，2024 年后主流是"obfuscator.io 加反调试加控制流平坦化"的组合，判据是 `_0x` 变量与 `while(!![])` 同时出现；只求 flag 时仍然优先沙箱执行并 hook 输出，而不是完整还原逻辑。
+- **验证**：`tr -d '[:space:]' < a.js | fold -w1 | sort -u | tr -d '\n'` 看字符集是否只剩 `!()+[]` 六个符号，`node --check a.js` 过语法，再 `node -e 'const vm=require("vm");vm.runInNewContext(require("fs").readFileSync("a.js","utf8"),{console:{log:console.log}},{timeout:3000})'` 带超时跑一次只收 stdout，三步能把"判族对不对"与"能不能执行"分开确认。
+
 ## 攻击链与解题流程
 
 ### Step 1 静态定指纹

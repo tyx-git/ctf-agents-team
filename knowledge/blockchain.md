@@ -411,3 +411,19 @@ contract ExploitTest is Test {
 - storage layout 是否和预期一致? (cast storage 逐 slot 检查)
 - 是否需要在同一交易中完成所有操作? (写攻击合约而非 EOA 多笔交易)
 - 是否有 block.number / block.timestamp 依赖? (同一区块内完成)
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（EVM 语义、EIP 是否改变某个漏洞的成立性）｜L2 实现/库层（solc 版本、Foundry、web3.py、反编译器）｜L3 工具/环境层（RPC 节点开放的方法、fork 网络、默认 gas 策略）｜L4 题型/出题层（Paradigm 式 DeFi 组合题是否还被出）；上层失效慢，下层一次工具链升级就把整条命令链带走。
+- **L1｜重入攻击（CEI 违例）**：仍然成立。外部调用会把控制权交给对方合约，这条 EVM 语义自 Frontier 未变，2024-03 的 Cancun 升级也没有动它；判据是 `withdraw()` 里 `call{value:}` 之后才写 `balances`，只要顺序如此，攻击合约的 `receive()` 就能二次进入，与 solc 版本无关。
+- **L1｜`tx.origin` 认证绕过**：仍然成立。`tx.origin` 永远是交易发起的那个 EOA，中间合约调用时不会改变，2024 年后这么写的新题少了但没消失；判据是 grep 到 `require(tx.origin ==`，命中就部署一个中间人合约，让 owner 去调它。
+- **L1｜Solidity 0.8.x 的溢出检查**：窗口收窄（作为题型）。0.8.0 起 `+`/`-` 默认检查，整数溢出题只在 `unchecked{}` 块或 `pragma solidity 0.7.x` 的老合约里成立；2024 年后的新题基本用 0.8.20 以上编译，看到 `unchecked` 才往溢出想，否则优先找 `delegatecall` 与权限缺失。
+- **L1｜`selfdestruct` 强制转账**：条件可用。2024-03 Cancun 的 EIP-6780 之后，`selfdestruct` 只在"同一交易内创建的合约"上真正删代码与存储，对已存在合约只剩转 ETH 的效果，所以"强制打钱破坏 `address(this).balance`"仍成立、"删代码让 `extcodesize` 归零"已失效；solc 0.8.24 起编译到 Cancun 会对它给弃用警告。
+- **L2｜Foundry 1.x 的 forge/cast/anvil**：仍然成立。Foundry 1.0（2025-02 发布）之后 `forge test -vvvv`、`vm.createSelectFork`、`cast storage` 接口未变，anvil 仍是 31337 链 ID 加 10 个预充值账户；`forge create` 还在但官方推荐 `forge script` 部署，脚本化 exploit 时按 1.x 的写法走。
+- **L2｜web3.py 6.x → 7.x 的字段改名**：窗口收窄。7.0（2024-08）把 `rawTransaction`/`messageHash` 改成 `raw_transaction`/`message_hash` 并移除 `geth_poa_middleware`，正文的 `signed.raw_transaction` 只在 7.x 以上成立，照抄 6.x 脚本会 AttributeError；web3.py 8 已经发布，迁移前先对官方 v7/v8 迁移指南。
+- **L2｜bytecode 反编译链**：窗口收窄。正文里的 panoramix 停更在 Python 2 时代，2023 年后基本跑不起来；`heimdall`（cargo 安装）仍能解 solc 0.8.x 的输出，但更省事的是把 runtime bytecode 丢给在线反编译器（Etherscan、Dedaub）看结构，再用 `cast disassemble` 逐段核对。
+- **L3｜RPC 节点与调试接口**：条件可用。CTF 靶机通常只开 `eth_*` 基础方法，`cast run` 与 `forge test --debug` 依赖的 `debug_traceTransaction` 需要节点用 `--http.api debug` 显式开启，geth 默认不给；拿不到 trace 就退回 `cast call` 单步加本地 anvil fork 复现。
+- **L3｜链上"随机数"可预测**：仍然成立。`block.timestamp`、`block.number`、`blockhash` 仍是矿工/提议者可微调或完全公开的值，PoS 之后 `blockhash` 也只保留最近 256 个区块，2024 年后也没有引入链上 VRF；判据是在攻击合约里用同样的 keccak 算出同一个数，同一交易内提交。
+- **L4｜题型**：仍然成立。Paradigm 与 Damn Vulnerable DeFi 那套"多合约组合 + 闪电贷操纵预言机"仍是主流，2023 年后明显增加的是"只给 bytecode 不给源码"和"自建私链 + 自定义预编译"，纯 Ethernaut 式单合约题比例在降。
+- **验证**：`forge --version` 与 `cast chain-id --rpc-url $RPC` 先确认链可达，再 `cast storage $CONTRACT 0 --rpc-url $RPC` 读 slot 0 与源码里的 storage layout 对照，最后 `cast call $CONTRACT "isSolved()(bool)" --rpc-url $RPC` 确认目标函数签名，三条在 5 分钟内就能判定本文的 cast/forge 命令是否还适配当前工具链。
+

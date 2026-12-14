@@ -150,6 +150,20 @@ MMR 的坑在**峰合并顺序**：`bag_peaks` 必须从右向左折叠 `H(peak[
 
 CTF 出题人通常只破坏其中一条，但会在题目描述里暗示"我们实现了一个 Merkle 验证器"，把注意力引向树构建而非验证逻辑。**先读验证函数，再读构建函数**。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（RFC 6962/9162 的域分离与路径定义、奇数节点约定）｜L2 实现/库层（OpenZeppelin MerkleProof 4.x/5.x、pymerkle、rlp 与 eth-hash）｜L3 工具/环境层（Solidity 编译器、Foundry、EVM calldata 语义、z3）｜L4 题型/出题层（验证器缺陷、根碰撞、MPT/SMT/Verkle 变体）；L1 的缺陷永远成立，L2 的接口改名才是 PoC 跑不起来的常见原因。
+- **L1｜RFC 6962 的 0x00/0x01 域分离**：仍然成立。`H(0x00||leaf)` 与 `H(0x01||L||R)` 让两类哈希空间不相交，至今没有实用碰撞；规范本身已被 RFC 9162（2021-06，CT v2）取代，两者哈希定义一致，新实现按 9162 写即可。
+- **L1｜复制末叶碰撞**：仅历史题。`[a,b,c]` 与 `[a,b,c,c]` 同根源于"奇数层复制最后一个"的约定，Bitcoin 的 CVE-2012-2459 在 2012 年修复后主网层面已不成立；CTF 仍大量复刻这一语义，判据是构建函数里有没有 `if odd: append(last)`。
+- **L2｜OpenZeppelin MerkleProof**：条件可用。4.x（4.9 是 2023 年的末代）到 5.x（2024-01 起的 5.0，当前 5.7 线）把多证明接口从 `verifyMultiProof` 改名为 `multiProofVerify`，直接抄 4.x 的 PoC 会编译失败（以 5.x 变更日志为准）；库本身仍把叶子编码与排序留给调用方，误用点集中在调用侧。
+- **L2｜pymerkle 与参考实现**：窗口收窄。pymerkle 5.x 的 RFC 6962 模式默认带前缀，适合当对照实现，但后续版本调整过 API 与默认哈希，`import pymerkle` 成功后要立刻打印版本再决定用哪套构造。
+- **L2｜rlp/eth-hash 复现 MPT**：仍然成立。MPT 的 nibble 压缩与 17 项分支节点编码没变，`rlp` 3.x 与 `eth-hash` 0.7 仍是复现 Ethereum 状态根的最短路径；坑在扩展节点与叶子节点的前缀（0x00 与 0x20）别写反。
+- **L3｜Solidity 与 Foundry**：仍然成立。EVM 对 calldata 越界读返回零字这条语义没变，"Solidity 越界读 siblings"变体照旧可用；Foundry 1.x（2025 年起）取代 0.2 线后 cheatcode 名称有调整，老测试要先改再跑。
+- **L3｜z3 4.13 对验证器做符号执行**：条件可用。把 `verify()` 抄成 Python 再用 z3 求解仍是最省事的自动化手段，但只适用于纯算术分支；碰到 keccak 或整份 Solidity 合约要走 hevm/halmos，z3 单独啃不动。
+- **L4｜缺 tree_size 的验证器**：仍然成立，仍是最高频出法。只传 `(leaf,index,siblings)` 的接口无法判断路径长度是否合法，空证明短路、追加兄弟、`index+2**len(path)` 三类探测的命中率最高。
+- **L4｜MPT/SMT/Verkle 变体**：条件可用。MPT 与 SMT 题稳定存在，SMT 的非成员证明要检查"目标位置是否真的是空叶"；Verkle 题极少，以太坊的 Verkle 迁移时间表多次推迟（以官方路线图为准），2026 年主网状态仍是 MPT。
+- **验证**：用同一份 `[a,b,c]` 与 `[a,b,c,c]` 跑构建函数比 root，相同即复制末叶碰撞成立；再对验证器分别提交 `siblings=[]`、`siblings` 长度 +1、`index+2**len(path)` 三组，任一返回 accept 就说明长度与索引绑定缺失。
+
 ## 攻击链与解题流程
 
 ### Step 1：定位验证入口与参数来源

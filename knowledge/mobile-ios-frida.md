@@ -190,6 +190,21 @@ sys.stdin.read()
 - 长任务要 `Interceptor.flush()`，否则部分 hook 的 `onLeave` 不触发。
 - 脚本超过 ~2000 行或含大数组时改用 `--runtime=qjs`，V8 在 iOS 内存受限进程里更容易 OOM。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（ObjC/Swift runtime 的方法枚举与符号语义、Mach-O 符号表）｜L2 实现/库层（Frida 16/17 的 API 行为、bridge 拆包、Interceptor/Stalker 语义）｜L3 工具/环境层（越狱方案与路径、Gadget 重签、Developer Mode、ARM64e PAC）｜L4 题型/出题层（越狱 hook、Gadget 包、反调试对抗）；iOS 没有「随便 attach」，第一分支永远是设备是否越狱、进程是否可调试。
+- **L1｜ObjC 方法枚举与 type encoding**：仍然成立。`ObjC.classes.X.$ownMethods` 只列本类实现、`$methods` 含继承，方法名冒号数量即参数个数，`v24@0:8@16` 这类编码的含义未变；`args[0]` 是 self、`args[1]` 是 `_cmd`、业务参数从 `args[2]` 起，参数位写错是 hook 不触发或崩溃的第一大原因。
+- **L1｜纯 Swift 方法不走 ObjC runtime**：仍然成立。未标 `@objc` 或不继承 NSObject 的 Swift 类不会出现在 `ObjC.classes` 里，符号是 `$s6Target...` 的 mangled name，要先 `swift-demangle` 再按模块基址加偏移 hook；`__swift5_types` 等段保存类型元数据，符号被 strip 后仍可从这里恢复。
+- **L2｜Frida 17 的 API 改名**：窗口收窄。`Module.findExportByName` 被 `Module.getGlobalExportByName` 取代，老脚本直接抛 `TypeError`；17（2025-05）还把 bridge 拆成独立包，只装核心包时 `ObjC.classes` 的可用性要按安装清单核对，别把「装少了」当成「目标不支持」。
+- **L2｜`Interceptor` 与 `Stalker` 语义**：仍然成立。attach 只观察、replace 换实现且要自己接回原逻辑、`Interceptor.revert` 撤销后再叠加会栈溢出，这套语义到 Frida 17 未变；`Stalker.follow` 仍有 10–50 倍开销，主线程长开会被 watchdog 杀掉，只适合短时抓调用链。
+- **L2｜`Memory.scan` 的分段策略**：仍然成立。单次范围建议 ≤4 MB，大范围要分段循环，否则同步扫描阻塞主线程、目标被系统杀掉；扫字符串用 hex pattern 比在 JS 侧过滤快一个数量级，这条在 iOS 17/18 的内存布局下依旧成立。
+- **L3｜越狱窗口与 rootless 路径**：窗口收窄。iOS 15–16.6.1 走 Dopamine，checkm8 机型可到 iOS 17/18 的 palera1n，rootless 越狱的文件在 `/var/jb` 下、frida-server 路径也要跟着改；A12 及以后在 iOS 17+ 无公开越狱，只能走 Gadget，支持矩阵以工具发布说明为准。
+- **L3｜Gadget 重签与 iOS 14+ 校验**：条件可用。`Frameworks/` 内每个文件都要单独签、且与主程序同 Team，漏一个就报 `code signature invalid`；iOS 16+ 还要开 Developer Mode 才能 attach，无人值守场景下 `interaction: script` 比 `listen` 稳，端口冲突时改 `FridaGadget.config`。
+- **L3｜反调试的三层写法**：仍然成立。`ptrace(PT_DENY_ATTACH=31)`、`sysctl` 读 `P_TRACED=0x800`、以及内联 `svc #0x80` 直接发 26 号系统调用，后两者能绕开对 `ptrace` 符号的 hook；对策顺序是先 hook `ptrace`/`sysctl`，再 patch 检测函数返回 0，最后才动线程名与文件名。
+- **L3｜ARM64e 与 PAC**：仍然成立。函数指针带 PAC 签名，`Interceptor.attach` 传裸指针可能触发 `PAC authentication failure`，要先 strip 再 attach；新机型上这条比反调试更常导致「脚本加载成功但 hook 完全不触发」。
+- **L4｜载体从越狱机转向 Gadget**：条件可用。真机 Frida 题的载体从「越狱机 + frida-server」转向「Gadget 重签包 + 静态定位 + 定向 hook」，因为越狱窗口收窄；纯反调试对抗题仍常见，但更多是「给脚本问为什么秒退」的排错形态，而不是从零写绕过。
+- **验证**：`frida --version` 与设备上 `frida-server --version` 必须一致，`frida-ps -Uai` 能看到目标 bundle id，`frida -U -f <bid> --no-pause -l hook.js` 后脚本 `send` 里至少出现一次业务参数，且改返回值后目标行为随之改变（登录由失败变成功），才算 hook 真正生效而非只命中副本。
+
 ## 攻击链与解题流程
 
 以下五步有严格依赖：没确认设备能力就注入，注入方式选错就白忙；没定位到符号就 hook，等于盲猜。

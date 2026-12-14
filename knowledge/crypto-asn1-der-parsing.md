@@ -127,6 +127,19 @@ DER 的硬约束：必须 definite、长度必须最短、INTEGER 必须最短�
 6. **OPTIONAL/缺省字段**：缺 `basicConstraints` 被当成 CA、缺 `keyUsage` 被放行。
 7. **证书字段重复**：多个 CN/SAN 时不同库取不同项（"最后一个 CN" vs "第一个"）。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（X.690 的 BER/DER 编码规则是否仍成立）｜L2 实现/库层（OpenSSL、pyasn1、asn1crypto、cryptography 的解析严格度）｜L3 工具/环境层（Python、发行版 OpenSSL 版本、默认校验策略）｜L4 题型/出题层（"同一字节流两种解析"还考不考）；越靠 L1 越稳，靠 L2 的解析器差分最容易被一次依赖升级打散。
+- **L1｜BER 宽松解析与 DER 唯一编码的分歧**：仍然成立。X.690 里 DER 要求定长、最短长度、INTEGER 最短字节、SET OF 排序，只要验证方与签名方用了不同严格度的解析器，"同一数值多种编码"就能绕；这是结构性缺陷，2023 年后依旧成立。
+- **L1｜INTEGER 冗余前导与 BIT STRING 未用位数**：仍然成立。`02 03 00 00 05` 在 BER 下仍是 5，BIT STRING 首字节的未用位数一旦被忽略，SPKI 里嵌的公钥就能整体移位；正文「INTEGER / OID / BIT STRING 细则」这一节与库版本无关。
+- **L2｜OpenSSL 3.x 的 `asn1parse` 与 `-strparse`**：窗口收窄。1.1.1 已于 2023-09-11 EOL，3.4（2024-10）成为主线，`-strparse` 仍在，但 3.0 起走 provider 架构后对畸形长度报错更早；想复现宽松解析要显式 `-inform BER`，不能指望默认容忍。
+- **L2｜pyasn1 0.5+ 与 asn1crypto 1.5+ 的严格度差**：条件可用。pyasn1 的 `der` 解码器默认接受不定长（`0x80` 加 EOC），asn1crypto 更接近严格 DER；正文「解析器差分」这条路要求两个库都跑并对比结构，只跑一个会漏掉主解。
+- **L2｜cryptography 迁到 Rust 解析器**：窗口收窄。自 3.4（2021）起 X.509 与 PKCS 解析走 Rust 实现，43.0（2024-07）与 OpenSSL 3.4 在"尾随字节、多重解析"上的行为已经不同；跨库比对必须实测，不能按 OpenSSL 的宽松度推断。
+- **L3｜Python 3.13 的 `ssl` 默认安全等级**：条件可用。3.13 的 `ssl.create_default_context()` 仍按 OpenSSL 3.x 的安全等级拒绝 SHA-1 签名与弱密钥，"用 MD5 签证书"的路子已死；纯 ASN.1 编码层绕过不受影响，但验证逻辑得自己写。
+- **L3｜X.509 证书链的现代默认**：窗口收窄。2023 年后主流校验路径普遍要求 CA 证书带 basicConstraints CA:TRUE 与 keyUsage，v1 证书、缺扩展的中间 CA 都会被拒；`openssl verify -x509_strict` 能复现这套严格检查。
+- **L4｜题型现状**：条件可用。2014 年 BERserk 那一代"签名覆盖原始字节、解析却取数值"的题仍在出，但形式从"给证书"变成"给两个解析入口的源码"；正文按偏移记录 TLV 的流程比记历史编号更有用。
+- **验证**：`openssl asn1parse -inform DER -in task.der -i` 记下每个 TLV 的偏移，再用 `python -c "from asn1crypto import x509; print(x509.Certificate.load(open('task.der','rb').read()).native.keys())"` 跑一遍，两边偏移与字段数一致才说明没有被多重解析。
+
 ## 攻击链与解题流程
 
 ### Step 1：解析成带偏移的树

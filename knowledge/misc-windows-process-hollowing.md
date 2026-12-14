@@ -128,6 +128,20 @@ ETW-TI（`Microsoft-Windows-Threat-Intelligence`，GUID `{F4E1897C-BB5D-5668-F1D
 
 扫描节律：内存扫描器一般按固定周期（常见 30 秒到 5 分钟）遍历进程，对每个进程做三件事——读 `PEB.ImageBaseAddress`、`VirtualQueryEx` 看区域类型、把内存节与磁盘节做 hash 比对。把映像分片写到多个不连续区域、或让主映像仍为 `MEM_IMAGE` 而载荷藏在其它节，都是在跟这个节律抢时间。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（PE 映像映射与 `.reloc` delta 修补、`SEC_IMAGE` section 语义、PEB 与 `PROCESS_BASIC_INFORMATION` 结构）｜L2 实现/库层（`CreateProcessW`/`NtUnmapViewOfSection`/`NtCreateProcessEx`、TxF、`CONTEXT` 偏移）｜L3 工具/环境层（HVCI 与 CI 策略、Sysmon 25、pe-sieve 与内存扫描节律）｜L4 题型/出题层（Hollowing/Doppelgänging 在 CTF 里还以什么形式出现）。
+- **L1｜Hollowing 五步骨架**：仍然成立但条件更多。`CREATE_SUSPENDED` → `NtQueryInformationProcess(ProcessBasicInformation=0)` → 读 `PEB+0x10` → `NtUnmapViewOfSection` → 原址 `VirtualAllocEx` 的路径在 Win7 SP1 到 Win11 24H2 全版本语义未变；变的是第 4 步在启用 HVCI/CI 或较严 `ProcessMitigation` 时可能返回 `STATUS_ACCESS_DENIED (0xC0000022)`。
+- **L3｜HVCI 对主映像卸载的拦截**：窗口收窄。Win11 22H2 起 HVCI 在更多消费级机器上默认开启，24H2 延续，主映像 `NtUnmapViewOfSection` 被拒的概率上升；被拒后只能退回"不卸载直接覆盖节"，此时主映像仍是 `MEM_IMAGE`、Sysmon 25 可能不触发，判据要从区域类型换成节 hash 与入口点异常。
+- **L2｜PEB 与 `ImageBaseAddress` 偏移**：仍然成立。x64 下 `PEB+0x10`、`ProcessParameters+0x20`、`ImagePathName+0x60`、`CommandLine+0x70` 跨 build 稳定度较高，但正文"写代码前用 `dt ntdll!_PEB` 现查"仍是唯一可靠做法；32 位进程对应 `+0x8`/`+0x10`，跨位宽读错会崩在 `ERROR_PARTIAL_COPY (299)`。
+- **L2｜Doppelgänging 的 TxF 依赖**：已失效（在部分构建上）。`CreateFileTransactedW` 自 Windows 8 被标注 deprecated，Win10/11 仍可调用，但 Windows 11 24H2 与 Server 2025 的部分构建已禁，`fsutil transaction list` 报 `The request is not supported (50)`、`CreateTransaction` 返回 `ERROR_CALL_NOT_IMPLEMENTED (120)`；拿不到 TxF 就整条链失效，只能退 Hollowing 或 Herpaderping。
+- **L1｜`.reloc` 的 delta 修补**：仍然成立。`IMAGE_BASE_RELOCATION` 块结构、`DIR64=10`/`HIGHLOW=3`/`ABSOLUTE=0` 的语义与 PE32/PE32+ 的 `ImageBase` 偏移（0x1C/0x18）未变；`SizeOfBlock` 为 0 或越界必须停止遍历仍是"写完必崩"的分水岭，优先让 `VirtualAllocEx` 拿到原基址把 delta 压成 0 依然最省事。
+- **L2｜x64 用 `Rcx` 劫持入口**：条件可用。`Rip=RtlUserThreadStart`、`Rcx=&BaseThreadInitThunk` 的初始状态与 `CONTEXT` 偏移（`Rcx 0x80`、`Rsp 0x98`、`Rip 0xF8`、总大小 0x4D0）在 2023–2026 未变；开了 CET 影子栈的进程上直接改 `Rip` 更容易触发控制保护，改 `Rcx` 仍是更稳的写法。
+- **L2｜Doppelgänging 与 Herpaderping/Ghosting 的边界**：仍然成立（技术形态）。`SEC_IMAGE` 让内核按 PE 语义映射，省掉卸载与逐节写；Herpaderping 靠"创建进程后回写良性文件"骗事后扫描，Ghosting 靠 `FILE_FLAG_DELETE_ON_CLOSE` 让磁盘无残留；24H2 上不依赖 TxF 的只有后两条，优先级应反过来排。
+- **L3｜Sysmon 25 与扫描节律**：仍然成立。事件 25（ProcessTampering，Sysmon 13.00 起）的 `Image is replaced`/`Image is locked for access` 两个取值仍是 Hollowing 类最直接的日志，配合事件 1 的 `Hashes` 与事件 7 的 `ImageLoad` 缺口可交叉定位；pe-sieve 0.3.9+ 与 hollows_hunter 默认配置仍能命中，属高可见度原语。
+- **L4｜题型迁移**：条件可用。这类题从"复现 Hollowing"转向"给一份 dump 或 Sysmon 日志判断用了哪一支"，出题点集中在 `MEM_PRIVATE` 主映像、`GetMappedFileNameW` 返回空、以及"磁盘文件合法但节 hash 不符"这三条判据；正文 Step 2 的 PEB 探针与 Step 3 的逐节 hash 比对仍是得分主线。
+- **验证**：对目标进程跑一次 PEB 探针读 `PEB.ImageBaseAddress` 并 `VirtualQueryEx` 看 `Type`，`0x20000` 即 Hollowing 硬证据；再 `GetMappedFileNameW` 确认返回空（err=6），最后 `fsutil transaction list` 判断 TxF 是否可用；三点在一台 26100 机器上五分钟内可跑完。
+
 ## 攻击链与解题流程
 
 ### Step 1 采集受害进程的磁盘与内存基线

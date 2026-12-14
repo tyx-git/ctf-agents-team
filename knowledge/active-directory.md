@@ -163,6 +163,21 @@ impacket-ntlmrelayx -tf targets.txt -smb2support
 
 或中继到 LDAP/ADCS HTTP 端点。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/协议层（Kerberos 票据语义、NTLM 挑战响应、SMB/LDAP 签名要求）｜L2 实现/库层（impacket、Certipy、NetExec、BloodHound 的具体版本行为）｜L3 工具/环境层（Windows Server 2025 默认策略、时钟同步、端口暴露）｜L4 题型/出题层（靶场式 AD 题与 CTF 单域题的差别）；L1 的路径十年有效，L3 的一次默认策略变更就能让整条链断掉。
+- **L1｜Kerberoasting**：仍然成立。对有 SPN 的账户请求 TGS 再离线爆破，只需普通域用户，原理不随版本变；变化在加密类型，域强制 AES 后拿到的是 etype 17/18，hashcat 要换 `19600/19700` 系列，判据是先看票据 etype 再选模式。
+- **L1｜AS-REP Roasting**：仍然成立。对关闭"需要预认证"的账户直接要 AS-REP，判据是用户属性 `DONT_REQ_PREAUTH`；`-m 18200` 只对 RC4 票据有效，AES 票据要换对应模式（以 hashcat 示例哈希为准），否则跑再久也解不出。
+- **L1｜NTLM 中继**：已失效。Windows 11 24H2 与 Windows Server 2025 起 SMB 出站与入站默认强制签名，Responder 抓到的 NTLM 响应无法再直接中继到 SMB 文件共享；剩下的路径是未开 EPA 的 LDAP 与 ADCS HTTP 端点。
+- **L1｜NTLMv1**：已失效。微软已从 Windows 11 24H2 与 Windows Server 2025 移除 NTLMv1，2024 年把全部 NTLM 标为 deprecated，2026 年初又公布了默认禁用 NTLM 的计划（以官方公告为准）；靠 NTLMv1 降级的老 writeup 只能打在旧系统上。
+- **L2｜impacket 套件**：仍然成立。`GetUserSPNs`、`GetNPUsers`、`secretsdump`、`getST` 在 0.12/0.13 线仍是主力，命令名与参数基本未变；风险在依赖，Python 3.13 环境里要确认 pyOpenSSL 与 cryptography 已跟上，否则报的是导入错误而不是认证错误。
+- **L2｜Certipy 与 ADCS**：条件可用。ESC1（模板允许请求者指定 SAN 加客户端认证）仍是最常见入口，`certipy-ad find -vulnerable` 的判定逻辑没变；ESC8 依赖未开 EPA 的 HTTP 注册端点，2023 年后微软在 ADCS 上推进 EPA 强制，默认环境的窗口明显收窄。
+- **L2｜BloodHound CE**：条件可用。2023 年起社区版 BloodHound CE 取代旧版，`bloodhound-python` 采集的 zip 仍能导入，但 CE 后端换成 Neo4j 5 后，老教程里的 Cypher 查询要改写；最短路径查询本身不受影响。
+- **L3｜NetExec（nxc）**：仍然成立。`nxc smb`/`nxc ldap` 已取代 CrackMapExec 成为默认，2023 年分叉后命令前缀从 `cme` 变 `nxc`，老 writeup 里的 `crackmapexec` 在 Kali 2023 之后的镜像里要么没有要么行为不同。
+- **L3｜Kerberos 的 5 分钟时钟容忍**：仍然成立。默认偏差超过 5 分钟就报 `KRB_AP_ERR_SKEW`，容器与 CI 环境的时钟漂移仍是最常见失败原因；先 `ntpdate` 或 `rdate` 对齐再打，比换工具更快。
+- **L4｜题型重心**：条件可用。CTF 里的 AD 题多为单域加直接给凭证，2023 年后更多走"ADCS 提权加委派"组合而不是单点 Kerberoast；纯 Kerberoast 已降为热身，判据是题目有没有给 CA 名或模板名。
+- **验证**：`nxc smb <dc> -u user -p pass` 输出里的 signing 字段能直接确认目标是否强制签名，`impacket-GetUserSPNs corp/user:pass -dc-ip <dc> -request` 输出的 etype 决定 hashcat 模式，两步就能判定本文的 Kerberoast 与中继路径是否还成立。
+
 ## 攻击链与解题流程
 
 ### Step 1：拿初始凭证

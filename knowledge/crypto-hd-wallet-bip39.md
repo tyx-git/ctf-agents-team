@@ -143,6 +143,20 @@ BIP44 路径 `m / purpose' / coin_type' / account' / change / address_index`：`
 
 ETH 用 **Keccak-256**（原始 padding `0x01`，不是 NIST SHA3 的 `0x06`），且取**未压缩**公钥去掉 `0x04` 的 64 字节。混用这两点是最常见的"地址对不上"来源；`hashlib.sha3_256` 结果错误，必须自己实现或装 `pycryptodome`。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（BIP39/BIP32 的派生公式与 secp256k1 本身是否仍成立）｜L2 实现/库层（eth-account、web3.py、ethers、bitcoinjs-lib 的具体版本行为）｜L3 工具/环境层（Node 与 Python 运行时、keystore 的 scrypt 参数、GPU 爆破成本）｜L4 题型/出题层（缺词补全、xpub 反推、重复 nonce 是否还常见）；规范层十年未动，失效全部发生在 JavaScript 生态的 SDK 重写和 Python 包的导入路径上。
+- **L1｜BIP39 熵、校验位与 2048 词表**：仍然成立。`ENT ∈ {128..256}` bit、`CS = ENT/32`、每 11 bit 查词表的映射自 2013 年提案以来没改，`abandon×11 + about` 仍是最稳的自检向量；128 bit 熵下末词枚举约 1/16 通过校验这条性质也没变，所以「末词暴力」在 2023–2026 的 12 词题上依然近乎秒杀。
+- **L1｜BIP32 主密钥与 CKD**：仍然成立。`HMAC-SHA512(Key="Bitcoin seed", Data=seed)`、CKDpriv 的两种输入形式、`k_i = parse256(I[:32]) + k_par mod n` 全部保持原样；「硬化派生不能由 xpub 完成」这条判据仍然一票决定 xpub 题能不能做，BIP44/49/84/86 只是路径约定不同，2023–2026 的 xpub 题仍按这条判据一票分流。
+- **L1｜PBKDF2 参数与 passphrase 语义**：仍然成立。盐仍是字面量 `"mnemonic" + NFKD(passphrase)`、迭代 2048、dkLen 64，且派生过程不校验助记词合法性；这意味着未知 passphrase 的题只能爆破 PBKDF2，而 passphrase 是否为空对公式毫无影响，2023–2026 的题仍按正文那套「先补词、再补 passphrase」的顺序排优先级。
+- **L2｜`eth-account` 0.11+ 与 `web3.py` 7.x（2024 年起）**：窗口收窄。正文点名的 `enable_unaudited_hdwallet_features()` 仍然必须显式调用，否则从助记词建账户直接抛异常；但 7.x 对 provider 与 middleware 的导入路径做过重整，老脚本里的 `web3.providers.rpc` 一类导入和 camelCase 别名需要按 7.x 文档改写，赛时抄 2021 年的题解大概率第一行就 ImportError。
+- **L2｜ethers v6（2023-02）**：已失效（对 v5 脚本）。v6 把 `ethers.utils.*` 全部上提到顶层，`ethers.utils.HDNode.fromMnemonic` 与 `Wallet.fromMnemonic` 在 v6 里分别换成 `HDNodeWallet.fromPhrase` 与 `Wallet.fromPhrase`；Node 20/22 上装到 v6 后跑 2021 年的题解脚本会得到 undefined 而不是报错，排查成本比直接重写还高。
+- **L2｜bitcoinjs-lib v6（2023）**：窗口收窄。v6 移除了 `bitcoin.HDNode` 与 `ECPair` 的旧式构造，派生交给独立的 `bip32` / `@scure` 系依赖，`fromSeed` 的返回类型也从 Buffer 改成对象；Node 22（2024-04 LTS）下 ESM/CJS 双入口更严格，`require('bitcoinjs-lib')` 仍可用但老教程的调用链基本全断。
+- **L3｜keystore v3 与 scrypt 爆破成本**：仍然成立。MetaMask 默认的 `scrypt(N=262144, r=8, p=1)` 让单次尝试落在毫秒到十毫秒级，hashcat 6.2.x 的以太坊钱包模式仍只能做每秒百到千次的量级，所以弱口令仍可离线破、「强口令 + 默认参数」仍不可破；2023–2026 的题给 keystore JSON 时基本都按弱口令设计。
+- **L3｜派生路径的语义漂移**：条件可用。BIP44 的 `m/44'/60'/0'/0/0` 仍是 EVM 默认，但 Taproot（2021-11 激活）带来 `m/86'/0'/0'/0/0` 这类新路径，同一助记词在不同路径下地址完全不同；2023 年后的题更爱在这里埋坑，判断路径是否含 `'`（硬化）比背路径更能定位问题。
+- **L4｜题型**：仍然成立。缺 1–2 个词补全、给 xpub 反推父私钥、多条签名共享 r 恢复私钥三类在 2023–2026 仍是主流，且都能在正文的「现象 → 推断」表里三行定位；新出现的形态是把弱随机换成有偏的 `os.urandom` 截断，这时仍按「私钥空间被缩小」而不是「nonce 复用」处理。
+- **验证**：`python -c "from mnemonic import Mnemonic; m=Mnemonic('english'); print(m.to_seed('abandon '*11+'about','TREZOR').hex()[:8])"` 应输出 `c55257c3`，再用 `node -e "console.log(require('ethers').version)"` 确认 SDK 主版本并按 v6 的 `fromPhrase` 重放一条派生路径，两者都对得上才说明本文主链路在当前环境成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 校验并补全助记词

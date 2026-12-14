@@ -130,6 +130,21 @@ Win32 等价物是 `CreateThreadpoolWork` / `SubmitThreadpoolWork` / `CloseThrea
 
 检测分工：Sysmon 7 抓 hook DLL 的多进程加载；Sysmon 10 抓远程写；ETW-TI 抓写/改保护/APC；栈回溯抓「回调帧」；内存扫描抓「无归属可执行页」。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/契约层（回调 API 的作用域、原型与返回值语义是否还成立）｜L2 实现/库层（ntdll 线程池、`NtSetInformationWorkerFactory`、CFG 插桩、UIPI 的具体行为）｜L3 工具/环境层（进程缓解策略、WDAC 与 Smart App Control、Sysmon 与 ETW-TI 配置、CET 开关）｜L4 题型/出题层（题面要你真注入还是判"谁在跑"）；L1 的作用域划分十年未变，L3 的缓解策略每年加一层。
+- **L1｜回调的两种作用域**：仍然成立。`EnumWindows`、`EnumChildWindows`、`CertEnumSystemStore`、`CreateTimerQueueTimer`、`InitOnceExecuteOnce` 都在**调用者进程**里回调——`EnumWindows` 枚举全屏窗口但函数在本进程执行，不能用于跨进程；真正跨进程的只有 `SetWindowsHookEx` 全局 hook、APC 与 worker factory 操纵三类，搞错作用域仍是头号返工原因。
+- **L1｜回调原型与返回值契约**：仍然成立。x64 前四个参数走 `RCX/RDX/R8/R9`、返回值在 `RAX`；`EnumWindows` 回调返回 `FALSE` 终止枚举，`EnumResourceTypesW` 必须返回 `TRUE` 才继续，`TpAllocWork` 的 callback 是 `VOID(PTP_CALLBACK_INSTANCE, PVOID, PTP_WORK)` 三个参数且第二个可控——这套契约到 Win11 24H2 未改，shellcode 仍要自己 `mov eax,1; ret`。
+- **L2｜`TpAllocWork` 与 `TpPostWork`**：仍然成立。`TpAllocPool` → `TpAllocWork` → `TpPostWork` → `TpReleaseWork` 的序列自 Win7 稳定，执行线程起始地址是 `ntdll!TppWorkerThread`，因此"线程起始地址不在模块内"这类规则天然失效；它是 .NET 与 Chrome 的基础设施，2026 年没有被限制的计划。
+- **L2｜Pool Party（worker factory 操纵）**：条件可用。`NtQueryInformationWorkerFactory` 读起始例程与线程计数、`NtSetInformationWorkerFactory` 改起始例程或抬 `WorkerFactoryThreadMinimum`，SafeBreach 2023 公开后覆盖 Win10 1903 到 Win11 21H2；24H2 未见针对性补丁，但 EDR 对 `NtSetInformationWorkerFactory` 已有专门规则，且必须先 `WriteProcessMemory` 构造结构体。
+- **L2｜CFG 对回调落点的校验**：窗口收窄。Win10 15063 起系统模块默认 `/guard:cf`，Win11 上 `user32`/`kernel32` 基本全量插桩，回调直接落私有页会 fast fail `0xC0000409`；缓解是 `SetProcessValidCallTargets`（需 `PROCESS_SET_INFORMATION`）或把 payload 放进签名模块代码洞，正文"CFG 从可选变必需"的判断成立。
+- **L2｜`SetWindowsHookEx` 与 UIPI**：仍然成立。低完整性进程不能把 hook 装进高完整性进程，返回 `NULL` 且 `GetLastError()=5`，这条从 Vista 起未松过；`WH_KEYBOARD_LL`/`WH_MOUSE_LL` 是低级 hook，回调在安装者进程执行、不会把 DLL 注入别处，只有需要 `hMod` 的全局 hook 才进目标进程。
+- **L3｜CET 与用户态 Shadow Stack**：条件可用（尚未默认）。到 2026 年用户态 shadow stack 仍需应用在清单或 `SetProcessMitigationPolicy` 里显式声明，因此对"直接把回调地址交给系统 API"无影响；受影响的只有用 ROP 链构造回调入口的手法，返回地址会被 shadow stack 比对。
+- **L3｜WDAC 与 Smart App Control**：窗口收窄。Win11 22H2+ 的 SAC 对新出现的未签名模块更严格，`SetWindowsHookEx` 需要落地的 hook DLL 更容易被 CodeIntegrity 3033/3077 拦；Pool Party 属纯用户态、不受 HVCI 影响，但受"远程写内存"遥测影响，两者的失败面完全不同。
+- **L3｜Sysmon 7/8/10 与 ETW-TI 的分工**：仍然成立。7 抓 hook DLL 的多进程加载（同一未签名 DLL 进多个 GUI 进程即指纹）、10 抓 `GrantedAccess` 为 `0x1F0FFF` 的远程写、ETW-TI 抓 `KERNEL_THREATINT_TASK_WRITEVM_REMOTE`，"有 10 无 8"是回调路线最稳定的遥测特征，2023 年后未被削弱。
+- **L4｜题型**：仍然成立。CTF 里多为"给线程栈或 Sysmon 事件让你判断是回调执行还是 `CreateRemoteThread`"，很少要求真做跨进程注入；判据是线程 `StartAddress` 落在 ntdll 且栈上出现私有页返回地址，而不是有没有新线程。
+- **验证**：跑正文 Step 3 的 `callback_probe.py`，确认 `lparam` 原样回传且回调线程号与主线程一致（证明作用域判断正确）；再 `Get-Process -Id $pid | Select -ExpandProperty Threads | Select StartAddress` 看新执行流起始地址是否落在 ntdll，配合 `pe-sieve /shellc 1 /threads` 有无无归属可执行页，三者一致才算当前环境下的结论成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 确定作用域与目标 API

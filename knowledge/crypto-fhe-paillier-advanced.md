@@ -123,6 +123,20 @@ CTF 里的 Paillier 题八成是"decrypt oracle 有过滤"，按语义分类：
 
 攻击方向：参数过小 → 直接格攻击 RLWE（转 `knowledge/lattice-crypto.md`）；解密结果可见 → 近似数攻击（Li-Micciancio, EUROCRYPT 2021）可恢复密钥；噪声泄漏/`noise_budget` 打印 → 推断密钥或做区分。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Paillier 正确性恒等式与 DCR 假设、同态运算表、阈值分片的可组合性）｜L2 实现/库层（python-paillier 的 `phe`、gmpy2、SEAL/OpenFHE/TenSEAL 的参数校验）｜L3 工具/环境层（Python 大整数上限、交互轮数、平台超时）｜L4 题型/出题层（oracle 过滤题、同态服务题、FHE 参数题）；L2 里停更的库是这一节最先变旧的部分。
+- **L1｜Paillier 的加法同态与正确性恒等式**：仍然成立。`(1+n)^m ≡ 1+mn (mod n²)` 与「λ 是随机部分的阶」这两条是 1999 年起的数学事实，2026 年不会变；题面给 `g = n+1` 就照 μ 公式直接实现，判据是 `L(g^λ mod n²)` 与 `n` 互素。
+- **L1｜重随机化绕过「密文只能用一次」的检查**：仍然成立。`c·r^n` 换掉随机数后明文不变、字节全变，这是同态性质而不是某个库的特性；判据是服务端比较的是密文字节还是解密后的值，比较字节的题一律先试重随机化再谈参数攻击。
+- **L2｜python-paillier（`phe`）1.5.x**：窗口收窄。上游自 2020 年后基本停更，最新仍停在 1.5.x，Python 3.13（2024-10）上能 import 但对 gmpy2 的 ABI 越来越敏感；装不上就按正文公式手写二十行 `pow` 加 `L` 函数，Paillier 本身比它的 Python 绑定长寿得多。
+- **L2｜Microsoft SEAL 4.x 与 OpenFHE 1.x 的参数表**：条件可用。正文那组 `poly_modulus_degree=4096`、`coeff_modulus` 总位宽约 109 bit、`t=1024` 是 SEAL 3.x 时代的示例，SEAL 4.1（2023）之后对安全级校验更严，4096 阶配这个位宽已属边缘；跑之前用 `CoeffModulus::MaxBitCount` 反查该阶数在目标安全级下允许的总位宽。
+- **L2｜CKKS 的 rescale 与噪声预算**：仍然成立。每层乘法大致损失 1 bit 精度、预算耗尽即结果不可信，这条经验在 OpenFHE 与 TenSEAL 上都没变；但各库打印预算的函数名不同（SEAL 叫 `invariant_noise_budget`），题面给什么名字就按什么名字读，别硬套。
+- **L3｜Python 大整数与 `n²` 的规模**：条件可用。1024 bit 的 `n` 对应 2048 bit 的 `n²`，纯 Python 仍是毫秒级；但 Python 3.11 起 `int` 转字符串默认上限 4300 位，脚本里 `print(c)` 会直接抛 ValueError，统一走 `hex()` 或先放宽 `sys.set_int_max_str_digits`。
+- **L3｜二分恢复的交互轮数**：窗口收窄。恢复 20 位以内的明文要 log₂(2^20) 约 20 轮，2023 年后多数平台把单题交互压到 30–60 次并要求单次往返小于 1 s；先测一次 RTT 再决定二分深度，否则会被超时打断在半路。
+- **L4｜题型从「oracle 过滤」转向「同态服务」**：仍然成立。攻击面换了：2019–2022 的题多是「decrypt 有值过滤」，2023 年后更多是「只回密文的同态计算服务」，正文第 4 节的非法 g、小模数、`r` 复用比 oracle 那节更常用。
+- **L4｜阈值 Paillier 与投票/拍卖场景**：仅历史题。这类题近三年在线上赛明显减少，出现的多是 `t=1` 退化或分片明文传输的简化版；遇到时先确认 `t` 与分片是否真的分散在多方，别一上来就写拉格朗日插值。
+- **验证**：`python -c "import phe; print(phe.__version__)"` 确认库版本后，用 `generate_paillier_keypair(1024)` 造一对密钥，验证 `decrypt(encrypt(5)+encrypt(3))==8` 与 `decrypt(encrypt(5)*7)==35` 两条同时成立，才说明同态路径与重随机化都没被新版本改掉。
+
 ## 攻击链与解题流程
 
 ### Step 1：识别方案与参数

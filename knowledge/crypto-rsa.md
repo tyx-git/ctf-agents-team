@@ -272,6 +272,21 @@ m = pow(c, inverse(e, phi), n)
 
 分解手段按因子大小选：因子都小（几十 bit）用试除或 `factor(n, limit=2^20)`；中等大小用 ECM（`ecm.factor(n)`）；一个因子远小于另一个时 ECM 仍最优。给了一个因子时，剩下两个的乘积就是 `n // p`，回到两素数流程。注意 `e` 必须与每个 `p_i-1` 互素，否则 `d` 不存在。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（RSA 的代数恢复与 Bleichenbacher/Manger 的攻击前提是否仍成立）｜L2 实现/库层（pycryptodome、gmpy2、SageMath 的 `small_roots`/`inverse` 具体行为）｜L3 工具/环境层（Python 版本、Sage 发行版、题目镜像的默认配置）｜L4 题型/出题层（还给不给裸参数、oracle 有没有限额）；L1 失效最慢，L3 一次镜像升级就能让脚本整体报废。
+- **L1｜Wiener 与 Boneh-Durfee 的小私钥界**：仍然成立。`d < N^0.25/3` 与 `d < N^0.292` 是定理不是实现，2023 年后的题里 `e` 与 `n` 同量级仍是「d 偏小」的第一判据；变化只在使用侧——正文那套 clone `mimoo/RSA-and-LLL-attacks` 再跑 `boneh_durfee.sage` 的路径基于 SageMath 9.5 时代的格构造，搬到 10.x 上要按仓库说明改参数，别直接照抄 `delta=0.292`。
+- **L1｜PKCS#1 v1.5 padding oracle**：窗口收窄。区间收缩与「填充合法/非法」的二分逻辑仍然成立，但真实协议已无可用的 RSA 密钥传输——TLS 1.3（RFC 8446，2018-08）删掉了 RSA 密钥交换，TLS 1.2 的实现也普遍统一了错误与耗时；今天只在自实现解密服务上按 Step 5 打，判据仍是两类错误可区分。
+- **L1｜奇偶 oracle 与 Manger 攻击**：仍然成立。奇偶二分只需 `n.bit_length()` 次查询，OAEP 首字节判据也只是模运算性质，两者都不随库版本变化；唯一容易翻车的是分支方向——先确认 oracle 返回的是「最低位为 1」还是「小于 n/2」，正文那句提醒到 2026 年依然是第一个坑。
+- **L2｜SageMath 的 `PolynomialRing(Zmod(n))` 与 `small_roots`**：条件可用。SageMath 10.6（2025-04）到 10.10（2026-09）的 `small_roots(X=, beta=)` 签名未变，但 `Zmod(n)` 是环不是域，系数求逆会抛 `ZeroDivisionError`，多项式必须 `monic()`；`beta` 只有「因子约 N 的一半」和「整模数」两档有明确语义，写错不报错、只返回空列表。
+- **L2｜pycryptodome 的 `Crypto.Util.number`**：仍然成立。3.20（2024-05）之后 `long_to_bytes`/`inverse`/`getPrime` 行为未变，仍是脚本里最稳的一层；注意它按最小大端字节输出，`hex()` 切片在明文高位为 0 时会丢掉前导零，解码 flag 一律以 `long_to_bytes` 为准。
+- **L2｜gmpy2 的 `iroot`/`gcdext`**：条件可用。`iroot` 返回的 `(root, exact)` 这一对仍是共模与小 e 的主路径，但 gmpy2 2.x 对负数的偶次根直接抛错，`e=3` 且 `c` 未归一到 `[0,n)` 时脚本会中断；替代是 `sympy.integer_nthroot`，慢一个数量级但容错更好。
+- **L3｜Python 3.11+ 的 int↔str 4300 位上限**：窗口收窄。2022-10 起默认限制生效，RSA 题里 `print(n)`、`json.dump` 大整数、甚至把大整数拼进字符串都会抛 `ValueError`；脚本开头 `sys.set_int_max_str_digits(0)`，或全程走 `hex()` 与 `to_bytes()`，否则本地 3.10 能跑、远程 3.12 镜像直接崩。
+- **L3｜1024-bit 模数的可分解边界**：窗口收窄。公开分解记录停在 RSA-250（829 bit，2020 年），1024-bit 的通用模数仍在能力之外，但 512-bit 以下用 Sage 的 `factor` 或 ECM 几分钟就能出因子；看到 256–512 bit 的 `n` 先跑试除与 ECM，不要一上来就写 Coppersmith。
+- **L4｜从「给参数」到「给 oracle 与限额」**：条件可用。2015–2019 的 RSA 题多是直接给 `n/e/c`，2023 年后的比赛更多给带速率限制的解密或验签接口，Bleichenbacher 动辄百万次查询会被配额挡住；先测单次往返延迟，再决定打 oracle 还是回去找参数生成 bug。
+- **L4｜生成脚本 bug 型（多素数、`dp` 泄露、共享素数）**：仍然成立。这类题由出题人写错 `getPrime` 或 CRT 产生，与库版本无关；判据仍是先 `gcd(c,n)`、再批量 `gcd(n_i,n_j)`、再看 `e*dp-1` 能否整除出 `p-1`，Step 2 的「越便宜越先做」顺序在 2026 年依然是最优解。
+- **验证**：`sage -c "print(version())"` 确认 Sage 版本，`python -c "import Crypto,gmpy2,sympy;print(Crypto.__version__,gmpy2.version(),sympy.__version__)"` 对表；再拿题目 `n` 依次试 `gcd(c,n)` 与 `iroot(c,3)`，最后对已知 `p_high` 跑一次 `small_roots(X=2^k, beta=0.5)`，返回非空且 `p*q==n` 才说明 Step 4 模板在当前环境仍可用。
+
 ## 攻击链与解题流程
 
 ### Step 1：参数提取

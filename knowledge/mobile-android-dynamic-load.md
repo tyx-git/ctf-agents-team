@@ -161,6 +161,21 @@ for (Object e : (Object[]) elements.get(pl)) {
 - 合规的替代方案是把 dex 放到 `code_cache/` 并设只读，或直接用 `InMemoryDexClassLoader`。
 - 分析时遇到 `SecurityException` 先看 `targetSdkVersion`，再决定是 patch 校验还是改走内存 dump。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/格式层（ClassLoader 语义与 dex 文件格式是否仍成立）｜L2 实现/库层（`DexClassLoader`、linker namespace、壳 so 的版本行为）｜L3 工具/环境层（Frida、`frida-dexdump`、jadx、Android 10/14/15 的平台限制）｜L4 题型/出题层（静态读 dex 还是必须动态 dump）；L1 最稳，L3 被 targetSdk 逐版收紧。
+- **L1｜三类 ClassLoader 的构造语义**：仍然成立。`DexClassLoader` 的 `optimizedDirectory` 自 API 26 起被忽略、`InMemoryDexClassLoader` 自 API 26 引入、`DelegateLastClassLoader` 自 API 27 引入，这些在 Android 16（API 36）未变；脱壳脚本仍可按 `pathList.dexElements` 反射取 `DexFile`。
+- **L1｜dex 格式与 magic 校验**：仍然成立。`dex\n035`/`dex\n039`、`header_size=0x70`、`endian_tag=0x12345678` 在 Android 14/15/16 未变，全内存扫描仍按这两个 magic 起手，扫到后必须核 `file_size` 才不是假块。
+- **L2｜Android 14 的动态加载只读要求**：条件可用。API 34（2023-10）起 targetSdk 34 的应用用 `DexClassLoader` 加载文件 dex 必须只读，否则构造即抛异常；`InMemoryDexClassLoader` 不受限，这正是 2024 年后壳集体转内存加载的直接原因。
+- **L2｜Android 10 的 home 目录执行限制**：仍然成立。API 29 起 targetSdk 29+ 不能执行 home 目录文件，`System.load("/data/data/<pkg>/files/x.so")` 在 Android 14/15/16 上仍失败；替代是 `nativeLibraryDir`，或 `memfd_create` 加 `/proc/self/fd/<fd>` 让 linker 走匿名映射。
+- **L2｜壳 so 与 `JNI_OnLoad` 解密点**：仍然成立。`libjiagu.so`、`libDexHelper.so`、`libshella-*.so` 一类命名与"在 `JNI_OnLoad` 完成自解密"的路径没变；但 2024 年后样本普遍加 ptrace、端口、maps 反调试，先过反调试再 hook 是硬前提。
+- **L3｜Frida 与 `frida-dexdump`**：条件可用。Frida 16 到 17（2024–2026）的 Java bridge 与 `Java.enumerateLoadedClasses` 接口基本稳定，`frida-dexdump` 2.x 仍是全内存扫描首选；注入即崩的壳要改名 frida-server 并延迟 attach，别用 `-f` 硬起。
+- **L3｜Android 15 的 16 KB page size**：窗口收窄。API 35（2024-10）起出现 16 KB 页设备，按 4 KB 对齐的壳 so 或自编译 so 在这些设备上可能 `dlopen` 失败；2025-11 起 Play 对新提交要求支持 16 KB，dump 出来的 so 也要按此复核。
+- **L3｜`jadx` 对 dump 产物的容错**：仍然成立。jadx 1.5.x（2023–2025）仍能读缺 checksum 的 dex，`dex2jar` 不能；dump 后先 `xxd -l 8` 核 magic、再看 `file_size` 与实际大小，决定修头还是重扫。
+- **L3｜`memfd` 与匿名可执行映射审计**：窗口收窄。Android 14（API 34）起对 `PROT_EXEC` 匿名映射的审计加强，Android 15/16 的部分厂商内核直接拒绝 `memfd_create` 加 `android_dlopen_ext`；遇到就退回 `nativeLibraryDir` 路线。
+- **L4｜题型**：仍然成立且更难。2023–2026 的 mobile 题普遍上商业壳或二次壳，"静态读 dex 直接出 flag"基本绝迹；主流解法是 dump、修头、对单类 hook，纯 `jadx` 打全包的做法已不适用。
+- **验证**：`unzip -l app.apk | sort -k1 -nr | head` 看到 `classes.dex` 与 APK 体积严重不匹配，且 `adb shell cat /proc/<pid>/maps | grep -E 'dex|memfd'` 出现 `files/` 或匿名映射，才算本文的"动态加载"前提成立；dump 后用 `xxd -l 8` 确认输出 `6465 780a 3033 35`。
+
 ## 攻击链与解题流程
 
 ### Step 1 判定是否动态加载及其形态

@@ -248,3 +248,19 @@ npiet piet.png                        # prints the flag
 **References:** RITSEC CTF 2018 — writeups 12261, 12268
 
 ---
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（IEEE 754 边界、XSLT 1.0 语义、矩阵快速幂这类由定义决定的东西）｜L2 实现/库层（libxslt 与 Saxon 的版本、Selenium 4.x 的 driver 获取方式、ffmpeg 的裸 PCM 支持）｜L3 工具/环境层（浏览器是否还带 XSLT、OCR 引擎、网络接口限速）｜L4 题型/出题层（纯模板/纯 DSL 题在今天还出不出了）；越靠数学越不过期，越靠浏览器实现越可能被一次版本更新整段删掉。
+- **L1｜IEEE 754 的 `MAX_SAFE_INTEGER` 边界**：仍然成立。2^53 等于 9007199254740992，`x === x + 1` 在它上面仍为 true，35C3 2018 的 `Number Error` 断言绕过靠的就是这条；BigInt（ES2020 起）没有改变 Number 之间的比较语义，写成 `9007199254740992n` 反而会绕过失败。
+- **L1｜XSLT 1.0 作为图灵完备 VM**：仍然成立（规范层）。`xsl:call-template` 的命名递归加上 `xsl:choose` 就能编码状态机，libxslt 1.1.39（2023-11）与 Saxon-HE 12（2023）里语义一致；正文用 `<drinks>` 当栈、`<course>` 当标签的做法不依赖实现。
+- **L1｜盲注时间 oracle（eval + 超时）**：仍然成立。判定与语言无关，只要服务端对用户片段设了 wall-clock 超时，长表达式与即时返回的差值就是布尔位；Lua 5.4（2020）的 `os.clock` 精度足以区分 10 秒挂起与瞬时返回。
+- **L1｜矩阵快速幂与 Tribonacci**：仍然成立。Fibonacci 类递推用 2×2 矩阵幂降到 O(log n)，Python 内建的 `pow(a, b, m)` 也是 O(log b)，正文的 Pwn2Win/FireShell 两题在今天照做即可，没有版本敏感点。
+- **L3｜浏览器对 XSLT 的支持**：已失效。Chrome 从 142/143 起对 XSLT 打弃用警告，Chrome 158（2026-11-17）正式移除 `XSLTProcessor` 与 `<?xml-stylesheet?>` 处理，靠浏览器渲染触发转换的题在最新版上只会看到裸 XML；替代是本地 `xsltproc` 或 Firefox，先把转换搬到命令行再谈解题。
+- **L2｜xsltproc 与 lxml 的 XSLT 1.0 限制**：仍然成立。libxslt 1.1.39 只实现 XSLT 1.0，`xsl:function`、`xsl:for-each-group`、`xsl:sequence` 这些 2.0/3.0 特性会直接报未定义指令；题面若真用了 2.0 语法，得换 Saxon-HE 12 或 Python 的 `saxonche` 包，别在 xsltproc 上反复改样式表。
+- **L2｜Selenium 4.x 与 Tesseract 5.4 的截图-OCR 链**：窗口收窄。Selenium 4.6（2022-10）起由 Selenium Manager 自动下载匹配的 driver，正文那种手动 `executable_path` 的写法在 4.10 之后已废弃，Chrome 大版本一升就对不上；Tesseract 5.4（2024-04）的 LSTM 对扭曲字体仍够用，但要先二值化并加 `--psm 7`，纯噪点背景得先用 Pillow 抹掉背景再送进去。
+- **L2｜用 ffmpeg 播 bytebeat**：仍然成立。ffmpeg 6.1（2023-11）与 7.1（2024-09）仍支持 `-f u8 -ar 8000 -i -` 从管道读裸 PCM；容器里通常没有 `/dev/snd`，离线解题更常见的是先落成 wav 再用波形图看周期性，而不是真的出声。
+- **L3｜OEIS 查询自动化**：窗口收窄。OEIS 的 JSON 查询接口要求带 User-Agent 且限速在每秒一次左右，无 UA 的脚本会被直接拒；离线替代是本地数列库，或者对已知递推直接用矩阵幂与特征方程，别把解题关键路径压在网络查表上。
+- **L4｜题型**：仍然成立但内核换了。35C3 2018 那批"纯 DSL / 纯模板"题在 2023 年后以"沙箱逃逸 + 约束求解"的形态延续，纯 OEIS 查表题基本绝迹；看到"只能提交模板""只能用比较运算"这类限制，先想 VM 化再想绕过。
+- **验证**：`xsltproc --version` 与 `python -c "import lxml.etree as e; print(e.LIBXSLT_VERSION)"` 确认 XSLT 实现，`ffmpeg -version | head -1` 确认 PCM 路径，最后在目标浏览器里打开一个带 `<?xml-stylesheet?>` 的 XML，能渲染成表说明该浏览器仍支持 XSLT，看到裸 XML 就按已失效处理。
+

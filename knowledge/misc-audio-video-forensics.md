@@ -144,6 +144,21 @@ minimodem 的调参很关键：`-i` 反相 mark/space（极性接反时全解成
 - 音轨要单独抽：`ffmpeg -i in.mp4 -vn -c:a pcm_s16le audio.wav`；多音轨时 `-map 0:a:1`。
 - H.264 码流：NAL 单元以 `00 00 01`/`00 00 00 01` 起始，type 1 非 IDR 片、5 IDR、6 SEI、7 SPS、8 PPS；SEI 的 user_data_unregistered（payload type 5）常被 x264 写入编码器版本字符串，也是藏 flag 的常见位置。用 `ffmpeg -c:v copy -bsf:v h264_mp4toannexb -f h264 out.264` 抽出裸流再解析。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/制式层（SSTV 的 VIS 与行时序、DTMF 频点、H.264 的 NAL 类型是否仍成立）｜L2 实现/库层（sstv、multimon-ng、minimodem、ffmpeg、zxing-cpp 的版本行为）｜L3 工具/环境层（Pillow 与 Python 版本、ffmpeg 参数弃用、无显示环境后端）｜L4 题型/出题层（频谱识图还是多模式时序拼接）。
+- **L1｜SSTV 的 VIS 头与 Robot 36 行时序**：仍然成立。1200 Hz 同步、1500 到 2300 Hz 的亮度映射、1900 Hz 中心与 VIS 的 7 位模式码，都是模拟制式，冻在上世纪；Robot 36 的 36 秒、320×240、YCrCb 交替行序也不会变，按 Martin 参数硬解仍会得到错色错位。
+- **L1｜DTMF 与 Bell202 的参数**：仍然成立。697 到 1633 Hz 的行列频点、每段 40 到 80 ms 的突发、Bell202 的 1200 baud 与其 1200/2200 Hz 的 mark 与 space，都是标准值；解码只是 DSP 问题，不随工具升级变化，极性反了用 `-i` 反相即可。
+- **L1｜H.264 的 NAL 与 SEI**：仍然成立。`00 00 01` 与 `00 00 00 01` 起始码、type 1 非 IDR、5 IDR、6 SEI、7 SPS、8 PPS 的表没变，SEI 里 payload type 5 的 user_data_unregistered 仍是 x264 写版本串与藏 flag 的常见位置；换 H.265 则是另一套 type 表。
+- **L2｜colaclanth 的 sstv 解码器**：窗口收窄。这个 Python 实现多年停更，在 Python 3.12 及以后配 Pillow 10 或 11 时常因图像 API 变动报错；能跑就固定环境，跑不通转 QSSTV 9.x 或 Windows 上的 RX-SSTV，别在依赖上死磕。
+- **L2｜multimon-ng 1.3 与 minimodem 0.24**：仍然成立。`-a DTMF`、`-a AFSK1200`、`-t raw` 与 `--rx 1200`、`--rx rtty` 的参数名未变，先看位流再谈解码的流程也照旧；minimodem 仍不支持 AX.25，APRS 要走 direwolf，这一点没变。
+- **L2｜ffmpeg 7.x 与 -vsync 弃用**：窗口收窄。7.1（2024-09）仍接受 `-vsync 0` 但会告警，替代是 5.x 起引入的 `-fps_mode passthrough`；正文抽帧命令在 7.x 上仍能用，但继续沿用旧参数在后续主版本有失效风险，新脚本直接用新参数。
+- **L3｜音频 LSB 与有损重编码**：条件可用。16-bit PCM 最低位替换数据、重编码后低位趋于随机，这条判据没变；但仅对无损容器成立，一旦题面给的是 mp3 或 aac，先排掉 LSB 路线转查频谱与时序。
+- **L3｜VFR 与两个帧率字段**：仍然成立。`r_frame_rate` 是标称最小帧率、`avg_frame_rate` 是平均值，两者不等且 `nb_frames` 与时长对不上即 VFR；抽帧仍必须 `-fps_mode passthrough`，否则 ffmpeg 会按恒定帧率补帧或丢帧，时序数据直接毁掉。
+- **L3｜MP4 的 box 与 MKV 的 EBML**：仍然成立。`udta`、`free`、MKV 的 `Attachments` 仍是主要藏点，`exiftool` 与 `mkvextract` 仍是第一动作；注意用 ffmpeg 重封装会重建 moov 并丢掉 `free` 与 `udta` 里的原始字节，先取元数据再转码。
+- **L4｜题型重心**：窗口收窄。2023 年后单纯"拖频谱图找字"的题减少，更多是"SSTV 多模式猜加频谱拼图加视频时序"的复合题；8-bit、11025 Hz 的单声道低采样仍是最强信号，见到就先怀疑隐藏数据而不是先降噪。
+- **验证**：`soxi in.wav` 看采样率与位深，`ffprobe -v error -show_entries stream=avg_frame_rate,r_frame_rate,nb_frames -of default=nw=1 in.mp4` 判 VFR，`multimon-ng -t wav -a DTMF in.wav` 验调制识别，最后 `sox in.wav -n spectrogram -X 1600 -Y 900 -o spec.png` 出图对照本文的频率判据。
+
 ## 攻击链与解题流程
 
 ### Step 1 先做"无声体检"

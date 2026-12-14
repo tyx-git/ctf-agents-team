@@ -215,6 +215,21 @@ pairing 输入每对 `192 = 64(G1) + 128(G2)`，返回 `1` 当且仅当 `Π e(P_
 
 CTF 形态：题目给 Solidity verifier 与链上状态，要求构造 `proof` 让 `verifyProof` 返回 true。常见破法：找 `k=0`（空输入返回 1）、找可抵消对、利用 G2 坐标编码顺序把某点写成 `O`（全零 128 字节在部分实现里被当作无穷远点）。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（双线性性质、Tate 与 ate 配对、最终幂是否仍成立）｜L2 实现/库层（py_ecc、arkworks、gnark 以及链上 precompile 的地址与编码）｜L3 工具/环境层（Sage 的扩展域、压缩点解析）｜L4 题型/出题层（BLS 聚合还是自实现配对）；L1 的代数几十年不动，变化几乎全在「哪条曲线、哪个 precompile、哪套编码」。
+- **L1｜双线性 `e(aP,bQ) = e(P,Q)^{ab}` 与三条推论**：仍然成立。`e(P,O)=1`、`e(−P,Q)=e(P,Q)^{−1}`、`e(P,Q+R)=e(P,Q)·e(P,R)` 让几乎所有伪造签名题退化成解加法方程，这条与曲线和库版本无关；先把验证式搬到指数上，再决定要不要解离散对数。
+- **L1｜BN254（alt_bn128）的安全裕量**：窗口收窄。254 位基域在数域筛改进后的估值只有约 100 位，2019 年后新协议普遍转 BLS12-381，2023 年后连以太坊的新用途也走 BLS12-381；CTF 仍高频用 BN254 只是因为常数短、手算方便，别把它当现代默认曲线。
+- **L1｜hash_to_curve 与域分隔符（RFC 9380）**：条件可用。2023-08 定稿后 DST 字符串的构造有明确格式，题目若抄旧草案的 `hash_to_curve` 会缺 `QUUX-V01-CS02` 一类前缀；缺 DST 或 DST 被跨协议共用时，本文的跨上下文重放路线成立，反之不必在这上面耗时间。
+- **L1｜Miller loop 与最终幂的顺序**：仍然成立。比较配对值必须在最终幂之后，只比未约化值会得出相反结论；反过来题目若泄露 Miller loop 中间值，可以直接拿它做双线性运算而不必求逆，这个送分点与实现无关。
+- **L2｜BLS12-381 的两套点编码**：仍然成立。压缩点 48 与 96 字节、flag 位定义、以及 G2 的 `(x_c0,x_c1)` 与 BN254 的 `(x_c1,x_c0)` 顺序相反，混用必错；这套编码由 ZCash 与以太坊生态固定多年，跨库搬运时逐字段核对字节序比读文档快。
+- **L2｜以太坊 precompile：BN254 的 0x06–0x08 与 EIP-2537 的 BLS12-381**：窗口收窄。BN254 的 `ecAdd`、`ecMul`、`ecPairing` 自 Byzantium 起就在，2019 年 Istanbul 的 EIP-1108 只是降价；2025-05 的 Pectra 又加了 EIP-2537 的 BLS12-381 precompile（0x0b–0x11），链上配对不再只能选 alt_bn128，读合约题先看调用地址再判曲线。
+- **L2｜py_ecc 的 `bn128` 与 `optimized_bls12_381` 两套 API**：条件可用。py_ecc 6.x 起把 BLS12-381 的优化实现单列，`pairing()` 返回的 GT 元素仍需显式 `final_exponentiate`；照老教程写 `pairing(Q, P)` 时注意 ate 配对的参数顺序是反的，否则会得到「值不同但都合法」的假失败。
+- **L3｜SageMath 10.x 的 `GF(p^k)` 与 `EllipticCurve`**：仍然成立。手算小实例的 Miller loop、构造 sextic twist、验证子群阶，仍是在 Sage 里最省事；`p` 是 381 位时扩展域运算慢，先降到 toy 曲线验证公式再上真参数。
+- **L4｜题型：BLS 聚合与 rogue key 及 PoP**：仍然成立。2023 年后的配对题多考「公钥可注册但没验 PoP」「消息没进哈希」「聚合时消息相同」，本文 rogue key 与子群检查两节是主战场；纯数学伪造（直接解离散对数）几乎不是出题方向。
+- **L4｜「自己实现配对」题**：仅历史题。2018–2020 年还有要求手写 Miller loop 的题，现在基本直接给 py_ecc 或链上 verifier；遇到要求实现 final exponentiation 的题先估时间成本，通常不如直接调库再伪造输入。
+- **验证**：跑 `python -c "from py_ecc.optimized_bls12_381 import G1, G2, pairing; print(len(str(pairing(G2, G1))))"` 确认库路径与配对方向可用，再用一条 toy 曲线验证 `e(aP,bQ) == e(P,Q)^{ab}`；链上题则 `grep -n "ecPairing" Contract.sol` 定位调用地址，落在 0x06–0x08 是 BN254、0x0b 起才是 EIP-2537 的 BLS12-381。
+
 ## 攻击链与解题流程
 
 ### Step 1：还原验证式

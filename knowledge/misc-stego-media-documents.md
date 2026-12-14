@@ -293,6 +293,20 @@ dd if=blob.bin of=part.png bs=1 skip=1234 count=5678
 
 常见修复手法：补 PNG 签名 `printf '\x89PNG\r\n\x1a\n' | dd of=broken.png conv=notrunc`；缺 JPEG 头则补 `FF D8 FF E0 00 10 4A 46 49 46 00 01`，缺尾则追加 `FF D9`；重算 CRC 用 `zlib.crc32(type+data)` 写回 4 字节大端；补 ZIP 中央目录用 `zip -FF broken.zip --out fixed.zip`；补 PDF xref 用 `qpdf broken.pdf --qdf fixed.pdf`。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/格式层（PNG chunk、JPEG 段、ZIP 头标志位、PDF 增量更新、OOXML 即 ZIP 这些容器语义是否仍成立）｜L2 实现/库层（ExifTool、binwalk、steghide/stegseek、zsteg、qpdf、FFmpeg、Pillow 的具体版本行为）｜L3 工具/环境层（发行版打包差异、Python 版本、字体与编解码器、容器里缺 GL 的 sox/ffmpeg）｜L4 题型/出题层（CTF 仍以单文件隐写为主，真实取证转向手机与云侧）；L1 几乎不动，L3 是每年翻车的地方。
+- **L1｜PNG chunk 结构与宽高修复**：仍然成立。`length|type|data|crc` 的大端布局、IHDR 前 8 字节是宽高、CRC 覆盖 `IHDR` 加 13 字节数据这些性质自 PNG 1.2 起未变，2024 年后新出的 APNG 只是多了 `acTL`/`fcTL`/`fdAT` 三个 chunk，本文「PNG 结构与 chunk 级隐藏」整节可直接用；判据仍是 `pngcheck -v` 报 CRC 错、而 `zlib.decompress(idat)` 的长度反推能对上高度。
+- **L1｜ZIP 伪加密的两个 flag 位**：仍然成立。本地头 `PK\x03\x04` 偏移 +6 与中央目录 `PK\x01\x02` 偏移 +8 的 general purpose flag bit0，在 2023 年后的 zip 库（libzip、Go archive/zip、Python zipfile）里语义没变，两处都清零即解；注意别碰 bit3，它决定长度字段是否走数据描述符，改错会从「能列出不能解压」变成「连列出都失败」。
+- **L2｜ExifTool 13.x 的默认行为**：窗口收窄。ExifTool 12（2023 前）到 13.x（2024-05 起）的读取面没变，但 13 系列把部分 JPEG 私有标签的命名与分组挪了位置，脚本里写死 `-EXIF:UserComment` 这类路径可能取空；改用 `-a -u -g1` 全量 dump 再 grep，别赌字段名，`exiftool -b -ThumbnailImage` 抽取缩略图这条最常用的路径则一直有效。
+- **L2｜binwalk 2.3.x 与 3.x 的命令分叉**：窗口收窄。3.x 是 Rust 重写，签名扫描更快，但 `-e` 自动提取在 v3 中能力受限（以 ReFirmLabs 发布说明为准），本文 Step 2 与 Step 6 里「`binwalk -e` 一把梭」在 v3 环境下可能只给你偏移不给你产物；稳妥做法是用 `binwalk` 只取偏移，再 `dd bs=1 skip=... count=...` 手工切，切完 `file` 复核，这也更符合 CTF 需要精确控制的要求。
+- **L2｜steghide 0.5.1 与它的替代**：条件可用。steghide 0.5.1 自 2003 年后基本没更新，只支持 JPEG/BMP/WAV/AU，遇到渐进式 JPEG 或大文件会静默失败；真正的替代是 stegseek（复用 steghide 的格式但把口令爆破做到秒级）与 jsteg 类 DCT 工具。2023 年后的题若给 `steghide` 提示，先 `steghide info` 看有没有嵌入，再上 `stegseek` + rockyou，别手写循环。
+- **L2｜Pillow 10+ 的 API 清理**：已失效（针对旧脚本）。Pillow 10（2023-07）移除了 `Image.ANTIALIAS`、`Image.LINEAR`、`Image.CUBIC` 等常量别名，本文差分示例里若写 `img.resize(..., Image.ANTIALIAS)` 会直接抛 `AttributeError`；统一改成 `Image.Resampling.LANCZOS`。同一版本还收紧了 `ImageChops` 对模式不一致的处理，差分前两边都 `.convert("RGB")` 最省事。
+- **L3｜FFmpeg 6/7 的 `-vsync` 弃用**：窗口收窄。`-vsync 0` 从 FFmpeg 5.1 起被标记弃用，6/7 仍接受但告警，7.x 的部分构建里会直接报未知选项；本文抽帧命令要改成 `-fps_mode passthrough`，`-dump_attachment:t ""` 与 `select='gt(scene,0.3)'` 的写法不变。判据是抽出的帧数与 `ffprobe -count_frames` 对得上，而不是靠默认帧率猜。
+- **L3｜发行版打包的编码器缺口**：条件可用。2023 年后的 Debian/Ubuntu 镜像里 `sox` 常不带 MP3/Opus 支持（专利与依赖原因），`ffmpeg` 也可能被裁到只剩基础解码器；本文音频分支依赖的 `sox ... spectrogram` 与 `multimon-ng` 需要 libsox-fmt-all 与 22050 Hz 输入，先 `sox --i -a` 与 `ffmpeg -decoders | grep -i opus` 探一次能力，再决定用哪条链。
+- **L4｜题型从单层隐写转向多容器嵌套**：仍然成立但重心变化。2019 年前多是「一张 PNG 藏 LSB」，2023 年后更常见「PNG 尾接 ZIP、ZIP 注释里放 base64、解出来再是一层 PDF 增量更新」，本文「双层容器」与「PDF 多版本与图层」两节的判据价值高于任何单点工具；遇到多 `%%EOF` 先按偏移切历史版本，比直接 `qpdf --decrypt` 更快命中。
+- **验证**：`exiftool -ver` 应 ≥13、`python3 -c "import PIL;print(PIL.__version__)"` 应 ≥10、`binwalk --help` 里确认 `-e` 是否仍存在，三条一起判；再拿一张已知正常的 PNG 跑 `pngcheck -v` 与 `zsteg -a` 应无报错，随后对本文的宽高修复脚本喂一张 CRC 正确的图，能原样解出宽高才算工具链在当前机器上完整。
+
 ## 攻击链与解题流程
 
 ### Step 1：基线指纹

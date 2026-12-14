@@ -296,6 +296,21 @@ bulk_extractor -e email -o out disk.img
 
 ---
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（MBR/GPT、NTFS、ext4 的磁盘布局是否仍成立）｜L2 实现/库层（Sleuth Kit、libewf、qemu-nbd、photorec 的具体版本行为）｜L3 工具/环境层（内核模块、/dev/fuse、loop 设备、线上靶场的权限限制）｜L4 题型/出题层（「给 raw dd 找删除文件」是否已被 VHDX/qcow2 加加密容器的流水线取代）；越靠 L3 越容易被一次容器策略整体带走。
+- **L1｜MBR/GPT 与备份头**：仍然成立。446 起的 4 个 16 字节表项、510 处的 55 AA、GPT 主头在 LBA1 且备份在最后一个 LBA，这套布局没有改；`gdisk` 用 r 再 b 把备份表转正仍是 2023 年后「分区表被删」题的第一解法，判据是 mmls 什么都不认、但 fsstat 在某个扇区偏移上能认出文件系统。
+- **L1｜ext4 磁盘格式与 orphan_file**：仍然成立但多了一段。0xEF53 魔数、128/256 字节 inode、extent 树都没动，内核 6.x 不改磁盘格式；不过 mke2fs 1.47.0（2023-02）起默认开启 orphan_file，fsstat 输出会多出一段、按固定偏移读 superblock 之后区域的脚本会错位。
+- **L1｜NTFS 的 MFT 与 $UsnJrnl**：仍然成立。1024 字节记录、常驻/非常驻 $DATA、ADS 与 $UsnJrnl 的语义自 3.1 未变；但 Windows 11 24H2（2024）在消费级机器上默认开设备加密，镜像里 BitLocker 的 -FVE-FS- 头出现频率明显上升，先找恢复密钥再谈 MFT。
+- **L2｜Sleuth Kit 4.12**：条件可用。fls/icat/fsstat/tsk_recover 的接口在 4.x 内保持稳定，4.12 仍不解析 APFS，遇到 APFS 镜像要走 libfsapfs 或 apfs-fuse；同样也不解析 BitLocker 与 LUKS 头，加密容器必须先解开才能交给 TSK。
+- **L2｜libewf 与 ewfmount**：条件可用。E01 的 EVF 头与分段压缩没变，但 ewfmount 依赖 FUSE，容器靶场里经常因为没有 /dev/fuse 直接失败；退路是 `ewfexport -t raw` 先转 raw 再用 TSK 的 -o 偏移链，2023 年后在 CTF 环境里这比现场修 FUSE 快得多。
+- **L2｜qemu-nbd 挂 VMDK/QCOW2/VHDX**：仍然成立。`modprobe nbd max_part=16` 加 `qemu-nbd -r -c` 在 6.x 内核上照样好用；但 qemu 7.x（2023）之后对链式快照与 backing file 校验更严，给的是差分 VHDX 时要先 `qemu-img info --backing-chain` 把父盘补齐，否则读到的是全零。
+- **L2｜photorec 7.2**：条件可用。按签名扫、对碎片化文件无效这条性质不变；7.2 之后对 exFAT 与 APFS 的覆盖仍有限，「删除恢复」应优先走元数据路径（fls、ntfsundelete），photorec 只当元数据被清空后的兜底，2024 年的题里直接 photorec 往往只捞到缩略图。
+- **L3｜LUKS2 成为默认**：窗口收窄。cryptsetup 2.1（2019）起 luksFormat 默认 LUKS2 加 Argon2id，2023 年后题目给的加密容器基本都是 LUKS2；老脚本按 LUKS1 的 592 字节头偏移读 key slot 会直接错，hashcat 也要按 LUKS2 模式跑，Argon2id 的内存参数直接决定爆破是否可行。
+- **L3｜容器与 CI 里的内核能力**：窗口收窄。CTF 线上环境通常不允许 insmod、没有 /dev/nbd0、loop 设备也可能被禁用，整套「挂载后取证」的流程会整体失效；纯用户态路径（TSK 直接读镜像加 `fls -r -o`、`icat` 导出）是唯一稳定方案，2024 年后的题解脚本默认应走这条。
+- **L4｜题型重心**：仍然成立。从「给 raw dd 找删除文件」扩到「给 VHDX/qcow2 + LUKS + 嵌套 ext4」，2023 年后的磁盘题更像一条容器流水线，先判格式再判分区再判文件系统的顺序比任何单个工具都重要，本文的只读原则也从未过时。
+- **验证**：`qemu-img info img.qcow2` 与 `mmls img` 两条先定型，再 `fsstat -o <起始扇区> img` 确认文件系统，最后 `fls -r -o <偏移> img` 能列出含 deleted 标记的条目；三步里任何一步报「不是文件系统」，就先回去核对扇区与字节偏移的换算。
+
 ## 攻击链与解题流程
 
 **Step 1：识别格式。** `file` + `qemu-img info` + 头部 16 字节 hexdump。分段镜像先 `cat` 合并。

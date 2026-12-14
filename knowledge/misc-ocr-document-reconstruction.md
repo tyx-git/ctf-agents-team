@@ -114,6 +114,21 @@ load_when: 题目给的是图像而非文本，需要把像素还原成可读字
 - **PRNU**：传感器模式噪声，理论上最可靠，但需要同机多张参考图；CTF 里基本只在题面明示「同一相机」时才可用。近似做法是高通滤波后取残差相关性。
 - **元数据**：`exiftool` 看 `Software`、`ModifyDate`、`History`、`XMP`；Photoshop 保存会写 `Photoshop` 段，部分工具会留 `Application`。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（psm/oem 的编号语义、极性-dpi-倾斜三大约束、Otsu/Sauvola 与 ELA 的数学性质）｜L2 实现/库层（tesseract 5.x、pytesseract、OpenCV 4.x、PaddleOCR 3.x、Pillow、img2table 的具体版本行为）｜L3 工具/环境层（NumPy/Python 版本、tessdata 语言包分发、GPU 与 onnxruntime、题目容器镜像）｜L4 题型/出题层（要的是识别、结构化，还是「这张图是否被改」）。L1 十年不动，L2 一年一次破接口，L3 最容易被一次 `pip install -U` 整体带走。
+- **L1｜psm 与 oem 的取值语义**：仍然成立。`--psm 6/7/8/11/13` 与 `--oem 1` 的编号在 tesseract 4.1 到 5.5（2024）之间没有改动，正文那张 psm 表照查；失效的是 `--oem 0`：legacy 引擎模型不在 `tessdata_best`/`tessdata_fast` 分支里，5.x 官方分发只给 LSTM，遇到老题解写 `--oem 0` 直接改成默认值重跑。
+- **L1｜极性、dpi、倾斜三大约束**：仍然成立。tesseract 期望黑字白底、300 dpi 等效、水平行，这是训练分布决定的，与版本无关；白字黑底必须先 `bitwise_not`，宽度低于 800px 先放大，倾斜超过 3 度先 deskew，否则正文 Step 2 的基线输出会是空串——这条 2023 年后唯一的变化是多模态模型能直接读图，但它给不出 `conf` 与坐标，结构化仍要回到本链。
+- **L2｜tesseract 5.4/5.5 的分发形态**：条件可用。5.x 主线（2024 年仍以 5.4 与 5.5 为主）的 CLI 参数没变，`--psm`/`--oem`/`-c tessedit_char_whitelist` 全部可用；但官方只发源码与少数平台包，Linux 上 `apt install tesseract-ocr` 装的常是发行版自己回填的 4.x 或 5.3，`--dpi`、`preserve_interword_spaces` 的行为要按实际 `tesseract --version` 复验，别拿文档版本当环境版本。
+- **L2｜Pillow 10.0 移除旧常量**：已失效。2023-07 的 Pillow 10.0 删掉了 `Image.ANTIALIAS`、`Image.LINEAR`、`Image.CUBIC` 这批别名，正文 ELA 脚本用的 `Image.open(...).convert("RGB")` 与 `save(..., "JPEG", quality=)` 不受影响，但从老题解抄来的 `img.resize(..., Image.ANTIALIAS)` 会直接 `AttributeError`，统一换 `Image.LANCZOS` 或 `Image.Resampling.LANCZOS`。
+- **L2｜NumPy 1.24/2.0 的别名清理**：窗口收窄。`np.float`/`np.int`/`np.bool` 在 1.24（2022-12）已移除，2.0（2024-06）又清掉 `np.float_`、`np.unicode_`、`np.NaN`，正文脚本里的 `np.uint8` 显式 dtype 写法不受影响，但旧题解的 `np.float` 会在导入期就炸；opencv-python 要选与 NumPy 2 兼容的 4.10 及以后 wheel，实在装不上就钉 `numpy<2` 并同步降 OpenCV。
+- **L2｜PaddleOCR 3.x 的接口重排**：窗口收窄。2025-05 的 PaddleOCR 3.0 换了调用面，2.x 的 `PaddleOCR(use_angle_cls=True).ocr(img, cls=True)` 在 3.x 上要改成 `predict()` 与 `use_textline_orientation`，照抄 2.7–2.9 的脚本会 TypeError；它在正文里的定位（自然语言端到端兜底、中文与手写）没变，但跑之前先 `python -c "import paddleocr; print(paddleocr.__version__)"` 分流两套参数。
+- **L2｜img2table 与版面工具链**：条件可用。`img2table` 1.x 的 `borderless` 模式仍是无线表格的省事入口，但它依赖 OpenCV 与 pytesseract 的版本组合；2024 年后 PaddleOCR 自带的 PP-Structure 表格识别在中文表单上更稳，正文 Step 4 的选型顺序应改成「先 PaddleOCR 表格、再 img2table 兜底」，`layoutparser` 的 Detectron2 后端在 Python 3.12/3.13 上基本装不动，别在比赛里现场编译。
+- **L3｜tessdata 语言包与 vert 模型**：条件可用。精度优先仍选 `tessdata_best`，但它 LSTM-only，`--oem 0` 直接不可用；容器里 `apt` 装的 `chi_sim` 不代表 `chi_sim_vert` 也在，竖排题必须先 `tesseract --list-langs` 确认 vert 模型存在，否则 `--psm 5` 只会吐乱码，改走「旋转 90 度 + 普通模型」更省时间。
+- **L3｜超分工具与取证链互斥**：仍然成立。Real-ESRGAN 系工具会「生成」笔画，识别链可以用、取证链绝对不能用；2023 年后手机与社交平台普遍内置超分与二次压缩，题面给的「原图」可能已被平台重存，做 ELA 前先 `exiftool` 看 `Software`/`History` 并读量化表，确认不是转存产物再下结论。
+- **L4｜题型重心迁移**：窗口收窄。纯「读一段印刷体」的题在 2023 年后明显减少，多模态模型直接读图就够；剩下三类：非自然语言字符集（七段/点阵/验证码）、版面结构题（表格/多栏/坐标对齐）、以及「图是否被改」的取证题。后两类仍必须走本文的预处理与 ELA 链，因为模型给不出像素级证据与可复现命令。
+- **验证**：`tesseract --version` 与 `tesseract --list-langs` 确认引擎与语言包，对同一张图跑 `tesseract chall.png - --psm 6` 与 `--psm 11` 各一次比对差异；再 `python -c "import cv2, PIL, numpy; print(cv2.__version__, PIL.__version__, numpy.__version__)"`，若 Pillow ≥10 或 NumPy ≥2 而脚本报 `AttributeError`，说明踩的是本文标记的 L2 失效项，换常量或别名而不是改算法。
+
 ## 攻击链与解题流程
 
 ### Step 1：判定题型与保真要求

@@ -173,6 +173,20 @@ David Wells 在 2021 年公开的 process argument spoofing 就是把第 1 条�
 - **Defender ASR**：`Block process creations originating from PSExec and WMI commands`（GUID `d1e49aac-8f56-4280-b9ba-993a6d77406c`）与 `Block Office applications from creating child processes`（`d4f940ab-401b-4efc-aadc-ad5f3c50688a`）都是父子链规则，PPID 伪造正是为了绕它们；但 ASR 在部分版本上会同时校验发起者令牌，单改 PPID 不够。
 - **进程树重建**：把 Sysmon 1 与 5（Terminate）、Sysmon 3（NetworkConnect）按 PID 关联，能看到"子进程脱离父进程存活"的形态，这是纯 PID 字段无法隐藏的。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（`PROC_THREAD_ATTRIBUTE_PARENT_PROCESS` 的属性编码、`NtCreateUserProcess` 的 `PS_ATTRIBUTE_LIST`、令牌与完整性级别模型）｜L2 实现/库层（kernel32 的 `CreateProcessW`/`CreateProcessWithTokenW`、`NtQueryInformationProcess` 的类号、Sysmon 与 ETW-TI 字段）｜L3 工具/环境层（会话隔离、PPL、ASR、24H2 的默认缓解）｜L4 题型/出题层（父子链伪造题在 CTF 里是否还作为主线）。
+- **L1｜`PARENT_PROCESS` 属性语义**：仍然成立。`0x00020001`（属性号 1 加 `PROC_THREAD_ATTRIBUTE_INPUT` 位）的编码自 Vista 起未变，Win11 24H2 仍按同一路径解析，漏 `EXTENDED_STARTUPINFO_PRESENT` 则属性表被整体忽略；写成 `0x00020002` 或漏设 `si.cb` 会得到 `87`，这两个仍是最高频的失败点。
+- **L1｜PPID 伪造顺带提权（令牌继承）**：条件可用。子进程默认继承被指定父进程的主令牌，把父进程设为 `winlogon.exe`/`services.exe` 就能拿 SYSTEM，前提是能对该父进程拿到 `PROCESS_CREATE_PROCESS`；PPL 进程（`lsass.exe` 默认 `RunAsPPL`）在 2023 年后的默认配置上直接 `ERROR_ACCESS_DENIED`，可用面比正文写作时更窄。
+- **L3｜跨会话与跨完整性限制**：窗口收窄。父子必须在同一 Session，Win10 1809 之后低 IL 指定高 IL 父进程通常直接失败，跨会话得到的是 `ERROR_ACCESS_DENIED` 而不是"创建成功但父进程错乱"；在 Session 0 的服务里做这件事前先用 `ProcessIdToSessionId` 比对目标会话。
+- **L2｜命令行两份副本的对抗**：条件可用但方向变了。创建瞬间的副本（`PsSetCreateProcessNotifyRoutineEx` 拿到的 `CreateInfo->CommandLine`，Sysmon 1 与 4688 的来源）不可改写，PEB 里的 `CommandLine` 可被 `PROCESS_VM_WRITE` 改写；所以"挂起→改 PEB→恢复"只能骗事后读 PEB 的采集器，2021 年公开的 process argument spoofing 在装了 Sysmon 的机器上依旧立刻暴露。
+- **L2｜`NtCreateUserProcess` 的独立参数指定**：仍然成立。`PsAttributeParentProcess`/`PsAttributeToken`/`PsAttributeImageName` 让父 PID、令牌与映像路径三者解耦，内核不校验 `CommandLine` 与 `ImagePathName` 的一致性，这条缝隙 2023–2026 未封；代价是实现复杂、`PS_ATTRIBUTE_NUM` 随 build 扩展，编号硬编码会踩坑。
+- **L3｜4688 命令行审计的默认状态**：条件可用。4688 需要先开"审核进程创建"与"在审核事件中包含命令行"，默认关闭的机器上 `Creator Process Name` 与 `Process Command Line` 都是空的，此时父子链结论只剩 Sysmon；反过来在开了审计的环境里，`Creator Process Name` 为 `-` 就是"创建者已退出"的硬信号。
+- **L2｜ETW-TI 的不可篡改性**：条件可用。`Microsoft-Windows-Threat-Intelligence`（`{F4E1897C-BB5D-5668-F1D8-040F4D8DD344}`）只对 PPL 与签名消费者开放，进程与内存类事件带内核侧父 PID 与映像名，是"事后无法改写"的一层；拿不到订阅权限时不要假设这层不存在，EDR 侧通常已经在用。
+- **L3｜ASR 父子链规则**：条件可用。`Block process creations originating from PSExec and WMI commands` 与 `Block Office applications from creating child processes` 两条 GUID 规则在 2023–2026 仍在，PPID 伪造正是为绕它们；但部分版本会同时校验发起者令牌，只改 PPID 不够这一点在 24H2 上更明显。
+- **L4｜题型迁移**：条件可用。这类题 2023 年后更常以"给一份 Sysmon/4688 日志判断哪条父子链是伪造的"出现，而不是让你现场写注入器；正文 Step 3–Step 5 的"创建后从外部校验四份数据"最贴近出题意图，变体里"只伪造 PPID 不继承令牌"是当前成本最低的一种。
+- **验证**：用 `Get-CimInstance Win32_Process -Filter "ProcessId=<child>"` 取 `ParentProcessId` 与 `CreationDate`，与该父进程的 `CreationDate` 比较确认时间不倒挂；再 `Get-WinEvent -LogName Microsoft-Windows-Sysmon/Operational -MaxEvents 50` 过滤事件 1，看 `ParentImage` 是否可解析（显示 `<unknown>` 即伪造痕迹）；两步在任意 19045/22631/26100 上可复现。
+
 ## 攻击链与解题流程
 
 ### Step 1 侦察父进程与令牌面

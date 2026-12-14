@@ -278,3 +278,18 @@ print(tfo_send('10.13.37.99', 3737, b'SyN cat ./secret/me/not/flag.txt'))
 **Key insight:** Classic port scans (`nmap -sS`, `nc -vz`) don't carry SYN data, so TFO-only services look silent. When a challenge hints at RFC 7413 or "knock with data", send the payload *inside* the SYN (either via `MSG_FASTOPEN` or a crafted Scapy packet) and watch for a response. The prefix ("SyN" here) is often the service's auth token since it's visible in the first 3-4 bytes of any sniffed SYN.
 
 **References:** Insomnihack 2019 — Net1, writeups 13988, 13989, 13990
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（RFC 7871 ECS、DNSSEC 链、AXFR/IXFR 语义是否仍成立）｜L2 实现/库层（BIND 工具版本、dnspython 2.x 的 API、tshark 字段）｜L3 工具/环境层（容器里有没有 dnsutils、内核 TFO 开关、DoH 让明文查询消失）｜L4 题型/出题层（是自建权威服务器还是公网真实域名）；越靠 RFC 越稳定，越靠容器镜像越容易被一次基础镜像换掉。
+- **L1｜EDNS Client Subnet（RFC 7871）**：仍然成立。服务器按客户端子网返回不同记录是协议允许的行为，解析器与服务器也都可以合法忽略 ECS；`dig +subnet=10.13.37.1/24` 在 BIND 9.18/9.20 稳定分支上照旧，判据是同一域名换子网后 A/TXT 是否变化，不变化说明服务器不采信 ECS 而不是选项写错。
+- **L1｜DNSSEC NSEC walking**：窗口收窄。RFC 8482（2019）允许服务器对 `ANY` 只回最小应答，正文脚本里的 `dig ANY ... +dnssec` 在真实 DNS 上常常只拿到 HINFO；另外用 NSEC3（RFC 5155）签名的区无法直接按链遍历，只能离线破解哈希。判据是先单发一条 `dig +dnssec NSEC`，看有没有可跟随的 next name。
+- **L1｜IXFR=0 取历史记录**：条件可用。它要求服务器 `allow-transfer` 放行且保留 journal，托管 DNS 基本不提供，自建 BIND 9.18 的默认策略也常直接拒；判据是 `dig IXFR=0` 返回 `Transfer failed` 还是正常的 SOA 差值块，前者说明这条路在本题环境不存在。
+- **L1｜DNS rebinding**：条件可用。机制（TTL 1 秒 + 双 IP 轮换）没变，但浏览器侧多了两道路障：Secure DNS/DoH 把解析交给公共解析器（权威仍会被查，但中间缓存与 TTL 下限会拉长窗口），Chrome 一直在推进对"公网页面直连 127.0.0.1"的授权限制；2024 年后这类题多用题目自带的 headless 浏览器，而不是选手本机浏览器。
+- **L2｜dnspython 2.x 的 API**：窗口收窄。2.0（2021）删掉了 `dns.resolver.query()`，正文用的 `resolve()` 才是 2.x 写法；2.6/2.7（2024）仍保留 `resolve()`、`dns.edns.ECSOption` 与 `dns.query.udp(..., timeout=float)`，从老 writeup 抄来的 `resolver.query` 一律要改，否则第一步就 AttributeError。
+- **L3｜容器里的 dig 工具链**：条件可用。精简镜像常只有 busybox 的 `nslookup`，不支持 AXFR/IXFR、`+subnet`、`+dnssec` 这些选项；Debian 12 要装 `bind9-dnsutils`（9.18.x），Alpine 要装 `bind-tools`。判据是 `dig -v` 能否打印版本，打不出来就说明手上不是完整版 dig。
+- **L3｜TCP Fast Open（RFC 7413）**：窗口收窄。RFC 9293（2022-08）取代 RFC 793 成为 TCP 标准时并没有把 TFO 并进主线，它仍是独立扩展；客户端要 `sysctl -w net.ipv4.tcp_fastopen=5`（bit 0 与 bit 2），容器默认常是 1（只请求 cookie），Python 的 `sendto(..., MSG_FASTOPEN, ...)` 在 6.x 内核上仍可用，但 SYN 带数据还要求服务端也开。
+- **L3｜tshark 过滤与字段导出**：仍然成立。Wireshark 4.2（2023-11）与 4.4（2024）仍支持 `-Y "dns.qry.type == 1"` 与 `-T fields -e dns.qry.name`；真正会变的不是语法而是抓包本身——DoH/DoT 把查询搬进 443/853 后明文 DNS 直接消失，先按端口判断是不是加密 DNS，再决定要不要解 TLS。
+- **L4｜题型**：仍然成立。2026 年初 Nullcon 那批 ECS/NSEC/IXFR 题（正文三个例子）说明 DNS 题在 2023 年后集中在"自建权威服务器 + 非标准端口 + 协议细节"，公网真实域名上的 AXFR 题基本绝迹，跑题前先 `dig @host -p port` 直连，别走系统解析器。
+- **验证**：`dig -v` 确认工具链完整，`dig @host -p port ANY flag.example TXT +dnssec` 与 `dig @host -p port flag.example IXFR=0` 各跑一次，看应答里有没有 NSEC 链与 SOA 差值；再用 `tshark -r x.pcap -Y "dns" -T fields -e dns.qry.name` 导出一次查询名，四条都通才说明本文的 ECS/NSEC/IXFR/抓包路径在当前环境可用。
+

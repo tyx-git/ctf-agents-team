@@ -152,6 +152,21 @@ openssl ocsp -issuer inter.pem -cert leaf.pem -url "$(openssl x509 -in leaf.pem 
 keytool -importkeystore -srckeystore s.jks -destkeystore s.p12 -deststoretype PKCS12
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（RFC 5280 的字段与扩展 OID、RFC 6962/9162 的 SCT 结构、签名与链验证规则）｜L2 实现/库层（OpenSSL 3.x 的 `x509`/`asn1parse`、`cryptography`、JDK `keytool`、PKCS#12/JKS 容器实现）｜L3 工具/环境层（系统信任库、CA/B 基线要求与证书有效期、OCSP/CRL 服务存活、crt.sh 限流）｜L4 题型/出题层（给证书解字段、给域名查 CT、还是考弱参数与越权签发）。L1 十年不动，L2 改命令，L3 是这一节真正的失效来源。
+- **L1｜X.509 v3 字段与关键扩展 OID**：仍然成立。`subjectAltName`(2.5.29.17)、`keyUsage`(2.5.29.15)、`extKeyUsage`(2.5.29.37)、`basicConstraints`(2.5.29.19)、`AIA`(1.3.6.1.5.5.7.1.1) 的编号与语义由 RFC 5280 固定，2023–2026 没有任何改动；正文那张 OID 对照表可以直接当字典用，`iPAddress` 的 4/16 字节裸二进制判定同样不受库版本影响。
+- **L1｜SAN 取代 CN 做主机名校验**：仍然成立。现代客户端只认 SAN，CN 在 2017 年后已从主机名匹配里退出（Chrome 58 起），所以「CN 写着 flag 但 SAN 为空」的证书在浏览器里必然报错；CTF 里判断证书是否「能用」时先看 SAN，再看 `extKeyUsage` 是否含 `serverAuth`，别被 subject 的漂亮字符串骗过去。
+- **L1｜SCT 结构与 RFC 9162**：仍然成立。SCT 的 `version+log_id(32)+timestamp(8)+extensions+DigitallySigned` 布局自 RFC 6962 起未变，RFC 9162（2021-12）只是把它升级为 v2 并沿用同一编码；正文的「外层 OCTET STRING 头要剥掉再按 2 字节长度切」仍是解析失败的首要原因，2023 年后的证书一样适用。
+- **L2｜OpenSSL 3.x 的取证命令面**：仍然成立。`openssl x509 -noout -text -ext subjectAltName -ocsp_uri`、`asn1parse -i -dump`、`verify -untrusted`、`pkcs12 -nodes -info` 在 3.0（2021-09）到 3.4（2024-10）之间没有破坏性变更；唯一要改的是习惯——`openssl rsa` 在 3.x 里已不推荐，取公钥/看模数统一用 `openssl pkey`，`-modulus` 的输出仍带前导零，比对时要先统一大小写与去零。
+- **L2｜CA/B 证书有效期三连降**：窗口收窄。SC-081v3 于 2025-04-11 通过，2026-03-15 起公开信任 TLS 证书上限从 398 天降到 200 天，2027-03-15 降到 100 天，2029-03-15 降到 47 天；这意味着题面里「有效期两年」的样本只可能是 2026 年 3 月前签发或自签 CA，做时间线推理时要用签发日反推规则，而不是默认一年。
+- **L2｜OCSP 退场与 CRL 回潮**：窗口收窄。CA/B 在 2024 年把 OCSP 响应改为可选，Let's Encrypt 于 2025 年停止提供 OCSP（具体日期以官方公告为准），于是 `-ocsp_uri` 为空、`openssl ocsp` 请求超时变成常态；正文第 6 节的 OCSP 取证要先判空再 fallback 到 CRL 与短有效期策略，别再默认每张公开证书都有 OCSP 端点。
+- **L2｜JDK `keytool` 与 JKS/PKCS#12**：仍然成立。JDK 9 起默认 keystore 类型就是 PKCS12，但 `keytool -list -v -keystore x.jks` 仍能读老 JKS（`FE ED FE ED` 魔数），`-importkeystore` 转换命令从 JDK 8 到 JDK 21/23 都没变；注意 JDK 21 起强算法默认值收紧，用弱口令或 1024 位 RSA 的旧 keystore 可能直接报算法不可用。
+- **L3｜crt.sh 的可用性**：窗口收窄。crt.sh 仍是按域名、序列号、组织反查 CT 的首选，但 2024 年后排队与超时明显变多，`output=json` 大结果集容易断；正文 Step 5 的横向枚举应预留 certspotter 一类替代源，并在脚本里给单次请求设超时，否则一道题会卡在等 JSON 上。
+- **L3｜信任库与 `verify` 的默认行为**：条件可用。OpenSSL 3.x 不再把缺 `basicConstraints` 的自签证书当 CA，`openssl verify -CAfile` 的行为比 1.1.1 更严格；同时发行版信任库路径分裂（Debian 系在 `/etc/ssl/certs`，RHEL 系在 `/etc/pki/tls/certs`），写脚本时用 `openssl version -d` 取默认目录，别把路径写死。
+- **L4｜题型重心迁移**：窗口收窄。2018 年前后流行「解 SCT 看时间戳」的纯解析题，2023 年后更多转向三类：给域名从 CT 里挖隐藏子域、给弱参数证书考 RSA 分解或 ECDSA nonce 复用、给 JKS/p12 考口令与容器格式；私有 CA 不提交 CT，所以遇到自签链要立刻切回字段与签名路线，别在 crt.sh 上耗时间。
+- **验证**：`openssl version` 确认是否 3.x，对样本跑 `openssl x509 -in cert.pem -noout -dates -ext subjectAltName -ext authorityInfoAccess`，再 `openssl verify -CAfile root.pem -untrusted inter.pem leaf.pem` 看链是否闭合；最后把证书的 `notBefore`/`notAfter` 相减，若超过 200 天就说明它是 2026-03-15 之前签发或自签样本，可直接据此判断题目年代。
+
 ## 攻击链与解题流程
 
 ### Step 1 判型与解码

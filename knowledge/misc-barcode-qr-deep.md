@@ -141,6 +141,20 @@ zbarimg -Sdisable -Sqrcode.enable qr.png   # 只开 QR，减少误检
 - **UPC-A/EAN-8/ITF**：结构同类，ITF 是交叉二五码，需成对数字。
 - 一维码常见失败原因是"横向拉伸不足"（每模块 <2 像素）和"条纹方向错"（需旋转 90° 后按行扫描）。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（ISO/IEC 18004 的版本容量、Reed-Solomon 纠错、BCH 格式信息是否仍现行）｜L2 实现/库层（zbar、zxing-cpp、python-qrcode、Zint 的具体版本行为）｜L3 工具/环境层（扫描器默认参数、动态库依赖、Web 工具可用性）｜L4 题型/出题层（给整码直接扫，还是给缺损码考手工重建）。
+- **L1｜RS 纠错与 BCH 格式/版本信息**：仍然成立。GF(256)/本原多项式 0x11D、BCH(15,5) 生成多项式 0x537、18 位版本信息这些结构自第 2 版起没动过，ISO/IEC 18004:2015 只补了 Micro QR 与 ECI 的细节；zbar 0.23.92 与 zxing-cpp 2.3 都是按同一张表实现，所以"读格式信息反推掩码号与等级"这条手工修复主线到 2026 年仍然有效。
+- **L2｜zbar 0.23.92 的定位**：窗口收窄。`zbarimg -q --raw` 仍是最快的命令行入口，但 0.23.92 之后项目基本只做安全修补（2023–2026 无大改），对透视、低分辨率、反色的容忍度明显低于 zxing-cpp；2023 年后的题建议 zbar 与 zxing 双跑，把 `scanned 0 barcode symbols` 当成"需要预处理"而不是"码坏了"。
+- **L2｜zxing-cpp 2.3 与 pyzbar 的依赖链**：条件可用。zxing-cpp 2.3 的 `read_barcode` 一次返回格式、位置与文本，可以当主判；但 pyzbar 走 ctypes 找系统 libzbar，Windows 上 Python 3.12（2023-10）必须先把 `libzbar-64.dll` 放进 PATH 才能 import，Linux 要装 `libzbar0`，容器里经常缺，脚本要 try/except 降级到 `zxingcpp`。
+- **L2｜python-qrcode 7.4 与 Zint 2.13**：条件可用。生成侧 `qrcode.make()` 的 `version`/`error_correction`/`border` 语义没变，Zint 2.13（2023-11）一条命令能出 Aztec/DataMatrix/PDF417 对照图；真正容易踩的是生成默认带 4 模块静区边框，和题给图片直接逐像素 diff 永远对不上，要比就比 0/1 模块矩阵。
+- **L1｜掩码与模块放置**：仍然成立。8 种掩码条件与从右下角起两列一组蛇形向上/向下的放置顺序是规范的一部分，手工修复必须先反掩码再补模块，否则补对的模块也会被解错；变的是入口——2023 年后更多题直接给 qrazybox 工程或导出的 0/1 矩阵，而不是让你从截图里数模块。
+- **L3｜QRazyBox 工作流**：仅历史题。QRazyBox 停更在 2017 年前后，纯前端 JS，本地打开仍可用，但把它当主力修复工具的题在 2023 年后明显减少；现在更常见的是"给缺损图 + 给编码规则"让你自己写 RS 重算脚本，QRazyBox 只剩可视化核对的作用。
+- **L3｜分辨率与扫描器默认参数**：窗口收窄。手机拍摄题普遍单模块 2–3 px，`zbarimg` 默认不放大、不二值化会静默失败；OpenCV 4.10（2024-06）的 `QRCodeDetector` 与 contrib 的 `wechat_qrcode` 对透视更鲁棒，先放大 3 倍、补 4 模块静区、再二值化，通常比换库更有效。
+- **L4｜Aztec / DataMatrix / PDF417**：条件可用。这三种是独立标准（ISO/IEC 24778、16022、15438）而非 QR 变体：zbar 0.23.92 只覆盖部分一维码与 QR（2024 年仍如此），DataMatrix 要 zxing-cpp 或 libdmtx，Aztec 基本只有 zxing 系支持；题面出现中心同心方环或 L 形实线定位边就换库，硬套 QR 流程会空耗半小时。
+- **L4｜Code128 与 EAN 校验**：仍然成立。Code128 的 mod 103 校验（起始值加位置加权求和）、EAN-13 的 mod 10 与"首位由左侧奇偶图案决定"这些规则没变；一维码题九成败在每模块不足 2 px 和条纹方向错，与库版本无关，旋转 90° 后按行投影降采样仍是首选，2024 年后的变体多是在整页截图里叠噪声。
+- **验证**：`zbarimg -q --raw qr.png; echo $?` 与 `python -c "import zxingcpp,cv2;print(zxingcpp.read_barcode(cv2.imread('qr.png')))"` 双跑，两者都空再进预处理；手工修完用 `qrcode` 生成一张已知内容的 v1-L 码，核对格式信息 15 位反解出的掩码号与纠错等级是否自洽，这是最快发现补错方向的方法。
+
 ## 攻击链与解题流程
 
 ### Step 1 原始证据与多扫描器交叉

@@ -184,6 +184,21 @@ open(sys.argv[1] + ".tar", "wb").write(tar)
 print("version=%s compressed=%s -> %s.tar (%d bytes)" % (ver, comp, sys.argv[1], len(tar)))
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/语义层（`allowBackup`、`debuggable` 这些清单开关的默认值与含义）｜L2 实现/库层（`adb backup`、`run-as`、JDWP、`abe` 的具体版本行为）｜L3 工具/环境层（targetSdk、分区存储、`bmgr`、主机 JDK）｜L4 题型/出题层（"备份即通关"的老题还剩多少）；L1 几乎不动，L2 的入口在 Android 12 之后被整体改写。
+- **L1｜`allowBackup` 默认值为 true**：仍然成立。API 8 至今未变，Android 16（API 36）的 `<application>` 参考仍写默认 true；"不写就是关"仍是最高频误判，判据只能是 `aapt2 dump badging` 与 `dumpsys package` 双查，不能凭肉眼扫清单。
+- **L1｜`adb backup` 的弃用**：已失效（作为本地备份主路径）。Android 12（API 31，2021-10）标注弃用后，targetSdk 31+ 的包在 Android 14/15/16 上常"退出码 0、文件 0 字节"；判据是 `ls -l` 的字节数而不是命令是否报错，0 字节就直接转 JDWP/run-as/root。
+- **L2｜`dataExtractionRules`（API 31+）**：仍然成立。`<cloud-backup>` 与 `<device-transfer>` 双树在 Android 15/16 仍是区分云备份与设备迁移的唯一开关，且与 `adb backup` 各走各的路；判定前先 `aapt2 dump xmltree` 读二进制 AXML，别按旧式 `<full-backup-content>` 的 include/exclude 语义硬套。
+- **L2｜`debuggable` 的三个后果**：仍然成立。`run-as` 可用、VM 暴露 JDWP、`am set-debug-app` 可挂起等待调试器，这三条在 Android 16 上未变；`run-as` 的报错文案 `Package '<pkg>' is not debuggable` 从 Android 5 到 15 一致，可以直接当判据用。
+- **L2｜`run-as` 与 SELinux 域**：条件可用。run-as 切到 `untrusted_app` 域后仍读不到别的应用目录，Android 14/15 上这条边界没有松动；取二进制必须 `adb exec-out run-as <pkg> cat`，用 `adb shell` 会因 CRLF 破坏 SQLite 页，取回后先 `md5sum` 对齐。
+- **L2｜JDWP 抽象 socket 与 `jdb`**：条件可用。`adb jdwp` 只列 debuggable 进程，Android 14/15 上 `adb forward tcp:8700 jdwp:<pid>` 仍可用；但 `am set-debug-app -w` 会让应用卡在 `onCreate` 前，自动化脚本必须留超时并配 `am clear-debug-app` 收尾。
+- **L3｜`.ab` 头结构与 `abe` 解包**：仍然成立。magic `ANDROID BACKUP\n` 加版本/压缩/加密三行到 Android 16 未变；`abe` 仍是处理 AES-256 备份最稳的工具，但 PBKDF2 rounds 要从头部读，硬编码 10000 在自定义 rounds 的样本上会解不开。
+- **L3｜`bmgr` 与云备份**：窗口收窄。Android 12+ 上 `bmgr backupnow` 常被厂商 transport 拒绝，云备份还需要账号；`bmgr enabled` 返回 false 时任何 `.ab` 路线都不成立，这是"为什么备份没数据"的第一排查点，比反复重装快得多。
+- **L3｜主机 JDK 与 `jdb` 兼容性**：条件可用。`jdb` 在 JDK 17/21（2023 年后主流）上仍能 attach，但对 Kotlin 类与混淆名不友好；只读静态字段或调单个方法时，Frida 的 `Java.use` 比 `jdb instances` 更省事。
+- **L4｜题型**：仍然成立。2023–2026 年 debuggable/allowBackup 仍是"送分入口"，但"`adb backup` 一把梭拿数据"的老题只剩 targetSdk≤30 的镜像；新题更常把数据放 SQLCipher 或 `getNoBackupFilesDir()`，逼你走 run-as 三件套或内存 dump。
+- **验证**：`adb shell run-as <pkg> id | grep uid=`、`adb shell dumpsys package <pkg> | grep -c DEBUGGABLE` 与 `ls -l target.ab` 的字节数三处交叉，才能判断本文三条主路径（run-as / 备份 / JDWP）在当前镜像哪条可走；返回 `not debuggable` 与 0 字节同时出现时，只剩 root 一条路。
+
 ## 攻击链与解题流程
 
 ### Step 1 静态确认入口

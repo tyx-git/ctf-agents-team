@@ -169,6 +169,21 @@ codesign -dvvv Payload/Target.app 2>&1 | grep -E 'flags|Identifier|TeamIdentifie
 spctl -a -vvv -t install Payload/Target.app 2>&1 | head -5   # macOS 上预检
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Mach-O load command 与 dyld 的加载、`__RESTRICT` 判定、AMFI 启动校验顺序）｜L2 实现/库层（insert_dylib、optool、codesign、ldid 的具体行为）｜L3 工具/环境层（iOS 14+ 的 Team 校验、dyld4 启动闭包、Developer Mode、越狱与签名方案）｜L4 题型/出题层（静态插库、Gadget 打包、注入检测对抗）；先判「能不能注入」，再动手改二进制。
+- **L1｜Mach-O load command 常量**：仍然成立。`LC_LOAD_DYLIB`(0xC)、`LC_LOAD_WEAK_DYLIB`(0x80000018)、`LC_RPATH`(0x8000001C)、`LC_CODE_SIGNATURE`(0x1D)、`LC_ENCRYPTION_INFO_64`(0x2C) 的编号与 8 字节对齐要求从 iOS 9 延续到 iOS 18/26 未变，正文「Mach-O 结构与 load command 注入点」的手工流程照用；新增的难点是 `LC_DYLD_CHAINED_FIXUPS` 让 `__LINKEDIT` 偏移修正更复杂。
+- **L1｜`__RESTRICT` 阻断环境变量注入**：仍然成立。dyld 读到非空 `__restrict` 就跳过 `DYLD_INSERT_LIBRARIES`，但不阻止已链接的 `LC_LOAD_DYLIB`，所以「清段」与「静态插库」是两条互不替代的路径；这条判定在 iOS 17/18 上依旧有效，用 `otool -l | grep -A2 __RESTRICT` 一秒可判。
+- **L2｜`insert_dylib` / `optool`**：条件可用。两个工具都多年未大更新，对 arm64e 与新式 chained fixups 的包需要人工复核 `cmdsize` 与 `__LINKEDIT` 偏移，`insert_dylib` 还常见 `no space` 报错；替代路径是用 LIEF 或自写脚本插命令，能显式控制对齐，出错也好回退。
+- **L2｜嵌套重签顺序**：仍然成立。`Frameworks/*.dylib` → `*.framework` → `PlugIns/*.appex` → 主 `.app`，顺序反了会被外层签名覆盖；`codesign --verify --deep --strict` 无输出才算过，而 `--deep` 本身只是浅递归，嵌套 bundle 仍要逐层确认。
+- **L2｜`ldid -S` 伪签名**：条件可用。只对关闭校验的越狱设备有效，优点是免证书、可脚本化；iOS 15+ 的 rootless 越狱要签 `/var/jb` 下的二进制，路径与 entitlement 都要跟着改，直接沿用老脚本会签错对象。
+- **L3｜iOS 14 起的内嵌库 Team 一致性**：仍然成立。未与主程序同 Team 签名的 dylib 会被拒载，报 `code signature invalid` 而不是 `library not loaded`，所以注入库必须用同一证书签；这条比 `__RESTRICT` 更常成为「改完却没生效」的真实原因。
+- **L3｜dyld4 的启动闭包（iOS 15+）**：窗口收窄。dyld4 预计算 launch closure，手工改 Mach-O 后可能出现闭包缓存与文件不一致，表现为「改了没反应」或「启动即崩」，需要重装或等系统重建缓存才生效；老 writeup 里「改完直接跑」的步骤在新系统上不可靠，失败先怀疑缓存而不是改错。
+- **L3｜Developer Mode 与调试权**：仍然成立。真机 `lldb` attach 要求设置里开启 Developer Mode（iOS 16+）且包带 `get-task-allow`，重签时保留 `false` 会被直接拒；`xcrun devicectl`（Xcode 15，2023）已取代大部分 `ios-deploy` 用法，安装与带控制台启动都能一条命令完成。
+- **L3｜TrollStore 与企业证书**：窗口收窄。TrollStore 依赖 CoreTrust 漏洞，支持的 iOS 区间固定且早已被修，属「特定版本 + 特定机型」窗口；企业证书在 2023 年后被大规模吊销，两条都不该当默认路线，用前先查工具的发布说明与支持矩阵。
+- **L4｜题型窗口收窄**：窗口收窄。真机注入题基本要求越狱机或旧版本系统，2024 年后更常见的是「给已解密 IPA，要求插一条加载项并说明签名顺序」的静态题，以及「给 Gadget 包问为什么启动失败」的排错题；纯环境变量注入题只在模拟器上还成立。
+- **验证**：`otool -l Payload/Target.app/Target | grep -A4 -E "LC_LOAD_DYLIB|LC_LOAD_WEAK_DYLIB"` 确认加载项与路径可解析，`codesign --verify --deep --strict Payload/Target.app` 无输出，再 `xcrun devicectl device process launch --console --device <UDID> <bundle>` 起进程并在 `lldb` 的 `image list` 里看到注入库，三步都过才算成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 判断是否加密与是否可注入

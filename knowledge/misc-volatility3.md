@@ -182,6 +182,20 @@ python3 vol.py -f image.mem windows.memmap --pid 3120 --dump -o dumps/
 - 截断镜像的抢救：`--single-location` 指定仍可读的物理层起点，能救回 `pslist`/`psscan` 这类不依赖内核符号完整性的插件。
 - 内存压缩（Windows 10+ 的 store）会让部分进程页存在于压缩区，`windows.memmap` 落盘时出现大段空洞，需在报告里注明"页缺失"而不是"数据被删"。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/结构层（NT 内核的 EPROCESS/ETHREAD/VAD 布局、Linux `task_struct` 链表这些「内存里长什么样」的事实）｜L2 实现/插件层（Volatility 3 的 ISF 符号解析、pslist/psscan、netscan、malfind、dumpfiles 的具体行为）｜L3 工具/环境层（Python 版本、符号服务器可达性、镜像形态、Windows 构建号、容器可写目录）｜L4 题型/出题层（CTF 以「找 flag/找隐藏进程」为主，真实取证要出时间线报告）；L1 每个 Windows 功能更新都在变，是最不稳定的一层。
+- **L1｜ISF 符号表取代 v2 的 profile**：仍然成立。v3 用 ISF JSON（`symbols` 给地址到类型、`types` 给结构体成员偏移、`metadata` 记录 PDB GUID/age 或 Linux banner）取代 v2 的硬编码 overlay，符号落盘在 `volatility3/symbols/windows/ntkrnlmp.pdb/<GUID>-<age>.json.xz`；PDB 的 GUID 必须与镜像内核字节级一致，打过补丁或厂商定制内核没有公开 PDB 就只能自建 ISF，这条在 2.x（2023 后）没有变化。
+- **L1｜EPROCESS 布局随构建号漂移**：窗口收窄。`windows.info` 能打印 `Kernel Base`/`DTB`/`KPCR`/`Product String` 只说明符号匹配成功，不代表结构体字段语义没变；Windows 11 24H2（2024）之后的新构建里 `_EPROCESS` 的若干字段偏移与旧版不同，`pslist` 还能走链表、`cmdline`/`handles` 却可能大面积空。判据是插件是否报 `Unsatisfied requirement`，而不是结果看起来「像」。
+- **L2｜`windows.info` 与 `banners` 的分工**：仍然成立。`info` 依赖符号、是判断版本与符号是否可用的权威入口，`banners` 不依赖符号、从镜像里抽 OS 版本字符串，是「镜像形态未明」时的第一发；v3 已经不再有 v2 的 `imageinfo` 猜 profile 这一步，本文「冒烟三连：形态→符号→版本」的顺序（`file`/`xxd`/`windows.info`）在 2024 年后的 2.x 上仍然是最省时间的路径。
+- **L2｜pslist 与 psscan 的语义差**：仍然成立。`pslist` 走 `ActiveProcessLinks` 双向链表，摘链即隐身；`psscan` 全物理内存扫 pool tag `Proc`，能捞已退出与被摘链的进程，代价是同一进程可能出现多份；判据仍是 `psscan` 条数明显多于 `pslist` 且多出的条目 `ExitTime` 非空或为空两种情形要分开解释，这条在 2023 年后的 DKOM 题里依旧是主判据。
+- **L2｜`malfind` 的判据与误报**：条件可用。`malfind` 遍历 `VadRoot`、筛 `CommitCharge != 0`、Protection 含执行位且 `FileObject` 为空的区域，再匹配 `MZ`/`PE\0\0`；`PAGE_EXECUTE_READWRITE` + 无 FileObject + 区域几十 KB + 起始 `4d 5a 90 00` 四者同真基本可定性。误报主要来自 JVM 的 JIT 缓存与 .NET ReadyToRun 段，2023 年后浏览器 JIT 让误报更多，必须先看有无 FileObject 再下结论。
+- **L2｜`dumpfiles` 的重建能力**：窗口收窄。`dumpfiles` 用 `_FILE_OBJECT` 的虚拟地址（filescan 的 Offset 列）尝试重建文件，但内存里往往只剩元数据、数据页已被刷盘，产出常是「头全尾缺」；2024 年后的 Windows 内存压缩（store）让部分页存在于压缩区，落盘出现大段空洞，报告里要写「页缺失」而不是「数据被删」。补全手段是 `binwalk` 雕刻或从 `filescan` 的 data page 取。
+- **L3｜符号服务器与离线目录**：条件可用。自动下载走 symbols.volatility3.com，`--offline` 禁用网络、`-s/--symbol-dirs` 追加本地目录、`--cache-path` 指定缓存位置；容器里常因 HOME 不可写而缓存失败，必须显式给一个可写目录。断网环境把同 GUID 的 ISF 放进 `-s` 目录仍是最稳的解法，题目只给镜像不给符号时，先 `banners` 加 `strings` 走纯文本路线。
+- **L3｜镜像形态与层适配**：仍然成立。`file` 看到 `ELF 64-bit LSB core file` 说明是 QEMU `pmemsave` 产物（段表就是物理内存布局）、前 4 字节 `45 4D 69 4C` 是 LiME、`PAGEDU64` 是 Windows crash dump（只有内核态页，用户态 dump 基本为空）、`.vmem` 配 `.vmsn` 是 VMware 挂起快照；这几种形态在 2024 年后的 CTF 里都还常见，判错形态会得到一派 `Unsatisfied requirement`。
+- **L4｜题型从「跑插件」转向「定向搜索」**：仍然成立但重心变化。2019 年前后是「按清单跑 windows.pslist/netscan/malfind」，2023 年后更常见「只给一个 8GB 镜像、问 flag 在哪」，性价比最高的是 `windows.filescan | grep -i flag` 与 `strings -a -el -n 6 img | grep -E 'flag\{|ctf\{'`，命中即止；`-el`（UTF-16LE）不可省，这是最常见的空手而归原因。
+- **验证**：`python3 vol.py --version` 与 `python3 vol.py -f image.mem windows.info` 应打印出 `Kernel Base` 与 `Product String`，且 `windows.pslist` 条数大于 20 才算符号匹配成功；再跑一次 `windows.psscan`，差集里每一条都要能在 `windows.cmdline` 或 `vadinfo` 找到独立佐证，否则只是符号错配造成的假阳性，不能写成「发现隐藏进程」。
+
 ## 攻击链与解题流程
 
 ### Step 1

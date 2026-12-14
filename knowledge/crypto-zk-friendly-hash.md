@@ -139,6 +139,20 @@ BabyJubjub 是 BN254 上的 twisted Edwards 曲线 `a*x^2 + y^2 = 1 + d*x^2*y^2`
 - **Gröbner 攻击**：把 `y_i = x_i^5` 线性化后 `degrevlex` 求基；复杂度随 `RP` 指数增长，`RP ≥ 30` 基本打不动。
 - **CICO 问题**：只约束部分输入/输出分量，比完整原像容易，是论文评估轮数下界的标准模型；CTF 的"降轮 Poseidon"通常就是它。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Poseidon/Rescue/MiMC 的轮函数、常量生成规则与安全论证是否仍被采用）｜L2 实现/库层（circomlib、circomlibjs、Solidity 版 Poseidon 的具体版本行为）｜L3 工具/环境层（circom 编译器、snarkjs、Node 与 SageMath 版本）｜L4 题型/出题层（降轮哈希、常量表复现、nullifier 语义题）；越靠 L1 越不容易被版本带走，越靠 L3 越容易被一次工具链升级整体推翻。
+- **L1｜Poseidon 的 Hades 置换与 α 取值**：仍然成立。BN254 Fr 上 p−1 被 3 整除，S-box 指数只能取 5 而不能取 3，这条约束由域本身决定、与任何库版本无关；2023 年后的 Poseidon2 也只改线性层与轮常量派生，α 的选取规则不变。
+- **L1｜Grain LFSR 轮常量生成**：仍然成立。常量由 80-bit 状态按域类型/α/t/RF/RP 逐位确定，2019/458 之后没有改动，参数写错一位就对不上 circomlib；但 2023 年的 Poseidon2（ePrint 2023/323）换了常量派生方式，题面写 Poseidon2 时不能套本文的常量表。
+- **L2｜circomlib 的 Poseidon(2)/Poseidon(3)**：仍然成立。circomlib 2.0 起 `Poseidon(nInputs)` 仍是 t=n+1、RF=8、RP=57 写死在生成脚本里，接口未变；风险在生态分叉，2023 年后大量项目改用 `poseidon-lite`、Solidity 预编译版或 Poseidon2，看到 `hash([a,b])` 要先确认实现来源再谈复现。
+- **L2｜Pedersen over BabyJubjub（a=168700、d=168696）**：条件可用。曲线参数与 4-bit 窗口累加没有变，但 circomlib 的 `pedersen.circom` 用 `EscalarMulWindow`/`Multiplexer` 拼装、单次 1000+ 约束，成本是 Poseidon 的数倍；2023 年后新电路基本用 Poseidon 做承诺，Pedersen 主要剩在 Merkle 与加法同态题里。
+- **L2｜MiMC 的全轮与降轮**：窗口收窄。ePrint 2016/492 的 `x→x^3+k+c_i` 在约 110 轮（ceil(log_3 p)）下仍被认为安全，但 CTF 给的多是 10–20 轮的玩具参数，插值与 Gröbner 求解在 2023–2024 的公开工作里已能稳定打穿；判据是轮数，不是库。
+- **L2｜Rescue-Prime**：条件可用。两个互逆 S-box 夹 MDS，轮数比 MiMC 少一个量级，代数安全性更好；但 2023 年后生态支持明显弱于 Poseidon，遇到 Rescue 题要先从实现里抠常量表，别默认 circomlib 有现成模板。
+- **L3｜SageMath 10.x 复现置换**：仍然成立。`PolynomialRing(GF(p))`、`pow(x,d,p)` 与 `inverse_mod` 的语义在 10.x（2023-05 起的 10.0 线）不变，Step 2 的 permute 可以直接跑；注意 10.x 打包的 Python 版本更高，老脚本里依赖 `long` 的写法会直接语法错误。
+- **L3｜Node 与 circomlibjs 的复现路径**：窗口收窄。`circomlibjs` 用 BigInt 生成 witness 与哈希，Node 18 已于 2025-04 结束维护，镜像普遍升到 Node 20/22 后，锁在旧版 `snarkjs 0.6` 的脚本要先升到 0.7.x 再谈兼容。
+- **L4｜降轮 Poseidon 与 CICO 题型**：仍然成立，且仍是主流出法。参数判据是 `RP = len(C)/t − RF`，出题人通常把 RP 从 57 砍到 2–4 留代数攻击口；2023 年后这类题开始与 Groth16 电路合并出，单给常量表的纯复现题比例下降。
+- **验证**：先数常量条数确认 `t*(RF+RP)`（t=3、RF=8、RP=57 时应为 195），再用 circomlibjs 的 buildPoseidon 对 (1,2) 求值并与自写 permute 的首元素比对，两者一致才说明常量表与轮顺序都对。
+
 ## 攻击链与解题流程
 
 ### Step 1 · 认参数（t / α / RF / RP / 域）

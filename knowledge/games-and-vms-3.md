@@ -709,3 +709,19 @@ See [games-and-vms-4.md](games-and-vms-4.md) for 2018-era additions (XSLT VM, JS
 See also: [games-and-vms.md](games-and-vms.md) for WASM patching, Roblox place file reversing, PyInstaller extraction, marshal analysis, Python env RCE, Z3 constraint solving, K8s RBAC bypass, floating-point precision exploitation, and custom assembly language sandbox escape.
 
 See also: [games-and-vms-2.md](games-and-vms-2.md) for cookie checkpoint brute-forcing, Flask cookie game state leakage, WebSocket game manipulation, server time-only validation bypass, De Bruijn sequences, Brainfuck instrumentation, and WASM memory manipulation.
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（100 囚徒策略、15-puzzle 可解性、pyc 格式这类"由定义决定"的东西）｜L2 实现/库层（Python marshal、Vim 编译特性、BuildKit 参数、GCC 标识符规则）｜L3 工具/环境层（内核 sysctl、容器运行时、seccomp 过滤器、镜像里有没有 vim）｜L4 题型/出题层（纯数学谜题还是"谜题 + 系统层"组合）；上层几乎不过期，下层一次内核升级就能整条掐掉。
+- **L1｜100 囚徒与 15-puzzle 可解性**：仍然成立。循环跟随策略的 1-ln2 成功率、15-puzzle 按逆序数奇偶判定可解性，都是数学结论，与平台和版本无关；SharifCTF 8 那种"用可解性编码比特"的题今天照做。
+- **L1｜Levenshtein 距离 oracle**：仍然成立。利用距离的可加性逐字符构造 oracle，属于算法性质；唯一要注意的是距离按字节还是按码点算，题面给的是字节距离时别用 Python 的 `str` 直接比。
+- **L2｜Python marshal 代码注入**：窗口收窄。code object 的序列化格式与 pyc magic 随小版本变化，3.11、3.12、3.13（2024-10 发布）三者互不兼容，正文里的 marshal payload 必须用目标解释器的 `compile()` 加 `marshal.dumps` 现场重新生成；跨版本直接投喂只会得到 bad marshal data。
+- **L2｜memfd_create 打包二进制**：条件可用。Linux 6.3（2023）引入 `MFD_NOEXEC_SEAL`/`MFD_EXEC` 与 `vm.memfd_noexec` sysctl，设为 2 时从 memfd `fexecve` 会直接失败；CTF 容器默认多为 0，正文的"dump 解密后的内存文件"路径成立，遇到加固就改成落盘分析并接受 noexec 限制。
+- **L3｜seccomp 高位文件描述符技巧（33C3 2016）**：仅历史题。它依赖当年内核与定制 BPF 过滤器的数值比较细节，Linux 6.x 的 seccomp 路径与默认 flag 已不同，现代容器上不保证复现；今天遇到 seccomp 题的正路是先 dump 过滤器，再反推允许的 syscall 与参数范围。
+- **L3｜rvim / 受限 vim 逃逸**：窗口收窄。Vim 9.1（2024-01）仍保留 `rvim` 与 netrw 的 `CTRL-W F`，但能否逃逸取决于编译特性：`rvim` 只去掉 `:!`，`+python3` 还在时 `:py3` 就是出口，判据是 `vim --version` 里的特性列表。
+- **L2｜BuildKit 守护进程**：条件可用。`buildkitd` 的 `--oci-worker-no-process-sandbox` 需要 rootless 配置且放行 insecure entitlement，2024 年后默认 socket 权限普遍收紧；拿到 `buildctl` 时先 `buildctl debug workers` 确认 worker 类型，再决定能不能挂宿主目录。
+- **L3｜Docker 逃逸小节（正文第 40 行起）**：窗口收窄。它与 docker-escape.md 同源：cgroup v2 普及加上 runc 1.1.12（2024-01）修掉 CVE-2024-21626，`release_agent` 与 fd 泄漏两条路都没了，仍成立的是 privileged 容器直接 `mount` 宿主机磁盘。
+- **L3｜emoji 标识符的 C jail**：条件可用。GCC 10（2020）起接受 UTF-8 标识符，GCC 14（2024）仍能把 emoji 当变量名编译，Clang 对非 XID 字符更严格；只有题面指定编译器与 `-std` 时才成立，换成 clang 或加 `-fno-extended-identifiers` 会直接报错。
+- **L4｜题型**：仍然成立。2016–2018 的纯数学谜题（100 囚徒、15-puzzle、Levenshtein）现在多作为多阶段题的一环出现，2025–2026 更常见的是"数学谜题 + 容器/编译器特性"组合，正文的数学段依然有用，但要先看题面还给了哪一层。
+- **验证**：`python -c "import sys, importlib.util; print(sys.version); print(importlib.util.MAGIC_NUMBER.hex())"` 对齐 marshal/pyc 版本，`sysctl vm.memfd_noexec` 看 memfd 是否可执行，`vim --version | grep -E '\+python3|\+terminal'` 看逃逸口，三条齐了再套用本文对应章节。
+

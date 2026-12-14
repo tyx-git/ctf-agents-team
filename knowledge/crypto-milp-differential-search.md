@@ -209,6 +209,21 @@ for r, row in enumerate(trail):
 
 失败分支：用求解器给出的 b 变量直接当输出差分，但模型里 b 只是"活跃标记"，值域并未约束，回读结果与真实 DDT 不符。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 方法层（DDT、凸包约束、截断差分上界这些数学结论是否仍成立）｜L2 实现/库层（SageMath 的 MILP 后端、PuLP、Gurobi、python-sat 的版本行为）｜L3 工具/环境层（容器内存、墙钟、Sage 与系统 Python 的隔离）｜L4 题型/出题层（自定义轻量密码的安全评估题是否还常见）；建模方法稳定，求解器与环境是最易过期的一层。
+- **L1｜DDT 非零集与凸包约束**：仍然成立。对所有允许转移 `(a,b)` 取凸包再转线性不等式的方法没有变化，4 比特 S 盒仍只需几十条约束；8 比特 S 盒的凸包可能上千条，正文“降级到逐位截断或 SAT”的建议仍是正确做法。
+- **L1｜截断差分只给上界**：仍然成立。截断模型是精确差分解集的超集，由 `p_max^N` 推出的概率上界方向安全，但解出的活跃模式不能直接当 `(Δin,Δout)` 用于密钥恢复；正文第 6 节的这条警告在 2023 年后仍是最高频的误用。
+- **L2｜SageMath 10.4 的 MixedIntegerLinearProgram**：条件可用。默认后端仍是 CBC，`Polyhedron.inequalities()` 仍能生成凸包约束；但 CBC 在 8 比特 S 盒 5 轮以上的模型上极易超时，Sage 自带的求解器只适合 3–4 轮的快速校准。
+- **L2｜PuLP 的建模接口**：条件可用。`LpVariable(cat="Binary")` 与四条异或不等式在 PuLP 2.x 上行为未变，正文骨架可直接跑；但 CBC 返回可行解时不区分“最优”与“超时截断”，回读前必须单独检查求解状态。
+- **L2｜Gurobi 12（2024）的加速**：条件可用。对 8 比特 S 盒与 6 轮以上的模型，Gurobi 12 通常比 CBC 快一到两个数量级，学术 license 仍可申请；比赛环境没有 license 时只能降轮数或换 SAT，别在无 license 的机器上硬等。
+- **L2｜python-sat 的 CryptoMiniSat 后端**：仍然成立。异或子句与 `CardEnc.atmost` 的基数约束仍是 ARX/异或密集密码的首选，存在性判定比 MILP 优化快一个量级；基数约束要用顺序计数器编码，两两互斥子句在 5 轮就会撑爆内存。
+- **L3｜求解器的内存与墙钟**：窗口收窄。2024 年后 CTF 容器常见 2–4 GB 内存、10–30 分钟时限，5 轮 8 比特 S 盒的 MILP 很容易撞线；先跑 3–4 轮测单轮开销，再决定是否加轮或换求解器。
+- **L3｜SageMath 与系统 Python 的隔离**：条件可用。SageMath 10.4 自带解释器，`pip install pulp` 装到系统 Python 时 `sage -python` 里 import 不到；统一用 `sage -pip` 安装，或直接在 Sage 的 `MixedIntegerLinearProgram` 里建模。
+- **L4｜轻量密码安全评估题**：仍然成立。2023-02 NIST 选定 Ascon 为轻量密码标准后，自定义 S 盒加置换层的题型仍常见；题面通常直接给 S 盒表与轮数，正文 Step 1 的“先参数化再建模”仍是主线。
+- **L4｜手工推 3 轮差分题**：仅历史题。现在给自定义密码的题基本都要求自动化搜索，手推在第 3 轮就变量爆炸；2023 年后的 writeup 里 MILP/SAT 已是默认工具，不会建模反而比不会推差分更致命。
+- **验证**：`python -c "import pulp;print(pulp.__version__, pulp.listSolvers(onlyAvailable=True))"` 与 `sage -c "print(MixedIntegerLinearProgram().get_backend())"` 确认可用后端；再对一个已知 4 比特 S 盒跑 1 轮最小活跃模型，解出的最小活跃数应与手算 DDT 一致。
+
 ## 攻击链与解题流程
 
 ### Step 1：提取规范并参数化

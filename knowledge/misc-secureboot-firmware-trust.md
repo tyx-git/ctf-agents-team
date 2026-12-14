@@ -137,6 +137,20 @@ BootKit 落点只有两类，取证也只需查这两处：
 
 检测清单：`efibootmgr -v` 看启动项路径与顺序、`efivar -l` 列全部变量找异常 GUID、ESP 全量哈希、固件卷逐文件比对。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范层（UEFI 的 PK/KEK/db/dbx 变量语义、`EFI_SIGNATURE_LIST` 布局、TCG 的 PCR 分配）｜L2 实现层（shim 的信任二次分发、MOK、SBAT 与 dbx 的实际内容）｜L3 工具/环境层（uefi-firmware-parser、UEFITool NE、tpm2-tools、OVMF 加 swtpm）｜L4 题型层（给固件镜像做 diff vs 只给变量 dump 判信任链）；规范层十年只增不改，真正把老方法带走的是 dbx 名单与解析器的维护状态。
+- **L1｜Secure Boot 变量体系与签名列表结构**：仍然成立。PK/KEK/db/dbx 的角色分工与 `SignatureType`/`SignatureListSize`/`SignatureHeaderSize`/`SignatureSize` 四字段布局自 UEFI 2.3.1 引入 Secure Boot 以来未变；解析时先剥掉 `EFI_VARIABLE_AUTHENTICATION_2` 的 16 字节时间戳加 4 字节属性加证书，否则会把 auth 头当证书解。
+- **L1｜PCR 0-7 的度量分配**：仍然成立。PCR0 固件代码、PCR4 Boot Manager、PCR7 Secure Boot 策略这套分配仍是 TCG PC Client 规范的口径；"直接拿 PCR 值跨机比对"永远不成立，必须用同机 event log 重放后再比，跨固件版本比 PCR4 天然不同。
+- **L2｜shim 与 SBAT 吊销**：窗口收窄。2023 年 BlackLotus 之后各发行版把 SBAT generation 与 dbx 更新做成常态，"用旧版 grub 绕过"在打过 2024 年后 dbx 的机器上直接失败；判据是报错指向 sbat 段而非证书链，此时降版本无效，只能换信任根（Setup Mode 自签或 MOK 导入）。
+- **L2｜MOK 与 `mokutil`**：仍然成立。`mokutil --import` 只写一条待处理请求、重启进 MokManager 人工确认后才落 `MokList` 的两段式流程没变，`--list-enrolled` 与 `--sb-state` 的输出格式也稳定；但"MOK 只在 shim 之后生效"这条边界常被题面带偏，签 kernel/grub 有效、签 shim 无效。
+- **L2｜dbx 对旧组件的覆盖**：条件可用。"找 dbx 未收录的旧版本组件"作为思路仍可行，但必须现场核对 dbx 内容而不是背年份：dbx 里既有 X509 证书也有 SHA256 哈希条目，命中哈希的二进制即使签名有效也会被拒，结论要写成"被哈希吊销"而不是"签名失效"。
+- **L3｜uefi-firmware-parser 的维护状态**：窗口收窄。这个 Python 解析器多年没有大版本更新，对 2023 年后固件里的嵌套压缩（`GUID_DEFINED` 加 LZMA/Tiano）经常只展开一层，解出的 PE32 是空的；稳妥用法是只用它出 FV/FFS 批量清单，压缩 section 交给 UEFITool NE 的 `Extract as is` 再手工解。
+- **L3｜tpm2-tools 的读取与重放**：仍然成立。`tpm2_pcrread sha256:0,1,4,7` 与 `tpm2_eventlog` 的子命令名在 5.x 内稳定，event log 的 `PCRIndex`/`EventType`/摘要结构也没变；注意 PCR 全 0 说明 TPM 未启用、题目数据必为构造，此时按 log 内容推断即可，不必纠结实测值。
+- **L3｜OVMF 加 swtpm 复现环境**：条件可用。想在本地跑通 Setup Mode 自签与 MOK 导入，需要变量区可写的 OVMF（`sbvars.fd` 一类）加 swtpm，发行版默认的 OVMF 变量区只读，`mokutil --import` 会静默失败；环境搭不起来就按题目给的变量 dump 静态推，别在虚拟机上耗掉整场比赛。
+- **L4｜题型从"绕过校验"迁到"定位植入"**：仍然成立。2023 年后多数题给的是"固件镜像加 OEM 原版"两份做 diff，答案落在某个 FFS 文件的 Name GUID 或某个 `Boot####` 路径上；要求真刷机、真让自编译内核过校验的题基本只在硬件赛道出现，遇到先确认是不是只考变量分析。
+- **验证**：`mokutil --sb-state` 与 `efibootmgr -v` 各跑一次确认 SB 状态与启动项路径；再把被测镜像与 OEM 原版分别 `uefi-firmware-parser -b -O fw_out/ firmware.bin`、`-O oem_out/ oem-firmware.bin`，`diff -rq fw_out/ oem_out/` 能稳定列出"仅存在于被测镜像"的 pe32/section 文件，才算定位链条可复现。
+
 ## 攻击链与解题流程
 
 ### Step 1：现场固定与证据获取

@@ -693,3 +693,18 @@ klass(["/bin/sh", "-c", "cat flag"])
 **Key insight:** `dir()` is a *data* function: it returns plain strings. A substring blocklist scanning the source never sees the blocked words because they are generated at runtime from attribute table bytes. Any Python jail that filters source text without AST walking is defeated by one layer of indirection — `dir`, `globals().get(key)`, or `vars(obj)[key]`. When auditing a jail, always ask: "does the filter see the literal or the *value*?". If it only sees the literal, `dir()` indexing is the shortest escape.
 
 **References:** InCTF 2018 — The Most Secure File Uploader, writeup 11528
+
+## 时效性与失效分层
+
+- **分层口径**：L1 语言语义层（`__subclasses__` 对象链、`eval`/`exec` 的作用域、f-string 与 `locals()` 的求值语义）｜L2 实现/库层（CPython 3.11/3.12/3.13 的模块与 AST 节点增删、`importlib` 接口变化）｜L3 工具/环境层（题目镜像的 Python 版本、容器里的 `pwn` 与文件权限）｜L4 题型/出题层（黑名单、AST 过滤、字符集限制、oracle 四类题的分布）。
+- **L1｜`().__class__.__base__.__subclasses__()` 对象链**：仍然成立。3.13/3.14 上仍能拿到全部已加载类，正文用的 `warnings.catch_warnings`/`_wrap_close` 链只是索引随版本漂移；正确姿势是先 `[(i,x.__name__) for i,x in enumerate(...)]` 枚举再定位，不照抄 writeup 里的固定下标。
+- **L2｜Python 3.12 移除 `ast.Str`/`ast.Num` 兼容节点**：已失效（对旧过滤器）。这些别名 3.8 起弃用、3.12 删除，出题人写 `isinstance(node, ast.Str)` 的过滤器会直接报错或漏判；payload 侧也要按 `ast.Constant` 构造，进 3.12+ 的 jail 前先确认它过滤的是节点类型还是源码字符串。
+- **L2｜Python 3.12 移除 `importlib.abc.Loader.load_module()`**：窗口收窄。Ergastulum 那套 `__loader__.load_module.__func__.__globals__` 取 builtins 的路线在 3.12+ 断链（该接口 3.4 起弃用后删除）；替代是任取一个函数对象的 `f.__globals__`，或走 `__loader__.get_data`，正文装饰器链的其余部分不受影响。
+- **L2｜PEP 701（3.12）放宽 f-string 语法**：条件可用。3.12 起同一 f-string 内可复用外层引号、表达式可跨行，`f"{eval('1')}"` 这类写法在 3.11 与 3.12 上解析结果不同；jail 若用 AST 过滤，要同时覆盖 `JoinedStr` 与 `FormattedValue`，只查 `Call` 会漏。
+- **L2｜PEP 667（3.13）的 `frame.f_locals` 写通快照**：窗口收窄。3.13 起 `f_locals` 返回写通代理，靠改写 `locals()` 影响后续执行的 payload 语义变了；这类技巧在 3.11 与 3.13 上结果可能相反，交付前必须在目标版本各复现一次。
+- **L3｜Python 3.11+ 的 4300 位整数转换上限**：窗口收窄。十进制大串与 `int` 互转在 3.11 起受 `sys.set_int_max_str_digits` 限制（默认 4300），而 `%c` 拼接、`bytes.fromhex`、`long_to_bytes` 不受影响；正文的 repunit 分解用 `+` 拼十进制字面量，单个数远小于上限，但别顺手 `print()` 一个巨大整数。
+- **L3｜Python 3.12 移除 `imp`、3.13 移除 `crypt`/`lib2to3`**：已失效。老 payload 里 `import imp`、`import crypt` 会直接 `ModuleNotFoundError`，要换 `importlib`；镜像同理，题目声明 3.13 就不能再假设这些模块存在。
+- **L3｜题目镜像的版本漂移**：条件可用。2023 年后 CTF 镜像多用 3.11/3.12，本地 3.8 能过的 payload 到远端可能因 AST 节点、`load_module`、f-string 语法差异失败；开场先探 `sys.version`，把版本回显出来，再决定用哪套链。
+- **L4｜题型分布**：仍然成立。黑名单与字符集限制题仍是主力，装饰器无 `Call`、两字符、quine 校验这类"结构限制"题在 2025–2026 仍持续出新；纯"禁 `__builtins__`"的题变少，更多把限制写进 AST 白名单，判据是报错文案是 `node not allowed` 还是 `name not allowed`。
+- **验证**：`python3 -c "import sys;print(sys.version)"` 确认版本，再在目标解释器上跑 `[(i,x.__name__) for i,x in enumerate(''.__class__.__mro__[1].__subclasses__())]` 与本地清单对比，并用 `ast.parse` 打印过滤器实际接受的节点类型；同一 payload 在本地与远端都复现过才算可用。
+

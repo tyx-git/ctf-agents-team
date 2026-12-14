@@ -174,6 +174,21 @@ def solve_inputs(Ad, Bd, C, x0, y_target, N):
 - 大量累加（积分项）用 `math.fsum` 或 Kahan 求和，普通 `+=` 在 1e6 步后会漂移。
 - 若题目用固定随机种子生成噪声，噪声必须原样复现，不能用"统计等价"替代。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（状态空间、ZOH/Tustin 离散化、能控性与可达性这些数学）｜L2 实现/库层（SciPy 的 `cont2discrete`/`lstsq`/`lsq_linear`、python-control 的 `c2d`、MATLAB 的 `c2d`）｜L3 工具/环境层（NumPy/SciPy 版本、浮点精度、比赛时限）｜L4 题型/出题层（纯数值反解、带输入约束的优化、还是 PID 复现）。
+- **L1｜状态空间与 tf/ss 互换**：仍然成立。`G(s)=C(sI−A)⁻¹B+D` 与 `tf2ss`/`ss2tf` 的等价关系是线性系统理论，任何版本都成立；真正会变的是数值：在 MATLAB R2024a（2024-03）与 SciPy 1.13 上，高阶多项式系数在 double 下条件数极差，`tf2ss` 之后 `cond(Ctrb)` 常到 1e12 以上，改用 `tf2zpk` 中转能救。
+- **L1｜三种离散化方法**：仍然成立。前向/后向 Euler 与 ZOH、Tustin 的公式没变，`Ad=e^{A·dt}`、`Bd=∫e^{Aτ}dτ·B` 仍是仿真题默认，2023 年后的题也没有改动；判据是题目给的中间状态样本能否与某一版逐点对上，`dt=0.1` 时 Euler 与 ZOH 的差异可达百分级，选错必挂。
+- **L2｜scipy.signal.cont2discrete**：条件可用。它返回五元组 `(Ad,Bd,Cd,Dd,dt)`，`method='zoh'` 仍是默认，接口从 SciPy 1.7 到 1.13（2024）没变；坑在只解包四个变量会静默截断，以及 `dt` 传 `True`/`None` 的语义差异，脚本里一律显式写 method 与 dt。
+- **L2｜NumPy 2.0 的破坏性变更**：已失效。NumPy 1.24（2022-12）移除了 `np.float`/`np.int` 别名，2.0（2024-06）又移除了 `np.float_`/`np.alltrue`，照抄 2019 年前后教程的仿真脚本第一步就 AttributeError；改成 `np.float64`/`np.all` 即可，别在这上面浪费时间。
+- **L2｜有界输入的求解路线**：窗口收窄。输入有界时本质是 QP，`lsq_linear` 直接支持 bounds；`linprog` 的 `simplex` 与 `interior-point` 方法从 SciPy 1.11（2023-06）起标为弃用、默认走 highs，照抄旧教程会拿 DeprecationWarning，显式用 `lsq_linear` 或 `method='highs'`。
+- **L2｜病态矩阵的解法选择**：条件可用。方阵 `np.linalg.solve`、超定 `lstsq` 的分工不变，NumPy 2.0（2024-06）下 `rcond=None` 仍要显式写以避开不同 NumPy 版本对秩判定的差异；`S_u` 病态时先按列归一化再解、解完缩放回去，直接 `pinv` 会把 1e-12 的奇异值放大成噪声。
+- **L3｜浮点精度与容差**：条件可用。校验脚本常用 `np.allclose(..., atol=1e-8)`，float32 累加 200 步后误差轻松到 1e-5，直接失败；整条链路在 Python 3.12（2023-10）下统一 float64，并注意 `np.allclose` 默认 `rtol=1e-5`，题目只给 atol 时绝对与相对判据会打架，代回后按题给的 atol 单独比。
+- **L3｜MATLAB 与 Octave 的 c2d 默认值**：条件可用。MATLAB R2024a（2024-03）里 `c2d(sys,Ts)` 默认仍是 `'zoh'`，与 SciPy 一致；Octave 的 control 包同名函数默认也是 zoh，但对 `Ts` 的推断更松，容易把已离散的系统再离散一次，先 `sys.Ts` 确认。
+- **L4｜题型迁移**：窗口收窄。2023 年后的题更多给"带输入约束加时限"的反解（本质 QP），纯方阵 `np.linalg.solve` 的题变少；看到 `u[k] ∈ {-1,0,1}` 或 3 秒 deadline 就转 `lsq_linear`/枚举，别在解析解上死磕。
+- **L4｜PID 离散实现**：仍然成立。位置式与增量式的差分公式没变，增量式天然抗饱和仍是限幅执行器的首选，2024 年后的题也没改公式；坑在工业界用 `Kp/Ti/Td` 而题面用 `Kp/Ki/Kd`，`Ki=Kp/Ti`、`Kd=Kp·Td` 换算错会让整条曲线对不上。
+- **验证**：`python -c "import numpy,scipy;print(numpy.__version__,scipy.__version__)"` 先确认不会踩 2.0 之前的别名坑，再用增广矩阵 `expm` 与 `cont2discrete(method='zoh')` 对同一 `(A,B)` 各算一遍，两者 allclose 才说明离散化路径一致；最后把解代回 `lsim` 与题给轨迹比最大绝对误差，是否小于题目 atol 就是唯一判据。
+
 ## 攻击链与解题流程
 
 ### Step 1

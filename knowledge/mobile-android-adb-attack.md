@@ -174,6 +174,21 @@ print(probe("192.168.1.10"))
 - Genymotion 用 VirtualBox，adbd 端口可能不是 5555；Waydroid 走容器，`adb connect <ip>:5555` 常见。
 - 模拟器的 `adb shell` 用户仍是 shell，但 `adb root` 后等于真 root，这是模拟器靶场与真机靶场的最大差别。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/协议层（ADB 消息格式与鉴权模型是否仍成立）｜L2 实现/库层（adbd、platform-tools、`adb pair` 的版本行为）｜L3 工具/环境层（5555 暴露形态、模拟器 console、云手机、MDM）｜L4 题型/出题层（"开放 5555 的容器"还是"给一个已授权 shell"）；L1 基本不动，L3 随平台策略与部署方式整体漂移。
+- **L1｜ADB 二进制协议（CNXN/AUTH/OPEN/WRTE）**：仍然成立。24 字节头、`magic = command ^ 0xFFFFFFFF`、`AUTH` 的 TOKEN/SIGNATURE/RSAPUBLICKEY 三型在 platform-tools 35/36（2024–2025）仍是这套，本文的 CNXN 探针无需改动；真正分叉的是无线调试另走 TLS 通道，明文 5555 与 `adb pair` 是两条独立路径。
+- **L1｜RSA 鉴权与 `adb_keys` 白名单**：仍然成立。Android 4.2.2 起的 `~/.android/adbkey` 主机私钥加设备 `/data/misc/adb/adb_keys` 信任列表机制，到 Android 16（API 36）未变；`unauthorized` 仍然只能靠设备端授权或已信任主机的私钥解决，远程无解这一点不会因为系统版本升级而松动。
+- **L2｜`adb pair` 与无线调试（Android 11+）**：条件可用。API 30 起用 6 位配对码走 TLS-PSK，配对端口与 connect 端口分离且 connect 端口每次重启会变，mDNS 用 `_adb-tls-pairing._tcp` 广播；Android 14/15 上必须用 `adb mdns services` 现查端口，脚本硬编码端口必然失败。
+- **L2｜`adb backup` 作为取数路径**：已失效。Android 12（API 31，2021-10）把它标为弃用，targetSdk 31+ 的包在 Android 14/15/16 真机上常"正常退出但 0 字节"；本文 Step 4 的三条并行路线里，`bugreport` + `content query` + `run-as` 才是当前主线，不要再把备份当首选。
+- **L2｜`adb shell` 的 uid 2000 边界**：仍然成立。shell 用户与附加组在 Android 16 上仍读不到 `/data/data/<pkg>`，`run-as`/root 仍是唯一正路；`adb root` 只对 `ro.debuggable=1` 的 userdebug/eng 镜像生效，生产版报 `adbd cannot run as root in production builds` 的文案多年未变。
+- **L3｜`adb exec-out` 与 pty 换行**：仍然成立。platform-tools 35/36 上 `adb shell cat` 仍会把 `\n` 转成 `\r\n`，取 SQLite、图片、加固 so 必须用 `adb exec-out`；这是本文 Step 4 里最不随版本变化、也最容易踩坏产物的一条。
+- **L3｜`logcat -b all -d` 与 `dumpsys activity intents`**：条件可用。Android 12 起系统对部分 buffer 与 intents 历史做了裁剪，非 root 下 `events`/`crash` 可能不全；判据仍是 grep 命中敏感串，拿不到就退回 `adb bugreport` 全量包，别在单条 logcat 上反复重试。
+- **L3｜模拟器 console 5554 与 qemu 指纹**：仍然成立。AOSP/Google Play 镜像到 Android 16 仍按 console 5554、adbd 5555 的固定配对，`ro.hardware=ranchu`、`ro.kernel.qemu=1` 与 `/proc/cpuinfo` 的 `goldfish` 仍是经典判据；云手机多实例共享同一段端口的行为也没有改变。
+- **L3｜5037 端口暴露**：窗口收窄。5037 始终是本机 adb server 端口，platform-tools 默认只绑 `127.0.0.1`，只有 `adb -a nodaemon server` 才对外；这类暴露在 2023 年后的公网目标里已少见，但"扫到 5037 就以为设备暴露"仍是高频误判。
+- **L4｜题型**：仍然成立。2023–2026 的 mobile 题里"给一个开放 5555 的容器让你 adb 进去"仍是主流入口，难度重心已从"连上"转到"shell 权限内取数"；只看到端口 open 就下结论仍是最常见的失分点。
+- **验证**：`adb connect <ip>:5555 && adb devices -l` 显示 `device` 后，`adb shell id` 输出 `uid=2000(shell)`、`adb shell getprop ro.debuggable` 与 `adb root` 的结果一致，才算本文主路径在当前镜像成立；状态为 `unauthorized` 时直接判死，不必继续试 `-s` 与重连。
+
 ## 攻击链与解题流程
 
 ### Step 1 端口发现与协议指纹

@@ -192,6 +192,21 @@ unluac challenge.luac > challenge.lua
 luajit-decompiler challenge.luac
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Lua 5.1 与 5.2+ 的环境语义是否还成立）｜L2 实现/库层（Lua 5.4.7、LuaJIT 2.1、Luau、Redis 内嵌 5.1 的具体行为）｜L3 工具/环境层（发行版解释器版本、FFI 编译开关、字节码版本字节、反编译器覆盖）｜L4 题型/出题层（给源码逃逸还是给 luac 逆向）；`setfenv` 那条线属于 L1 且已经死透，`debug` 与 FFI 属于 L2/L3，才是今天还能打的部分。
+- **L1｜`setfenv` 与 `getfenv` 的环境语义**：已失效。5.2（2011）移除了 `setfenv`、`getfenv` 与 `loadstring`，改用 `_ENV` upvalue 与 `load(chunk, name, mode, env)`；在 5.4.7（2024-06）上 `getfenv(0)` 直接报 `attempt to call a nil value`，所以本文 5.1 那三条最短路径只在 Redis 与 LuaJIT 的 5.1 兼容层里成立，先 `print(_VERSION)` 再选路径。
+- **L1｜删全局式沙箱的盲区**：仍然成立。`os=nil; io=nil` 只改当前环境表，闭包已捕获的引用与 `package.loaded` 仍在，`debug.getregistry()._LOADED` 在 5.4.7 上照样把 `os` 取回来；判据是 `debug` 有没有被删，只要它还在，白名单多长都没有意义。
+- **L2｜LuaJIT 2.1 的 FFI 逃逸**：仍然成立。`require("ffi")`、`ffi.cdef` 声明 `system`、`ffi.load("libc.so.6").system("id")` 三步到 shell，LuaJIT 2.1 至今仍是滚动分支、没有 2.2 发布；但发行版常以 `-DLUAJIT_DISABLE_FFI` 编译，`require("ffi")` 报模块找不到时就该退回 `package.loaded.ffi`、`package.preload.ffi` 或 `jit.util`。
+- **L2｜Luau 的沙箱语义**：窗口收窄。Roblox 的 Luau 默认没有 `loadstring`，`debug` 只保留 `info`、`traceback` 一类，本文的 `debug.getregistry` 与 `string.dump` 组合在 Luau 上完全不通；方向要转成逻辑绕过与类型检查绕过，而不是找原生逃逸原语，具体保留项以 Luau 文档为准。
+- **L2｜Redis 内嵌 Lua**：条件可用。Redis 7.4（2024）与之后的 Redis 8 内嵌的仍是 Lua 5.1.5 语义，`EVAL`/`EVALSHA` 里 `redis.call`、`cjson`、`struct` 可用而 `os`、`io` 被禁，`_VERSION` 一行就能确认；许可证在 2024 年后换过，但脚本沙箱的 API 面没有跟着变。
+- **L2｜unluac 与 luadec 的版本覆盖**：条件可用。unluac 对 5.4（version 字节 `0x54`）支持有限、luadec 主攻 5.1–5.3，拿到 5.4.7 的 `.luac` 先 `luac -l -l` 把常量池与函数原型打出来，多数 flag 校验常量直接可见；只有控制流必须还原时才上反编译器，别一上来就赌工具能吃下新版本。
+- **L3｜字节码路径：luac 头部与 `string.dump`**：仍然成立。`1B 4C 75 61` 之后紧跟 version 字节，5.1 是 `0x51`、5.2 是 `0x52`、5.3 是 `0x53`、5.4 是 `0x54`，5.2 起还插入 6 字节 `LUAC_DATA` 与两个校验值，解释器对 version 不匹配直接拒绝；同一版本上 `string.dump` 仍产出标准字节码、`load` 仍能加载它，可绕过源码关键字过滤，但 LuaJIT 的 `1B 4C 4A` 头与 PUC Lua 双向不兼容。
+- **L3｜`newproxy` 的 `__gc` 延迟逃逸**：已失效。`newproxy` 是 5.1 专有、5.2 起移除，5.3/5.4 上调用只会得到 nil；新版本里等价物是给表设 `__gc`，但要求该表先被标记为可终结，写法与老 payload 完全不同，直接搬运会静默失败。
+- **L3｜`debug.sethook` 与协程**：条件可用。`coroutine.create` 配合 `debug.sethook` 在 5.4 上仍可用，但宿主若用 `lua_sethook` 覆盖或干脆跑独立 state，这条就归零；判据是 `debug.gethook()` 能否拿到非空返回值，拿到才说明钩子面还在。
+- **L4｜题型主线**：仍然成立。2023 年后 Lua 题仍是两条主线（源码沙箱逃逸与 luac 逆向），新增的只是 Luau 与 WASM 里的 Lua 子集；纯 5.1 `setfenv` 题已属老题，遇到先 `print(_VERSION)` 判版本，再决定走 `debug` 还是走字节码。
+- **验证**：`lua -e 'print(_VERSION, type(getfenv), type(loadstring))'` 一次分清 5.1 与 5.2+，`luajit -v` 看是否 LuaJIT，`xxd -l 16 x.luac` 对 `1b 4c 75 61` 之后的 version 字节，`luac -l -l x.luac` 看常量池，四步齐了再决定是打 `debug` 还是直接读常量。
+
 ## 攻击链与解题流程
 
 ### Step 1 判定解释器与沙箱形态

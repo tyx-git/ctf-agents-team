@@ -153,6 +153,21 @@ AOF 是 RESP 文本（`*3\r\n$3\r\nSET...`），保留每次写命令，**删除
 
 WiredTiger（MongoDB）：`collection-*.wt` / `index-*.wt`，页有自身校验和，支持 snappy/zlib/zstd 压缩。流程：`wt salvage`/`wt dump` → BSON 解析；`mongod --repair` 导出的 `*.bson` 用 `bsondump` 看。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（SQLite 页格式、InnoDB 页头、WAL 与 RDB 的字节级布局是否仍成立）｜L2 实现/库层（sqlite3 的 `.recover`、mysqlbinlog、pageinspect、ldb、wt 工具的具体版本行为）｜L3 工具/环境层（发行版打包的 sqlite3、MySQL 8.4 LTS 的默认插件、只读挂载）｜L4 题型/出题层（「删了表要恢复」是否已被「WAL/binlog 时间线重建」替代）；引擎判定永远排在版本判定之前。
+- **L1｜SQLite 页与 WAL 帧格式**：仍然成立。100 字节文件头、页类型 0x0D/0x05/0x0A/0x02、WAL 头 magic 0x377f0682 与 0x377f0683、格式版本 3007000，从 3.7.0 起没有修订，2024 年的 3.45/3.46 仍按同一布局写盘；判据是页头偏移 18/19 的 read/write version 为 2，且同目录存在 -wal。
+- **L1｜InnoDB 页与 PAGE_FREE 链**：仍然成立。16KB 页、FIL 头 38 字节、INDEX 页 type 17855（0x45BF）与页内 `PAGE_FREE` 链表从 5.7 到 8.0/8.4 未变，DELETE 后记录先挂进空闲链、purge 之前数据仍在页里，这条物理基础就是 undrop 的全部前提；MySQL 8.4 LTS 换掉的是默认认证插件，不是页格式。
+- **L2｜sqlite3 的 .recover**：条件可用。3.29 起内置，3.45 之后仍是「尽力而为」地把能解析的 cell 转成 SQL，遇到 overflow 页链断裂或 freelist 被 VACUUM 重用时静默丢行；2024 年后新库按季度发版（3.46/3.47/3.48），靶场里先 `sqlite3 db 'pragma freelist_count'` 看还有多少页可挖，再决定要不要上 undark。
+- **L2｜redo log 路径与容量参数**：窗口收窄。8.0.30（2022）把 `ib_logfile0/1` 换成 `#innodb_redo/` 下的 32 个文件，并用 `innodb_redo_log_capacity` 取代 `innodb_log_file_size`；2023 年后按老路径写死的取证脚本在 8.0.30 以上和 8.4 上连文件都找不到，先看目录再决定前滚范围。
+- **L2｜mysqlbinlog 解 ROW event**：仍然成立。`mysqlbinlog --base64-output=DECODE-ROWS -v` 在 8.0 与 8.4 上仍是把 before/after image 还原成可读 SQL 的标准手法；但 8.0.20 引入的 `binlog_transaction_compression` 会让事件 payload 变成 zstd 压缩块，直接 grep 只会得到乱码，必须让 mysqlbinlog 自己解。
+- **L2｜PostgreSQL 的 t_xmax 与 pageinspect**：仍然成立。删除只把元组头的 `t_xmax` 写成删除事务 id，VACUUM 之前 `heap_page_items` 都能返回对当前快照不可见的元组，PG 16/17（2024-09）没有改这套 MVCC 语义；扩展版本随小版本走（16 的 1.12、17 的 1.13），脚本要按列名取值而不是按列序号。
+- **L2｜LevelDB SST 与 Snappy**：条件可用。48 字节 footer、块尾 1 字节压缩类型加 4 字节 CRC32、以及 0xdb4775248b80fb57 的 magic 未变，`ldb dump` 与 sst_dump 仍能读；但 2023 年后 RocksDB 侧 zstd 压缩的 SST 越来越常见，用只编进 snappy 的二进制打开会报 corruption，先 `sst_dump --command=verify` 再解。
+- **L2｜Redis RDB 与 multi-part AOF**：窗口收窄。RDB 第 5 到 9 字节的版本号随 Redis 7 变成 0011，写死 `REDIS0009` 的老解析脚本会整体错位；Redis 7（2022）默认开启 multi-part AOF 后数据在 `appendonlydir/` 加 manifest 里，2023 年后只给一个 .aof 附件时先确认它不是老格式。
+- **L3｜发行版自带 sqlite3 与只读挂载**：条件可用。Debian/Ubuntu 24.04 的 sqlite3 已是 3.45 以上，`.recover` 可用；但若把「先 cp 三件套」改成直接挂只读目录，`-shm` 可能因权限无法重建，WAL 回放会退化成只读模式，症状是查询结果停在上一次 checkpoint。
+- **L4｜题型重心**：仍然成立。2018 到 2021 年的数据库题多是「给一个 .db 恢复被删的行」，2023 年之后明显偏向「给 binlog/WAL 重建时间线」与「给引擎目录快照判引擎」，本文 Triage 表里「先判引擎」这条比任何单个字节偏移都更值钱。
+- **验证**：`file db.sqlite` 与 `xxd -l 16 db.sqlite` 确认首 16 字节是 SQLite format 3，`sqlite3 db.sqlite 'pragma journal_mode'` 看是否为 wal，再 `python -c "import sqlite3;print(sqlite3.sqlite_version)"` 确认不低于 3.45；MySQL 侧用 `mysqlbinlog --version` 加 `ls /var/lib/mysql` 一条命令就能判定 redo 是新路径还是老路径。
+
 ## 攻击链与解题流程
 
 ### Step 1 固化现场

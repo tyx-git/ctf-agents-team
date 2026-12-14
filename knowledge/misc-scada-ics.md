@@ -161,6 +161,19 @@ S7:    32 | ROSCTR(1) | REDUNDANCY(2) | PDU ref(2) | PARAM len(2) | DATA len(2) 
 - **位序**：FC01/02 位图第一字节 bit0 对应起始地址，bit7 对应 +7，跨字节继续。
 - **比例**：温度常见 `值/10`、压力 `值/100`，先看量程再判。复用流程：先按 ASCII 打印，出不了可读串就用 `<H`/`>H`/`<I`/`>I`/`<f`/`>f` 各打一遍，取量级合理且变化平滑的那一种。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/报文层（Modbus 应用层 V1.1b3、IEEE 1815 的 DNP3 对象模型、S7comm 的 ROSCTR 与区域码）｜L2 实现/库层（pymodbus 3.x 的参数命名、scapy 的 modbus contrib、python-snap7）｜L3 工具/环境层（nmap NSE、Wireshark 4.x 的 dissector、串口网关与 RTU 桥接）｜L4 题型/出题层（只给 pcap 复现 vs 起 OpenPLC/Conpot 靶场直连）；L1 十年不动，L2/L3 一次版本升级就能让老脚本整体报废。
+- **L1｜Modbus 应用层规范 V1.1b3**：仍然成立。MBAP 7 字节头、Protocol ID 恒 0、FC03/04 单次 125 寄存器与 FC01/02 2000 线圈的硬上限自 V1.1b3 起未改，2026 年仍是从抓包里切帧的唯一依据；设备改走 Modbus/TCP Security（802 端口加 TLS）时外层变了，PDU 与功能码照旧。
+- **L1｜DNP3 的对象头与 CRC-16/DNP**：条件可用。Group/Variation/Qualifier 与"每 16 字节数据块各跟 2 字节 CRC"的链路层布局稳定，但启用 Secure Authentication v5 后抓包里会混入 Group 120 的认证对象，"读 Class 0 直接拿快照"的套路被打断，遇到 120 组要先看清 challenge 再解。
+- **L2｜pymodbus 的 `slave=` 改名 `device_id=`**：窗口收窄。3.6 与 3.9 之间的版本把关键字参数改名，老 writeup 里 `read_holding_registers(..., slave=1)` 在新版直接抛 `unexpected keyword argument`；现场先 `inspect.signature()` 确认参数名，再决定照抄哪一年的脚本，别靠改数字硬试。
+- **L2｜scapy 的 modbus contrib**：仍然成立。`ModbusADURequest` 与 `ModbusPDU03ReadHoldingRegistersRequest` 这组类名在 scapy 2.5/2.6 间未变，仍是"端口或 unit id 不配合时手搓报文"的最短路径；S7 方向的构造支持远不如 Modbus 完整，常需自己拼 TPKT/COTP 两层。
+- **L3｜nmap 的 `modbus-discover` 与 `s7-info`**：条件可用。nmap 7.94 起的官方脚本库仍带这两个 NSE，但 `s7-info` 对加固设备与非西门子实现基本只回一个 CPU 型号，扫描行为还会被 IDS 记一笔；题面只给 pcap 时改用 `tshark -Y 'modbus || s7comm'` 统计 unit id 与地址范围更快。
+- **L3｜Wireshark 4.x 的工控 dissector**：仍然成立。Modbus/TCP、DNP3、S7COMM 三个 dissector 在 4.2+ 仍能自动切帧，`-T fields -e modbus.unit_id -e modbus.func_code` 的字段名稳定；但 RTU over TCP 的粘包会被降级成 data，必须按 MBAP 的 Length 手工切。
+- **L3｜串口网关与 RTU 桥接**：条件可用。真实器材把 RTU 帧塞进 TCP 很常见，`ModbusSerialClient` 指向 socket 的写法在 3.x 各小版本行为不一致（以发布说明为准）；稳的做法是 scapy 手拼 `[Slave][PDU][CRC16]` 直接发，CRC 用 init 0xFFFF、反射多项式 0xA001、低字节先发。
+- **L4｜题型从"扫端口"迁到"解 pcap"**：仍然成立。2023 年后多数题只给一份抓包加一句"flag 在某寄存器"，不需要真连设备，重点落在《寄存器内容还原》一节的四种字节序组合；真给仿真器的题反而更简单，先发 `0x2B 0x0E` 读设备标识确认是仿真器再动手。
+- **验证**：`tshark -r cap.pcap -Y 'modbus' -T fields -e modbus.unit_id -e modbus.func_code | sort -u` 应能列出参与会话的 unit id 与功能码；再 `python -c "import pymodbus, inspect; print(pymodbus.__version__); print(inspect.signature(pymodbus.client.ModbusTcpClient.read_holding_registers))"` 确认参数名是 `slave` 还是 `device_id`；两条都过才说明按本文 Step 2 写的脚本在这台机器上能跑。
+
 ## 攻击链与解题流程
 
 主线：定协议 → 校准 unit id 与地址偏移 → 全量 dump → 解码；写入与 S7 是分支路径。

@@ -231,6 +231,20 @@ print(parse_bitmap(bytes.fromhex("F23000000000C000"))[:8], mti_kind("0200"))
 
 失败分支：解出的域号对不上（出现明显越界的域 128 或长度溢出），通常是位图取错了偏移——8583 前 4 字节是 MTI 的 ASCII 还是 BCD 需按实际报文确认，若是 ASCII 则位图从第 4 字节开始，且长度域可能额外存在 2 字节。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范层（EMV Book 1-4 与 ISO 8583/7813 的编码是否还这样规定）｜L2 实现层（CAPK 哈希标识、pycryptodome 与 cryptography 的 DES/MAC 行为）｜L3 工具/环境层（emv-tools、pyscard、离线解析链路能否跑起来）｜L4 题型层（解析题、复算题、降级题各还剩多少）；真卡在 2023 年后大面积 token 化，但题面给的是构造数据，L1 这一层仍然管用。
+- **L1｜BER-TLV 编码**：仍然成立。双字节标签判据（首字节低 5 位为 `11111`）、构造位 `0x20` 与 `81`/`82` 长长度形式自 EMV 4.x 未改，EMVCo 2023 年后的规范维护仍兼容这套编码；本文的 `parse_tlv` 递归与「构造型必须展开」仍是解析第一步。
+- **L1｜ARQC 派生链（MDK→IMK-AC→会话密钥）**：仍然成立。ISO 9797-1 Alg3 的 DES-CBC 取后 8 字节作 MAC、按 ATC 派生会话密钥的做法没有换算法，所以「改金额必须改 ATC 或重算 MAC」这条结论继续成立；变的只是真实卡片多用 token 替代 PAN，题面里的 PAN 是构造的。
+- **L2｜CAPK 与 SDA/DDA 验签**：窗口收窄。新发 CAPK 正从哈希标识 `01`（SHA-1）转向 `02`（SHA-256），拿 2023 年之后的卡组织参数去验旧题签名会整体失败；验签前先读 `9F2A` 与终端 CAPK 表里的哈希标识，不要默认 SHA-1，具体以各卡组织参数公告为准。
+- **L2｜`cryptography` 的 `TripleDES`**：窗口收窄。43.0（2024）把 `TripleDES` 与 `ARC4` 挪进 `hazmat.decrepit`，并计划在 48.0.0 从主模块移除；ARQC 的 DES 三密钥 MAC 直接用 pycryptodome 的 `DES3` 更稳，仍从旧路径导入的脚本会在下次升级时报 ImportError。
+- **L2｜标准库手写 TLV 与 BCD**：仍然成立。Python 3.12/3.13 的 `int.from_bytes`、`bytes.hex()` 语义未变，BCD 金额仍需按半字节手工拼，别指望 `int(hexstr, 16)` 自动处理 n12 的小数位；这类只依赖标准库的脚本十年内不会因环境升级失效。
+- **L3｜`emv-tools`**：仅历史题。该项目 2010 年代初停更，在 GCC 13（2023-04）、14（2024-05）与新版 PCSC-lite 下 autotools 构建经常失败，发行版包也在逐步下架；CTF 实际只需要本文的 `parse_tlv` 与 `walk` 两个函数，不必为编译环境耗时间。
+- **L3｜`pyscard` 读卡链路**：条件可用。真实读卡依赖 PCSC 守护进程与 udev 权限，容器里没有 `/dev/bus/usb` 时 `readers()` 直接返回空列表；题目给的是离线 ICCD 文件时不要引入读卡依赖，只有需要「模拟一张卡」时才值得配。
+- **L4｜纯解析题**：仍然成立。2023 年后主流出题形态仍是「给一段 ICCD 或 8583 报文，问 PAN、有效期、是否芯片卡、金额」，考的是本文的 TLV 展开与域 55 二次解包；这类题不需要密钥，答多反而扣分。
+- **L4｜复算与降级题**：条件可用。要求复算 ARQC 或伪造 TC 的题必须在题面给 MDK/IMK 或明确「终端不校验」，否则设计上无解；2023 年后的新题更常把坑放在 CDOL 顺序与填充方式上，而不是让你爆破密钥。
+- **验证**：跑 `python3 -c "import Crypto,cryptography;print(Crypto.__version__,cryptography.__version__)"` 对照脚本里的 `DES3` 与 `CMAC` 调用，再用 `openssl version` 确认主版本、用 `openssl list -cipher-algorithms` 确认输出里有 `DES-EDE3-CBC`，即三密钥 DES 仍在默认 provider 里；三者都通过，本文的 MAC 与验签链路才算在当前环境可跑。
+
 ## 攻击链与解题流程
 
 ### Step 1：盘点输入，确定这是"解析题"还是"密码题"

@@ -153,6 +153,21 @@ public class JsBridge {
 - 远程调试在 release 包里也可能被 `BuildConfig.DEBUG` 误开，CTF 里优先检查 `dumpsys webviewupdate` 与 socket 列表。
 - `WebViewAssetLoader` 把本地资产映射到 `https://appassets.androidplatform.net/`，能消除 `file://` 读取面，但映射目录之外的路径仍可能被穿越。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（file scheme 的同源模型、URL scheme 分发与 intent 解析语义）｜L2 实现/库层（WebSettings 各开关默认值、androidx.webkit、WebViewAssetLoader）｜L3 工具/环境层（targetSdk 行为、WebView provider 版本、调试 socket、分区存储）｜L4 题型/出题层（file 直读、JS 桥接、deeplink 注入、Universal XSS）；同一个 PoC 在 targetSdk 29 与 35 的包上结论可能相反，先判 SDK 再判开关。
+- **L1｜`file://` 的 opaque origin**：仍然成立。每个 file 被视为独立不透明源，跨文件读取必须开 `setAllowFileAccessFromFileURLs`，`data:` 页面同样是新源、拿不到宿主 DOM 但能调已注入的桥接对象；这套语义从 API 16（2012）延续到 Android 16 的 WebView，不随开关默认值变化。
+- **L2｜`setAllowFileAccess` 默认值翻转**：窗口收窄。API 29 及以下默认 `true`，targetSdk 30（Android 11，2020）起默认 `false`，2023 年后的题必须显式找到 `setAllowFileAccess(true)` 才能读 `/data/data`；而 `file:///android_asset/` 与 `file:///android_res/` 不受该开关约束，仍是稳定的绕过面。
+- **L2｜`addJavascriptInterface` 的注解限制**：仍然成立。API 17（2013）起只有标了 `@JavascriptInterface` 的 public 方法才暴露，`getClass().forName("java.lang.Runtime")` 那条老链早已失效；现在得分点变成「桥接方法本身能不能读文件、发请求、执行命令」，静态搜注解方法名比找反射链高效。
+- **L2｜`setAllowUniversalAccessFromFileURLs` 默认 false**：仍然成立。API 16 起默认关闭，一旦显式打开等于渲染进程沙箱失效，是正文决策分支里优先级最高的一条；题目若调了它，直接用 XHR 以 arraybuffer 读二进制再 base64 外带，可绕开页面渲染限制。
+- **L2｜WebViewAssetLoader 与 WebMessageListener**：窗口收窄。androidx.webkit 1.4（2021）引入带 allowed origin 白名单的 `WebMessageListener`，1.13 仍在维护（以发布说明为准），新工程迁移后 `file://` 读取面基本消失；可打的点变成映射目录之外的路径穿越与未规范化的 `PathHandler`，判据从「file 能不能读」改为「appassets 域名下能不能穿越」。
+- **L3｜调试开关与 devtools socket**：仍然成立。`setWebContentsDebuggingEnabled` 是静态方法、对全部实例生效，打开后每个渲染进程暴露 `webview_devtools_remote_<pid>` 抽象 socket，`adb forward` 之后 Chrome 的 Inspect 页面即可执行任意 JS；Android 14/15 上 WebView 与 Chrome 共用 Trichrome，版本随 Chrome 走，`dumpsys webviewupdate` 仍是确认 provider 的第一步。
+- **L3｜分区存储对 `file:///sdcard/` 的影响**：窗口收窄。Android 10（API 29）引入、Android 11 强制的分区存储让共享目录读取要 `READ_EXTERNAL_STORAGE`（API 33 起拆成 `READ_MEDIA_*`）且受媒体类型限制；题里若目标放在共享目录，优先改读应用私有目录或走 `content://`，别在权限上耗时间。
+- **L3｜`android:exported` 与 deeplink 入口**：仍然成立。Android 12（API 31）起带 filter 的 Activity 必须显式声明 exported，隐式导出入口消失，但「显式导出 + BROWSABLE filter」仍是主流注入点；`intent://` 能否跳出取决于 `shouldOverrideUrlLoading` 的返回值，静态看有没有重写这个方法最快。
+- **L3｜明文 HTTP 与 `usesCleartextTraffic`**：条件可用。targetSdk 28（Android 9）起默认禁止明文，要显式打开或由 network security config 放行；老 writeup 里「中间人替换响应注入 script」的路径在新包上常因这个默认值走不通，先 `apkanalyzer manifest print` 确认再设计载荷。
+- **L4｜题型重心转移**：条件可用。2016–2019 的题以 `file://` 直读私有目录为主，targetSdk 30+ 之后重心转到 JS 桥接与 `WebMessageListener` 的 origin 校验，纯 `javascript:` 伪协议题变少但没消失；做题顺序建议先判 targetSdk，再判开关，最后才谈桥接。
+- **验证**：`apkanalyzer manifest print app.apk | grep -iE "targetSdk|exported|usesCleartextTraffic"` 定基线，`grep -rn "setAllowFileAccess\|addJavascriptInterface\|setWebContentsDebuggingEnabled"` 找显式调用，再 `adb shell am start -n pkg/.WebActivity -d "file:///data/data/<pkg>/shared_prefs/x.xml"` 并 `adb shell cat /proc/net/unix | grep webview_devtools`，页面渲染出 XML 内容或 Console 能执行脚本才算链路成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 枚举所有 WebView 实例与加载点

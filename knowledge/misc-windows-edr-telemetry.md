@@ -144,6 +144,19 @@ ETW 被 patch 的检测不走日志，走**内存比对**：EDR 周期性把 `nt
 
 Defender 配置被改 → 5007 记录“配置已更改”，且 `Get-MpPreference` 与注册表 `HKLM\SOFTWARE\Microsoft\Windows Defender\Features` 的基线不符。Tamper Protection 开启时改动会被静默回滚，回滚本身也可能写 5007。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层是遥测的产生机制（AMSI 的进程内缓冲、ETW provider、minifilter altitude、内核回调）；L2 实现/库层是 Defender 的五个扫描面与 4688、4104 的具体字段前提；L3 工具/环境层是 Get-MpComputerStatus、fltmc、logman、auditpol 能读到什么；L4 题型/出题层是「四层是否同时在线」决定用哪条执行面。缺任何一层，能用的技术都不同。
+- **L1｜AMSI 只覆盖进程内脚本内容**：仍然成立。amsi.dll 由 PowerShell、.NET CLR、VBScript 与 JScript 宿主、Office VBA 加载，脚本在执行前以明文送 AmsiScanBuffer，所以 -EncodedCommand 与字符串拼接在解码后仍会被扫；但它对原生 PE 的机器码无感，绕过脚本层不等于绕过机器码层。
+- **L1｜ETW-TI 会话只能由内核组件开启**：仍然成立。这一路 provider 专门服务于内核威胁情报，用户态 StartTrace 指定它返回 ERROR_ACCESS_DENIED（5），logman start 同样失败；这意味着 inline patch ntdll!EtwEventWrite 只对用户态 provider 有效，补丁打完后本地看不到事件，而 EDR 后台照样收到内核事件。
+- **L2｜WdFilter 的 altitude 决定「写盘即扫描」**：仍然成立。WdFilter.sys 挂在 IRP_MJ_CREATE、IRP_MJ_WRITE 与 IRP_MJ_SET_INFORMATION 上，altitude 328010，fltmc filters 能确认它是否加载；它同时决定命名管道的可见性，因此「落地文件必然过引擎」这条假设在装了 Defender 的机器上基本成立。
+- **L2｜4688 与 Sysmon 1 的字段差异决定能不能看到命令行**：仍然成立。4688 的命令行只在 ProcessCreationIncludeCmdLine_Enabled=1 时存在，否则为空；Sysmon 1 始终记录 CommandLine 并带 Hashes 与 ParentCommandLine。只开审核策略不开注册表开关，是「有事件没命令行」的唯一原因，也是判断可观测面时最容易搞错的一步。
+- **L2｜4104 与 AMSI 相互独立**：仍然成立。4104 记录解码后的脚本文本，需要 ScriptBlockLogging 策略；关掉 AMSI 不会让 4104 消失，反之亦然。并且 4104 只覆盖 PowerShell，cscript 与 wscript 跑的 VBScript、JScript 只剩文件创建与进程创建可见，评估脚本面时必须分开算。
+- **L3｜AMRunningMode 的三个取值语义不同**：窗口收窄。Normal 是主动模式、Passive 是第三方 AV 接管后只做定期扫描、EDR Block Mode 是 2022 年后（含 2024 年起的 24H2）常见的「被动但仍阻断」；把 Passive 当关闭会导致「落地即被扫」的误判（「关 AMSI 即全盲」的旧结论已失效），判断时同时看 BehaviorMonitorEnabled 与 1116 是否仍出现。
+- **L3｜Tamper Protection 让配置修改被静默回滚**：仍然成立。IsTamperProtected=True 时 Set-MpPreference 会失败或被回滚，并留下 5007「配置已更改」；这条比「关实时保护」本身更值得关注，因为回滚与告警是自动的，不需要管理员在场。
+- **L4｜题型判据：没有零成本的关日志手段**：仍然成立。停 Sysmon 留 7036 与 7045 还有 Sysmon 4、清 Security 留 1102、关实时保护留 5001 与 5007、内核摘回调留 7045 与 CodeIntegrity 3004；每一次关闭动作都产生一条比原事件更显眼的记录，所以工程上的最优解通常是降噪加换执行面，而不是关日志。
+- **验证**：`Get-MpComputerStatus | Select-Object AMRunningMode,RealTimeProtectionEnabled,IsTamperProtected`、`fltmc filters | Select-String WdFilter`、`logman query -ets | Select-String 'Sysmon|Threat-Intelligence'`、`auditpol /get /category:* | Select-String 'Process Creation'` 四条各跑一次并记录输出；四项都拿到之前不要下「有没有遥测」的结论，某条报 Access is denied 本身就是该层需要更高权限的结论。
+
 ## 攻击链与解题流程
 
 ### Step 1 盘点 AV/EDR 在位与模式

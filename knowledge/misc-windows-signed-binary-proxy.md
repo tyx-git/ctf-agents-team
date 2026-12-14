@@ -161,6 +161,21 @@ Sysmon 1 的 `OriginalFileName` 是识别「改名」的关键：把 `msbuild.ex
 
 注意 4104 的边界：它只覆盖 PowerShell 引擎。`dotnet.exe` 加载的程序集、`msbuild` 编译的代码不会进 4104；若要补这一块，需要 ETW 的 CLR provider 或 EDR 的模块加载遥测。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Authenticode 嵌入签名与 catalog 签名的存放与校验语义、代理执行 T1218 与侧加载 T1574 的判据边界）｜L2 实现/库层（`dotnet.exe` 的 hostfxr/hostpolicy 与 `runtimeconfig.json`、InstallUtil/RegAsm/RegSvcs/MSBuild 的入口约定、`signtool` 与 `Get-AuthenticodeSignature` 的行为差）｜L3 工具/环境层（Win10 22H2 / Win11 23H2–24H2、.NET Framework 4.8 与 .NET 6/8 并行、WDAC 与 AppLocker 与 Smart App Control 的生效状态）｜L4 题型/出题层（白名单环境下的代理链判断题现在还在考什么）。
+- **L1｜嵌入签名与 catalog 签名**：仍然成立。嵌入签名在 PE 的 Certificate Table（数据目录第 5 项），catalog 签名在 `C:\Windows\System32\CatRoot\{F750E6C3-38EE-11D1-85E5-00C04FC295EE}\*.cat`，按文件哈希反查；`Get-AuthenticodeSignature` 只查嵌入签名，所以 System32 下 catalog 签名的二进制至今仍报 `NotSigned`，2023–2026 未变，"误判系统二进制未签名"依旧是最高频错误。
+- **L1｜签名覆盖范围与三层白名单维度**：仍然成立。Authenticode 哈希覆盖 PE 头（除 CheckSum 与 Certificate Table 字段）、节表与节数据，复制到 `C:\Users\Public` 后签名依然 Valid，所以路径型规则被复制击穿、发布者型规则本就放行微软签名、哈希型规则只列已知文件；结论是"上了 WDAC"不等于"签名程序不能用"，须先读策略再下判断。
+- **L2｜`dotnet.exe` 托管宿主与 `runtimeconfig.json`**：仍然成立。.NET 6/8 的 `dotnet exec <dll>` 接受任意路径程序集，但目标目录必须有同名 `.runtimeconfig.json` 声明 tfm 与 `Microsoft.NETCore.App` 版本，缺文件即 `Failed to initialize the host`/libhostpolicy 报错；而 .NET Framework 程序集喂给它必然 `BadImageFormatException`，须先 `dumpbin /clrheader` 与 `corflags` 分流。
+- **L2｜InstallUtil/RegAsm/RegSvcs 三个托管入口**：条件可用。三者随 .NET Framework 4.x 提供、Win10/11 默认带 4.8，2024–2026 仍普遍可用，阻力已从 OS 缺失转为 EDR 对 `/U` 加 `/logfile=` 加 `/LogToConsole=false` 组合的规则；`RegAsm /U` 在程序集没有 `[ComUnregisterFunction]` 时只反注册（`RA0000`）而不执行代码，这是最常被误判成"链成功"的假阳性。
+- **L2｜系统自带 MSBuild 只有 CodeTaskFactory**：仍然成立。`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe` 仍是 v4.0.30319，只支持 `CodeTaskFactory`，`RoslynCodeTaskFactory` 需 MSBuild 15.8+（VS 2017 15.8 或 .NET SDK）；纯系统环境上写 Roslyn 工厂会报 `MSB4067`/`MSB4064`，先跑 `MSBuild.exe -version` 确认再选工厂。
+- **L3｜4104 的覆盖边界**：仍然成立。4104 只覆盖 PowerShell 引擎，`dotnet.exe` 加载的程序集与 `msbuild` 编译执行的代码都不产生 4104；这块空白只能由 `Microsoft-Windows-DotNETRuntime`（GUID `{E13C0D23-CCBC-4E12-931B-D9CC2EEE27E4}`）的 Loader/JIT 关键字或 EDR 模块加载遥测补，2023–2026 这条边界未被填上。
+- **L3｜VBScript 按需功能对 mshta 链的影响**：窗口收窄。Win11 24H2 起 VBScript 成为 Feature on Demand，精简镜像里 `mshta` 承载 `vbscript:` 或 `.vbs` 会因缺 `vbscript.dll` 直接失败，而 JScript、`scrobj.dll` 的 regsvr32 链不受影响；做 mshta 变体前先 `Test-Path` 探该组件，别把"24H2 上 mshta 不灵"错记成宿主整体失效。
+- **L3｜AppLocker 8004/8005 与 `OriginalFileName` 对账**：仍然成立。8004 放行、8005 拒绝是白名单维度的直接实证，`Get-AppLockerPolicy -Effective -Xml` 给规则条件类型；Sysmon 1 里 `OriginalFileName` 与 `Image` 不一致仍是"改名伪装"的唯一硬判据，而复制但不改名时两者一致——这正是签名代理的隐蔽处，检测只能靠父子链与模块路径。
+- **L3｜`Microsoft-Windows-DotNETRuntime` 与模块加载遥测的取舍**：条件可用。CLR provider 需要显式开 ETW 会话（`logman start` 带 provider GUID）才有数据，默认不开；在企业环境里更常见的是 EDR 的 ImageLoad 遥测，此时 Sysmon 7 的 `ImageLoaded` 落在用户目录就是替代判据，但要求模块加载事件本身被采集。
+- **L4｜题型迁移**：条件可用。2023 年后这类题更常给"一台只允许签名程序运行的机器加一份 Sysmon 1/7 日志"让你指出哪条链成立、为什么被 8005 拒，而不是要求现场打包；正文 Step 1（判白名单维度）与 Step 2（判运行时与宿主存在性）仍是解题主线，Step 3 的最小制品验证是最省时的自证手段。
+- **验证**：`signtool verify /pa /all /v` 对 System32 下某二进制复核（与 `Get-AuthenticodeSignature` 结果对照，看是否 catalog 签名），`dotnet --list-runtimes` 与 `Get-ChildItem "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319" -Filter *.exe` 确认宿主存在，最后 `Get-WinEvent -LogName 'Microsoft-Windows-AppLocker/EXE and DLL' -MaxEvents 20` 看 8004 与 8005 是否成对出现。
+
 ## 攻击链与解题流程
 
 ### Step 1 判定白名单维度

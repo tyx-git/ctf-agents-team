@@ -155,6 +155,21 @@ Gatekeeper 侧的日志在 `syspolicyd` 与 `launchservicesd`：`log show --pred
 
 还有两个弱信号值得记：SIP 状态变化会写进 `system.log`（`csrutil` 操作需要重启进恢复模式，但 `nvram` 里的 `csr-active-config` 可查）；`spctl --master-disable` 会把评估状态改成 disabled，`spctl --status` 立刻可见。两者都不隐蔽，但常被忽略。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/机制层（quarantine 判定链、TCC 授权三元组这类机制是否还成立）｜L2 实现/库层（TCC.db 的 access 表 schema、codesign 的 CodeDirectory flags、notarytool 的接口）｜L3 工具/环境层（macOS 14 Sonoma 与 15 Sequoia 的默认策略、SIP、FDA 默认拒绝）｜L4 题型/出题层（CTF 还考不考"改库拿权限"）；机制层几乎不动，掉得最快的是工具与默认策略。
+- **L1｜无 quarantine 就不评估**：仍然成立。Gatekeeper 只在带 com.apple.quarantine 的文件首次启动时被 LaunchServices 拉起，curl、scp、python3 写出的文件不带该属性，因此根本不进评估路径；macOS 15 Sequoia（2024-09）移除右键打开的快捷豁免只提高了社工成本，没有改变这条机制。
+- **L2｜TCC.db 的 access 表 schema**：窗口收窄。auth_value 的 3（受限）是 13 起才有的语义，auth_reason 取值随版本变动，硬编码枚举值必错；12 到 15 的正确做法是先 sqlite3 跑 .schema access 再按列名取值，15 上还出现过新增列，跨版本脚本必须容错。
+- **L2｜csreq 与指定要求**：仍然成立。csreq 非空的授权在每次使用时都校验签名，替换二进制即失效，判据仍是 codesign -d -r- 看 designated requirement 是否只有 identifier 加 anchor apple generic；这条从 10.15 到 15 没变。
+- **L3｜完全磁盘访问（FDA）读 TCC.db**：仍然成立。10.14 起 TCC 自保护，没有 FDA 的进程（含 root）打开用户库会报 unable to open database file 而不是权限拒绝，14/15 上依旧如此；能读库本身就是 FDA 已生效的最省事判据。
+- **L2｜codesign --deep**：已失效（作为分发手段）。Apple 文档明确不建议用 --deep 做嵌套签名，Xcode 15/16 的 notarytool 会因内层签名不一致直接拒；检测侧反而能靠"外层过了、codesign --verify --deep --strict 不过"抓出破绽，交付前必须逐层签。
+- **L2｜notarytool**：仍然成立。2023-11 起 altool 不再支持公证上传，Xcode 15/16 时代唯一入口是 xcrun notarytool submit --wait 加 stapler；老 writeup 里的 altool 命令已是仅历史题写法，照抄只会拿到 "altool is no longer supported"。
+- **L3｜SIP 关闭后改系统 TCC.db**：已失效。SIP 开启时内核对 /Library 下的系统库直接拒绝写入，11.0 起的签名密封卷（SSV）让改系统卷更不可行；只有在恢复模式 csrutil disable 的实机上才谈得上，而这会留下 csr-active-config 的 nvram 痕迹。
+- **L3｜责任进程归因**：条件可用。授权绑定的是 responsible process 而非调用 API 的进程，从已授权的 Terminal 派生仍是最实用的一条；但 14/15 对 LaunchAgent 与 SSH 会话的归因更严，tccd 日志里 responsible= 指向谁必须实测，不能照抄旧结论。
+- **L3｜spctl 与 --master-disable**：条件可用。spctl --assess --type execute -vv 仍能给出同步评估结论用于报告，但只对 .app 目录有意义；--master-disable 关闭全局评估仍生效且立刻能从 spctl --status 看到，属于"能用但最响"的路径。
+- **L4｜题型重心**：仍然成立但明显迁移。2023 年后 TCC 题更多给"tccd 日志 + 授权数据库片段"让你做归因与时间线还原，纯"改库提权"已基本绝迹，答题先交 responsible 归因再谈利用。
+- **验证**：sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" '.schema access' 确认列名与 auth_value 语义，xattr -p com.apple.quarantine 与 spctl --assess --type execute -vv 对照文件是否真的进过评估，最后 log show --last 10m --predicate 'process == "tccd"' 看 responsible= 指向哪个进程。
+
 ## 攻击链与解题流程
 
 ### Step 1 指纹与保护面确认

@@ -270,6 +270,20 @@ Chrome 还有一层「界面已删、库里还在」的残留：下载记录删�
 
 ---
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（WebKit 与 Firefox 的时间纪元、SQLite 表结构、AES-GCM 与 DPAPI 的密码学）｜L2 实现/库层（Chromium os_crypt、NSS 与 firefox_decrypt、binarycookies 解析器）｜L3 工具/环境层（浏览器版本策略、profile 路径迁移、WAL 文件、操作系统账户）｜L4 题型/出题层（给静态 profile 还是给内存镜像，要不要真解密）。
+- **L1｜三类时间戳纪元**：仍然成立。`History.last_visit_time` 与 `visits.visit_time` 是 1601-01-01 起的微秒数（除以 1e6 再减 11644473600 得 Unix 秒），Firefox 的 `moz_places.last_visit_date` 是 1970 起的微秒数，Safari 用 2001-01-01 起的秒数；在 Python 3.12（2023-10）的 sqlite3 里这三个纪元换算都没变，时间线对不上几乎都是纪元搞错而不是时区。
+- **L2｜Cookies 的 v10 与 v20**：窗口收窄。Chrome 127（2024-07）在 Windows 上启用 App-Bound Encryption，加密值前缀从 `v10` 变成 `v20`，密钥绑定 Chrome 自身身份而不是登录用户，同机换进程也解不开；v20 的明文还多一个 32 字节域哈希前缀要先剥掉，旧脚本只判 `v10` 会把 v20 当成明文 base64 处理。
+- **L3｜Chrome 96 之前的 Default/Cookies 路径**：已失效。Chrome 96（2021-11）起 `Cookies` 挪到 `Default/Network/Cookies`，`Login Data` 与 `Web Data` 仍在 `Default/` 下，Chrome 121（2024-01）到 13x 都没再挪过；照 2019 年教程直接找 `Default/Cookies` 会扑空，遇到空目录先 `find . -name Cookies -o -name "Login Data"` 定位，别急着判"profile 不全"。
+- **L2｜DPAPI 与 Local State 的密钥链**：条件可用。Windows 上 `Local State` 的 `os_crypt.encrypted_key` 是 DPAPI 包过的 AES 密钥，解它需要同一用户的 master key 或域备份密钥，离线镜像还必须配用户密码或 hive；2023 年后的题多给内存镜像或已登录用户的 hive，纯文件镜像若没有 `Protect/` 目录基本解不出。
+- **L2｜Firefox 三件套的稳定性**：仍然成立。`places.sqlite`（历史）、`cookies.sqlite`（Cookie 明文，无需解密）、`logins.json` 加 `key4.db`（NSS 加密）这套结构在 Firefox 128 ESR（2024-07）到 140 ESR（2025-06）之间没有变化；`cookies.sqlite` 永远先看，因为 value 是明文，很多题直接把 flag 写进 cookie。
+- **L1｜LevelDB 类存储**：仍然成立。Local Storage 与 IndexedDB 都是 LevelDB（`.ldb` 加 `.log`），Chrome 的键名前缀（`META:`、扩展 origin）多年未变；2023 年后的题仍可直接 `strings -a` 捞 flag，装 ldb/plyvel 只在需要还原被压缩的块时才必要。
+- **L3｜SQLite WAL 伴随文件**：条件可用。`History` 与 `Cookies` 都是 WAL 模式，只拷主库会丢掉最近事务；必须连同 `-wal`、`-shm` 一起拷走再打开，或在原库上 `PRAGMA wal_checkpoint(TRUNCATE)` 后再读，Python 3.12（2023-10）自带的 sqlite3 在缺少 `-wal` 时只能看到旧快照。
+- **L3｜Safari 与 binarycookies**：条件可用。`Cookies.binarycookies` 仍是 `cook` 魔数加大端长度表的结构，解析器多年不用改；Safari 26（2025-09，苹果改用年份式版本号）换了版本体系但文件格式没跟着变，别因为版本号跳变就以为格式换了。
+- **L4｜题型迁移**：窗口收窄。2019 年前后是"给 profile 目录，查 History 里的 URL"，2023 年后更多是"给 Windows 镜像加内存镜像，要求解 v20 Cookie 或从 Session 文件还原标签页"；只做 SQL 查询已经不够，得会判加密方案、会恢复未落盘数据。
+- **验证**：`file History` 确认是 SQLite 3 且 `PRAGMA quick_check` 通过、`sqlite3 History "select count(*) from urls"` 有数，再谈时间线；Cookie 部分先 `xxd -l 3 Cookies` 或用 Python 读 `encrypted_value[:3]`，看到 `v20` 就别再试 DPAPI 单解，改走 App-Bound 路径或在同机同用户的镜像里解。
+
 ## 攻击链与解题流程
 
 **Step 1：清点与哈希。** `find` 出所有 `.sqlite`/无扩展名的已知库名，`sha256sum` 记录，避免分析过程中改坏原件。

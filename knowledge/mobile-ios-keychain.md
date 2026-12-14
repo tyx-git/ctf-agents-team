@@ -183,6 +183,21 @@ Interceptor.attach(SecItemCopyMatching, {
 sqlite3 keychain-2.db "select svce,acct,pdmn from genp where svce like '%token%';"
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（保护等级语义、access group 隔离、class key 加密边界这些「协议事实」是否仍成立）｜L2 实现/库层（Security.framework 的 `SecItem*` 行为、`keychain-2.db` 表结构、libimobiledevice 与 objection 的版本行为）｜L3 工具/环境层（iOS 版本、模拟器与 SEP 差异、越狱可用性、备份口令）｜L4 题型/出题层（CTF 里还考不考纯 dump、是否已变成两段链）；层越靠上越稳，L3 里任何一项变化都会让「能 dump」变成「dump 了也解不开」。
+- **L1｜`kSecAttrAccessible*` 六档语义（正文「kSecAttrAccessible 保护等级与生效条件」）**：仍然成立。iOS 12 起 `kSecAttrAccessibleAlways` 标废弃，到 iOS 18（2024-09）与 iOS 26（2025-09）仍是同一套取值；`ThisDeviceOnly` 不随备份迁移、`WhenPasscodeSetThisDeviceOnly` 在移除锁屏密码时被系统删除、锁屏查询 `WhenUnlocked` 条目返回 -25308，这三条判据十年未变，正文表格可直接用。
+- **L1｜access group 与 `keychain-access-groups` 隔离**：仍然成立。组名仍是 `TeamID.BundleID`，跨组读取仍返回 -34018；iOS 18 上重签换 TeamID 也读不到旧条目，这正是正文「只改 bundle id 不改 TeamID 仍能读懂」的前提，也是取证时「迁移后条目全丢」的最常见解释。
+- **L1｜`data` 列的加密边界**：仍然成立。`genp` 的 `data` 仍由 Secure Enclave 中的 class key 包装，只拿到 `keychain-2.db` 无法解密；元数据（`svce`/`acct`/`agrp`/`pdmn`）仍全明文，所以正文「先看元数据再决定是否值得解 data」的顺序在 iOS 17/18 上依然是最省时间的一步。
+- **L2｜`keychain-2.db` 表结构（正文「keychain-2.db 表结构与加密边界」）**：仍然成立。设备侧路径仍是 `/private/var/Keychains/keychain-2.db`，`genp`/`inet`/`cert`/`keys`/`agrp` 表与 `svce`/`acct`/`agrp`/`pdmn`/`cdat`/`mdat` 列在 iOS 17/18 上未见变化；但正文自己也提醒过，升级大版本后应先 `.tables` 探测再写死列名，iOS 26 之后尤其如此。
+- **L2｜模拟器 `keychain-2-debug.db` 的明文程度**：条件可用。模拟器没有 SEP，Xcode 15/16（2023–2024）上多数条目的 `data` 仍可直接 `plistlib.loads`；Xcode 26（2025-09）之后各版本行为以实测为准，所以正文 `kc_scan.py` 里「解不开就标 `<encrypted>`」的失败分支必须保留，不要假设模拟器一定明文。
+- **L2｜`SecItemCopyMatching` 的查询语义**：仍然成立。`kSecMatchLimit` 默认仍是 `kSecMatchLimitOne`，批量 dump 必须显式 `kSecMatchLimitAll`；不带 `kSecClass` 仍返回 -50（`errSecParam`）。这两条是第三方 dump 脚本「只导出一条」和「导出为空」的根因，在 iOS 18 的 Security.framework 上未变。
+- **L2｜加密备份与 Keychain 的关系（正文 Step 4）**：仍然成立。`idevicebackup2 backup --full --password` 生成的加密备份才带 Keychain 数据，未加密备份不含，iOS 17/18 亦然；libimobiledevice 对 iOS 17+ 的配对与备份需要较新版本（1.3.0 之后仍在持续修补），老版本表现为设备不被识别而不是明确报错，以 release 说明为准。
+- **L3｜越狱导出路线（`keychain_dumper` / objection `ios keychain dump`）**：窗口收窄。工具本身仍可用，但 A12 及更新机型在 iOS 17/18 上无公开完整越狱，checkm8 机型（A8–A11）靠 palera1n 可到 iOS 15 以上；因此正文 Step 3 的前提要按机型重估，动态导出机实际集中在 iOS 12–16。
+- **L3｜卸载残留与 iCloud 同步**：仍然成立。iOS 10.3 之后卸载不删 Keychain 的行为未回退，iOS 18 上「同 bundle id 重装仍登录」仍是正常现象；`kSecAttrSynchronizable` 条目重装后会被云端拉回，取证结论必须写明「本机没有 ≠ 账号没有」，否则会把同步副本误判为数据丢失。
+- **L4｜题型判据迁移**：条件可用。2023 年后纯「dump keychain 拿 flag」的题变少，更常见的是「Keychain 存 SQLCipher 密钥 → 先取 key 再解库」的两段链，或与备份产物、模拟器容器混出；判据是容器里存在 `*.db` 且首 16 字节不是 `SQLite format 3`，命中就按正文「SQLCipher 两段链」走而不是继续找 plist。
+- **验证**：`xcrun simctl get_app_container booted <bundle> data` 打印的路径形如 `.../Devices/<UDID>/data/Containers/Data/Application/<UUID>`，截到 `Devices/<UDID>/data` 后执行 `sqlite3 <前缀>/Library/Keychains/keychain-2-debug.db "select svce,acct,pdmn,length(data) from genp;"`，能列出表且有行、`pdmn` 与源码里的 `kSecAttrAccessible*` 常量对得上，才说明本文 Step 2 的「模拟器明文优先」路线在当前 Xcode 上仍成立；真机侧先用 `idevicebackup2 info ./bk` 确认 `IsEncrypted` 为 true 再解析。
+
 ## 攻击链与解题流程
 
 ### Step 1 定位存储实现与保护等级

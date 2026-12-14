@@ -196,6 +196,21 @@ def recover_keystream(cts):
 - 若密钥流由 `H(seed)` 迭代生成（`seed = H(seed)`），泄露一块即可推出全部后续块。
 - 若 AES-CTR 的 key 固定但 counter 每次从 0 起，等价于 OTP 重用，直接套本文统计法。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（异或消元与 GCM 认证密钥恢复是否仍成立）｜L2 实现/库层（pycryptodome、cryptography、OpenSSL 的模式默认值）｜L3 工具/环境层（xortool、xxd、Python 编码处理）｜L4 题型/出题层（英文散文还是 base64 与 UTF-8 双层）；本文的 L1 是信息论结论，真正会过期的是「题目还给不给英文可打印明文」。
+- **L1｜many-time pad 的 `C1 ⊕ C2 = P1 ⊕ P2`**：仍然成立。密钥流被完全消去是恒等式，与算法、库、平台都无关；只要同一 K 用两次以上攻击面就存在，唯一会变的是后续统计手段而非原理。
+- **L1｜`0x20` 判别与大小写翻转**：条件可用。`P_i ⊕ P_j = 0x20` 当且仅当一侧是空格、另一侧是字母，这条只在 ASCII 英文散文上成立；2023 年后题目常给 UTF-8 中文、base64 二次编码或压缩数据，此时要看可打印率与字符集白名单，直接套 `0x20` 占比会得出反向结论。
+- **L1｜GCM nonce 复用恢复 GHASH 密钥 `H`**：仍然成立。数学结论不变，拿到 `H` 就能伪造标签；但 OpenSSL 3.x 与 cryptography 的 AEAD 接口不允许复用 nonce，所以这条只在题目自己拼 GHASH、或给固定 nonce 的自实现 AEAD 上成立。
+- **L2｜pycryptodome 3.20–3.21（2024）的 `Crypto.Util.strxor`**：仍然成立。`strxor` 与 `strxor_c` 接口未变，仍是两段等长密文异或的最短写法；但两段不等长会直接抛异常，循环异或仍建议用 `bytes(a^b for a,b in zip(...))`。
+- **L2｜OpenSSL 3.x 的 legacy provider 与 RC4**：窗口收窄。3.0（2021-09）起 ARC4 移入 legacy provider，`openssl enc -rc4` 在默认配置下报 `unknown cipher`；想复现 WEP 类「RC4 密钥流复用」老题必须显式 `-provider legacy -provider default`，更省事的做法是改用 pycryptodome 的 `ARC4`。
+- **L2｜AES-GCM-SIV（RFC 8452）与 OpenSSL 3.2**：条件可用。2023-11 的 OpenSSL 3.2 起支持 AES-GCM-SIV，它抗 nonce 误用，是真实系统对本文攻击的正面修复；CTF 里题目若真用 GCM-SIV，nonce 复用只泄露「明文相同」这一比特，正文的密钥流复用路线失效。
+- **L3｜Python 3.13（2024-10）移除 `crypt` 模块**：已失效。`import crypt` 直接 `ModuleNotFoundError`，任何靠 `crypt.crypt()` 做老式散列校验的脚本都要换 `passlib`；纯异或题不受影响，但说明一次环境升级就能整条支线带走。
+- **L3｜`xortool` 与 `xxd` 的取证链**：条件可用。`xortool -b -c 20 -l 8` 仍是单密文 repeating-key 的首选，但它假设明文是英文且空格最多；遇到 base64 文本或 UTF-8 要先用 `xxd` 确认真实字节长度与尾部换行，否则长度差一字节就让整条 crib 错位。
+- **L4｜题型：从英文散文到多层编码**：窗口收窄。2015–2019 年的题爱给多段英文歌词做 crib dragging，2023 年后更多给 base64 双层、中文 UTF-8、或与 AES-CTR 结构混合的密文；判据仍是先证明重用（两两异或看 `0x00` 与 `0x20` 占比），再决定用 crib 还是逐列统计。
+- **L4｜crib dragging 的自动化形态**：仍然成立。手工拖 crib 仍是只有两条密文时的唯一手段，但评分早从可打印率换成四元组对数概率；错位置的可打印率约 0.38，只看可打印率必然假阳性。
+- **验证**：`python -c "import Crypto; print(Crypto.__version__)"` 与 `openssl version -a` 对版本，再把所有密文两两异或统计 `0x00` 与 `0x20` 占比，`0x20` 明显高于随机（超过 15%）即本文主路径成立；最后用恢复出的 K 回代，全部密文可打印才算成功。
+
 ## 攻击链与解题流程
 
 ### Step 1：归一化输入并确认"同密钥流"假设

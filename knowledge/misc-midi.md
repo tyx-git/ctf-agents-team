@@ -168,6 +168,20 @@ def parse_smf(data: bytes):
     return {"format": fmt, "ntrks": ntrks, "division": div, "tracks": tracks}
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/格式层（SMF 1.0 的 MThd/MTrk 布局、VLQ、running status 这些是否还成立）｜L2 实现/库层（mido、pretty_midi、music21、fluidsynth 的具体版本行为）｜L3 工具/环境层（Python 3.12/3.13、无音频设备的容器、文件关联）｜L4 题型/出题层（MIDI 隐写题还出不出现、以什么形态出现）；格式层是死的，库层才是判断"这篇还能不能照抄"的地方。
+- **L1｜SMF 1.0 容器与 VLQ**：仍然成立。MThd 六字节头、MTrk 四字节大端长度、delta time 的 7 位变长编码从 1990 年代定稿至今没改过，MIDI 2.0 的 UMP 是 32 位字对齐的另一套传输格式，不替代 SMF；看到首字节不是 MThd 时先怀疑 RIFF 的 RMID 包装而不是"新格式"。
+- **L1｜running status 与 note-on velocity=0**：仍然成立。状态字节 0x80–0xEF、复用一个 last_status、0x9n 配 velocity 0 等于 note off，这三条与解析库版本完全无关；隐写提取"多算一次 note"的坑也不会因为换库消失，手工解析仍是唯一可控路径。
+- **L2｜mido 1.3**：仍然成立。纯 Python 实现、1.3（2024）起要求 Python 3.7 以上，MidiFile 迭代出来的 msg.time 仍是 delta，只有合并轨道迭代才是绝对 tick，这一点必须实测确认；它是所有隐写题默认的第一步解析器，没有替代品。
+- **L2｜pretty_midi 0.2.10**：条件可用。0.2.10（2023）补上了对新版 numpy 的兼容，get_pitch_class_histogram 与 instruments[0].notes 仍适合做音高/时值统计；但仓库更新缓慢，遇到畸形或超长 SMF 会抛异常而不是跳过，隐写题里只能当统计工具、不能当唯一解析器。
+- **L2｜music21 9.x**：条件可用。它能解析并转 MusicXML，适合"还原旋律"类题，但会丢弃部分 meta 事件与 SysEx，正好是隐写最爱藏数据的地方；2024 年的 9.x 仍是这个定位，提取通道数据必须回到 mido 或裸 struct。
+- **L2｜midicsv**：仅历史题。这个 2005 年前后的命令行工具能把 SMF 转 CSV 快速看事件表，但在现代发行版里要么没打包、要么需要自己编译；同样的事用 mido 十行代码就能做，正文把它当首选只适用于老镜像。
+- **L3｜fluidsynth 2.3/2.4 与无声卡环境**：仍然成立但要看输出方式。渲染成 WAV 再听的思路没变，但容器与 CI 里没有声卡，必须走 -F 文件输出或 -o audio.driver=file；2.4 起默认音频后端仍会在无设备时报错退出，脚本里要显式指定 driver。
+- **L3｜Python 3.13 上的依赖**：窗口收窄。mido 是纯 Python 不受影响，pretty_midi 依赖 numpy 的二进制轮子、music21 依赖一批科学计算包，3.13 刚发布那年常出现"装不上"；题目环境给 3.12 时优先按 3.12 的轮子写，别在 3.13 上赌。
+- **L4｜题型形态**：仍然成立但组合化。单考"提取 FF 01 文本"的题已很少，2023 年后更多是 MIDI 与图片、音频双载体的复合隐写，或者要求先按 tempo map 还原时间轴再对齐第二段数据；四类通道（音高/力度/时值/文本）的判据没变，提取顺序更依赖事件时间线。
+- **验证**：python -c "import mido;print(mido.__version__)" 确认解析器版本，再 xxd 取前 16 字节确认 MThd 与长度 6，然后 mido.MidiFile 打印 type/ticks_per_beat/tracks 三个值并与文件尾 FF 2F 00 的计数对照，三者自洽才说明本文的解析路径在当前环境成立。
+
 ## 攻击链与解题流程
 
 ### Step 1

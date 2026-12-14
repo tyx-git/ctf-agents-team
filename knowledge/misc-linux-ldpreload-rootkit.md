@@ -125,6 +125,20 @@ PAM 侧靠 `/etc/environment`：`pam_env` 在会话建立时读取该文件并�
 
 第四层是完整性：`debsums -c`（Debian/Ubuntu）、`rpm -Va`（RHEL 系）会报出被替换的文件；`dpkg -S /usr/local/lib/libx.so` 返回“无归属”即异常。`chkrootkit` 的 `ldsopreload` 检查与 `rkhunter --check` 的 `preloaded_libraries` 是现成的自动化版本，但它们只查已知位置，覆盖不到自定义路径。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（`AT_SECURE` 与动态链接器的加载语义是否还成立）｜L2 实现/库层（glibc 2.35/2.39 的 libdl 合并、符号版本、musl 的差异）｜L3 工具/环境层（Ubuntu 24.04 与 Alpine 基线、静态二进制、systemd 与 PAM 加载点、auditd）｜L4 题型/出题层（写一个隐藏 rootkit 还是读 `maps` 与 `debsums` 输出做判断）；L1 的边界十年没动，L2 每两三年换一次符号导出方式，L3 一次发行版升级就可能让整条链失效。
+- **L1｜`AT_SECURE` 丢弃 `LD_PRELOAD`**：仍然成立。内核在 `execve` 时对带 setuid/setgid 位或 file capability 的二进制置 `AT_SECURE=1`，ld.so 随即忽略 `LD_PRELOAD`、`LD_LIBRARY_PATH`、`LD_AUDIT` 这一串变量，Ubuntu 24.04 的 glibc 2.39 与更早版本行为一致；而 `/etc/ld.so.preload` 因为是 root 拥有的配置文件、不受 `AT_SECURE` 限制，这条差异今天仍是 rootkit 选它做持久化的核心理由。
+- **L2｜glibc 2.34 起的 libdl 合并**：仍然成立。`libdl`、`libpthread`、`librt` 被并进 `libc.so.6`，`-ldl` 退化为空壳但仍可用；Ubuntu 22.04（2.35）与 24.04（2.39）上 `dlsym(RTLD_NEXT, ...)` 的写法一个字都不用改，但本文"必须显式链 -ldl"的老 Makefile 判断要放宽，缺它也能编过。
+- **L2｜glibc 2.33 起 `stat` 直接导出**：窗口收窄。只 hook `__xstat` 在 2.35/2.39 上对 coreutils 基本不生效，因为 `ls -l` 走的是 `statx` 或 `newfstatat`；判断当前系统该 hook 哪个符号用 `nm -D /bin/ls | grep -E 'stat|openat'` 看未定义符号，2023 年后新增的 `statx` 路径必须一起覆盖。
+- **L2｜musl 1.2 与 Alpine 基线**：已失效。musl 的动态链接器不读 `/etc/ld.so.preload`，Alpine 3.19 及之后也不例外，全局注入只剩 `LD_PRELOAD` 环境变量这一条，而 setuid 场景下它同样被 `AT_SECURE` 丢弃；镜像类题里这条边界要在 Triage 阶段就确认，别写完 .so 才发现加载点不存在。
+- **L3｜静态二进制与 PLT 盲区**：仍然成立。`-static`、`-Wl,-Bsymbolic`、内联汇编直接发 syscall 的程序绕过全部符号劫持，2023 年后 Go 与 Rust 的静态二进制在 CTF 镜像里越来越常见；所以"用静态 busybox 当可信观察者"仍是排查 preload 的第一步，动态链接的 `ps` 和被测对象共享同一个 libc，结论天然不可信。
+- **L3｜`readdir` 与 `getdents64` 的双钩**：条件可用。只 hook `readdir` 影响走 libc 缓冲接口的调用，`ls` 的 fts、`find`、`python3 os.listdir` 的落点各不相同，要覆盖 `getdents64` 才彻底，但会破坏 `d_off` 语义、需要自己维护偏移；另外 `d_type` 在部分 overlayfs 上返回 `DT_UNKNOWN`，不能拿它判断是不是 PID 目录。
+- **L3｜systemd 与 PAM 的注入点**：条件可用。单元里写 `Environment=LD_PRELOAD=` 或放 `/etc/systemd/system/<unit>.d/override.conf` 仍是最干净的持久化，只影响该单元拉起的进程树；`/etc/environment` 经 `pam_env` 只对新登录会话生效、对已在跑的服务无效，且 setuid 程序照样忽略，这两条边界 2023 年后没有变化。
+- **L3｜auditd 的 `ld.so.preload` 规则**：仍然成立。默认安装的 Ubuntu 既没有 `/etc/ld.so.preload` 也没有对应审计规则，写操作默认不留痕；auditd 3.x 的规则语法未变，补上 `-w /etc/ld.so.preload -p wa` 之后 `ausearch -k` 就能直接给出时间线，这是成本最低的一层检测。
+- **L4｜题型迁移**：窗口收窄。2023 年后 preload 题从"写一个能隐藏进程的 rootkit"转向"给一份 `ldd`、`maps`、`debsums` 输出判断注入点在哪一层"，编码量下降、判读量上升；判据是 `dpkg -S` 对该 .so 是否报"无归属"，以及 `maps` 里有没有只有少数进程映射的长尾库。
+- **验证**：先 `cat /etc/ld.so.preload`（Ubuntu 默认不存在）与 `ldd /bin/ls` 看有没有多余库，再 `awk '{print $6}' /proc/*/maps 2>/dev/null | sort | uniq -c | sort -rn | head` 找异常映射，最后 `debsums -c 2>/dev/null | head` 或 `rpm -Va` 看被替换的文件；要确认劫持原语本身，在容器或快照里编一个只导出同名 `readdir` 的 .so 写进 preload 文件，看 `ls` 输出是否变化。
+
 ## 攻击链与解题流程
 
 ### Step 1 环境确认：glibc 版本、权限与既有加载点

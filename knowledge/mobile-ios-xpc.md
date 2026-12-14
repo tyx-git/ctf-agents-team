@@ -189,6 +189,21 @@ done
 - 只读型原语也有价值：读 `/private/var/root` 下的 flag、读其他 App 容器、读 `keychain-2.db`，很多题目只要求读。
 - 利用后要清理痕迹（删除测试 plist、恢复被改文件），否则第二次复现时行为会漂移。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（bootstrap 名字空间、XPC 消息树模型、audit token 校验链这些「系统契约」是否仍成立）｜L2 实现/库层（libxpc 与 Foundation 封装、`NSXPCInterface` 白名单、`launchctl` 子命令行为）｜L3 工具/环境层（iOS 版本、rootful 与 rootless 布局、沙盒 `mach-lookup` 例外、机型与越狱可用性）｜L4 题型/出题层（CTF 里还考不考 iOS 原生 XPC 提权）；层越靠上越稳，L3 里 rootless 布局一次调整就能让「照抄路径」全线失效。
+- **L1｜`MachServices` 与 bootstrap 名字空间（正文「1. launchd 与 MachServices 声明」）**：仍然成立。`MachServices` 的键才是客户端 `bootstrap_look_up` 传入的名字、`Label` 只用于 `launchctl` 管理，两者可以不同，这条在 iOS 18（2024-09）与 iOS 26（2025-09）的 launchd 上未变；无 `RunAtLoad` 时首次查询才拉起，所以「服务没在跑 ≠ 服务不存在」仍是最常见的误判。
+- **L1｜XPC 消息树与 key 约定（正文「2. XPC 消息模型」）**：仍然成立。iOS 18（2024-09）上消息仍是一棵带类型的对象树、无 schema、全靠约定 key，线格式仍是 Apple 私有紧凑序列化而非 plist；`xpc_copy_description` 仍是逆向消息结构最省力的手段，`xpc_dictionary_get_string` 收到 int 返回 NULL 导致空指针的路径也仍在。
+- **L1｜audit token 校验链（正文「4. audit token 与服务端校验」）**：仍然成立。`xpc_connection_get_audit_token`（iOS 12+）到 `SecCodeCreateWithAuditToken` → `SecCodeCopySigningInformation` 的链路在 iOS 18 上未变，`pidversion` 仍是识别 pid 复用的唯一字段；只比 `getpid`/`geteuid` 或只比 `proc_pidpath` 仍然不安全，正文的 TOCTOU 结论继续有效。
+- **L2｜`NSXPCInterface` 类白名单**：仍然成立。iOS 18（2024-09）上 `setClasses:forSelector:argumentIndex:ofReply:` 仍是允许反序列化的唯一开关，白名单含 `NSObject` 仍等于任意对象注入；`NSXPCListener` 的 `shouldAcceptNewConnection:` 仍是唯一校验点，异步校验会让消息先于校验被处理的坑也还在。
+- **L2｜`launchctl print` / `kickstart` 的可用范围**：条件可用。越狱机上 `launchctl print system`、`kickstart -k`、`bootstrap system` 在 iOS 15–18 仍可用，非越狱机完全不可用；rootless 布局把第三方 daemon 放 `/var/jb/Library/LaunchDaemons` 且 `Program` 必须写 `/var/jb` 前缀，路径写错表现为 `launchctl bootstrap` 报 `Input/output error`。
+- **L3｜越狱机型与 iOS 覆盖（决定 Step 5 能否真机验收）**：窗口收窄。palera1n 官网（2026-12 仍在维护）覆盖 A8–A11 与 T2、iOS 15 及以上，checkra1n 停在 A11 与 iOS 14；A12 及更新机型在 iOS 17/18 上无公开完整越狱。正文「适用 iOS 12–18」里的 17/18 只能做静态与模拟器验证，真机提权验收仍以 iOS 12–16 为主，具体以各工具 release 说明为准。
+- **L3｜沙盒 `mach-lookup` 例外**：仍然成立。iOS 18（2024-09）上 `com.apple.security.exception.mach-lookup.global-name` 仍是按名字放行，未授权查询仍返回 `MIG_SERVER_DIED` 或直接 deny；越狱后沙盒并未全关，只多出 `platform-application` 等豁免，所以「提权链第一步仍是拿到能连的容器或 root 进程」这一判断未变。
+- **L3｜模拟器的 `launchd_sim` 命名空间**：仍然成立。Xcode 16（2024-09）与 Xcode 26（2025-09）的 CoreSimulator 里 launchd 仍是用户态 `launchd_sim`、MachServices 命名空间与真机隔离，宿主机 `launchctl print` 看不到目标服务，需 `xcrun simctl spawn booted launchctl print system`；这条差异决定了模拟器上的连接成功不能迁移到真机结论。
+- **L2｜Frida 17 对 XPC 挂钩脚本的影响（正文 Step 4）**：条件可用。`frida-trace -m "xpc_dictionary_get_*"` 按导出符号通配仍可用，但 Frida 17.0.0（2025-05）移除静态 `Module.findExportByName` 后，自写脚本要改 `Module.getGlobalExportByName` 或 `Process.getModuleByName`；服务端符号被 strip 时仍只能按地址 hook，这条限制没有变化。
+- **L4｜题型判据迁移**：窗口收窄。真实 iOS 上「第三方 XPC 服务校验缺失 → 提权」的题在 2023 年后明显减少，CTF 里更多以 macOS 二进制、自实现 mach service 或与 `XPCServices` 内嵌服务混出的形式出现；判据是 plist 里有 `MachServices` 且 `UserName` 为 root，不满足就不要按正文 Step 5 直接打。
+- **验证**：越狱机上 `launchctl print system/<label>` 的 `program` 与 plist 一致且 `state = running`，接着跑正文最小客户端收到字典类型回复（`xpc_copy_description` 输出不是 error 对象），最后把同一 key 从 string 改成 int 再发一次、观察服务是否崩溃或走不同分支——三步都成立，才说明本文「类型混淆可打」在当前系统上仍成立。
+
 ## 攻击链与解题流程
 
 五步是递进的：不枚举就不知道服务名，不知道服务名就构造不出连接；不拿到消息结构就无法构造利用消息。

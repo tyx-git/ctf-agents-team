@@ -144,6 +144,21 @@ BYOVD 在检测上其实很"响"，因为驱动加载是低频高价值事件：
 
 实战中把 Sysmon 6 与 7045 做时间对齐，往往能直接还原"落地 → 注册服务 → 加载 → 动手"的四段式，比看内存更省事。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/机制层（驱动装载的四道门、`EPROCESS` 结构语义、回调注册模型是否还成立）｜L2 实现/库层（HVCI、VDBL 策略、KDU 与 LOLDrivers 里具体驱动的签名与哈希）｜L3 工具/环境层（Windows build、Secure Boot、内存完整性开关、Sysmon 与 CodeIntegrity 遥测）｜L4 题型/出题层（题面给日志让你还原四段式，还是理论问答）；L1 的机制不变，L2 的可用驱动集合每年都在缩。
+- **L1｜驱动装载的四道门**：仍然成立。`SeLoadDriverPrivilege` 默认持有但禁用、必须 `AdjustTokenPrivileges` 打开；x64 自 Vista 起强制 KMCS，2015-07-29 之后签发的交叉签名证书不再被接受；CI 策略与 HVCI 分别卡哈希/签名者与内核页 W^X，四门的顺序与失败码（`0xC0000061`、`0xC0000428`）到 Win11 24H2 未变。
+- **L1｜`PsProtection` 字节语义**：条件可用。Type（bit0–2）、Audit（bit3）、Signer（bit4–7）的位域定义稳定，Signer 为 `PsProtectedSignerAntimalware` 或 `WinTcb` 时普通管理员完全打不开句柄；但字段偏移随 build 变（Win10 1909 常见 0x6FA、2004–21H2 常见 0x87A，Win11 各 build 差异大），必须用目标符号 `dt nt!_EPROCESS PsProtection` 核对后再写。
+- **L2｜VDBL（易受攻击驱动阻止列表）**：窗口收窄。它以 WDAC 策略形式落在 `SiPolicy.p7b`，Windows 11 22H2 起在开启内存完整性的新装机上默认部署，Win10 需 HVCI 或企业侧 Intune/WDAC 推送；命中时 `sc start` 报 577 或 1275，改一字节可破哈希但会破 Authenticode，可行空间只剩"同厂商未收录的同型号或老版本驱动"。
+- **L2｜HVCI 与驱动兼容性**：窗口收窄。HVCI 要求内核页不可写可执行、可执行页必须由有效签名镜像支撑，自解密 stub、运行时改页属性、`MmMapIoSpace` 映射代码页都会失败；它不封签名，但把"能加载"的驱动集合压到很小，正文"选 HVCI 兼容驱动"的提醒在 2024 年后更关键。
+- **L2｜LOLDrivers 与 KDU 内置驱动**：已失效（多数）。KDU 打包的驱动多已进 VDBL，2023 年后直接 `kdu -map` 在 Win11 22H2+ 上大概率得到 577/1275；可行做法是先在 LOLDrivers 里按 SHA256 与签名时间筛出未收录条目，再在测试机 `sc start` 验证一次，别拿仓库里的默认驱动直接打生产机。
+- **L3｜Sysmon 6 与 7045 的分工**：仍然成立。Sysmon 6 的 `ImageLoaded`/`Hashes`/`Signed`/`SignatureStatus` 能抓到"签名无效的驱动被加载"，7045 只在 SCM 路径产生；用 `NtLoadDriver` 直连注册表预置键不产生 7045，只留 4697（需开审核）与 Sysmon 6，这是排查时最容易漏的一点。
+- **L3｜PatchGuard 对回调数组的保护**：仍然成立。直接改 `PspCreateProcessNotifyRoutine` 数组头会在数分钟内触发 `KERNEL_SECURITY_CHECK_FAILURE`，只能改 `EX_CALLBACK->Routine` 指向的跳板或回调函数自身首字节；这条在 Win11 24H2 上同样成立，且 HVCI 开启后改函数体的成功率更低。
+- **L3｜CodeIntegrity 事件码与策略查询**：仍然成立。3004 是内核镜像被拒、3033 是用户态镜像被拒、3077 是策略拒绝加载、3099 是策略已加载；`CiTool -lp -json` 看是否存在 "Microsoft Windows Driver Policy" 仍是判断 VDBL 是否生效的最快方式，只有 build 低于 1903 才需要退回看 `SiPolicy.p7b` 是否存在。
+- **L3｜手动映射的残留面**：条件可用。kdmapper 类做法不走 `NtLoadDriver`，但会留下 `PiDDBCacheTable` 条目、`nt!MmUnloadedDrivers` 环形表记录与 `ci!g_KernelHashBucketList` 的哈希缓存，DSE 与内存扫描都能发现；清理这三处是 2023 年后这类路线能否存活的前提，而不是可选项。
+- **L4｜题型**：条件可用。CTF 里几乎不给真内核环境，BYOVD 题多是"给 Sysmon 6 加 7045 与 CodeIntegrity 日志，让你还原落地、注册服务、加载、动手四段式"或"判断某驱动会不会被 VDBL 拦"；真打内核的场景只在靶场与红队演练里出现。
+- **验证**：先跑 `Get-CimInstance Win32_DeviceGuard | Select SecurityServicesRunning` 看是否含 2（HVCI 开启），再 `CiTool.exe -lp -json` 找 "Microsoft Windows Driver Policy" 确认 VDBL 在列，最后在测试机用 `sc create` 加 `sc start` 加载一次候选驱动，577/1275 即被拦、返回 `RUNNING` 才算门全过——三步都过才说明本文的路线在当前 build 上仍成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 侦察：确定能不能装驱动

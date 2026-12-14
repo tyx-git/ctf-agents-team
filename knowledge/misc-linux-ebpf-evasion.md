@@ -121,6 +121,19 @@ Docker 默认 capability 集不含 `CAP_BPF`、`CAP_PERFMON`、`CAP_SYS_ADMIN`�
 
 第四层是执行链：`execveat` 的 `a0` 是 fd、`a1` 为空时，去 `/proc/<pid>/fd/<a0>` 与 `/proc/<pid>/exe` 交叉验证；`fanotify` 的 `FAN_OPEN_EXEC` 能在 exec 时拿到 inode，是路径审计失效后的替代。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（内核执行模型本身是否还给出观测盲区）｜L2 实现/库层（内核 5.15/6.8/6.12 的 BPF 与 io_uring 子系统、`CAP_BPF`、`io_uring_disabled` 的具体行为）｜L3 工具/环境层（Ubuntu 22.04/24.04 基线、容器 seccomp 与 capability、bpftool 与 auditd 规则）｜L4 题型/出题层（写 rootkit 还是读审计配置做判断）；盲区成因在 L1，能不能用取决于 L2 的 sysctl 与 L3 的容器策略。
+- **L1｜io_uring 的提交与执行分离模型**：仍然成立。`io_uring_setup` 建环、`io_uring_enter` 提交、内核把需要等待的操作丢给 `iou-wrk-*` 执行，这套两段式在 5.15 与 6.8 上没有变化，所以 worker 内部的 `openat`/`statx` 仍然不经过发起进程的 syscall 入口，本文"auditd 只挂 `-S openat` 就一条记录都收不到"的结论继续成立。
+- **L2｜`kernel.io_uring_disabled`**：窗口收窄。该 sysctl 从 6.6 引入，上游默认 0，Ubuntu 24.04 的 6.8 提供该文件但默认放行；2024 年后部分加固基线与发行版会把它设成 1 或 2，值 2 是"本次启动内所有进程都禁用且不可再改"，所以必须先 `cat /proc/sys/kernel/io_uring_disabled` 再谈路线，不能按发行版猜。
+- **L2｜`CAP_BPF` 与 `unprivileged_bpf_disabled`**：仍然成立。5.8 把权限拆细后，加载跟踪类程序要 `CAP_BPF` 加 `CAP_PERFMON`，而 Docker 默认 capability 集不含这三者，容器里 uid 为 0 也照样 `EPERM`；`unprivileged_bpf_disabled` 取值 2 表示本次启动不可再放开，本文"先读 sysctl 再判断能不能加载"的步骤今天一个字都不用改。
+- **L3｜BPF LSM 的启用条件**：条件可用。`security_*` 钩子从 5.7 起就有，但要内核 `CONFIG_BPF_LSM=y` 且启动参数 `lsm=` 列表里带 `bpf`；Ubuntu 22.04 的 5.15 通常需要显式加 `lsm=bpf`，24.04 的 6.8 多数已把 `bpf` 列入，判据是 `cat /sys/kernel/security/lsm` 的输出里有没有这一项。
+- **L3｜`memfd_create` 加 `fexecve` 的审计样貌**：仍然成立。glibc 在 Linux 3.19 起把 `fexecve` 实现为 `execveat(fd, "", AT_EMPTY_PATH)`，审计侧看到的仍是 `a0` 是 fd、`a1` 为空串、`/proc/<pid>/exe` 指向 `/memfd:name (deleted)`；2023 年后 fanotify 的 `FAN_OPEN_EXEC` 成为路径审计失效后的替代观测点，因为它拿的是 inode 而不是路径字符串。
+- **L3｜容器里 io_uring 的可用性**：条件可用。Docker 默认 seccomp 在 2024 年前后的运行时配置里已有把 `io_uring_setup` 列入拒绝的版本，具体以 `docker info` 显示的 seccomp 状态与 moby 默认 profile 为准；唯一可靠的判据仍是直接调用看返回码，`ENOSYS` 表示内核未编入、`EPERM` 表示被 seccomp 或权限拦住、返回 0 才代表能用。
+- **L3｜双模块隐藏与 `BPF_PROG_GET_NEXT_ID`**：仅历史题。改写 `next_id` 让自身 id 不被返回的公开设计（LinkPro 一类）在 5.15 与 6.8 上仍能跑通，但它要求 kprobe 挂在 `bpf()` 上改返回值、必须有 `CAP_SYS_ADMIN`，实战与出题都少见；检测侧不需要跟着它走，`ls -l /proc/*/fd` 里的 `bpf-prog` 链接仍是可靠旁路。
+- **L4｜题型迁移**：条件可用。2023 年后这类题从"写一个隐藏模块"转向"给一份 auditd 规则集与 `/proc/<pid>/fdinfo`，判断攻击者走的是哪条 syscall 路径"，纯内核利用题基本绝迹；判据是 fdinfo 里有没有 `SqHead` 与 `CqHead`，有环且审计里没有对应 `openat` 就是本文的场景。
+- **验证**：`uname -r` 定内核、`cat /proc/sys/kernel/io_uring_disabled`（无此文件即低于 6.6）、`grep -E 'CapEff' /proc/self/status` 看 bit 39 与 bit 38、`cat /sys/kernel/security/lsm` 看 bpf 是否在列，四条一分钟内读完；再写一个只做一次 `open` 的小程序分别用普通 `openat` 与 io_uring 各执行一次，`strace -f -e trace=io_uring_setup,io_uring_enter,openat` 对照哪条路径没有 openat 记录。
+
 ## 攻击链与解题流程
 
 ### Step 1 盘点监控栈与内核能力

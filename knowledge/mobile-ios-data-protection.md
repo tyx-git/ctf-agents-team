@@ -203,6 +203,21 @@ print("distribution:", dict(stat), file=sys.stderr)
 - 应用层加密叠加时，先解决数据保护层（拿到密文文件），再逆应用层算法；两层不要混在一起猜。
 - 降级 hook 只影响 App 自身写入的文件；系统目录（如 `/var/mobile/Library/Preferences`）要 root 才能改属性。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（四个保护类的语义与类密钥/文件密钥层级）｜L2 实现/库层（NSFileManager 属性接口、Keychain 的 `kSecAttrAccessible`、Security.framework）｜L3 工具/环境层（Secure Enclave 机型、越狱方案、备份工具与 libimobiledevice 版本）｜L4 题型/出题层（运行时判类、备份取证、越狱 dump）；保护类不是 POSIX 权限，Keychain 可访问性也不是文件保护类，三件事必须分开判。
+- **L1｜四个保护类的语义**：仍然成立。Complete 锁屏即丢类密钥、CompleteUnlessOpen 已打开句柄可续写、CompleteUntilFirstUserAuthentication 首次解锁后常驻、None 不参与加密，这套语义从 iOS 12 到 iOS 18（2024-09）没变，iOS 26（2025-09）与 iOS 27（2026-09）延续同一模型，题面给出的类名可以按字面判。
+- **L1｜默认类是 CompleteUntilFirstUserAuthentication**：仍然成立。「重启后未解锁读不到、解锁一次后永久可读」是最常见的取证现象，把默认类误判成 Complete 会白等解锁，误判成 None 会在真机上直接翻车；正文「四个保护类与默认值」一节的对照表仍是判断起点。
+- **L2｜`NSFileProtectionKey` 的读取方式**：仍然成立。保护类不在 POSIX 权限位里，`ls -l` 与 `stat` 完全看不出差别，必须用 `attributesOfItemAtPath:error:` 取属性；返回 nil 表示未显式设置，此时按目录继承或系统默认解释，不要直接判为 None。
+- **L2｜Keychain 可访问性**：仍然成立。`ThisDeviceOnly` 系列（WhenUnlocked、AfterFirstUnlock、WhenPasscodeSet 三种）不进备份也不迁移设备，备份里找不到属预期而非 bug；access group 由 entitlements 的 `keychain-access-groups` 决定，dump 时按 group 过滤才不会漏条目。
+- **L2｜`Manifest.db` 的 `ProtectionClass`**：条件可用。`Files` 表 `fileID` 是 `domain-relativePath` 的 SHA1、`file` 列是二进制 plist（MBFile），整数与四个类的对应关系是社区经验值、Apple 未文档化，跨 iOS 大版本要先用真机的 `NSFileProtectionKey` 对齐一次，别把映射表当常量背。
+- **L3｜加密备份与 keybag**：仍然成立。`Manifest.plist` 的 `IsEncrypted` 与 `BackupKeyBag` 决定能否离线解，加密备份的 `Manifest.db` 本身也是密文，`sqlite3` 打开会报 `file is not a database`；`idevicebackup2`（libimobiledevice）的 `--full/--encrypt/--password` 仍是脚本化取备份的首选，iOS 17+ 需要新版配对记录。
+- **L3｜越狱窗口**：窗口收窄。iOS 15–16.6.1 有 Dopamine，checkm8 机型（A11 及更早）可上到 iOS 17/18 的 palera1n；A12 及以后在 iOS 17+ 无公开越狱，所以「越狱 dump keychain」在 2024 年后的新题里基本只剩旧机型，具体机型与版本以工具发布说明为准。
+- **L3｜模拟器上保护类退化**：仍然成立。模拟器没有 Secure Enclave，保护类行为退化为「都可读」，在模拟器上验证 Complete 一定失败；题目给模拟器镜像时先确认是不是只考静态，结论只能以真机为准。
+- **L2｜`plutil` 与备份文件还原**：仍然成立。`plutil -extract IsEncrypted raw Manifest.plist`、`plutil -p` 读二进制 plist 在 macOS 12+ 都可用，Linux 侧用 `plistlib` 替代；备份数据文件以 `fileID` 命名、前两位是子目录，路径还原错是「解出来是空的」最常见原因。
+- **L4｜题型取向**：条件可用。早年题给越狱机 + keychain_dumper，2023 年后更多给「加密备份 + 密码或 escrow」或「IPA + 运行时判类」，纯越狱 dump 题受机型窗口限制明显减少；拿到 iOS 题先问自己手里是设备、备份还是 IPA，这决定后面所有步骤。
+- **验证**：`plutil -extract IsEncrypted raw Manifest.plist` 与 `sqlite3 Manifest.db "select domain,count(*) from Files group by domain"` 先确认备份可解，再用 Frida 对同一文件调 `attributesOfItemAtPath:error:` 打印 `NSFileProtectionKey`，与 `ProtectionClass` 对得上、且锁屏与解锁两态读取结果不同，才算两层证据闭环。
+
 ## 攻击链与解题流程
 
 五步按依赖排列：先定取证面，再定落点，再判保护类，最后才谈绕过；顺序颠倒会在错误层面浪费大量时间。

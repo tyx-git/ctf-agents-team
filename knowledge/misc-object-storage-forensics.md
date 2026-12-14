@@ -180,6 +180,21 @@ strings -n 8 /mnt/evidence/target-bucket/flag.txt/xl.meta | tail -40
 
 失败分支：`xl.meta` 被截断或分片缺失导致解码失败，先用 `xxd` 看头部确认是否 `XL2 ` 魔数，再按魔数偏移手工切分；`mc` 连不上时确认 API 端口（9000）与控制台端口（9001）是否搞混。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 协议/规范层（S3 API 的错误码语义、SigV4 签名串构造、版本控制与删除标记模型）｜L2 实现/库层（aws-cli v2、boto3/botocore、MinIO 服务端、mc/rclone/s3scanner 的具体行为）｜L3 工具/环境层（云厂商默认桶策略、对象所有权强制、Block Public Access、STS 时限与条件）｜L4 题型/出题层（题面给的是端点加凭证，还是只有一条签名链接/一份磁盘镜像）。L1 十年不动，L3 会被一次默认值上线整片带走，判失效优先看 L3。
+- **L1｜403 与 404 的错误码信息差**：仍然成立。`AccessDenied` 证明桶存在、`NoSuchBucket` 证明名字空着、`NoSuchKey` 证明桶可读，这是 S3 API 的错误模型而非某家实现细节，自建 MinIO 与 AWS 在 2023–2026 的行为一致；正文第 2 节的「枚举失败不等于没权限读」仍是本文最值钱的一句，`head-object` 探针照用。
+- **L1｜SigV4 预签名 URL 的不可篡改面**：仍然成立。path、规范化查询串、`X-Amz-SignedHeaders` 覆盖的 header 全部进签名，改 key 或改 `X-Amz-Expires` 必然 `SignatureDoesNotMatch`；窗口上限是签名的 604800 秒（7 天），用 STS 临时凭证签出的链接最长只能活到凭证过期（`DurationSeconds` 上限 12 小时），所以「题目只给一条 15 分钟链接」考的是重签或重放，不是爆破签名。
+- **L1｜版本控制与删除标记恢复**：仍然成立。开启版本控制后 PUT 与 DELETE 都只追加记录，`list-object-versions` 能列出全部 `VersionId` 与 `DeleteMarkers`，`get-object --version-id` 直接取回旧内容，这套模型从 2023 到 2026 没有任何变动；收窄的是云端默认值——新建桶默认不开版本控制，遇到真实云目标先 `get-bucket-versioning`，再决定值不值得翻墓碑。
+- **L2｜aws-cli v2 与 boto3 的接入写法**：仍然成立。打自建 MinIO 必须每条命令显式 `--endpoint-url`（v2 不读 `AWS_ENDPOINT_URL` 以外的隐式端点，亏一次就是打空），boto3 侧 `endpoint_url` 加 `Config(s3={"addressing_style": "path"})` 的写法在 1.26–1.35（2023–2024）整个区间没有破坏性变更，正文第 1 节的 `list_buckets` 片段可直接跑。
+- **L2｜botocore 的 ClientError 分流**：仍然成立。`head_object` 对 403 与 404 一律抛 `ClientError`，`e.response["Error"]["Code"]` 里分别是 `403`/`NoSuchKey` 与 `AccessDenied`，正文那个 `probe()` 靠异常分流做存在性枚举的逻辑与版本无关；要注意 2024 年后部分兼容实现把 `NoSuchKey` 归成 `404` 字符串，判断时要两个都列，别只匹配一个。
+- **L2｜MinIO 的 `xl.meta` 磁盘布局**：窗口收窄。`XL2 ` 魔数加 msgp 编码的 `xlMetaV2` 自 2022 年把单盘也统一到纠删码格式后一直沿用，正文的「先验魔数再按长度切 inline 数据」仍是最快的救急路径；但它是内部格式、字段顺序随 RELEASE 漂移，2024 年之后的镜像先用 `xxd -l 64` 与 `strings -n 8` 确认魔数和有无 `part.*`，别拿旧 schema 硬解。
+- **L2｜s3scanner / rclone / mc 的分工**：条件可用。`mc` 与 `rclone` 对自建端点的兼容性在 2023 年后没变，大桶仍是 `mc mirror` 最省事；`s3scanner` 这类社区工具的维护节奏与云厂商新错误码不同步，对 2025 年后新增的 `Blocked by bucket policy` 之类响应可能直接报未知状态，判定权限面时以 `aws s3api` 原始响应为准，不要信聚合工具的结论。
+- **L3｜对象所有权强制与 Block Public Access**：已失效（仅对真实云账号）。2023-04 起 AWS 对新桶默认开启 Block Public Access 并禁用 ACL，正文第 5 节的「anonymous `?acl` 探测」和「public-read ACL 绕过桶策略」在云上基本归零；自建 MinIO 与题目环境默认仍宽松，所以这两条要按「题目内可用、真实云上判死」写，识别靠 `get-public-access-block` 与 `get-bucket-ownership-controls` 的返回值。
+- **L3｜STS 会话策略与信任条件**：条件可用。`AssumeRole` 默认 1 小时、上限 12 小时，会话策略只能收窄不能放大的模型没变；但 2023 年后的托管角色普遍要求 `sts:ExternalId` 或 MFA，正文「泄露 CI 配置直接换高权角色」的链路要先读信任策略里的 `Condition`，否则只会拿到 `AccessDenied` 而非凭证。
+- **L4｜题型重心迁移**：窗口收窄。2020 年前后流行「给个公开桶扫 flag」，2023 年后主流变成两类：一条过期 presigned URL 加前端 JS 里的 AK（考重签与时间语义），以及一份 MinIO 数据目录镜像（考二进制解析而非 API 调用）；题面只给端点不给凭证时，先按 403/404 语义分流，别再盲扫字典。
+- **验证**：`aws --version` 与 `mc --version` 对齐后，对题目端点跑 `aws s3api head-bucket --bucket <b> --endpoint-url <ep>`，看返回是 404 还是 403，再用 `curl -s -o /dev/null -w "%{http_code}" "$PRESIGNED"` 原样重放签名链接，两个结果与正文第 2 节的错误码表一致即说明 L1 语义未变；镜像题则 `xxd -l 16 <xl.meta>` 确认 `XL2 ` 魔数后再套解析脚本。
+
 ## 攻击链与解题流程
 
 ### Step 1：确认端点、风格与身份

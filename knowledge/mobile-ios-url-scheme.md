@@ -173,6 +173,21 @@ strings -a Payload/Target.app/Target | grep -Ei 'router|route|handler|scheme' | 
 class-dump --arch arm64 Payload/Target.app/Target | grep -E 'Router|Route' | head -20
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（scheme 文法、`CFBundleURLTypes` 声明语义、UIScene 生命周期这些「系统契约」是否仍成立）｜L2 实现/库层（`URLComponents` 解析歧义、Security/UIKit 的 handler 行为、Frida 与 objection 的版本行为）｜L3 工具/环境层（iOS 版本、`LSApplicationQueriesSchemes` 上限、模拟器与真机冷启动差异、签名）｜L4 题型/出题层（CTF 里还考不考裸参数 fuzz，是否已变成链式题）；层越靠上越稳，L3 的模拟器差异最容易让人把「脚本没跑通」误判成「没有漏洞」。
+- **L1｜scheme 文法与 `CFBundleURLTypes` 声明（正文「CFBundleURLTypes 声明与 scheme 提取」）**：仍然成立。RFC 3986 的 scheme 文法（`ALPHA *( ALPHA / DIGIT / "+" / "-" / "." )`，不允许下划线）与 plist 键路径 `CFBundleURLTypes → CFBundleURLSchemes` 在 iOS 18（2024-09）与 iOS 26（2025-09）上未变；「plist 里没声明，`openURL` handler 仍会被调用」这条行为也仍成立，是正文「删掉声明后仍能唤起」验证的前提。
+- **L1｜`LSApplicationQueriesSchemes` 与 `canOpenURL`**：仍然成立。iOS 9 起的白名单限制到 iOS 18 仍是硬约束，未声明恒返回 false，列表上限仍是 50 条、超出部分被忽略；正文「看到 `canOpenURL` 却没白名单就是死代码」的判据可以直接照用，`plutil -p` 一条命令即可证伪。
+- **L1｜UIScene 双入口与冷启动路径（正文「open(_:) 与 UIScene 冷启动入口」）**：仍然成立。iOS 13 起使用 UIScene 的 App 不再走 `application(_:open:options:)`，热启动走 `scene(_:openURLContexts:)`、冷启动走 `scene(_:willConnectTo:options:)` 的 `connectionOptions.urlContexts`；iOS 18 上 SwiftUI 的 `.onOpenURL` 底层仍是这套，只 hook 旧 delegate 会得到「脚本没触发」的假象。
+- **L1｜`URLComponents` 的解析歧义**：仍然成立。`myapp://trusted.com@evil.com/p` 仍解析出 host=`evil.com`、user=`trusted.com`，`URLComponents` 仍只解码一次，`myapp:foo` 与 `myapp://foo` 的 host/path 差异也仍在；这意味着 `hasPrefix("myapp://trusted.com")` 类白名单在 iOS 18 上依旧可绕，正文那套 userinfo/双编码手法不用改。
+- **L2｜Frida 17 对 hook 脚本的影响（正文 `hook_openurl.js` 类脚本）**：已失效（旧脚本）。Frida 17.0.0（2025-05-17）起 ObjC bridge 不再随 runtime 打包，需显式引入 `frida-objc-bridge` 并用 frida-compile 打包，静态 `Module.findExportByName` 也被移除；用 `ObjC.classes.UIApplication` 写的老脚本在新版直接报错，改 `Module.getGlobalExportByName` 或 `Process.getModuleByName` 后才跑得起来。
+- **L2｜OAuth 回调劫持与 PKCE**：窗口收窄。`redirect_uri` 只校验前缀、无 PKCE 仍是可打的经典缺陷，但 OAuth 2.1 草案要求公共客户端强制 PKCE，2023 年后新写的移动端授权码流程大多带 `code_verifier`；判据仍是抓一次完整流程看 `state` 是否随机会话变化、`code` 是否一次性，缺一才值得做抢占 PoC。
+- **L3｜`simctl openurl` 与真机冷启动差异（正文 Step 2）**：条件可用。模拟器能触发大部分热启动路径，但冷启动、`sourceApplication` 校验与部分 App 的模拟器检测只有真机才准；iOS 17/18 建议改用 `xcrun devicectl device process launch --console` 配合真机日志，模拟器结论必须在报告里标注「未在真机验证」。
+- **L3｜scheme 冲突抢占**：仍然成立。iOS 对同 scheme 多 App 仍不承诺优先级、也不弹选择框，实际接管方受安装顺序与系统版本影响；判据仍是「目标没收到 code」与「空壳 App 日志出现完整 URL」两条同时成立，这一点与 iOS 版本无关，iOS 18 上同样成立。
+- **L3｜第三方 SDK 的运行时 scheme 注册**：仍然成立。分享/支付 SDK 常自带 scheme 并在 `openURL` 里按 `sourceApplication` 分支，`strings` 捞到的比 plist 多；iOS 18 上未声明的 scheme 仍能唤起，所以「Info.plist 里没有」不等于不可利用，正文「以 `strings` 结果为准」的结论未变。
+- **L4｜题型判据迁移**：条件可用。2023 年后纯「fuzz 参数拿 flag」的题变少，更常见的是「scheme → WebView → 本地文件读」或「scheme 抢占 → OAuth code 换 token」的链式题；判据是先确认 handler 后面有没有 WebView、网络请求或二次 `open()` 消费，没有再回头做参数级 fuzz。
+- **验证**：`plutil -p Payload/*.app/Info.plist | grep -A4 CFBundleURLSchemes` 与 `strings -a Payload/*.app/<binary> | grep -Eo '[a-zA-Z][a-zA-Z0-9+.-]*://' | sort -u` 取并集后，用 `xcrun simctl openurl booted '<scheme>://probe'` 逐条触发，`idevicesyslog -u <UDID> | grep -i openurl` 里能看到完整入参且与输入逐字节一致，才算本文 Step 2 的「触发→观察」基线在当前环境成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 静态提取入口与参数名

@@ -130,6 +130,19 @@ def pkcs7_unpad(m, bs=16):
 
 优先级：加密 oracle 最强（能给任意明文加密就能做 ECB 恢复和 CBC 拼接），解密 oracle 次之，填充 oracle 最弱但只要有 1 bit 信息就能逐字节解 CBC。若错误信息被统一，还可尝试时间差（先解填充再验 MAC 会慢）和长度差。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（模式本身是否仍成立）｜L2 实现/库层（OpenSSL、pycryptodome 的具体版本行为）｜L3 工具/环境层（Python、CTF 运行时、默认配置）｜L4 题型/出题层（题面给的是真实协议还是自实现 oracle）；越靠 L1 失效越慢，越靠 L3 越容易被一次环境升级整体带走。
+- **L1｜CBC padding oracle**：仍然成立。这是"错误可区分"导致的密码学性质，不随库版本变化；真正收窄的是真实协议——TLS 1.3（RFC 8446，2018-08）已移除 CBC 套件，所以现代目标基本只剩自实现服务，题面里出现 `hex`/`base64` 回显 + 两种错误信息就是本文 Step 4 的场景。
+- **L1｜ECB 逐字节恢复**：条件可用。算法本身没问题，但真实系统从 2019 年后新协议基本不再使用 ECB（NIST SP 800-38A 仍收录该模式，只是工程上被弃用），CTF 里仍是高频题型（L4 仍然成立）；判定依据是同一明文块加密后密文块重复，与库版本无关。
+- **L1｜GCM nonce 重用与认证密钥恢复**：条件可用。数学性质仍然成立，但真实 TLS 1.3 记录层用 64 位序列号构造 nonce（RFC 8446 §5.3），浏览器/OpenSSL 不会给你复用机会；CTF 里这类题几乎都是自实现封装，看到"固定 nonce 常量 + 自己拼 AAD"才值得套用本文 Step 6。
+- **L2｜OpenSSL 3.x 的 legacy provider**：窗口收窄。2021-09 的 3.0 起 DES、RC4、MD4、Blowfish 等移入 legacy provider，`openssl enc -des-ecb` 在默认配置下直接报 `unknown cipher`；要么加 `-provider legacy -provider default`，要么把脚本改成 pycryptodome，别在题目环境里赌系统 openssl 的编译选项。
+- **L2｜pycryptodome 3.20（2024-05）**：仍然成立。`AES.MODE_ECB/CBC/CTR/GCM` 接口未变，仍是 CTF 脚本的首选；注意它不提供 `MODE_PGP` 之外的兼容层，从 pycrypto 迁过来的老脚本要改 `pad`/`unpad` 调用点。
+- **L3｜Python 3.11+ 的大整数转换上限**：窗口收窄。2022-10 起 `int`↔`str` 默认限制 4300 位，RSA 题里 `print(n)`、`str(c)` 会抛 `ValueError`；脚本开头加 `sys.set_int_max_str_digits(0)`，或全程 `hex()`/`to_bytes()`，否则本地能跑、远程镜像换成 3.12 就崩。
+- **L3｜Python 3.13 移除 `crypt` 模块**：已失效。2024-10 起 `import crypt` 报 `ModuleNotFoundError`，依赖 `crypt.crypt()` 做 DES-crypt/`$1$` 校验的老题脚本要换 `passlib`；纯算法题不受影响，但"读 `/etc/shadow` 爆破"类 misc 脚本会直接挂。
+- **L4｜出题形态迁移**：仍然成立但重心变化。2015–2019 的题多为"给一段密文让你推模式"，2023 年后更多是"给一个带校验/限速的 oracle 接口"，本文 Step 2 的 oracle 判定比模式识别更关键；遇到真实协议栈（TLS、SSH）时优先怀疑实现层漏洞而不是模式本身。
+- **验证**：`openssl version -a` 确认是否为 3.x 并检查 legacy provider；`python -c "import Crypto; print(Crypto.__version__)"` 确认 pycryptodome 版本；再用 `openssl enc -aes-128-ecb -K 00.. -nopad` 与 pycryptodome 对同一块明文各加密一次，密文一致才说明两条路径等价。
+
 ## 攻击链与解题流程
 
 ### Step 1：判定算法与模式

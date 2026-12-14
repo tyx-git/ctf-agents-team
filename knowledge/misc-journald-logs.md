@@ -203,6 +203,19 @@ if __name__ == '__main__':
 - 归档文件之间的缺口：`head_seqnum(后) - tail_seqnum(前) > 1` 即中间有文件被删。
 - `-o export` 保留全部字段但字段顺序不保证，且二进制值原样输出；用会吃掉 NUL 的工具二次编辑会破坏可重放性。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（journal 文件格式版本与字段语义是否还成立）｜L2 实现/库层（systemd-journald 的压缩默认值、`journalctl` 参数、FSS 密封）｜L3 工具/环境层（发行版内核与 systemd 版本、容器里有没有 journald、`Storage=` 取值）｜L4 题型/出题层（给单文件读 flag 还是给截断多分片重建时间线）；本文的偏移常量与对象布局属于 L1，几乎不随版本变，压缩算法与 `journalctl` 子选项属于 L2，最易被一次发行版升级换掉。
+- **L1｜journal 文件格式 version 1**：仍然成立。签名 `LPKSHHRH`、16 字节 `ObjectHeader`、七种对象类型与 `LPKSHHRH` 之后的 compatible/incompatible flags 自 systemd v208 起未改，2023 年后新增字段一律走 flags 标注，所以老解析器遇到不认识的位会拒绝打开而不是读错；判断依据是头部偏移 0x00 的签名与 0x50 的 `header_size`。
+- **L2｜systemd 246 起的默认压缩算法**：窗口收窄。246（2020-07）把 journald 的默认压缩从 XZ 换成 ZSTD，2023 年后的发行版写出的 DATA 块多数以 `28 B5 2F FD` 开头，本文"先按 XZ 解"的经验只对老镜像成立；`journalctl` 自动解压，所以"journalctl 能读、`strings` 看不到"今天依旧是压缩而非加密的判据。
+- **L2｜`journalctl --file` 与 `--directory`**：仍然成立。两个参数从 v216 起就有，Ubuntu 24.04 的 systemd 255 与更新版本上名字没变；但 `--directory` 至今不扫以 `~` 结尾的轮转文件，本文 Triage 里"逐个 `--file=` 指定"的做法今天仍要照做，否则会漏掉被 vacuum 前的最后一段。
+- **L2｜`--verify` 与 FSS 密封**：条件可用。`--verify` 只读校验哈希链，仍然有效且不修改文件；但 `--verify-key` 需要当初 `--setup-keys` 生成的那对密钥，CTF 镜像几乎不会开 FSS，所以"证明尾部条目被删"这条路基本走不通，只能退回 header 的 `n_entries` 与实际可枚举条目数对比。
+- **L3｜`Storage=` 的默认取值**：条件可用。`/etc/systemd/journald.conf` 里 `Storage=auto` 时，`/var/log/journal` 存在才落盘、否则进 `/run/log/journal`（tmpfs，重启即失）；容器镜像常配 `Storage=none` 或干脆没有 journald，拿到磁盘先 `ls /var/log/journal/*/` 再谈解析，别对着空目录写脚本。
+- **L3｜`-o export` 与 `-o json` 的字段**：仍然成立。`__REALTIME_TIMESTAMP` 仍是 16 位微秒字符串、`_SOURCE_REALTIME_TIMESTAMP` 仍只在应用自带时间戳时出现，systemd 到 257 都没改这两个字段的语义；跨容器比较时注意 `_BOOT_ID` 不同，不能把两个 boot 的 monotonic 直接对齐。
+- **L3｜容器与 machine-id 的取景**：条件可用。`systemd-nspawn` 与 `--machine=` 拉起的日志落在宿主 `/var/log/journal/<machine-id>/`，容器内该目录通常是空的；取证包里若同时有 `/etc/machine-id` 和多个 machine-id 目录，先按目录名与 seqnum 切片，再决定读哪一份。
+- **L4｜题型迁移**：窗口收窄。2023 年后 journal 题从"给一个 `.journal` 让你读出 flag"转向"给截断文件加多分片，要求重建时间线"，单靠 `strings` 直接捞的解法基本失效；判据是目录里有没有 `system@...journal~` 形态的归档与缺失的 seqnum 区间。
+- **验证**：`xxd -l 8 x.journal` 应得到 `4c50 4b53 4848 5248`，`journalctl --header --file=x.journal` 应能打出 File ID 与条目数，`journalctl --verify --file=x.journal` 返回 0 或给出坏块偏移，最后用 `journalctl -o export --file=x.journal | grep -c '^__CURSOR='` 与 header 的条目数对账，三个数字一致才说明文件完整且解析路径正确。
+
 ## 攻击链与解题流程
 
 ### Step 1 资产定位与签名确认

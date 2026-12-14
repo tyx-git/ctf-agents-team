@@ -158,6 +158,20 @@ msiexec /quiet /qn /i shell.msi
 - `SeImpersonate` 由 SQL Server 服务账户提供。
 - 备份目录写 webshell。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 配置/机制层（未加引号服务路径的搜索顺序、AlwaysInstallElevated、UAC 的完整性级别模型）｜L2 实现/库层（Potato 家族与 PrintSpoofer/GodPotato 依赖的 RPC/Spooler 接口、mimikatz 的 `sekurlsa`）｜L3 工具/环境层（Windows 11 22H2+ 的 LSA 保护与 VBS 默认值、Defender 的行为拦截、Server 2025 的策略）｜L4 题型/出题层（"低权 shell 提权拿 flag"的固定剧本与其变体）。
+- **L1｜未加引号服务路径**：仍然成立。Windows 仍按空格逐段尝试 `C:\Program.exe`、`C:\Program Files\Some.exe`，Win11 24H2（26100）与 Server 2025 没有改这个解析顺序；判据还是 `Get-CimInstance Win32_Service` 里 `PathName` 不带引号且含空格，再用 `icacls` 确认上级目录可写。
+- **L1｜AlwaysInstallElevated**：仍然成立。Win11 24H2（26100）与 Server 2025 上行为未变，HKLM 与 HKCU 两处 `AlwaysInstallElevated=1` 同时成立时，`msiexec /quiet /qn /i` 仍以 SYSTEM 安装并执行自定义动作；它默认关闭，遇到就先查两处注册表，缺一处都不成立。
+- **L2｜JuicyPotato 在 2019/1809 之后失效**：已失效。Windows 10 1809 与 Server 2019 起取消了可被劫持的 localhost RPC 端点，JuicyPotato 的 CLSID 套路不再通用；替代是 PrintSpoofer（Spooler 命名管道，Win10 1809+/Server 2019）与 GodPotato（2022 起，覆盖 Server 2012–2022）。
+- **L2｜PrintSpoofer/GodPotato 在新系统上的窗口**：条件可用。两者都依赖 Spooler 或 RPC 的可利用路径，Win11 24H2/Server 2025 上若 `Spooler` 被禁用或打印组件被移除就失效；先把 `Get-Service Spooler` 与 `whoami /priv` 一起看，再决定投哪个。
+- **L3｜Windows 11 22H2 起 LSA 保护默认开启**：窗口收窄。2022-10 之后新装系统默认启用 RunAsPPL，`mimikatz sekurlsa::logonpasswords` 直读 lsass 会失败；判据是 `reg query HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v RunAsPPL`，绕不过就改走 `reg save` 导 SAM/SECURITY 离线解，或找 PPL 缺口（以 build 为准）。
+- **L3｜Defender 对 lsass dump 的拦截**：窗口收窄。2023 年后 `procdump` 与 `comsvcs.dll MiniDump` 的 lsass 转储基本都被行为监控判为凭据窃取；落地前确认排除路径，或直接改用 `reg save` 加离线解析，正文"先本地测 payload 再上传"的顺序在这里尤其重要。
+- **L3｜VBS/内存完整性与 Credential Guard**：条件可用。Win11 22H2 之后新装机默认开虚拟化安全，Credential Guard 把派生凭据隔在 LSA 之外，`sekurlsa` 拿不到；但 `SeImpersonate` 与服务/文件路径类提权不受影响，本文主线仍可用。
+- **L3｜UAC 绕过（fodhelper/computerdefaults/sdclt）**：条件可用。这些自动提升的微软二进制在 Win11 24H2 上多数仍可复现，前提是当前用户在 Administrators 组只是未提升；`ms-settings` 注册表键在部分 build 上需要先创建，投递前先在同 build 本地验证，别照抄 writeup 的键值。
+- **L4｜题型分布**：仍然成立。CTF 里仍是"低权 shell → `whoami /priv` 见 `SeImpersonate` → Potato 家族 → SYSTEM"，2023 年后更多题把出口放在 MSSQL 或计划任务上，正文 Step 2 的选择表仍是最快的分流依据。
+- **验证**：四步判据——`systeminfo | findstr /B /C:"OS Version"` 记 build、`whoami /priv` 看 `SeImpersonate`/`SeBackup`、`reg query HKLM\SYSTEM\CurrentControlSet\Control\Lsa /v RunAsPPL` 与 `Get-Service Spooler` 定路线；能在同一台机器上把选定的 PoC 跑通并看到 `whoami` 变化，才算路径成立。
+
 ## 攻击链与解题流程
 
 ### Step 1：快速枚举

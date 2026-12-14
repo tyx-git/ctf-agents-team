@@ -178,6 +178,21 @@ binwalk --dd='.*' target.bin # 全部 carve
 
 CTF 里可能要求“既是图片又是压缩包”。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（PNG、JPEG、GIF 的容器结构与 CRC 定义是否仍成立）｜L2 实现/库层（binwalk、pngcheck、Pillow、Kaitai Struct 的具体版本行为）｜L3 工具/环境层（libmagic 签名库、发行版自带解压器、容器里有没有 zstd）｜L4 题型/出题层（"补一个文件头"的单点修复是否已被嵌套容器与结构性损坏取代）；越靠 L1 失效越慢，越靠 L3 越容易被一次发行版升级整体带走。
+- **L1｜PNG chunk 结构与 CRC32 重算**：仍然成立。IHDR/IDAT/IEND 的「4 字节长度 + 4 字节类型 + 数据 + 4 字节 CRC」布局自 PNG 1.0 未改，`zlib.crc32(type + data)` 的算法也没变，所以本文的 fix_crc 片段在 2023 年之后仍是标准解法；判据是重算后 pngcheck 2.4 不再报 chunk CRC error。
+- **L1｜JPEG 段结构与 EOI 补全**：仍然成立。SOI 用 FF D8、EOI 用 FF D9、段头为「FF + 标记 + 2 字节长度」，这套定义没有被修订过；截断补 FF D9 在 2024 年的题里依然能救回半张图，但渐进式 JPEG 的多次扫描会让「补一个 EOI 就完事」失效，先确认 SOF0 还是 SOF2。
+- **L1｜文件签名表本身**：条件可用。PNG 的 89 50 4E 47、ZIP 的 50 4B 03 04、7z 的 37 7A BC AF 27 1C 这些常量值没变，但签名表只负责「识别」不负责「解析」——改魔数能骗过 file，解析器仍按真实结构读，2023 年后把魔数当唯一线索的题基本都会在第二层结构上翻车。
+- **L2｜binwalk 2.3.x 与 3.x 的分裂**：窗口收窄。2.3.x 的 `-e` 依赖 magic 签名库加外部解压器（unzip、sasquatch、jefferson），2.3.2 起以 root 运行还要显式 `--run-as=root`；2023 年开始的 Rust 重写版命令语义与 2.x 不完全对齐，提取能力要以 v3 的发布说明为准，靶场里稳妥做法是锁 2.3.x 或改用 `--dd` 手工切。
+- **L2｜pngcheck 2.4**：仍然成立。它只读不写、按块报错，是本文「先定位再动刀」流程里唯一不会被修复动作污染的判据来源；2.4 带 APNG 的 acTL/fcTL 校验，2023 年后遇到动图题只看 IHDR 会漏掉帧序异常。
+- **L2｜Pillow 10 移除 Image.ANTIALIAS**：已失效。2023-07 的 Pillow 10.0 删掉了一批 2.x 时代的别名常量，老修复脚本里的 `img.resize(size, Image.ANTIALIAS)` 在 Pillow 10/11 上直接 AttributeError；要改成 `Image.LANCZOS`，并把「能 Image.open 就算修好」换成 `verify()` 加 `load()` 两道检查。
+- **L3｜file 与 libmagic 的版本差**：条件可用。用 file 做第一判据仍然成立，但 macOS 自带的 libmagic 与 Debian 的 5.44/5.45 签名库结论常不一致，同一份改过魔数的文件在一台机器上是 data、另一台是 PNG；2023 年后更稳的写法是同时看 file、`xxd -l 32` 与 binwalk 三份输出再下结论。
+- **L3｜foremost 与 scalpel 的压缩盲区**：窗口收窄。两者按固定签名顺序扫，遇到 zstd/lz4 压缩、跨扇区分段的 ZIP、以及文件系统里被稀疏化的空洞基本挖不出东西；2024 年之后的题更常把载荷塞进 qcow2 或 OCI 层的 tar 里，先 binwalk 定型再按容器结构取，比无脑 carve 省时间。
+- **L4｜多义文件与 polyglot**：仍然成立但场景变了。corkami 风格的 GIF+JS、ZIP+PNG 双解析仍是出题点，判据是同一段字节在两个解析器里都合法；不过 2023 年后走 Web 上传链路的题会被服务端重编码或 MIME 白名单拦住，这类题基本退回纯本地文件分析。
+- **L4｜题型重心**：仍然成立。2016 到 2020 年的主流是「文件头被改了一个字节」，2023 年之后更多是「结构性损坏 + 嵌套容器 + 长度字段错位」三件套，单点补魔数的题比例明显下降，本文的 Triage 表仍然适用，但命中率不如从前。
+- **验证**：`binwalk --version` 与 `pngcheck -v x.png` 确认工具链，再拿一份已知正常的 PNG 走「故意改坏 CRC → 用本文 fix_crc 重算 → pngcheck 通过」三步，全过说明 L1 路径没坏；最后 `python -c "import PIL;print(PIL.__version__)"` 确认 Pillow 是否已到 10 以上，以免脚本里还留着 ANTIALIAS。
+
 ## 攻击链与解题流程
 
 ### Step 1：识别真实格式

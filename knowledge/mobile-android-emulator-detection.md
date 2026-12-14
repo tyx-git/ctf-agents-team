@@ -204,6 +204,20 @@ if (getprop) {
 - 稳定性问题：改 prop 后部分系统服务缓存旧值，需 `stop && start` 或重启；hook 只影响目标进程，系统 UI 仍显示旧值。
 - 绕过后的回归测试：冷启动、热启动、后台唤醒、权限申请四个路径都要走一遍，检测可能只在冷启动执行。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 判据语义层（哪种信号在当前系统里真有区分度）｜L2 实现/库层（`Build`、`SystemProperties`、`SensorManager`、`resetprop`、Frida、Magisk DenyList 的具体版本行为）｜L3 环境层（官方 AVD 镜像、redroid 容器、云手机、Android 14–16 的 SELinux 与属性分区）｜L4 题型层（CTF 里「启动即退出」是否仍是主要载体）；层越靠下越容易被一次镜像换代整体带走，所以先判 L1 再决定要不要动 L3。
+- **L1｜`Build` 字段判据**：条件可用。`FINGERPRINT` 含 `generic`/`test-keys`、`HARDWARE` 为 `goldfish`/`ranchu` 仍是 Android 14/15（API 34/35）官方 AVD 的稳定特征，但 2023 年后 `Build.MANUFACTURER` 在官方镜像上已统一为 `Google`，单字段判定早已不再是唯一判据，实战要按「两到三个字段联合」复现，改的时候也必须整组自洽。
+- **L1｜`ro.kernel.qemu=1` 与属性读取链**：仍然成立。该值由模拟器内核命令行写入，Android 14（API 34）的 `property_service` 依旧拒绝 `setprop` 写 `ro.*`，所以检测方读它仍然可靠；绕过的正解是 hook `__system_property_get` 或 `SystemProperties.get`，`setprop` 在只读属性上只会失败，别在这条路上耗时间。
+- **L2｜`resetprop -n` 的边界**：条件可用。它只改内存中的属性快照，不动 `/system/build.prop`、`/vendor/build.prop` 的静态内容；Android 10 起 `ro.*` 被拆到 `/system/etc/build.prop` 等多处，凡是 `open`+`read` 这些文件的检测都必须配合 bind mount 覆盖，否则属性面改了也照样命中。
+- **L2｜改 `Build` 字段的作用域**：条件可用。`Build` 的静态字段在类初始化时由 `SystemProperties` 填充，hook 只影响目标进程，`getprop`、`dumpsys` 与系统 UI 仍显示旧值；2023 年后的题目若在 `dumpsys` 里仍看到 `sdk_gphone`，不代表绕过失败，判据只能是「应用是否还退出」。
+- **L2｜Frida 16/17 的可检测面**：窗口收窄。`frida-server` 默认 27042 端口、`gum-js-loop`/`gmain` 线程名、`/proc/self/maps` 里的 `frida-agent` 仍是硬特征；Frida 17（2025）起 gadget 注入与 `--listen` 改端口能消掉前两项，剩下 maps 与线程名，正好是 native 扫描最爱查的两处。
+- **L3｜传感器与虚拟电池判据**：条件可用。AVD 的传感器名仍带 `Goldfish` 前缀，`dumpsys battery` 仍表现为 AC 供电、温度 0、电量恒 100；但 2024 年后更常见的判据是「传感器数量 < 8」，因为 redroid 容器与云手机直接返回空列表，这比 Build 字段更难伪造，单改属性已经过不了。
+- **L3｜ABI 与指令翻译层判据**：窗口收窄。`SUPPORTED_ABIS` 首位 `x86_64` 加 `ro.dalvik.vm.native.bridge` 非空这套组合只在 x86 镜像上成立；arm64 系统镜像普及后这两项天然正常，检测方已把重心移到 GPU renderer（`SwiftShader`/`Android Emulator OpenGL ES Translator`）与传感器，继续按老判据改 ABI 反而容易触发 `UnsatisfiedLinkError`。
+- **L3｜文件与内核痕迹判据**：条件可用。`/dev/qemu_pipe`、`/dev/goldfish_pipe`、`/system/bin/qemu-props` 在 AVD 上仍在，但 Android 12 起应用域访问 `/dev` 下多数节点会被 SELinux 拒绝，`stat` 返回 `EACCES` 而不是不存在，`access()` 判据的表现与旧版不同，复现时要先看 errno 再下结论。
+- **L4｜题型迁移**：仍然成立但载体在换。2023–2026 的移动题仍以「模拟器/root 环境下启动即退出」为主，但 2024 年后越来越多直接给云手机或 arm 真机，考的是「定位检测函数并 patch 返回值」而不是逐条伪造属性；判据也从「能进主界面」变成「冷启动与后台恢复都不退出」。
+- **验证**：`adb shell getprop | grep -Ei "qemu|goldfish|ranchu|sdk"` 与 `adb shell dumpsys sensorservice | head -30` 应能复现题面的异常信号，再用 `adb shell ls -l /dev/qemu_pipe` 确认设备节点是否存在；改完后 `am force-stop` 冷启动不退出、`logcat` 无 `emulator detected` 才算通过。
+
 ## 攻击链与解题流程
 
 按「先复现、再定位、后绕过、最后回归」推进；每一步都要能在真机/模拟器之间对比，否则无法确认改动是否有效。

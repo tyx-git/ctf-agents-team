@@ -506,3 +506,18 @@ for cell in nb['cells']:
 
 5. 验证 flag, 写 WP
 ```
+
+## 时效性与失效分层
+
+- **分层口径**：L1 规范/算法层（pickle 的 `__reduce__` 语义、对抗样本的梯度方法、softmax 分类边界）｜L2 实现/库层（PyTorch 2.6、TensorFlow 2.16、numpy、safetensors、fickling）｜L3 工具/环境层（Python 版本、推理服务与 API 网关、tokenizer）｜L4 题型/出题层（权重藏 flag、加载即 RCE、绕过分类器、LLM 越狱）；L1 不变，L2 的一个默认值改动就能让整类"加载即 RCE"题直接失效。
+- **L1｜pickle 反序列化执行**：仍然成立。`GLOBAL` 取 `os.system` 再 `REDUCE` 调用的机制没变，协议 5（Python 3.8 起为默认）只改编码不改语义；手写 `cos\nsystem\n...tR.` 仍是最省字节的载荷，也是 fickling 一类工具能识别的最小特征。
+- **L2｜PyTorch 2.6 的 torch.load**：已失效。2025-01 发布的 2.6 起 `weights_only` 默认改为 True，只能反序列化张量与白名单类型，`torch.load('evil.pt')` 不再触发 `__reduce__`；要复现旧题必须显式 `weights_only=False`，等于在脚本里写明"我知道它会执行代码"。
+- **L2｜safetensors**：条件可用。2023 年起 HuggingFace 生态默认用它替代 pickle，文件本身不执行代码，flag 只能藏在张量数值、层名或 metadata 里；用 `safe_open` 读完再按 ASCII 与 round 后取模搜仍是主流手法。
+- **L2｜fickling**：仍然成立。`fickling --check`/`--trace` 对 pickle 的静态分析依旧有效，能列出 GLOBAL 与 REDUCE 的调用链；但 2.6 之后它只能告诉你"文件里有危险 opcode"，不能告诉你"torch.load 会不会真的执行"。
+- **L2｜TensorFlow 2.16 默认 Keras 3**：窗口收窄。2024-03 的 2.16 起 `tf.keras` 默认走 Keras 3，legacy `.h5` 与自定义层要经兼容层，部分 `Lambda` 与 `load_model` 会失败；锁在 TF 2.15 的老镜像不受影响。
+- **L2｜numpy 的 np.load**：仍然成立。1.16.3 起 `allow_pickle` 默认 False，`.npy/.npz` 不再顺带 RCE，只有显式传 True 才回到 pickle 路径；这解释了为什么"只给 .npy 的题"通常考数值分析而非反序列化。
+- **L3｜ART 与对抗样本工具链**：条件可用。`adversarial-robustness-toolbox` 1.18 之后仍支持 PyTorch 2.x，但它把模型包进 `PyTorchClassifier` 时对 `weights_only` 与 `torch.compile` 的兼容要按版本验证；FGSM/PGD 本身只有二十行，手写往往比装库快。
+- **L3｜LLM 应用层**：窗口收窄。OWASP LLM Top 10（2025 版）仍把 Prompt Injection 列在首位，但 2024 年后主流 API 加了 system prompt 隔离与输出过滤，"直接要 system prompt"成功率下降，编码、分段拼接、多轮诱导仍是主力。
+- **L4｜题型迁移**：仍然成立但重心换了。2023 年后 AI 题从"权重里藏 flag"转向"给一个带 RAG 与工具的 chatbot 套 flag"，判据变成能否让模型调用工具或读出隐藏文档；纯 `.pt` 藏 flag 题已降为入门。
+- **验证**：`python3 -c "import torch;print(torch.__version__)"` 确认是否不低于 2.6，再对同一 `.pt` 分别用默认参数与 `weights_only=False` 各加载一次（探针用无害的 print），只有后者触发副作用才说明本文的 RCE 路径还活着；顺带 `xxd model.pkl | head -1` 看是否以 `80 05` 开头。
+

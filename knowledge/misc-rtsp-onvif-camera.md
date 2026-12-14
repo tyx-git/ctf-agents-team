@@ -128,6 +128,20 @@ NAL 类型在载荷首字节低 5 位：`1–23` 为单包，`24` 为 STAP-A 聚
 
 常见默认口令：`admin:admin`、`admin:12345`、`admin:admin12345`、`admin:888888`、`root:pass`、`admin:(设备验证码)`。海康新版固件激活后无默认口令，改看 CVE 列表与 ISAPI 未授权读取。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 协议/规范层（RTSP 1.0、Digest 认证公式、RTP 与 FU-A 载荷格式）｜L2 客户端/库层（ffmpeg、onvif-zeep、curl 的具体版本行为）｜L3 部署/环境层（固件默认口令策略、WS-Security 时间窗、NAT 下的 UDP 丢包）｜L4 题型层（扫真实 IP 还是给 pcap/RTP dump 做离线重组）。L1 自 1998 年几乎冻结，L3 由厂商固件策略决定，一次强制激活就能让默认口令表作废。
+- **L1｜RTSP 1.0（RFC 2326）**：仍然成立。1998 年的标准至今是 IPC 固件的唯一实现，RTSP 2.0（RFC 7826，2016）在摄像头侧基本没有落地；所以正文 §1 的请求行、空行结束、`CSeq` 原样回显这几条可以一直用。
+- **L1｜Digest 认证（RFC 7616）**：条件可用。规范早已把 MD5 列为不推荐并给出 SHA-256 选项，但 IPC 固件普遍只实现 MD5，正文那三段 `MD5(ha1:nonce:nc:cnonce:qop:ha2)` 仍是通行路径；只有挑战里出现 `algorithm=SHA-256` 时才需要换哈希。
+- **L1｜RTP 与 H.264 FU-A（RFC 6184）**：仍然成立。FU-A（type 28）与 STAP-A（24）的 indicator/header 布局未变，重建 NAL 首字节仍是 `(ind & 0xe0) | (fu & 0x1f)`；但 2023 年后新设备 H.265 占比上升，H.265 的分片类型是 49（RFC 7798），脚本必须按 SDP 的 `rtpmap` 分支。
+- **L2｜ffmpeg 的版本与选项**：窗口收窄。正文标的 6.1 已到 8.0（2025），`-rtsp_transport tcp` 未变，但 `-stimeout` 早在 2021 年就被 `-timeout` 取代、8.0 里再传会走弃用路径；脚本统一写 `-timeout 5000000`，照抄老 writeup 会直接报错退出。
+- **L2｜onvif-zeep 0.2.12**：仅历史题（库路径）。它依赖 zeep 3.x 与旧版 requests，Python 3.12 上装完常在 `pkg_resources` 处报错；要么换 onvif-zeep-async，要么按正文 §5 手写两段 SOAP 更省事——CTF 里需要的往往只是 `GetSystemDateAndTime`。
+- **L3｜默认口令**：窗口收窄。海康 2015 年后固件强制首次激活改密，2021 年起新设备出厂无默认口令，大华与宇视同样收紧；`admin:admin`、`admin:12345` 只对 2018 年前的固件或 CTF 自建靶有效，真实设备要改看 ISAPI 未授权与对应 CVE。
+- **L3｜ONVIF 的 WS-Security 时间窗**：仍然成立。`PasswordDigest = Base64(SHA1(nonce + created + password))`，`Created` 与设备时间偏差超过 5 分钟常被直接拒绝；容器里时钟漂移是最高频的失败原因，先 `GetSystemDateAndTime` 拿设备时间再签名。
+- **L3｜TCP interleaved 通道**：仍然成立。`$` 加 channel 再加 2 字节大端长度的封装没变，`-rtsp_transport tcp` 仍是 NAT 与丢包环境下最稳的取流方式；UDP 下"有包无画面"的老问题依旧，正文 §易错点 表里那一行仍然适用。
+- **L4｜题型**：窗口收窄。直接扫真实 IP 的题因合规在减少，2023 年后更多给 pcap 或 RTP dump 做离线重组；正文 §4 的 FU-A 拆包比 §5 的 ONVIF 更常被考，SDP 里 `a=rtpmap` 与 RTP 头 PT 的一致性检查是必做动作。
+- **验证**：`curl -s -i -X OPTIONS rtsp://host:554/ | head -5` 的 `Public` 头里应含 DESCRIBE，拿到流后 `ffprobe -v error -show_entries stream=codec_name,width,height` 有输出才算通；离线 pcap 则用 `tshark -r cap.pcap -Y rtp -T fields -e rtp.seq -e rtp.p_type | head` 确认 PT 与 SDP 的 `rtpmap` 对得上。
+
 ## 攻击链与解题流程
 
 ### Step 1：确认 RTSP 端口与方法表

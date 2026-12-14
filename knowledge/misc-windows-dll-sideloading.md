@@ -153,6 +153,19 @@ Windows 的 PE 签名有两条独立路径：
 
 一句话：**用户态看路径错位，内核态看加载回调，策略层看 CodeIntegrity。**
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层是 SafeDllSearchMode 决定的搜索顺序与签名信任链（嵌入签名与 catalog 签名两套独立机制）；L2 实现/库层是侧加载三条件、导出表对齐（全量转发、偷梁换柱、序数导出）与代理 DLL 的 DllMain 约束；L3 工具/环境层是 Sysmon 7、CodeIntegrity 3033/3077、PsSetLoadImageNotifyRoutine 与 pe-sieve；L4 题型/出题层是「路径 → 厂商 → 签名状态」的判读顺序。签名只回答文件是谁签的，不回答它该在哪。
+- **L1｜SafeDllSearchMode 的搜索顺序仍是侧加载的地基**：仍然成立。Win7 到 Win11 24H2（2024 年）行为一致，exe 目录优先于 System32 是所有 exe 目录侧加载的前提；能改写它的三个开关（LOAD_WITH_ALTERED_SEARCH_PATH、LOAD_LIBRARY_SEARCH_SYSTEM32、AddDllDirectory 白名单）决定单个工程成败，宿主动了哪个必须实测而不是猜。
+- **L1｜catalog 签名与嵌入签名是两条不同的路径**：仍然成立。系统 DLL 绝大多数靠 CatRoot 下的 .cat 按哈希反查，嵌入签名才写在 PE 的安全目录里；两者的后果是「签名有效」与「位置合法」完全解耦——从 System32 拷出来的 version.dll 复制到用户目录后仍可能通过签名检查，定罪只能靠路径与同名文件哈希对比。
+- **L2｜侧加载三条件缺一不可**：条件可用。签名宿主、可控搜索路径、缺失或可替换的 DLL 三条同时成立才能稳定复现；KnownDLLs 里的模块（kernel32、user32、ole32 与 ws2_32 等）强制从 System32 加载，宿主调过 SetDefaultDllDirectories 或清单里写了私有程序集重定向时默认顺序也被关掉，先在 dumpbin /imports 上排掉这两类。
+- **L2｜转发目标不能写路径，也不能指向自己**：仍然成立。链接器只接受「导出名=模块名.导出名」，真实 DLL 必须复制到同一搜索路径并改名，否则会递归解析回代理导致加载失败；序数导出要逐个抄进 .def，漏一个就是 GetProcAddress 返回 NULL 或 0xC0000139（STATUS_ENTRYPOINT_NOT_FOUND）。
+- **L2｜catalog 与嵌入签名的判读不能靠单一工具下结论**：条件可用。不同版本的工具是否查询 catalog 并不一致，同一文件在 Get-AuthenticodeSignature 与 sigcheck 下可能给出不同答案；可靠做法是把签名结论固定为三元组——路径是否在系统目录、Company 与 OriginalFileName 是否与路径自洽、catalog 里是否存在该路径加哈希的记录，三者都对上才认。
+- **L3｜Smart App Control 与 WDAC 会先于侧加载生效**：窗口收窄。SAC 只在全新安装且未关闭的机器上启用，并且只在部分地区放开、一旦关闭无法在该系统上重新打开，所以「这台机器有没有 SAC」本身就是变量；被拦时证据在 Microsoft-Windows-CodeIntegrity/Operational 的 3033（阻止）与 3077（审计），先查策略再改技术路线。
+- **L3｜内核加载回调是唯一绕不过的观测点**：仍然成立。PsSetLoadImageNotifyRoutine 在模块映射完成、初始化未完成时触发，能拿到 FullImageName 与 ProcessId，用户态怎么改搜索顺序都改不掉这条记录；这也是「回调看到的信息」与「最终生效模块」可能不一致的根源，评估检测面时必须按有回调的假设算。
+- **L4｜题型判据：主程序哈希没变但行为变了**：仍然成立。签名宿主被「配对」成 loader 时，宿主文件哈希与厂商发布版本一致、命令行与父进程也正常，异常只在 Modules 列表里；因此判读顺序固定为路径 → 厂商 → 签名状态，先看签名会同时放过「合法签名非法位置」并误杀「catalog 签名显示 false」两类。
+- **验证**：用 `(Get-Process App).Modules | Where-Object { $_.FileName -notlike 'C:\Windows\*' } | Select-Object ModuleName,FileName,@{n='Company';e={$_.FileVersionInfo.CompanyName}}` 列出所有错位模块，再对可疑项跑 `dumpbin /headers` 看 machine 是否与宿主一致、用 signtool 的完整校验复核签名来源；结论必须写成「路径 + 厂商 + 签名」三元组，只写其中一项等于没验证。
+
 ## 攻击链与解题流程
 
 ### Step 1 找一个「按名加载且会失败」的宿主

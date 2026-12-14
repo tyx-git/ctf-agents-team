@@ -193,6 +193,20 @@ def parse(payload: bytes):
 - 抓包对照法：先用仿真环境生成已知读写流量，再把目标 pcap 的字节序列与之对齐，能快速定位自定义封装。
 - 仿真环境里 `db_write` 写入的是原始字节，浮点/整型要用 `snap7.util.set_real/set_int` 转，直接塞 `float` 会报类型错。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 协议/规范层（RFC 1006 的 TPKT/COTP、S7 PDU 头、Modbus 应用协议 V1.1b3）｜L2 库/实现层（python-snap7 1.x 与 2.x、pymodbus 3.x 的参数改名）｜L3 工具/环境层（Wireshark 字段名、S7-1200/1500 的访问保护、102 端口的可达性）｜L4 题型层（还原被写入的 DB/寄存器，还是逆向块上传的 MC7）。L1 冻结最久，L2 每两年一次破坏性改名，是最容易让脚本跑不起来的一层。
+- **L1｜TPKT/COTP（RFC 1006）**：仍然成立。ISO-on-TCP 的四字节头 `03 00` 加大端长度、COTP 的 DT 帧 `02 f0 80` 自 1987 年未变，TPKT 长度含自身 4 字节；正文 §Step 2 的剥离偏移表可以一直用作手工切包的基准。
+- **L1｜S7 PDU 与 ROSCTR**：条件可用。S7-300/400 的 `0x32` 头、`01/03/07` 三种 ROSCTR 与 `param len + data len` 切片稳定；但 S7-1200/1500 会走 S7comm-plus，协议标识变成 `0x72` 且带签名与加密，正文的 `0x32` 偏移对它不成立，拿到 1200/1500 的真实流量要先看第一个字节。
+- **L1｜Modbus 应用协议 V1.1b3**：仍然成立。2012 年之后规范没再改，MBAP 的协议标识恒 0、功能码 03/04/10/0F 与异常响应 `func | 0x80` 全部没动；Modbus Security（TLS、802 端口）是补充规范，CTF 里极少出现，不影响正文的取数流程。
+- **L2｜python-snap7 的 1.x 与 2.x**：窗口收窄。1.x 是 C 扩展，2.0（2024）改为纯 ctypes 并重命名了类型与异常模块，老脚本里的 `snap7.snap7types` 导入会直接 ImportError；`db_read`、`db_write`、`plc_stop` 的语义没变，按 release notes 改导入即可。
+- **L2｜pymodbus 3.x 的关键字**：窗口收窄。3.0（2023）起客户端从 `pymodbus.client.sync` 移到 `pymodbus.client`，随后 `slave=` 逐步被 `device_id=` 取代并在 3.9 之后移除；正文 Step 5 那行命令要按装的版本改关键字，具体以 PyPI 发布说明为准，别照抄博客。
+- **L3｜Wireshark 4.x 的字段名**：条件可用。`s7comm.param.func`、`s7comm.param.item.db` 这类字段在 4.2/4.4 有增删，`-T fields` 取回空列不代表没有流量；取不到就退回 `-e tcp.payload`，用正文 Step 2 的偏移表手工切，比换 Wireshark 版本更快。
+- **L3｜S7-1200/1500 的访问保护**：窗口收窄。较新固件默认不勾"允许 PUT/GET 通信"，未授权读常直接返回 `0x85 0x01`；CTF 靶机多是 snap7 仿真，没有这层保护，所以在仿真上验证帧构造、再套真实设备更省时间。
+- **L3｜102/tcp 的可达性**：仍然成立。102 是 IANA 注册的 ISO-TSAP，工控网为了 HMI 通信常整段放行，这也是 S7 成为最易直连协议的原因；端口换成 10502 时判据仍是 `io,phs` 能否识别出 s7comm，而 Modbus 侧完全没有认证，连上即可写。
+- **L4｜题型**：仍然成立。pcap 取证型（还原被写入的 DB 或寄存器）仍是主流，2023 年后新增"给块上传（0x1E）返回的 MC7 码做逆向"，考的是 S7 块格式而不是协议字段；两类题的入口判断都在正文 §形态判据 那段。
+- **验证**：`tshark -r x.pcap -q -z io,phs | grep -E 's7comm|modbus'` 先确认协议栈，再任取一帧验 `param len + data len + 7 == TPKT length`、Modbus 验 `byte count == 2*quantity`；两条等式成立才说明切分与正文偏移表一致，否则先回去核 COTP 头长度。
+
 ## 攻击链与解题流程
 
 ### Step 1 · 判定协议栈与端口归属

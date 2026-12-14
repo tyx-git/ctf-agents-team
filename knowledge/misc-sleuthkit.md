@@ -189,6 +189,20 @@ tsk_gettimes disk.dd | mactime -b - -d | sort -t, -k1,1 | head
 - 实用分工：Autopsy 做初筛与出报告截图，TSK 命令行做精确提取与可复现的脚本化流程。
 - `hfind` 可用官方哈希库（NSRL）快速排除系统文件，把注意力集中到用户数据上。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 磁盘格式层（MBR 与 GPT 的分区项布局、NTFS 3.1 的 MFT 与属性编号、ext4 的 extent 与删除语义）｜L2 工具实现层（sleuthkit 4.x 的 `-o` 语义与输出列、`icat` 的三元组寻址）｜L3 环境层（libewf 与 libvmdk 的编译选项、文件系统 feature flags、容器格式）｜L4 题型层（给整盘镜像定位植入 vs 给分区镜像恢复删除文件）；磁盘格式十年不动，最容易失效的是"老版 TSK 读不了新 ext4 特性"。
+- **L1｜MBR 与 GPT 的分区项布局**：仍然成立。MBR 的 4 个 16 字节分区项（起始 LBA 在 +8、扇区数在 +12、结尾 `55 AA`）与 GPT 的 LBA1 `EFI PART` 头加 128 项数组都没变，`mmls` 的 Start 仍是扇区数；`-o` 只吃扇区、`mount -o offset=` 只吃字节这条换算错误到 2026 年仍是头号翻车点。
+- **L1｜NTFS 的 MFT 记录与 ADS**：仍然成立。1024 字节 MFT 记录、`FILE` 签名、`$STANDARD_INFORMATION`（0x10）与 `$FILE_NAME`（0x30）与 `$DATA`（0x80）的属性编号在 NTFS 3.1 上稳定；ADS 必须用 `inode-128-attrid` 三元组喂给 `icat`，只给 inode 只会拿到默认流，这个坑与版本无关。
+- **L1｜ext4 的 extent 与删除语义**：条件可用。extent header 魔数 `0xF30A`、`dtime` 置位加 `i_links_count` 归零的删除语义稳定，但 `metadata_csum` 与 `64bit` 特性会让老解析器直接读错结构；`fls` 报 ext2fs 相关错误时先看 `fsstat` 的 feature flags，再决定升级 TSK 还是换工具。
+- **L2｜sleuthkit 4.11–4.12 的输出列**：仍然成立。`fls` 的"类型/元数据类型 [*] 元数据地址: 名称"格式与 `istat` 的四个时间戳在 4.x 内稳定，bodyfile v3 的 11 段字段顺序也没动；`dls`/`dcat`/`dstat` 这些旧别名仍可用，读老 writeup 时不必改写命令行。
+- **L2｜`jls`/`jcat` 在 ext4 上的边界**：已失效（作为主路径）。TSK 的 journal 工具主要面向 ext3 风格 journal，ext4 上常直接失败；替代路径是 `debugfs -R "logdump"`、`extundelete`、`ext4magic`，把 `jls` 当"试一下"而不是步骤。
+- **L3｜libewf 与 libvmdk 的编译选项**：条件可用。`mmls -i ewf`、`-i vmdk` 能不能用取决于打包时的 libewf/libvmdk，很多比赛镜像里的 TSK 是精简编译的，`-i list` 会少几项；遇到就先 `ewfexport -t raw` 转成裸盘，别去改 TSK 的编译参数。
+- **L3｜`debugfs lsdel` 的可信度**：已失效（作为默认恢复路径）。extents 加 delayed allocation 的 ext4 上 `lsdel` 基本给空结果，这条从 ext3 时代传下来的步骤只是"尝试"；主路径应是 `grep -abo` 整盘 carving、`ils -e` 按 inode 枚举，以及备份与快照。
+- **L3｜E01 与 VMDK 容器的处理顺序**：仍然成立。`.E01` 先 `ewfinfo` 看段数与采集哈希，需要 raw 时 `ewfexport -t raw`；VMDK 若有 backing file 要先 `qemu-img convert -O raw` 合并，否则 `-i vmdk` 读到的是快照视图；全程只读加分析前后各算一次 sha256，是报告里必须体现的一步。
+- **L4｜题型从"恢复删除文件"迁到"定位植入与时间线"**：仍然成立。2023 年后多数题给一份整盘镜像加一个"异常持久化在哪"的问题，答案落在 `$UsnJrnl` 的 `FILE_CREATE` 记录或 bodyfile 时间线与登录日志的差集上；纯 `fls -d` 找 flag 的题仍在，但基本是三分钟题。
+- **验证**：`fsstat -o <off> img | head -20` 必须打出卷标、块大小与 inode 数，`fls -o <off> img` 的路径以 `/` 开头，才算 offset 正确；再 `icat -o <off> img <inode> | file -` 的 magic 与扩展名一致、长度等于 `istat` 的 size，才算提取成功；两条都过才写报告。
+
 ## 攻击链与解题流程
 
 ### Step 1

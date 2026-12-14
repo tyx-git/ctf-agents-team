@@ -149,6 +149,20 @@ git fsck --unreachable --no-reflogs 2>/dev/null | grep commit | head
 git cat-file --batch-all-objects --batch-check | awk '$2=="blob" && $3>100000'
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 格式层（LFS pointer 与 gitlink 的字节语义有没有变）｜L2 实现层（git-lfs 的存储布局、`git submodule` 的协议策略）｜L3 工具/环境层（客户端是否安装、GitHub 侧默认行为、Python 运行时）｜L4 题型层（子模块、LFS、悬空对象如何组合出题）；这一主题的失效几乎全由「客户端装没装」和「git 的一次安全策略变更」决定。
+- **L1｜LFS pointer 格式 v1**：仍然成立。三行结构——首行 `version` 指向 spec v1、第二行 `oid sha256:` 加 64 位十六进制、第三行 `size` 字节数——在 git-lfs 2.x 与 3.x 一致，pointer 仍约 130 字节；判据是 `git cat-file -p` 只出三行且首行以 `version` 开头。
+- **L1｜gitlink（`160000`）语义**：仍然成立。父仓库 tree 里存的是子模块的 commit sha，`.gitmodules` 只是配置、不承载版本锚点；这个分工自 Git 1.5 以来未变，Git 2.45（2024-04）之后 `git ls-tree -t` 的输出格式也没有变化。
+- **L2｜`.git/lfs/objects` 分片路径**：仍然成立。按 oid 前 2 位、第 3 至 4 位、完整 oid 三段拼路径的布局仍是 git-lfs 默认，更老的版本用过 `.git/lfs/storage/`；离线题直接按 oid 拼路径取文件，不要先 `git lfs pull`。
+- **L2｜`git submodule update --init` 的 file 协议**：已失效。Git 2.38.1（2022-10）起默认禁止子模块走 `file://`，离线题里 `--init` 常报 `transport 'file' not allowed`；加 `-c protocol.file.allow=always` 可以绕过，或者干脆按本文直接读 `.git/modules`，不触发子模块初始化。
+- **L2｜`.git/modules/<name>` 的 reflog**：仍然成立。子模块仓库的 `logs/HEAD` 与普通仓库同构，reset 后仍记录每个 checkout 过的 sha，是「子模块被退回旧版本」类题的最快路径；`--git-dir` 只指到子模块目录，不会影响父仓库。
+- **L3｜git-lfs 客户端是否安装**：条件可用。没装 git-lfs 时 pointer 就是普通文本，反而方便直接读；装了但没执行 `git lfs pull` 时工作区仍是 130 字节指针，`file` 只会说 ASCII text。动手前先看 `.gitattributes` 里有没有 `filter=lfs`。
+- **L3｜GitHub 侧默认行为**：窗口收窄。`git clone` 默认不递归子模块，未装 LFS 客户端时也不会拉取对象，所以 2023 年后从公开仓库导出的题包经常只剩 gitlink 和 pointer；先按本文从对象库还原，别急着联网补拉。
+- **L3｜`git fsck --lost-found` 在子模块仓库**：仍然成立。对 `.git/modules/<name>` 单独跑 fsck 会把结果写进该子仓库自己的 `lost-found/`，不污染父仓库；注意 `--git-dir` 必须指到子模块目录，否则扫到的是父仓库。
+- **L4｜题型重心**：仍然成立。2023 年后「子模块加 LFS 加悬空对象」的组合题变多，因为出题人可以直接用 GitHub 仓库导出再删掉工作区；单纯 reflog 题仍是入门层，通常只作为第一步。
+- **验证**：先 `git ls-tree -r -t HEAD` 过滤出 `160000` 条目，再 `git cat-file -p HEAD:<path>` 看目标文件是否三行 pointer，最后按 oid 拼出 `.git/lfs/objects` 下的分片路径并 `sha256sum` 对照；三步中两步命中即可确认是子模块加 LFS 的组合题。
+
 ## 攻击链与解题流程
 
 ### Step 1 摸清仓库形态

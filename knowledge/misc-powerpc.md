@@ -198,6 +198,21 @@ gdb-multiarch -q -ex 'set architecture powerpc:common' \
   -ex 'target remote :1234' -ex 'b *0x10001234' -ex 'c' ./chall
 ```
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（Power ISA 的定长编码与 `lis`/`rlwinm` 语义、ELFv1/ELFv2 的 `.opd` 与 `r12` 约定、寄存器与栈帧布局）｜L2 实现/库层（Ghidra 的 `PowerPC:BE:32:default` 语言 ID、binutils 的 `-m powerpc`、Capstone/radare2 的 PPC 解码器）｜L3 工具/环境层（QEMU 用户模式与 sysroot、发行版给的交叉工具链、DOL/XEX2/SELF 容器封装）｜L4 题型/出题层（固件逆向、老主机游戏文件、裸机器码还原）。L1 由 ISA 向后兼容保证，L3 才是每年会变的那层。
+- **L1｜「所有指令等宽 4 字节」这一前提**：条件可用。Power ISA 2.x 与 ELFv1/v2 的经典编码确实定长 4 字节、主操作码在最高 6 位，正文的步长判据在绝大多数固件样本上仍成立；但 Power ISA 3.1（随 POWER10，2021 年）引入 PREFIX 前缀指令，首 6 位为 1 的前缀字与随后 4 字节合成 8 字节指令并携带 34 位立即数，遇到开始位是 1 的字就别再按 4 字节切。
+- **L1｜寄存器、ELFv1/ELFv2 与 `.opd`**：仍然成立。`r1` 栈指针、`r3`–`r10` 传参、`r3` 返回、LR/CTR、`bl` 写 LR 而 `blr` 跳回，以及大端 ELFv1 的 `.opd` 函数描述符与 `EF_PPC64_ABI`（1=ELFv1、2=ELFv2）判据从 PowerPC 2.06 到 Power ISA 3.x 都没改；这是字节级事实，2023 年后的老固件一样适用。
+- **L1｜`lis`/`ori` 拼常量与 `rlwinm` 掩码**：仍然成立。`lis rX,hi` 装载的是 `hi<<16`、低 16 位必须由 `ori` 补，`rlwinm rA,rS,SH,MB,ME` 是「循环左移再与掩码」，取低字节即 `0,24,31`；这套语义不随反汇编器变化，正文提取 `0x666c6167` 得 `"flag"` 的启发式仍是 PPC 题性价比最高的捷径。
+- **L2｜Ghidra 的 PPC 语言 ID**：仍然成立。`PowerPC:BE:32:default`、`PowerPC:LE:64:default`、`PowerPC:BE:32:VLE`、`4xx`（SPE）这些变体名在 Ghidra 10.x 到 11.x 之间未被重命名，选错变体的症状仍是「步长非 4、指令显示 bad」；若样本含 PREFIX 指令而反编译错乱，先升级 Ghidra 再看，具体支持版本以发布说明为准。
+- **L2｜binutils 与交叉工具链**：条件可用。`objdump -D -b binary -m powerpc -EB --adjust-vma=...` 与 `powerpc-linux-gnu-objdump -d` 的用法多年未变，交叉工具链能正确解析 `.opd` 与 `R_PPC_ADDR32` 重定位；较新的 binutils 对裸二进制仍推荐显式给 `-m powerpc` 加 `-EB`/`-EL`，报 unknown architecture 时应检查是否装的是只有 x86 后端的精简 binutils。
+- **L2｜QEMU 用户模式与 `gdb-multiarch`**：仍然成立。`qemu-ppc -L <sysroot>` 跑 32 位大端、`qemu-ppc64`/`qemu-ppc64le` 跑 64 位、`-g 1234` 起 gdb 服务端、`-strace` 观察系统调用，这套组合在 QEMU 8.x 到 10.x 之间没有破坏性变化；`set architecture powerpc:common` 与 `p/x $cr0`（EQ=0x2、GT=0x4、LT=0x8）的 CR 位编号同样稳定。
+- **L3｜容器格式：DOL / XEX2 / SELF**：仍然成立。GameCube/Wii 的 DOL 段偏移表、Xbox 360 的 `XEX2` 魔数与 LZX 压缩块、PS3 的 `SCE\0` SELF 封装都是十年前冻结的格式，出题与工具链（`xextool`、`binwalk`）都没动；「容器 ≠ 架构」这条判据依旧关键，解包后仍要按 ELF 头或裸码重新定字节序。
+- **L3｜发行版里的 PPC 工具链供给**：窗口收窄。Debian 系在 2023 年后把 32 位大端 powerpc 从官方发布架构中移出（只剩 ppc64el），`gcc-powerpc-linux-gnu`/`qemu-user` 作为交叉包通常还在，但个别镜像源可能缺包；以发行版发布说明为准，装不上就改用静态编译样本或容器镜像，别在 apt 上纠缠。
+- **L3｜模拟器与调试器**：条件可用。Dolphin 的 debugger 只在内置了调试支持的构建里可用，官方发行版的调试面板可用性以发布说明为准；Xbox 360 与 PS3 没有可用的通用用户态模拟器，遇到 XEX/SELF 基本只能静态还原，所以「先找能不能跑，跑不了立刻转静态」的取舍比在模拟器上试错更省时间。
+- **L4｜题型重心迁移**：窗口收窄。2018 年前后 PPC 题以「路由器固件 + 硬编码校验」为主，2023 年后更多是裸机器码（无 ELF 头、需 `-b binary` 强解）、老主机文件（DOL/XEX2）、以及故意用去符号静态链接提高门槛的样本；同时 CSPRNG 化的新固件让「找常量」比「找算法」更划算，题面给了 `lis/ori` 痕迹就优先抽常量。
+- **验证**：`readelf -h ./chall` 的 `Machine`（PowerPC/20、PowerPC64/21）与 `Data`（MSB/LSB）必须和你选的反汇编变体一致；把 `lis/ori` 还原出的常量按大端转字节应能打印可读 ASCII（`0x666c6167` → `flag`）；最后在 `qemu-ppc -g` 下于比较指令处 `p/x $r3` 与 `p/x $r4`，两值相等且程序走到成功分支，才算调用约定与输入构造同时正确。
+
 ## 攻击链与解题流程
 
 ### Step 1：判定架构与字节序

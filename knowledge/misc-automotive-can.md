@@ -180,6 +180,20 @@ bitrate 必须与总线一致（500k/250k/125k），错了会疯狂报错直到 
 
 DTC 解码：两字节，高 2 位定系统（00=P 动力、01=C 底盘、10=B 车身、11=U 网络），接着 2 位定首位数字，余 12 位是后三位十六进制，例如 `01 33` → `P0133`。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（CAN 2.0B、ISO 15765-2 ISO-TP、ISO 14229-1 UDS 这些标准是否仍现行）｜L2 实现/库层（Linux SocketCAN 驱动栈、can-utils、python-can、can-isotp、udsoncan 的版本行为）｜L3 工具/环境层（vcan 内核模块、容器权限、硬件适配器、日志格式）｜L4 题型/出题层（离线 candump 解析还是在线 ECU 交互）；四层里 L1 最稳，L3 最容易被一次内核或发行版升级整体带走。
+- **L1｜CAN 2.0B 帧格式与仲裁**：仍然成立。11/29 位 ID、显性位压隐性位的非破坏性仲裁自 1991 年规范起没变，按 ID 分列打印周期帧仍是今天最快的入口；要小心总线本身升级了——ISO 11898-1 的 CAN FD 把 DLC 9–15 映射到 12/16/20/24/32/48/64 字节并新增 FDF/BRS/ESI 位，沿用 8 字节表去切 CAN FD 帧会把数据段截断，判据是首字节 DLC 是否大于 8。
+- **L1｜ISO-TP 分片与重组**：仍然成立。PCI 高 4 位的 SF/FF/CF/FC 语义与 FF 的 12 位总长没有变化，`7E8#10 14 ...` 这类首帧在 2023 年后的题里照样是主入口；真正会翻车的是 CAN FD 下的转义长度（FF_DL 置 0 后用 4 字节长度）和序号回绕，脚本必须逐帧校验 CF 序号，丢一帧就整体错位。
+- **L2｜python-can 4.3+ 与 can-isotp 2.0**：条件可用。`can.Bus(interface='socketcan', channel='can0')` 与 `isotp.socket` 的入口稳定，can-isotp 2.0（2023 年仍在 PyPI 提供）能直接吃内核 CAN_ISOTP 链路；坑在硬件后端，python-can 4.x 移除了老的 ctypes socketcan 后端，脚本里写死旧 interface 名换机器就报 `CanInterfaceNotImplementedError`，先用 `can.detect_available_configs()` 探测。
+- **L2｜udsoncan 1.2**：条件可用。它把 0x10/0x22/0x27/0x31 封成 `change_session()`/`read_data_by_identifier()`，省掉手拼 SID；但它严格按 ISO 14229-1 校验响应，一次 `7F 27 35`（invalidKey）就抛 `NegativeResponseException`，CTF 里必须 try/except 后继续请求下一轮种子，否则脚本第一步就退出；底层 ISO-TP 还得自己接 python-can。
+- **L3｜SocketCAN 与 vcan**：条件可用。Linux 6.x 仍是 `ip link add dev vcan0 type vcan`，但 vcan 是内核模块，容器里默认不加载且 `modprobe` 需要 privileged，比赛只给容器时就只能做离线解析；判据是 `ip -details link show vcan0` 能看到类型 vcan 且 state UP，`cansend` 后同接口 `candump` 能回环收到。
+- **L3｜can-utils 的日志格式**：窗口收窄。`.blf` 是 Vector 私有二进制格式，can-utils 完全不认，只能靠 python-can 的 `BLFReader` 或 Vector 工具；2023 年后大量题目改给纯文本 candump（`can0 123 [8] ...` 或带时间戳的 `(1700000000.123456) can0 123#...`）以免选手装驱动，拿到 `.asc` 先 `asc2log` 转成 candump 再统一处理。
+- **L4｜UDS SecurityAccess 0x27**：仅历史题。量产件的固定 seed-key 算法基本被淘汰，UN R155（2021-01 生效，2024-07 起全部新车型强制）要求安全启动与诊断认证，现行实现多用基于 TLS 的 DoIP 或签名挑战，真车上 `27 01/27 02` 常直接回 NRC 0x11/0x35；CTF 里它仍是主流，所以"能逆出 key 算法"只证明题目成立，不代表现实可行。
+- **L4｜OBD-II PID 换算**：仍然成立。SAE J1979 的公式二十年未改（0x0C 转速 =（256A+B）/4、0x0D 车速 = A），`02 01 0C` 在 2023 年后的题里仍是第一信号；变的是车型，PHEV/纯电没有转速与油量，遇到"读不到 0x0C"先怀疑是电车题，改查 0x5B 电池数据或自定义 DID。
+- **L3｜ICSim 靶场**：仅历史题。ICSim 2020 年后基本停更，靠 vcan0 与 can-utils 在 Ubuntu 22.04 上还能按 README 跑起来，换到 Debian 12/Ubuntu 24.04 要自己补 SDL2 并改编译参数；比赛直接给镜像就用，别现场编译，判据是 `./icsim vcan0` 起得来且 `candump vcan0` 能看到周期帧。
+- **验证**：`ip link add dev vcan0 type vcan; ip link set up vcan0; candump vcan0 & cansend vcan0 123#1122334455667788` 能回环收到即证明 SocketCAN 链路通；再 `python -c "import can,isotp,udsoncan;print(can.__version__)"` 确认三个库都在且版本对得上，最后拿题给日志跑一遍 ISO-TP 拆包，首帧声明的 12 位总长与拼出的字节数一致才算解通。
+
 ## 攻击链与解题流程
 
 ### Step 1 归一化日志

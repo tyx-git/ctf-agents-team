@@ -174,6 +174,21 @@ webView.loadUrl(getIntent().getData().getQueryParameter("url"));
 - `token` 出现在 query 且被 `logcat` 打印，是"日志泄露"型失分点，也是拿分点：`adb logcat | grep -i token` 常能捡到。
 - 拼接路径前若做了 `Uri.parse(param).getLastPathSegment()`，`..` 会被当成最后一段保留下来，仍然能穿越，别以为取了段名就安全。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/语义层（`<data>` 匹配与 App Links 校验模型是否仍成立）｜L2 实现/库层（autoVerify、WebView 安全默认值、PendingIntent 可变性的版本行为）｜L3 工具/环境层（`am start`、`pm get-app-links`、抓包与代理）｜L4 题型/出题层（改参数读文件还是 WebView + JS Bridge）；L1 不动，L2 在 targetSdk 30 与 31 两道坎上各改过一次默认值。
+- **L1｜`<data>` 的匹配语义**：仍然成立。scheme/host/path/pathPrefix/pathPattern 的"同 filter 并集、同 data 交集"规则在 Android 16（API 36）未变；`pathPrefix` 只做前缀比较，所以 `/open/../../` 仍能命中 `/open`，这是本文所有绕过的地基。
+- **L2｜`autoVerify` 与 assetlinks.json**：条件可用。API 23 引入、Android 16 上仍按 host 粒度记 state，文件必须 HTTPS 443、无 302、`Content-Type: application/json`；CDN 缓存导致的"文件已改校验仍失败"依旧，改完要 `pm verify-app-links --re-verify` 再判。
+- **L2｜Android 12 的未验证 web intent**：仍然成立。targetSdk 31+ 的应用对未验证域名不再静默接管，默认交浏览器；这反而让 `am start` 显式投递成为 CTF 里最稳的触发方式，也是"未验证不等于不可利用"的依据。
+- **L2｜WebView 的 `javascript:` 与 `file://`**：窗口收窄。`setAllowFileAccess` 自 targetSdk 30（Android 11）默认 false，`file://` 在 Android 14/15/16 上基本失效；`javascript:` 仍可用但要求 `setJavaScriptEnabled(true)`，替代是 `data:text/html` 或 `content://`。
+- **L2｜`addJavascriptInterface` 的注解约束**：仍然成立。API 17 起的 `@JavascriptInterface` 限制在 Android 16 未变，反射拿到 bridge 对象名仍是读本地数据的正路；高 targetSdk 的包常混淆 bridge 名，`jadx` 搜注解比盲猜对象名快。
+- **L3｜`am start -a VIEW -c BROWSABLE -d`**：仍然成立。Android 14/15 上仍是最可靠的 deeplink 触发方式，`-W` 可拿 `Status: ok`；`Activity not found` 多半是缺 category 或 scheme 大小写不符，补 `-c` 后重试即可。
+- **L3｜Android 14 的隐式 mutable PendingIntent**：窗口收窄。targetSdk 34 起隐式 Intent 加 `FLAG_MUTABLE` 直接抛异常；"改写 PendingIntent 里的 URI 再转发"的链在 14+ 镜像上要先确认能否显式指定组件，否则整条链失效。
+- **L3｜抓包与 `http_proxy`**：条件可用。`settings put global http_proxy` 在 Android 14/15 上仍可用，但高 targetSdk 的包普遍禁明文并做 pinning；抓不到就退回 `dumpsys activity top` 加 `run-as` 取应用内落盘，别在证书上无限纠缠。
+- **L3｜`intent://` 与 Chrome**：条件可用。`intent://host/path#Intent;scheme=...;package=...;end` 免选择器唤起在 Android 14/15 的 Chrome 上仍可用，但部分版本对 `S.` extra 与 package 校验变严，失败就退回自定义 scheme 加 `am start`。
+- **L4｜题型**：仍然成立。2023–2026 的 deeplink 题从"改参数读文件"转向"WebView + JS Bridge 取 token"，路径穿越只剩低 targetSdk 老包；先看 targetSdk 再选 payload 是当前最省时的分流。
+- **验证**：`adb shell pm get-app-links <pkg>` 对目标域名显示 `verified`，且 `adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "<uri>"` 后 `dumpsys activity top` 的 resumed Activity 与清单里该 data 的组件一致，才算路由与接管同时成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 — 提取 deeplink 声明

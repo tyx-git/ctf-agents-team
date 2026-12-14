@@ -187,6 +187,21 @@ print('first offsets:', offs[:8], 'file=', len(b))
 - LaunchAgents 的 `ProgramArguments` 常被拆成数组混淆；`EnvironmentVariables` 里也可能藏 base64 载荷。
 - `launchctl print gui/$(id -u)/<label>` 能看运行状态与最近退出码，但只有活体系统可用。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/格式层（`bplist00` 的对象表与 trailer、NSKeyedArchiver 的 UID 图、`.tracev3` 的 chunk 划分、CFAbsoluteTime 与 mach 时间的换算）｜L2 实现/库层（`plutil`、libplist/`plistutil`、Python `plistlib`、mandiant 的 `unifiedlog_parser`、`mac_apt`/APOLLO）｜L3 工具/环境层（macOS 15/26 的 TCC 行为、隐私数据开关、SIP 保护、Apple Silicon 的 timebase）｜L4 题型/出题层（单文件解析、日志时间线，还是整机镜像的取证链）。L1 是磁盘格式，十年不动；L3 跟着系统大版本一年一跳。
+- **L1｜`bplist00` 的对象表与 trailer**：仍然成立。8 字节魔数、32 字节大端 trailer（`offsetIntSize`/`objectRefSize`/`numObjects`/`topObject`/`offsetTableOffset`）、对象首字节 marker 高 4 位类型低 4 位长度的规则，自 OS X 10.0 起没变，2023–2026 的样本仍按同一套解；正文那段读 trailer 的脚本可以直接跑，唯一易错点仍是「按文件顺序读不等于按逻辑顺序读」。
+- **L1｜CFAbsoluteTime 与 Unix 时间的 978307200 秒偏移**：仍然成立。plist 的 `<date>` 与 `0x3` 类型都是自 2001-01-01 UTC 起的 double，TCC 的 `last_modified` 却是 Unix 秒，quarantine 的 xattr 又是十六进制 Unix 秒——三种时间混在一道题里时，先把 978307200 这个常量钉死，再谈时间线，否则整条证据链会整体漂到 2001 年。
+- **L1｜`.tracev3` 的 chunk 与 mach 时间**：仍然成立。首 4 字节小端 tag（`0x1000` 文件头、`0x6001` firehose、`0x6005` catalog、`0x6006` chunkset）从 10.12 引入 unified log 起就没改，事件时间仍是 mach 连续时间、必须靠 `timesync/` 与 `uuidtext/` 还原墙钟与格式串；这条是格式层事实，所以「2023 年后的样本解不出时间」多半是缺配套目录，不是版本不兼容。
+- **L2｜`plutil` 与 Python `plistlib`**：仍然成立。`-p`、`-lint`、`-convert xml1|binary1|json`、`-extract <keypath> raw` 在 macOS 12 到 15 之间没有破坏性变更，但 `-convert json` 会把 `<date>`/`<data>` 降级成字符串、丢类型语义，回写只走 `xml1`/`binary1`；`plistlib.load` 同时吃 XML 与 binary、binary 的 UID 给 `plistlib.UID`、XML 的 `{"CF$UID": n}` 不自动转换，这些在 3.11 到 3.13（2024-10）之间没动，脚本里改用带时区的 `fromtimestamp(..., tz=timezone.utc)` 以避开 3.12 起的弃用告警。
+- **L2｜第三方 tracev3 解析器**：条件可用。`mandiant/macos-UnifiedLogs` 的 `unifiedlog_parser`、`mac_apt`、APOLLO 仍是绕过 `log` 版本校验、处理裸 `.tracev3` 的主要路径，但它对 chunk tag 的覆盖跟着 Apple 的系统更新走；2025 年后的新系统若出现未收录的 tag，解析器会静默丢条目，此时以 `log show --archive` 的输出为基准做交叉核对。
+- **L3｜TCC 在 macOS 15 之后的变化**：窗口收窄。macOS 15（2024-09）对屏幕录制、辅助功能等引入了周期性的重新授权提示，`access` 表里同一 `client` 会出现多条带不同 `last_modified` 的记录，正文「按 service+client 查最新一条」的 SQL 要加 `order by last_modified desc limit 1` 才准；10.14 的 `allowed` 与 10.15+ 的 `auth_value` 差异则已是纯历史包袱。
+- **L3｜版本号跳变与覆盖边界**：窗口收窄。Apple 在 2025 年把 macOS 从 15 直接跳到 26（Tahoe），而本文的适用版本写的是 10.12–15；`log` 工具与目录布局在 26 上仍需实测，`/var/db/diagnostics/` 的分类子目录（`Persist`/`Special`/`Signpost`/`HighVolume`）随版本增删过，取镜像后先 `ls` 一遍再套正文的路径表，别按 10.15 的目录结构硬找。
+- **L3｜隐私数据 `<private>` 的边界**：仍然成立。`%{private}` 字段默认被替换成 `<private>`，只有安装过启用私有数据的配置描述文件并用 `--private` 才能看到明文，这条与 SIP、TCC 是两套独立开关；2023 年后系统对隐私字段的脱敏只增不减，遇到整段正文都是 `<private>` 就应转向 TCC.db、quarantine 与文件系统元数据取证，而不是继续在日志里碰运气。
+- **L3｜Apple Silicon 的 timebase**：仍然成立。M 系列（包括 2024 年后的 M4）的 `mach_timebase_info` 仍是 `numer=125, denom=3`，Intel 是 `1/1`，把 ticks 直接除以 1e9 会得到约 24 倍偏差；正文「先 `sysctl kern.boottime` 再按 timesync 校正」的流程没变，跨重启取样时必须按 boot 分段。
+- **L4｜题型重心迁移**：窗口收窄。早期题是「给一个 plist 解出 flag」，2023 年后更多是整机镜像题：给一份含 `~/Library` 与 `/var/db/diagnostics` 的目录，要求还原「下载—落盘—首次执行—提权」的时间线；这类题的关键已不是解格式，而是把 CFAbsoluteTime、Unix 秒、mach tick 三种时间对齐，单文件解析的比重在下降。
+- **验证**：`plutil -lint` 通过且 `plutil -p` 能完整打印只说明结构可解析，再对 `bplist00` 跑 `xxd -s -32` 确认 trailer 非零；日志侧用 `log show --archive X.logarchive --info --debug --last 1h --style json` 能出条目即说明 `timesync`/`uuidtext` 齐全，最后拿一条事件的时间与文件 mtime 对照，落在同一时间窗才说明换算链路（含 125/3 timebase）正确。
+
 ## 攻击链与解题流程
 
 ### Step 1 判定文件类型与完整性

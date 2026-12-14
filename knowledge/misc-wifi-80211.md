@@ -167,6 +167,21 @@ sudo iw dev mon0 set freq 5180 HT20    # 5G 需同时给带宽
 
 抓包必须锁在被测 BSS 主信道，否则只收到 Beacon 收不到数据帧；hop 1/6/11 多信道会丢帧、拼不出握手。radiotap 的 `radiotap.channel.freq` 是判断"抓包机究竟在哪个信道"的唯一凭据。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（802.11 帧格式与 WPA2 密钥推导是否还成立）｜L2 实现/库层（hashcat、aircrack-ng、hcxdumptool、Wireshark 的具体版本行为）｜L3 工具/环境层（Linux mac80211、监管域、网卡驱动、CTF 容器是否给无线设备）｜L4 题型/出题层（题面给的是离线 pcap 还是要求现场抓包）；越靠 L1 越稳，越靠 L3 越容易被驱动与内核版本整体带走。
+- **L1｜MAC 头与三类帧**：仍然成立。24 字节基础头、FC 位域、`(Type<<2)|Subtype` 的 `wlan.fc.type_subtype` 取值在 802.11-2020/ax 之后未变，`0x08` Beacon、`0x28` QoS Data、`0x1c` CTS 这些过滤常客到 2026 年仍可直接用；EHT 只新增 Type=3 的扩展帧，不影响正文的判据表。
+- **L1｜WPA2 四步握手与 PMK/PTK 推导**：仍然成立。PBKDF2-HMAC-SHA1(passphrase, SSID_raw, 4096, 32) 与 PRF-512 的 `Min(AA,SPA)‖Max(AA,SPA)‖Min(ANonce,SNonce)‖Max(ANonce,SNonce)` 输入顺序没变，只要 msg1 的 ANonce 与 msg2 的 SNonce/MIC 成对就能离线验证；正文强调的"SSID 按原始字节、不做 UTF-8 归一化"仍是字典不命中的头号原因。
+- **L1｜PMKID 无握手攻击**：仍然成立。`PMKID = HMAC-SHA1-128(PMK, "PMK Name"‖AA‖SPA)[:16]` 自 2018 公开以来没有变化，AP 在 msg1 或 RSN IE 里带出即可离线爆破；WPA3 过渡模式同时广播 PSK 与 SAE AKM 的 AP 往往仍带 PMKID，这是 2023 年后少数还能出成题的口子。
+- **L1｜WPA3-SAE 与 802.11w PMF**：已失效（对本文的抓握手路线）。Wi-Fi 6/6E 认证要求 PMF，`aireplay-ng --deauth` 赶不下客户端，正文 Step 4 的"deauth 补抓"在启用了 PMF 的网络上直接不成立；SAE 的 Dragonfly 握手不能离线验证，字典爆破对纯 WPA3 无效，只能转找降级或 PSK 泄露。
+- **L2｜hashcat 的 22000 模式**：仍然成立。6.0 起引入 `WPA*01/02` 单行格式，6.2+ 成为唯一推荐入口，旧的 2500（.hccapx）与 16800（PMKID）仅保留作兼容；正文 `hashcat -m 22000 hs.22000 rockyou.txt -O -w 3` 的命令到 2026 年仍可直接用，具体模式增删以 hashcat 示例哈希页为准。
+- **L2｜hcxdumptool / hcxpcapngtool 6.3**：条件可用。6.x 把大量命令行选项改过一轮，老脚本里的 `--enable_status=1` 在新版可能被判为未知参数而静默产出空 pcapng；抓包前先跑 `hcxdumptool --help` 对齐选项，转格式时再确认 `hcxpcapngtool -o` 的反向参数名是否仍为 `-E`。
+- **L2｜aircrack-ng 1.7**：条件可用。1.7（2022）仍是各发行版主仓库版本，`-w` 字典路线与握手识别可用，但对 802.11ax 的 radiotap 扩展字段与 6GHz 信道解析不完整；遇到 HE/EHT 抓包优先用 hcxtools 转 22000，不要指望 aircrack 报出正确的握手状态。
+- **L2｜Wireshark 4.2+ 的 wlan 解密 UAT**：仍然成立。`uat:80211_keys:"wpa-pwd","密码:SSID"` 的字符串格式与 `wlan.enable_decryption` 偏好名未变，命令行 `-o` 覆盖仍有效；4.4 之后只是新增 802.11be 字段，正文 Step 5 的 `tshark -o ... -Y 'http.request'` 写法不用改。
+- **L3｜Linux mac80211 的 monitor 接口与监管域**：条件可用。`iw dev wlan0 interface add mon0 type monitor` 在 5.15–6.x 内核上仍有效，但 NetworkManager 会抢回接口、部分驱动把名字改成 `wlan0mon`；5GHz/6GHz 的可用信道受 `iw reg set` 与网卡固件限制，6GHz 还绑定 WPA3 与 PMF，正文的 `set freq 5180 HT20` 在部分新驱动上需要显式给 `HT20/HE20` 带宽参数，实际范围以 `iw phy` 的信道表为准；容器里通常没有 `CAP_NET_ADMIN` 与无线设备，现场抓包基本只能在裸机或 USB 网卡直通下做。
+- **L4｜题型**：仍然成立但重心转向取证。2023 年后的 Wi-Fi 题多是"给 pcap 加弱口令字典，解密后从 HTTP 请求里取 flag"，现场攻击类基本退出 CTF；判据是有完整 4 条 EAPOL 且 msg1 与 msg2 成对，而不是手里有没有无线网卡。
+- **验证**：`tshark -r cap.pcap -Y 'eapol' -T fields -e wlan_rsna_eapol.keydes.msgnr` 应输出 1/2/3/4 四条，`hcxpcapngtool -o out.22000 cap.pcapng` 能产出非空文件，`hashcat -m 22000 out.22000 --show` 命中后再用 `-o wlan.enable_decryption:TRUE` 解出明文——三段都过才算当前工具链下这条链仍成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 定层与清点

@@ -137,6 +137,21 @@ macOS 的用户态持久化几乎都绕不开 launchd。四个位置按权限分
 
 文件系统层面还有 FSEvents：`/.fseventsd` 保存历史的文件事件（默认保留数周），删掉 plist 不会消除“它曾被创建”的记录。这条对反取证是硬伤，对检测方是免费的历史。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/框架层（EndpointSecurity 的 AUTH/NOTIFY 语义与消息 ABI 是否变化）｜L2 实现/库层（es_new_client 的 entitlement、es_message_t 字段、codesign 里 CodeDirectory 的 flags）｜L3 工具/环境层（macOS 12 到 15 Sequoia 的版本窗口、SIP、系统扩展模型、eslogger 是否自带）｜L4 题型/出题层（CTF 里还考不考 EDR 绕过）；越靠 L1 越稳，一次系统大版本升级就能整条带走 L3 的工具链。
+- **L1｜AUTH 事件的 deadline fail-open**：仍然成立。官方文档从 10.15 引入 EndpointSecurity 起就写明超时未裁决按放行处理，macOS 12 Monterey 到 15 Sequoia 的窗口内没有改过这一语义；所以"卡住客户端"仍比"骗过规则"便宜，前提是它能被信号打断，而 EDR 的自我保护通常先堵住这条路。
+- **L2｜es_message_t 的 version 字段分支**：窗口收窄。12→15 每个大版本都在 ESTypes.h 里增字段，按结构体偏移硬编码的客户端一升级就崩，必须按 version 分支处理；而 es_string_token_t 不以 NUL 结尾这一点从 10.15 至今未变，仍是路径白名单比较写错的第一大来源。
+- **L2｜com.apple.developer.endpoint-security.client entitlement**：仍然成立。该 entitlement 只能由 Apple 授权给安全厂商，自签二进制加不上，MDM 的 PPPC 只能预批准 TCC 那一层；CTF 里"自己写一个 ES 客户端"的路线因此只在关闭 SIP 的实机实验环境可行，题目若要求交付客户端必须说明这一点。
+- **L3｜系统扩展模型（systemextensionsctl）**：已失效（kext 路线）。Apple Silicon 自 11.0 起不再接受第三方 kext，12 起 ES 产品统一走 System Extension，枚举入口只剩 systemextensionsctl list 与 /Library/LaunchDaemons 的 plist 对照，老的 kextstat 判据在 14/15 上拿不到有效输出。
+- **L3｜eslogger**：条件可用。它是 Apple 签名的平台二进制，12 起自带、需要 root，能直接打出 exec/open/mmap 事件流做"我的动作在 EDR 眼里长什么样"的自测；但可订阅集合随系统版本增加，13 之前看不到 BTM 类事件，别拿它当完整覆盖证明。
+- **L3｜Apple Silicon 的签名存在性检查**：仍然成立。11.0 起内核要求所有可执行代码至少带有效签名，adhoc（codesign --force --sign -）能过内核检查但过不了公证；macOS 15 Sequoia（2024-09）移除 Finder 右键打开的豁免之后，"adhoc 签名 + 无 quarantine"仍是成本最低的落地组合。
+- **L2｜hardened runtime 与 library validation**：条件可用。带 0x10000(runtime) 且无 disable-library-validation 时 DYLD_INSERT_LIBRARIES 会被内核剥掉，这条在 12–15 上没变；但 LC_LOAD_WEAK_DYLIB 的弱链接 hijack 不吃这一套，只要 @rpath 落在用户可写目录就仍可打，检测上靠 AUTH_MMAP 的路径。
+- **L1｜Mach-O 载入命令常量**：窗口收窄。LC_LOAD_WEAK_DYLIB=0x80000018、LC_RPATH=0x8000001c 这些常量没变，但 Xcode 13 起链接器默认生成 chained fixups（LC_DYLD_CHAINED_FIXUPS），改完 load command 再重签比旧版麻烦，扫描器要同时认这组新命令，否则会把正常二进制误判成可投毒。
+- **L3｜BTM 与统一日志的持久化证据**：条件可用。13 起登录项统一进 BackgroundItems-v*.btm，sfltool dumpbtm 能导出可读视图，但 14/15 上它对权限更敏感，拿不到输出时退回 log show --predicate 'subsystem == "com.apple.xpc.launchd"' 加 FSEvents 三件套，别单凭一个工具下结论。
+- **L4｜出题形态**：仍然成立但重心迁移。2023 年之后这类题更多给"一份 EDR 部署清单 + 一段日志"让你找订阅盲区，而不是给二进制让你写逃逸；纯 dylib hijack 已降为送分项，答题时先交订阅面结论再补 hijack。
+- **验证**：先 codesign -dv --verbose=4 看目标二进制的 flags 与 TeamIdentifier，再 systemextensionsctl list 确认有无 endpoint_security 条目，最后 log show --last 5m --predicate 'subsystem CONTAINS "endpointsecurity"' 对照本机是否真有 ES 客户端，三步都无输出说明本文的 AUTH 面在这台机器上不存在。
+
 ## 攻击链与解题流程
 
 ### Step 1 枚举 ES 客户端与 EDR 能力

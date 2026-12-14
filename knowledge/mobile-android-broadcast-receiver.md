@@ -164,6 +164,21 @@ adb shell am broadcast -n com.t.app/.OrderedReceiver -a com.t.app.ORDERED --ei c
 - 显式广播（`setComponent`/`setPackage`）不受隐式广播限制，也不受 `exported` 之外的 action 过滤影响，是打靶最稳的形态。
 - `Intent.FLAG_RECEIVER_REPLACE_PENDING` 会替换队列中同 action 的待处理广播，批量 fuzz 时加上它可避免队列堆积导致的投递延迟。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/语义层（广播的三类投递语义是否还成立）｜L2 实现/库层（`exported`、`RECEIVER_EXPORTED`、priority 与结果改写的框架版本行为）｜L3 工具/环境层（`am broadcast`、shell 权限、后台限制、`dumpsys` 可见性）｜L4 题型/出题层（"导出 receiver 直打"还是"授权链转发"）；L1 最稳，L2 在 targetSdk 33/34 两道坎上被改写过一次。
+- **L1｜广播投递模型**：仍然成立。隐式/显式、有序/普通、粘性三类语义在 Android 16（API 36）未变，`registerReceiver(null, filter)` 取粘性值仍是公开 API，只是 `sendStickyBroadcast` 自 API 21 起 deprecated；CTA 里的判断顺序（先看有没有 filter、再看 priority）不受版本影响。
+- **L2｜`android:exported` 强制声明**：仍然成立。Android 12（API 31）起带 intent-filter 的 receiver 不写 exported 会直接 `INSTALL_PARSE_FAILED_MANIFEST_MALFORMED`；2023 年后编译的包基本都显式声明，这条仍是判断 APK 年代最快的方法。
+- **L2｜动态注册的导出标志**：条件可用。API 33（Android 13）引入 `RECEIVER_EXPORTED`/`RECEIVER_NOT_EXPORTED`，Android 14（API 34，2023-10）起 targetSdk 34 的应用对非系统广播不传标志会抛 `SecurityException`；打靶前先看 targetSdk，否则会把"应用崩溃"误当成"利用成功"。
+- **L2｜有序广播的 priority 与 `setResultData`**：条件可用。priority 只在静态注册且有序广播下生效，API 19+ 动态注册的 priority 被忽略；Android 14/15 上要复现"中间人改写验证码"，攻击包必须静态注册并设 `android:priority="1000"`，否则抢不到第一棒。
+- **L2｜粘性广播残留**：窗口收窄。`sendStickyBroadcast` deprecated 多年，2023 年后新应用基本改用 LiveData/Flow，`dumpsys activity broadcasts` 的 sticky 段常为空；老题仍能捡到 token，但别默认有残留。
+- **L3｜`am broadcast` 与 shell 权限**：仍然成立。shell uid 2000 在 Android 16 上仍能向 exported receiver 发广播，`--es/--ei/--ez/--el/--ef/--ed` 的类型映射未变；`Permission Denial: not exported from uid 2000` 仍是最可靠的"此路不通"信号，出现即换路线。
+- **L3｜Android 14 的隐式 mutable PendingIntent 限制**：窗口收窄。targetSdk 34 起，隐式 Intent 加 `FLAG_MUTABLE` 的 PendingIntent 在构造或发送时抛 `IllegalArgumentException`；靠 PendingIntent 改写广播的链在 14+ 镜像上必须显式指定 package/component 才有戏。
+- **L3｜Android 15 的后台启动与广播限制**：窗口收窄。Android 15（API 35）起 `BOOT_COMPLETED` 一类广播里拉起前台服务受更严限制，`onReceive` 里 `startService` 的行为随之收窄；本文 Step 3 的"广播到起服务"链条在 15/16 上要先确认目标 targetSdk。
+- **L3｜`dumpsys activity broadcasts` 的可见性**：条件可用。Android 12 起部分 ROM 裁剪历史队列，非 root 只看得到最近条目；替代是 `dumpsys activity receivers` 看注册列表，或 Frida hook `sendBroadcast` 打印 action 与 extras。
+- **L4｜题型**：仍然成立。2023–2026 的题仍以"exported=true + 自定义 action + extras 塞 cmd"为主，但越来越多改用 `LocalBroadcastManager`/Flow 让 `am broadcast` 打空；先判可达性再逆逻辑，能省一半时间。
+- **验证**：`adb shell am broadcast -a <action> --es k v` 后，`adb logcat -b events -s broadcast` 出现该 action 与目标 uid，且 `adb shell dumpsys activity receivers` 里该 ReceiverList 的 exported 与静态分析一致，才算本文主路径成立；只有 `Broadcast completed: result=-1` 不算送达。
+
 ## 攻击链与解题流程
 
 ### Step 1：静态枚举 receiver 与 action

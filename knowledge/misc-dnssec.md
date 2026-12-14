@@ -192,6 +192,21 @@ print('rrset=', rrset, '\nrrsig=', rrsig)
 - `+multiline`：把 DNSKEY/DS 展开成多行，便于逐字段核对 flags、protocol、algorithm。
 - `+bufsize=512`：人为压低 UDP 大小，触发 TC 与 TCP 回退，用来测服务器的 TCP 可达性。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（RFC 4034 的签名规范形式、算法编号与签名算法的可用性）｜L2 实现/库层（BIND 9.16 到 9.20、Unbound 1.17 到 1.22、dnspython 2.x 的具体行为）｜L3 工具/环境层（递归解析器的验证开关、EDNS 缓冲、抓包只看 UDP）｜L4 题型/出题层（「验一条链」是否已被「抓包判隧道加构造伪造」取代）；链上任何一环的策略变化都会让整条链的结论翻转。
+- **L1｜RRSIG 的规范形式与验签步骤**：仍然成立。RFC 4034 定义的 canonical form——owner 小写、不做名字压缩、TTL 取 RRSIG 里的 original TTL、RRset 按 wire format 字节序排序——没有被后续 RFC 推翻，2023 年后的验证器仍按这套算；判据是 delv 或 dnspython 的 validate 能过，过不了先查是否多带或少带了一条记录。
+- **L1｜算法 5/7（RSASHA1）**：已失效。RFC 8624（2019-06）明确把 RSASHA1 系列标为不得用于签名，2024 年后的新区基本只用 8（RSASHA256）、13（ECDSAP256SHA256）与 15（Ed25519）；题目里出现 alg 5 的 RRSIG 要么是历史区、要么是故意留的降级点，值得单独盯。
+- **L1｜根 KSK 信任锚**：窗口收窄。ICANN 在 2026-10-11 让 KSK-2024 开始签根区、KSK-2017 退场，内置 KSK-2017 当 anchor 的脚本会验证失败；对策是用 `dig . DNSKEY` 现场取 key tag，或直接换成当前 root anchor，别把 anchor 写死在题解里。
+- **L1｜RFC 8482 的 ANY 最小化**：已失效。2019 年的 RFC 8482 之后，BIND 9.16+、Knot、PowerDNS 对 ANY 查询只回一条或直接拒绝，「用 ANY 一把梭拿全 TXT」在公共解析器上不再成立，2023 年后只能逐类型查或走 AXFR。
+- **L1｜RFC 9276 的 NSEC3 迭代次数**：窗口收窄。2022-08 的 RFC 9276 建议 iterations 取 0，BIND 9.18 之后的 dnssec-policy 默认已把迭代压到 0，「高迭代 NSEC3 暴力枚举」在真实区里越来越少见；CTF 里仍要按 NSEC3PARAM 里的 iterations 与 salt 手算，不能假设是 0。
+- **L2｜BIND 9.18/9.20 的 dnssec-policy**：条件可用。9.18 起 `dnssec-policy default` 会自动管 KSK/ZSK 轮换与签名时间，手工 dnssec-signzone 的流程仍能跑但要自己维护序列号与 NSEC 链；题目给 zone 文件时先看有没有 .signed 产物，再决定走自动还是手工。
+- **L2｜dnspython 2.x 的验签接口**：条件可用。2.x 的 validate 要求传 `{name: keys_rrset}` 形式的字典，与 1.x 不兼容；而且 want_dnssec 的响应里 RRSIG 是独立 rrset，忘记把它从待验集合里剔掉就变成「签名覆盖的 RRset 多一条」，这是 2023 年后最常见的脚本级验签失败原因。
+- **L3｜systemd-resolved 的验证默认值**：条件可用。systemd 255（2024-06）里 resolved 只在配置了 DNSOverTLS 的链路上做 DNSSEC 验证，默认 127.0.0.53 返回的 ad 不能当权威结论；判据是 resolvectl status 里的 DNSSEC 行，与直接 `dig @127.0.0.53 +dnssec` 看到的 flags 对照。
+- **L3｜UDP 1232 与 TCP 回退**：仍然成立。DNS Flag Day 2020 之后 1232 字节的 EDNS 缓冲成了 BIND 与 Unbound 的默认，超了就把 tc 置位回退 TCP；抓包只过滤 UDP 会漏掉带 RRSIG 的大响应，2023 年后「抓到了但没有签名」多半是这个原因。
+- **L4｜题型重心**：仍然成立。2019 年前后是「验一条链」，2023 年后更多是「给 PCAP 判隧道加构造伪造」，本文的 RRSIG 规范形式与 NSEC 区间证明仍是硬知识，但入口从 dig 变成了抓包，先看 53 端口的查询名形态比先验签更快。
+- **验证**：`dig +dnssec example.com A` 一次看三件事——有没有 RRSIG、flags 里有没有 ad、status 是不是 SERVFAIL；再用 `delv @8.8.8.8 example.com A` 复核，最后 `dig . DNSKEY +short` 取 key tag 与本地 anchor 文件比对，三者一致才说明本文的验签路径在当前环境成立。
+
 ## 攻击链与解题流程
 
 ### Step 1 定位角色与路径

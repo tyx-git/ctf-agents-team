@@ -133,6 +133,20 @@ component main {public [a]} = Multiplier();
 3. **公开输入误用**：本应 private 的信号被 `main {public [...]}` 暴露，或把 public 信号当可信常量用。
 4. **位宽/范围缺失**：`Num2Bits(8)` 后没做 range check，或 `LessThan` 复用同一 component 导致信号冲突。
 
+### 时效性：当前版本窗口与失效分层
+
+- **分层口径**：L1 规范/算法层（R1CS 约束形式、QAP、Groth16 验证等式）｜L2 实现/库层（circom 编译器、snarkjs 0.7、circomlib 2.0 的实际行为）｜L3 工具/环境层（Node 版本、wasm 与内存、Docker 镜像、沙箱配额）｜L4 题型/出题层（欠约束、toxic waste、伪造 proof 的出法）；L1 十年不变，L3 一次 Node 大版本升级就能让整条流水线跑不起来。
+- **L1｜R1CS 与 QAP**：仍然成立。每条约束仍是 `⟨a,w⟩·⟨b,w⟩=⟨c,w⟩`，乘法才产生约束、加减免费，这一模型自 2016 年 Groth16 起没变；解析 `.r1cs` 二进制时只需按 magic 与 version 头判断格式，section 布局跨版本稳定。
+- **L1｜Groth16 三阶段与 pairing 等式**：仍然成立，但生态重心转移。验证等式在 BN254 上仍由 3 次 pairing 完成，本文 Step 4 的伪造路线不变；真实项目 2023 年后大量转向 PLONK/Halo2/Plonky3，Groth16 主要活在链上验证成本敏感的合约与 CTF 里。
+- **L2｜snarkjs 0.7.x**：仍然成立。`r1cs info`、`wtns calculate`、`wtns check`、`groth16 verify` 的命令与语义未变，且 `wtns calculate` 依旧只跑 wasm 不校验约束——这正是本文"先造 witness 再补约束"路线的前提；跨 0.6/0.7 迁移以 `snarkjs --help` 的子命令名为准。
+- **L2｜circom 2.1.x 的编译产物**：条件可用。2.1 起的匿名组件与 tag 语法、以及 `--O0/--O1/--O2` 优化等级都会改变约束数与 wire 顺序，用旧教程的 `.sym` 下标去改 `.wtns` 会定位错位；审计前先用与出题人相同的编译参数重编一次。
+- **L2｜circomlib 2.0 的 Num2Bits/LessThan**：仍然成立，但别假设一定存在。`Num2Bits_strict`（含 AliasCheck）仍是位宽题的标准解法，`LessThan` 复用同一 component 仍会信号冲突；circomlib 自 2.0 后更新放缓，2023 年后不少题自带裁剪过的库，`include "circomlib/..."` 可能直接找不到文件。
+- **L2｜toxic waste 与可猜熵**：条件可用。`snarkjs zkey contribute -e="test"` 这类可重放的熵仍是热门出法，本地重放就能得到同一组 τ/α/β/γ/δ；若仪式做了 `prepare phase2` 且熵不可猜，这条路只剩 `δ=1` 或 `nPublic=0` 两种退化形态。
+- **L3｜Node 20/22 与 wasm witness**：窗口收窄。witness 生成依赖 Node 的 BigInt 与 worker_threads，Node 18 于 2025-04 EOL，镜像升到 20/22 后锁在旧版 snarkjs 与 ffjavascript 的脚本要先升级再复现，否则报的是 worker 路径错误而不是约束错误。
+- **L3｜内存与沙箱配额**：窗口收窄。2^20 约束的 `.zkey` 常达数 GB 到十几 GB，CTF 给的 4 GB 沙箱只能跑 `wtns calculate` 与 `groth16 verify`，跑不了 `groth16 setup`；题目没给 `.zkey` 时按"只解方程"而不是"重做 setup"规划。
+- **L4｜欠约束题型**：仍然成立，仍是最常见入口。`<--` 赋值缺 `===`、signal 未进约束、公开输入误用、位宽缺失四类里前两类占多数；2023 年后出现 circomspect、Ecne 一类静态检测工具，出题人也开始把洞藏进库函数而非主电路。
+- **验证**：`snarkjs r1cs info circuit.r1cs` 记下约束数与 public 数，再用 `grep -c '<--' *.circom` 对照可疑赋值点，最后 `snarkjs wtns check circuit.r1cs w.wtns` 复核；三步都通过才说明本文 Step 3 的假 witness 在这份电路上可行。
+
 ## 攻击链与解题流程
 
 ### Step 1 静态审计 `.circom`
