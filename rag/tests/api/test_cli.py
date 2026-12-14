@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import io
+import json
+
 import pytest
 
+import term
 from api import __main__ as cli
 
 _CHECK_PAYLOAD = {
@@ -22,6 +26,28 @@ _CHECK_PAYLOAD = {
     "pending_embed_chunks": 0,
     "reused_chunks": 0,
     "warnings": [],
+}
+
+_CHECK_CHANGED_PAYLOAD = {
+    "changed": True,
+    "table": "chunks",
+    "record_count": 1334,
+    "chunk_count": 23568,
+    "added_records": 0,
+    "updated_records": 241,
+    "deleted_records": 0,
+    "unchanged_records": 1093,
+    "added_chunks": 297,
+    "updated_chunks": 0,
+    "deleted_chunks": 7,
+    "unchanged_chunks": 23271,
+    "pending_embed_chunks": 297,
+    "reused_chunks": 23271,
+    "warnings": [
+        "exp/forensics/forensics.jsonl: empty file",
+        "knowledge/ctfd-navigation.md:18: title 'CTFd Platform Navigation' "
+        "differs from H1 'CTFd Platform Navigation (No Browser)'",
+    ],
 }
 
 _UPDATE_PAYLOAD = {
@@ -85,3 +111,105 @@ def test_update_has_no_dry_run_flag() -> None:
     parser = cli._parser()
     with pytest.raises(SystemExit):
         parser.parse_args(["update", "--dry-run"])
+
+
+def _run_check(monkeypatch: pytest.MonkeyPatch, *, coloured: bool) -> str:
+    """用同一个 check payload 跑一次，返回 stdout；coloured 时强制开色。"""
+
+    monkeypatch.setattr(cli, "check", lambda *, config: dict(_CHECK_CHANGED_PAYLOAD))
+    monkeypatch.setattr(cli, "_config", lambda args: object())
+    monkeypatch.setattr(cli, "configure_logging", lambda: None)
+    if coloured:
+        monkeypatch.setattr(
+            cli.term,
+            "make_console",
+            lambda stream, enabled=None: term.Console(stream, enabled=True),
+        )
+
+    import io
+    from contextlib import redirect_stdout
+
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        assert cli.main(["check"]) == 0
+    return buffer.getvalue()
+
+
+def test_check_human_output_is_plain_on_pipes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    out = _run_check(monkeypatch, coloured=False)
+
+    assert "\x1b[" not in out
+    assert "+297" in out and "~241" in out and "-7" in out
+    assert out.count("! ") == 2
+
+
+def test_check_colour_only_decorates(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    plain = _run_check(monkeypatch, coloured=False)
+    capsys.readouterr()
+    coloured = _run_check(monkeypatch, coloured=True)
+
+    assert "\x1b[" in coloured
+    assert term.strip_ansi(coloured) == plain
+
+
+def test_json_output_never_carries_ansi(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli, "check", lambda *, config: dict(_CHECK_CHANGED_PAYLOAD))
+    monkeypatch.setattr(cli, "_config", lambda args: object())
+    monkeypatch.setattr(cli, "configure_logging", lambda: None)
+    # 即使输出流像终端，--json 也必须强制无色。
+    monkeypatch.setattr(
+        cli.term,
+        "make_console",
+        lambda stream, enabled=None: term.Console(stream, enabled=True),
+    )
+
+    import io
+    from contextlib import redirect_stdout
+
+    buffer = io.StringIO()
+    with redirect_stdout(buffer):
+        assert cli.main(["check", "--json"]) == 0
+    out = buffer.getvalue()
+
+    assert "\x1b[" not in out
+    assert json.loads(out)["pending_embed_chunks"] == 297
+
+
+def test_warning_prefix_is_highlighted_separately(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    out = _run_check(monkeypatch, coloured=True)
+
+    # ``!`` 用警告色，位置用路径色，正文保持默认色。
+    assert "\x1b[33m!\x1b[0m" in out
+    assert "exp/forensics/forensics.jsonl" in term.strip_ansi(out)
+
+
+def test_status_missing_keeps_dash_prefix() -> None:
+    """status 的缺失分支历史上用 ``- `` 而不是 ``! ``，着色不能顺带改掉它。"""
+
+    payload = {
+        "index": {"exists": False, "index_dir": "d", "manifest_path": "m",
+                  "table": "chunks"},
+        "warnings": ["索引不存在：m"],
+    }
+    buffer = io.StringIO()
+    cli._print_status(payload, term.Console(buffer, enabled=False))
+
+    assert buffer.getvalue().splitlines()[1] == "- 索引不存在：m"
+
+
+def test_search_state_has_semantic_colour() -> None:
+    payload = {
+        "mode": "records", "state": "insufficient_evidence", "count": 0,
+        "records": [], "warnings": [],
+    }
+    buffer = io.StringIO()
+    cli._print_search(payload, term.Console(buffer, enabled=True))
+
+    # insufficient_evidence 走黄粗，而不是退化的暗色。
+    assert "\033[1;33minsufficient_evidence\033[0m" in buffer.getvalue()

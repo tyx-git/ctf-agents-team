@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Sequence
 
+import term
 from api import (
     ApiConfig,
     RagApiError,
@@ -117,134 +119,273 @@ def _snippet(text: str, width: int = 120) -> str:
     return flat if len(flat) <= width else flat[: width - 1] + "…"
 
 
-def _print_status(payload: dict[str, Any]) -> None:
+# 警告字符串通常是 ``path[:line]: message``；解析出位置前缀，只给它上色。
+_WARNING_LOC_RE = re.compile(r"^(?P<loc>[^\s:]+?(?::\d+)?):(?P<rest>\s.*)$")
+_QUOTED_RE = re.compile(r"'[^']*'")
+
+
+def _console(console: term.Console | None) -> term.Console:
+    """打印机允许脱离 ``main`` 直呼，缺省时按 stdout 自动判断。"""
+
+    return term.make_console(sys.stdout) if console is None else console
+
+
+def _paint_quoted(text: str, console: term.Console) -> str:
+    """把消息里成对的单引号内容（如 title 与 H1）提亮，方便对比差异。"""
+
+    return _QUOTED_RE.sub(lambda match: console.paint(match.group(0), "accent"), text)
+
+
+def _print_warnings(
+    warnings: Sequence[str], console: term.Console, marker: str = "!"
+) -> None:
+    """``!`` 只染标记，位置压暗，正文默认色；无位置前缀的整行才用警告色。"""
+
+    for warning in warnings:
+        match = _WARNING_LOC_RE.match(warning)
+        if match:
+            console.write_line(
+                f"{console.paint(marker, 'warn')} "
+                f"{console.paint(match.group('loc'), 'path')}:"
+                f"{_paint_quoted(match.group('rest'), console)}"
+            )
+        else:
+            console.write_line(
+                f"{console.paint(marker, 'warn')} {console.paint(warning, 'warn')}"
+            )
+
+
+def _diff(console: term.Console, symbol: str, value: int, token: str) -> str:
+    """``+N ~N -N =N``：零值统一暗色，真实变化才成为视觉重点。"""
+
+    return console.paint_count(symbol, value, token)
+
+
+def _print_status(payload: dict[str, Any], console: term.Console | None = None) -> None:
+    console = _console(console)
     index = payload["index"]
     if not index.get("exists"):
-        print("索引不可用")
-        for warning in payload["warnings"]:
-            print(f"- {warning}")
+        console.write_line(console.paint("索引不可用", "error"))
+        _print_warnings(payload["warnings"], console, marker="-")
         return
-    print(
-        f"索引 ok  records={index['record_count']} chunks={index['chunk_count']} "
-        f"created={index['created_at']}"
+    console.write_line(
+        f"{console.paint('索引 ok', 'ok')}  "
+        f"{console.paint('records', 'label')}={console.paint(str(index['record_count']), 'number')} "
+        f"{console.paint('chunks', 'label')}={console.paint(str(index['chunk_count']), 'number')} "
+        f"{console.paint('created', 'label')}={console.paint(index['created_at'], 'muted')}"
     )
-    print(f"  目录 {index['index_dir']}")
-    print(
-        f"  模型 {index['embedding']['model']} dim={index['embedding']['dim']} "
-        f"present={payload['model']['present']}"
+    console.write_line(
+        f"  {console.paint('目录', 'label')} {console.paint(index['index_dir'], 'path')}"
+    )
+    console.write_line(
+        f"  {console.paint('模型', 'label')} {console.paint(index['embedding']['model'], 'title')} "
+        f"{console.paint('dim', 'label')}={console.paint(str(index['embedding']['dim']), 'number')} "
+        f"{console.paint('present', 'label')}="
+        f"{console.paint(str(payload['model']['present']), 'ok' if payload['model']['present'] else 'error')}"
     )
     if index.get("fts"):
-        print(
-            f"  FTS  {index['fts']['index_name']} tokenizer={index['fts']['tokenizer']}"
+        console.write_line(
+            f"  {console.paint('FTS', 'label')}  {console.paint(index['fts']['index_name'], 'title')} "
+            f"{console.paint('tokenizer', 'label')}={console.paint(index['fts']['tokenizer'], 'muted')}"
         )
     freshness = payload["freshness"]
-    print("  语料 " + ("已过期" if freshness["stale"] else "新鲜"))
+    state = "已过期" if freshness["stale"] else "新鲜"
+    console.write_line(
+        f"  {console.paint('语料', 'label')} "
+        f"{console.paint(state, 'warn' if freshness['stale'] else 'ok')}"
+    )
     for reason in freshness["reasons"]:
-        print(f"    - {reason}")
+        console.write_line(
+            f"    {console.paint('-', 'muted')} {console.paint(reason, 'muted')}"
+        )
 
 
-def _print_facets(payload: dict[str, Any]) -> None:
-    print(f"records={payload['record_count']} chunks={payload['chunk_count']}")
-    print("challenges: " + ", ".join(
-        f"{item['value']} {item['count']}" for item in payload["challenges"]
-    ))
-    print("statuses: " + ", ".join(
-        f"{item['value'] or '(空)'} {item['count']}" for item in payload["statuses"]
-    ))
-    print("kinds: " + ", ".join(
-        f"{item['value']} {item['count']}" for item in payload["kinds"]
-    ))
+def _print_facets(payload: dict[str, Any], console: term.Console | None = None) -> None:
+    console = _console(console)
+    console.write_line(
+        f"{console.paint('records', 'label')}={console.paint(str(payload['record_count']), 'number')} "
+        f"{console.paint('chunks', 'label')}={console.paint(str(payload['chunk_count']), 'number')}"
+    )
+
+    def group(name: str, items: Sequence[dict[str, Any]]) -> str:
+        pairs = ", ".join(
+            f"{item['value'] or console.paint('(空)', 'muted')} "
+            f"{console.paint(str(item['count']), 'muted')}"
+            for item in items
+        )
+        return f"{console.paint(name + ':', 'label')} {pairs}"
+
+    console.write_line(group("challenges", payload["challenges"]))
+    console.write_line(group("statuses", payload["statuses"]))
+    console.write_line(group("kinds", payload["kinds"]))
 
 
-def _print_search(payload: dict[str, Any]) -> None:
-    header = f"{payload['mode']} state={payload['state']}" if "state" in payload else payload["mode"]
-    print(f"{header}  count={payload['count']}")
+def _print_search(payload: dict[str, Any], console: term.Console | None = None) -> None:
+    console = _console(console)
+    if "state" in payload:
+        state = payload["state"]
+        state_token = {
+            "grounded": "grounded",
+            "insufficient_evidence": "insufficient",
+            "no_answer": "no_answer",
+        }.get(state, "muted")
+        header = (
+            f"{console.paint(payload['mode'], 'label')} "
+            f"{console.paint('state', 'label')}="
+            f"{console.paint(state, state_token)}"
+        )
+    else:
+        header = console.paint(payload["mode"], "label")
+    console.write_line(
+        f"{header}  {console.paint('count', 'label')}="
+        f"{console.paint(str(payload['count']), 'number')}"
+    )
     for number, record in enumerate(payload["records"], start=1):
         confidence = record.get("confidence")
-        confidence_text = f" conf={confidence:.4f}" if confidence is not None else ""
-        print(
-            f"{number}. {record['name']} [{record['source_type']}/{record['challenge']}]"
-            f"{confidence_text}"
+        confidence_text = (
+            f" {console.paint('conf', 'label')}={console.paint(f'{confidence:.4f}', 'muted')}"
+            if confidence is not None
+            else ""
         )
-        print(f"   {record['source_path']}:{record['source_line']}")
+        label = f"[{record['source_type']}/{record['challenge']}]"
+        location = f"{record['source_path']}:{record['source_line']}"
+        console.write_line(
+            f"{console.paint(f'{number}.', 'accent')} {console.paint(record['name'], 'title')} "
+            f"{console.paint(label, 'path')}{confidence_text}"
+        )
+        console.write_line(f"   {console.paint(location, 'path')}")
         if "attempts" in record:
             for attempt in record["attempts"]:
-                print(f"   - {_snippet(attempt['content'])}")
+                console.write_line(
+                    f"   {console.paint('-', 'muted')} {_snippet(attempt['content'])}"
+                )
         else:
             for chunk in record["chunks"]:
-                print(f"   - [{chunk['kind']}] {_snippet(chunk['content'])}")
-    for warning in payload["warnings"]:
-        print(f"! {warning}")
+                kind_token = "warn" if chunk["kind"] == "fail" else "accent"
+                mark = console.paint(f"[{chunk['kind']}]", kind_token)
+                console.write_line(
+                    f"   {console.paint('-', 'muted')} {mark} {_snippet(chunk['content'])}"
+                )
+    _print_warnings(payload["warnings"], console)
 
 
-def _print_record(payload: dict[str, Any]) -> None:
+def _print_record(payload: dict[str, Any], console: term.Console | None = None) -> None:
+    console = _console(console)
     if not payload.get("found"):
-        for warning in payload["warnings"]:
-            print(f"! {warning}")
+        _print_warnings(payload["warnings"], console)
         for candidate in payload.get("candidates", []):
-            print(f"  {candidate['record_id']}  {candidate['name']}")
+            console.write_line(
+                f"  {console.paint(candidate['record_id'], 'muted')}  "
+                f"{console.paint(candidate['name'], 'title')}"
+            )
         return
     record = payload["record"]
-    print(
-        f"{record['name']} ({record['record_id']}) "
-        f"[{record['source_type']}/{record['challenge']}] {record['status'] or '-'}"
+    status = record["status"]
+    status_token = {"solved": "ok", "partial": "warn"}.get(status, "muted")
+    label = f"[{record['source_type']}/{record['challenge']}]"
+    location = f"{record['source_path']}:{record['source_line']}"
+    record_id = f"({record['record_id']})"
+    console.write_line(
+        f"{console.paint(record['name'], 'title')} "
+        f"{console.paint(record_id, 'muted')} "
+        f"{console.paint(label, 'path')} "
+        f"{console.paint(status or '-', status_token)}"
     )
-    print(f"{record['source_path']}:{record['source_line']}")
+    console.write_line(console.paint(location, "path"))
     if record["technique"]:
-        print(f"technique: {record['technique']}")
+        console.write_line(f"{console.paint('technique', 'label')}: {record['technique']}")
     for chunk in record["chunks"]:
-        print(f"- [{chunk['kind']}] {_snippet(chunk['content'], 160)}")
+        kind_token = "warn" if chunk["kind"] == "fail" else "accent"
+        mark = console.paint(f"[{chunk['kind']}]", kind_token)
+        console.write_line(
+            f"{console.paint('-', 'muted')} {mark} {_snippet(chunk['content'], 160)}"
+        )
 
 
-def _print_check(payload: dict[str, Any]) -> None:
+def _print_check(payload: dict[str, Any], console: term.Console | None = None) -> None:
+    console = _console(console)
     if not payload["changed"]:
-        print("索引已是最新（无差异）")
-        for warning in payload["warnings"]:
-            print(f"! {warning}")
+        console.write_line(console.paint("索引已是最新（无差异）", "ok"))
+        _print_warnings(payload["warnings"], console)
         return
-    print(
-        f"存在待更新差异  records {payload['record_count']} chunks {payload['chunk_count']}"
+    console.write_line(
+        f"{console.paint('存在待更新差异', 'accent')}  "
+        f"{console.paint('records', 'label')} {console.paint(str(payload['record_count']), 'number')} "
+        f"{console.paint('chunks', 'label')} {console.paint(str(payload['chunk_count']), 'number')}"
     )
-    print(
-        f"records +{payload['added_records']} ~{payload['updated_records']} "
-        f"-{payload['deleted_records']} ={payload['unchanged_records']}"
+    console.write_line(
+        f"{console.paint('records', 'label')} "
+        f"{_diff(console, '+', payload['added_records'], 'added')} "
+        f"{_diff(console, '~', payload['updated_records'], 'updated')} "
+        f"{_diff(console, '-', payload['deleted_records'], 'deleted')} "
+        f"{_diff(console, '=', payload['unchanged_records'], 'unchanged')}"
     )
-    print(
-        f"chunks +{payload['added_chunks']} ~{payload['updated_chunks']} "
-        f"-{payload['deleted_chunks']} ={payload['unchanged_chunks']} "
-        f"待嵌入={payload['pending_embed_chunks']} 可复用={payload['reused_chunks']}"
+    pending = payload["pending_embed_chunks"]
+    console.write_line(
+        f"{console.paint('chunks', 'label')} "
+        f"{_diff(console, '+', payload['added_chunks'], 'added')} "
+        f"{_diff(console, '~', payload['updated_chunks'], 'updated')} "
+        f"{_diff(console, '-', payload['deleted_chunks'], 'deleted')} "
+        f"{_diff(console, '=', payload['unchanged_chunks'], 'unchanged')} "
+        f"{console.paint('待嵌入', 'label')}="
+        f"{console.paint(str(pending), 'updated' if pending else 'unchanged')} "
+        f"{console.paint('可复用', 'label')}="
+        f"{console.paint(str(payload['reused_chunks']), 'unchanged')}"
     )
-    for warning in payload["warnings"]:
-        print(f"! {warning}")
+    _print_warnings(payload["warnings"], console)
 
 
-def _print_update(payload: dict[str, Any]) -> None:
-    print(f"changed={payload['changed']} promoted={payload['promoted']}")
-    print(
-        f"records {payload['record_count']} chunks {payload['chunk_count']} | "
-        f"+{payload['added_records']} ~{payload['updated_records']} "
-        f"-{payload['deleted_records']} ={payload['unchanged_records']}"
+def _print_update(payload: dict[str, Any], console: term.Console | None = None) -> None:
+    console = _console(console)
+    console.write_line(
+        f"{console.paint('changed', 'label')}="
+        f"{console.paint(str(payload['changed']), 'warn' if payload['changed'] else 'muted')} "
+        f"{console.paint('promoted', 'label')}="
+        f"{console.paint(str(payload['promoted']), 'ok' if payload['promoted'] else 'muted')}"
     )
-    print(
-        f"chunks +{payload['added_chunks']} ~{payload['updated_chunks']} "
-        f"-{payload['deleted_chunks']} ={payload['unchanged_chunks']} "
-        f"embedded={payload['embedded_chunks']} reused={payload['reused_chunks']}"
+    console.write_line(
+        f"{console.paint('records', 'label')} {console.paint(str(payload['record_count']), 'number')} "
+        f"{console.paint('chunks', 'label')} {console.paint(str(payload['chunk_count']), 'number')} | "
+        f"{_diff(console, '+', payload['added_records'], 'added')} "
+        f"{_diff(console, '~', payload['updated_records'], 'updated')} "
+        f"{_diff(console, '-', payload['deleted_records'], 'deleted')} "
+        f"{_diff(console, '=', payload['unchanged_records'], 'unchanged')}"
     )
-    for warning in payload["warnings"]:
-        print(f"! {warning}")
+    embedded = payload["embedded_chunks"]
+    console.write_line(
+        f"{console.paint('chunks', 'label')} "
+        f"{_diff(console, '+', payload['added_chunks'], 'added')} "
+        f"{_diff(console, '~', payload['updated_chunks'], 'updated')} "
+        f"{_diff(console, '-', payload['deleted_chunks'], 'deleted')} "
+        f"{_diff(console, '=', payload['unchanged_chunks'], 'unchanged')} "
+        f"{console.paint('embedded', 'label')}="
+        f"{console.paint(str(embedded), 'updated' if embedded else 'unchanged')} "
+        f"{console.paint('reused', 'label')}="
+        f"{console.paint(str(payload['reused_chunks']), 'unchanged')}"
+    )
+    _print_warnings(payload["warnings"], console)
 
 
-def _print_build(payload: dict[str, Any]) -> None:
-    print(f"重建完成 records={payload['record_count']} chunks={payload['chunk_count']}")
-    print(f"  {payload['index_dir']}")
-    for warning in payload["warnings"]:
-        print(f"! {warning}")
+def _print_build(payload: dict[str, Any], console: term.Console | None = None) -> None:
+    console = _console(console)
+    console.write_line(
+        f"{console.paint('重建完成', 'ok')} "
+        f"{console.paint('records', 'label')}={console.paint(str(payload['record_count']), 'number')} "
+        f"{console.paint('chunks', 'label')}={console.paint(str(payload['chunk_count']), 'number')}"
+    )
+    console.write_line(f"  {console.paint(payload['index_dir'], 'path')}")
+    _print_warnings(payload["warnings"], console)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
+    term.reconfigure_utf8(sys.stdout, sys.stderr)
     configure_logging()
+
+    # 着色只看输出流是不是终端：--json 时显式关闭，管道/重定向天然无色。
+    console = term.make_console(sys.stdout, enabled=False if args.json else None)
+    err_console = term.make_console(sys.stderr, enabled=False if args.json else None)
 
     try:
         if args.command == "status":
@@ -278,10 +419,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             printer = _print_check
         elif args.command == "update":
             if not args.json:
-                print(
-                    "增量更新开始（写盘在最后的 promote 阶段）；"
-                    "首次/大版本更新可能需要数十分钟，进度见 rag/log/rag.log",
-                    file=sys.stderr,
+                err_console.write_line(
+                    err_console.paint(
+                        "增量更新开始（写盘在最后的 promote 阶段）；"
+                        "首次/大版本更新可能需要数十分钟，进度见 rag/log/rag.log",
+                        "muted",
+                    ),
                     flush=True,
                 )
             payload = update(config=_config(args))
@@ -295,16 +438,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.json:
             print(json.dumps(exc.to_dict(), ensure_ascii=False, indent=2))
         else:
-            print(f"错误[{exc.code}] {exc}", file=sys.stderr)
+            err_console.write_line(
+                f"{err_console.paint(f'错误[{exc.code}]', 'error')} "
+                f"{err_console.paint(str(exc), 'error')}"
+            )
         return 1
     except FileNotFoundError as exc:
-        print(f"错误: {exc}", file=sys.stderr)
+        err_console.write_line(f"{err_console.paint('错误', 'error')}: {exc}")
         return 1
 
     if args.json:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
-        printer(payload)
+        printer(payload, console)
     return 0
 
 

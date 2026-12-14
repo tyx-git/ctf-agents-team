@@ -9,10 +9,12 @@ import argparse
 import json
 import math
 import statistics
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
+import term
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
 from log import configure_logging, get_logger, log_operation
 from retrieval.dense import DenseRetriever, RetrievedChunk
@@ -347,52 +349,61 @@ def evaluate_queries(
     }
 
 
-def _print_summary(report: Mapping[str, Any]) -> None:
+def _print_summary(report: Mapping[str, Any], console: term.Console | None = None) -> None:
+    console = term.make_console(sys.stdout) if console is None else console
     aggregate = report["aggregate"]
-    print(
-        f"queries={report['query_count']} "
-        f"answerable={report['answerable_count']} "
-        f"no_answer={report['no_answer_count']} k={report['k']}"
-    )
+
+    def line(pairs: Sequence[tuple[str, object, str]]) -> None:
+        console.write_line(
+            " ".join(
+                f"{console.paint(label, 'label')}={console.paint(str(value), token)}"
+                for label, value, token in pairs
+            )
+        )
 
     def fmt(value: object) -> str:
         return "n/a" if value is None else f"{float(value):.3f}"
 
-    print(
-        "Recall@k={recall_at_k} MRR={mrr} nDCG@k={ndcg_at_k} P@k={precision_at_k}".format(
-            **{key: fmt(aggregate[key]) for key in ("recall_at_k", "mrr", "ndcg_at_k", "precision_at_k")}
-        )
+    def metric(label: str, key: str, token: str = "number") -> tuple[str, object, str]:
+        return label, fmt(aggregate[key]), token
+
+    line(
+        [
+            ("queries", report["query_count"], "number"),
+            ("answerable", report["answerable_count"], "number"),
+            ("no_answer", report["no_answer_count"], "number"),
+            ("k", report["k"], "number"),
+        ]
     )
-    print(
-        "kind_recall={kind_recall} chunk_recall={chunk_recall} "
-        "negative_leakage={negative_leakage} forbidden_leakage={forbidden_leakage} "
-        "citation={citation_validity} same_record={same_record_rate}".format(
-            **{
-                key: fmt(aggregate[key])
-                for key in (
-                    "kind_recall",
-                    "chunk_recall",
-                    "negative_leakage",
-                    "forbidden_leakage",
-                    "citation_validity",
-                    "same_record_rate",
-                )
-            }
-        )
+    line(
+        [
+            metric("Recall@k", "recall_at_k"),
+            metric("MRR", "mrr"),
+            metric("nDCG@k", "ndcg_at_k"),
+            metric("P@k", "precision_at_k"),
+        ]
     )
-    print(
-        "no_answer_accuracy={no_answer_accuracy} grounded_recall={grounded_recall} "
-        "insufficient_rate={insufficient_rate} false_grounded={false_grounded_rate}".format(
-            **{
-                key: fmt(aggregate[key])
-                for key in (
-                    "no_answer_accuracy",
-                    "grounded_recall",
-                    "insufficient_rate",
-                    "false_grounded_rate",
-                )
-            }
-        )
+
+    def leakage(key: str) -> str:
+        return "error" if (aggregate[key] or 0) > 0 else "number"
+
+    line(
+        [
+            metric("kind_recall", "kind_recall"),
+            metric("chunk_recall", "chunk_recall"),
+            metric("negative_leakage", "negative_leakage", leakage("negative_leakage")),
+            metric("forbidden_leakage", "forbidden_leakage", leakage("forbidden_leakage")),
+            metric("citation", "citation_validity"),
+            metric("same_record", "same_record_rate"),
+        ]
+    )
+    line(
+        [
+            metric("no_answer_accuracy", "no_answer_accuracy"),
+            metric("grounded_recall", "grounded_recall"),
+            metric("insufficient_rate", "insufficient_rate"),
+            metric("false_grounded", "false_grounded_rate"),
+        ]
     )
 
 
@@ -444,10 +455,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        _print_summary(report)
+        console = term.make_console(sys.stdout)
+        _print_summary(report, console)
         for item in report["queries"]:
-            mark = "NOANSWER" if item["requires_no_answer"] else "OK"
-            print(f"[{mark}] {item['query_id']}: {item['query']} top={item['top_score']:.3f}")
+            is_no_answer = item["requires_no_answer"]
+            mark = "NOANSWER" if is_no_answer else "OK"
+            top = f"{item['top_score']:.3f}"
+            console.write_line(
+                f"[{console.paint(mark, 'warn' if is_no_answer else 'ok')}] "
+                f"{console.paint(item['query_id'], 'accent')}: {item['query']} "
+                f"{console.paint('top', 'label')}={console.paint(top, 'muted')}"
+            )
     return 0
 
 

@@ -10,10 +10,12 @@ import argparse
 import json
 import math
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, Sequence
 
+import term
 from chunking import chunk_records
 from chunking.knowledge import MAX_TOKENS
 from contracts import Chunk, KnowledgeDoc
@@ -225,36 +227,58 @@ def collect_stats(exp_dir: Path, knowledge_dir: Path) -> dict[str, Any]:
     }
 
 
-def _print_summary(stats: dict[str, Any]) -> None:
+def _print_summary(stats: dict[str, Any], console: term.Console | None = None) -> None:
     """人读摘要，完整数据用 --json。"""
 
+    console = term.make_console(sys.stdout) if console is None else console
     exp = stats["exp"]
     knowledge = stats["knowledge"]
     chunks = stats["chunks"]
     sections = stats["sections"]
 
-    print(
-        f"exp: {exp['records']} records, {exp['chunks']} chunks "
-        f"({exp['by_kind']}); warnings={len(exp['warnings'])}"
+    def kv(label: str, value: object, token: str = "number") -> str:
+        return f"{console.paint(label, 'label')}={console.paint(str(value), token)}"
+
+    def num(value: object, token: str = "number") -> str:
+        return console.paint(str(value), token)
+
+    def count_token(value: object) -> str:
+        return "error" if value else "number"
+
+    def warn_token(value: object) -> str:
+        return "warn" if value else "number"
+
+    console.write_line(
+        f"{console.paint('exp', 'label')}: "
+        f"{num(exp['records'])} records, {num(exp['chunks'])} chunks "
+        f"({exp['by_kind']}); "
+        f"{kv('warnings', len(exp['warnings']), warn_token(exp['warnings']))}"
     )
-    print(
-        f"knowledge: {knowledge['docs']} docs, {knowledge['chunks']} chunks; "
-        f"no_h2={knowledge['no_h2']}; warnings={len(knowledge['warnings'])}"
+    console.write_line(
+        f"{console.paint('knowledge', 'label')}: "
+        f"{num(knowledge['docs'])} docs, {num(knowledge['chunks'])} chunks; "
+        f"{kv('no_h2', knowledge['no_h2'], count_token(knowledge['no_h2']))}; "
+        f"{kv('warnings', len(knowledge['warnings']), warn_token(knowledge['warnings']))}"
     )
-    print(
-        f"chunks: total={chunks['total']} unique={chunks['unique_ids']} "
-        f"empty={chunks['empty']} p50={chunks['token_p50']} "
-        f"p95={chunks['token_p95']} max={chunks['token_max']} "
-        f"over_max={chunks['over_max']} (code={chunks['over_max_code']})"
+    console.write_line(
+        f"{console.paint('chunks', 'label')}: {kv('total', chunks['total'])} "
+        f"{kv('unique', chunks['unique_ids'])} "
+        f"{kv('empty', chunks['empty'], count_token(chunks['empty']))} "
+        f"{kv('p50', chunks['token_p50'])} {kv('p95', chunks['token_p95'])} "
+        f"{kv('max', chunks['token_max'])} "
+        f"{kv('over_max', chunks['over_max'], count_token(chunks['over_max']))} "
+        f"({kv('code', chunks['over_max_code'])})"
     )
-    print(
-        f"sections: h2={sections['h2_total']} uncovered={sections['h2_uncovered']} "
-        f"prefix_docs={sections['prefix_docs']} "
-        f"prefix_chars={sections['prefix_chars']}"
+    console.write_line(
+        f"{console.paint('sections', 'label')}: {kv('h2', sections['h2_total'])} "
+        f"{kv('uncovered', sections['h2_uncovered'], count_token(sections['h2_uncovered']))} "
+        f"{kv('prefix_docs', sections['prefix_docs'])} "
+        f"{kv('prefix_chars', sections['prefix_chars'])}"
     )
-    print(
-        f"provenance: out_of_range={chunks['source_line_out_of_range']} "
-        f"missing_files={chunks['missing_source_files']}"
+    console.write_line(
+        f"{console.paint('provenance', 'label')}: "
+        f"{kv('out_of_range', chunks['source_line_out_of_range'], count_token(chunks['source_line_out_of_range']))} "
+        f"{kv('missing_files', chunks['missing_source_files'], count_token(chunks['missing_source_files']))}"
     )
 
 
@@ -273,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(stats, ensure_ascii=False, indent=2))
     else:
-        _print_summary(stats)
+        _print_summary(stats, term.make_console(sys.stdout))
     return 0
 
 
