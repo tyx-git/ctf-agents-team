@@ -10,13 +10,13 @@
 | `facets` | 列出可用的过滤值（challenge/status/source_type/kind） | 无 |
 | `search` | 混合检索（dense + FTS + RRF），按记录聚合，返回三态 `state` | `query`、`limit`(≤20)、`challenge`、`source_type`、`kind`、`status`、`failures` |
 | `get_record` | 按 `record_id` 或精确题名取完整记录（含失败尝试、行号） | `record_id` 或 `name`，可选 `challenge` |
-| `check` | 只读检查索引相对语料落后多少：新增/修改/删除的 record 与 chunk、待嵌入 chunk 数 | 无 |
+| `check` | 只读检查索引相对语料落后多少：新增/修改/删除的 record 与 chunk、待嵌入 chunk 数；不加载模型 | 无 |
 | `update` | 把增量差异真正写入索引（staging → promote，保留旧索引备份） | 无 |
 
 约定：
 
 - 默认返回 `{"ok": true, ...}`；预期内的失败返回 `{"ok": false, "error": {"code", "message"}}`，不抛异常打断模型。
-- `check` 与 `update` 是两个独立工具、都不接受参数：前者只报告差异（不写盘、不嵌入），后者一定写盘。语义由工具名区分，不用传参切换。
+- `check` 与 `update` 是两个独立工具、都不接受参数：前者只报告差异（不写盘、不嵌入、不加载模型），后者一定写盘。语义由工具名区分，不用传参切换。
 - `search(failures=true)` 只取失败证据（`kind=fail`），跳过阈值判定，用来回答“为什么这条路走不通”。
 - 全量重建**不是**工具：首次初始化或 chunker/模型变更时，由人在 RAG 侧执行 `python -m api build --yes`。日常流程是 `check` 看差异 → `update` 落地。
 

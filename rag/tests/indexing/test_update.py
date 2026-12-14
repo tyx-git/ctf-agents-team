@@ -8,7 +8,7 @@ import lancedb
 import pytest
 
 from indexing.manifest import load_manifest
-from indexing.update import check_index, update_index
+from indexing.update import IndexStateError, check_index, update_index
 from retrieval.fts import FtsRetriever
 from stores.lance import LanceChunkStore
 from support import StubEmbeddingProvider, build_tiny_index
@@ -51,14 +51,12 @@ def _update(root: Path, provider, **kwargs):
     )
 
 
-def _check(root: Path, provider, **kwargs):
+def _check(root: Path, **kwargs):
     return check_index(
         exp_dir=root / "exp",
         knowledge_dir=root / "knowledge",
         index_dir=root / "data" / "lancedb",
         manifest_path=root / "data" / "index_manifest.json",
-        provider=provider,
-        created_at="2026-12-06T00:00:00+00:00",
         **kwargs,
     )
 
@@ -162,13 +160,11 @@ def test_check_does_not_encode_or_write(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    provider = TrackingStubProvider(dim=8)
-    result = _check(tmp_path, provider)
+    result = _check(tmp_path)
 
     assert result.changed is True
     assert result.pending_embed_chunks == 1
     assert result.reused_chunks == old_manifest.counts["chunk_count"] - 1
-    assert provider.texts == []
     assert result.index_hash != old_manifest.index_hash
     assert load_manifest(manifest_path).index_hash == old_manifest.index_hash
     assert len(_read_rows(index_dir)) == old_manifest.counts["chunk_count"]
@@ -177,15 +173,82 @@ def test_check_does_not_encode_or_write(tmp_path: Path) -> None:
 def test_check_no_changes_is_noop(tmp_path: Path) -> None:
     index_dir, manifest_path, _ = build_tiny_index(tmp_path)
     old_manifest = load_manifest(manifest_path)
-    provider = TrackingStubProvider(dim=8)
 
-    result = _check(tmp_path, provider)
+    result = _check(tmp_path)
 
     assert result.changed is False
     assert result.pending_embed_chunks == 0
-    assert provider.texts == []
+    assert result.reused_chunks == old_manifest.counts["chunk_count"]
     assert result.index_hash == old_manifest.index_hash
     assert len(_read_rows(index_dir)) == old_manifest.counts["chunk_count"]
+
+
+def test_check_signature_has_no_provider(tmp_path: Path) -> None:
+    """check 与模型解耦：签名里就不该出现 provider，也不该读向量列。"""
+
+    import inspect
+
+    parameters = inspect.signature(check_index).parameters
+    assert "provider" not in parameters
+    assert "created_at" not in parameters
+
+    build_tiny_index(tmp_path)
+    result = _check(tmp_path)
+    assert result.reused_chunks == result.unchanged_chunks
+
+
+def test_check_flags_missing_index_without_creating_it(tmp_path: Path) -> None:
+    """索引目录不存在时应直接报错，不能在只读检查里凭空建目录。"""
+
+    _, manifest_path, _ = build_tiny_index(tmp_path)
+    (tmp_path / "ghost").mkdir()
+    ghost_index = tmp_path / "ghost" / "data" / "lancedb"
+
+    with pytest.raises(IndexStateError, match="索引目录不存在") as excinfo:
+        check_index(
+            exp_dir=tmp_path / "exp",
+            knowledge_dir=tmp_path / "knowledge",
+            index_dir=ghost_index,
+            manifest_path=manifest_path,
+        )
+    assert excinfo.value.code == "index_missing"
+    assert not ghost_index.exists()
+
+
+def test_update_reports_missing_index_as_index_missing(tmp_path: Path) -> None:
+    """索引目录/表缺失属于 index_missing，不该被当成 update_failed。"""
+
+    _, manifest_path, _ = build_tiny_index(tmp_path)
+    (tmp_path / "ghost").mkdir()
+    ghost_index = tmp_path / "ghost" / "data" / "lancedb"
+
+    with pytest.raises(IndexStateError) as excinfo:
+        update_index(
+            exp_dir=tmp_path / "exp",
+            knowledge_dir=tmp_path / "knowledge",
+            index_dir=ghost_index,
+            manifest_path=manifest_path,
+            provider=TrackingStubProvider(dim=8),
+        )
+    assert excinfo.value.code == "index_missing"
+    assert not ghost_index.exists()
+
+
+def test_check_preview_hash_matches_update_result(tmp_path: Path) -> None:
+    """check 给出的 index_hash 必须等于随后 update 落盘的 manifest。"""
+
+    _, manifest_path, provider = build_tiny_index(tmp_path)
+    exp = _exp_path(tmp_path)
+    exp.write_text(
+        exp.read_text(encoding="utf-8").replace("先泄露 libc 地址", "先泄露 libc 基址"),
+        encoding="utf-8",
+    )
+
+    preview = _check(tmp_path)
+    assert preview.changed is True
+
+    _update(tmp_path, provider)
+    assert load_manifest(manifest_path).index_hash == preview.index_hash
 
 
 def test_update_no_changes_is_noop(tmp_path: Path) -> None:
@@ -201,14 +264,15 @@ def test_update_no_changes_is_noop(tmp_path: Path) -> None:
     assert result.promoted is False
     assert provider.texts == []
     assert load_manifest(manifest_path).index_hash == old_manifest.index_hash
+    assert len(_read_rows(index_dir)) == old_manifest.counts["chunk_count"]
 
 
 def test_update_rejects_provider_mismatch(tmp_path: Path) -> None:
-    _build_root = build_tiny_index(tmp_path)[0]
-    del _build_root
+    build_tiny_index(tmp_path)
 
-    with pytest.raises(ValueError, match="向量维度|fingerprint"):
+    with pytest.raises(IndexStateError, match="向量维度|fingerprint") as excinfo:
         _update(tmp_path, StubEmbeddingProvider(dim=16))
+    assert excinfo.value.code == "index_mismatch"
 
 
 def test_update_rejects_table_count_mismatch(tmp_path: Path) -> None:
@@ -218,8 +282,9 @@ def test_update_rejects_table_count_mismatch(tmp_path: Path) -> None:
     table.delete("chunk_id = 'exp:pwn:demo-rop:access-0'")
     db.close()
 
-    with pytest.raises(ValueError, match="chunk_count"):
+    with pytest.raises(IndexStateError, match="chunk_count") as excinfo:
         _update(tmp_path, StubEmbeddingProvider(dim=8))
+    assert excinfo.value.code == "index_mismatch"
 
 
 def test_update_promotes_and_keeps_backup(tmp_path: Path) -> None:

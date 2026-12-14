@@ -1,8 +1,9 @@
 """按 record/chunk hash 增量更新索引。
 
-``check_index`` 只计算差异并报告，不写盘、不嵌入；``update_index`` 复用同一份
-分析结果，只重嵌入新增/变化的 chunk，先写到 staging，验收通过后再切换索引
-目录和 manifest。两者共用 ``_analyze_update``，避免两套 diff 逻辑走偏。
+``check_index`` 只计算差异并报告，不加载模型、不读向量列、不写盘；
+``update_index`` 复用同一份分析结果，只重嵌入新增/变化的 chunk，先写到
+staging，验收通过后再切换索引目录和 manifest。两者共用 ``_analyze_update``，
+避免两套 diff 逻辑走偏——区别只在于是否传入 provider。
 """
 
 from __future__ import annotations
@@ -23,19 +24,33 @@ from embeddings.bge_m3 import BgeM3EmbeddingProvider
 from embeddings.base import EmbeddingProvider
 from indexing.build import _validate_vectors
 from indexing.manifest import (
+    EmbeddingInfo,
     FtsInfo,
     IndexManifest,
     build_manifest,
     load_manifest,
     write_manifest,
 )
-from indexing.schema import chunk_schema, chunk_to_row
+from indexing.schema import CHUNK_COLUMNS, chunk_metadata, chunk_schema, chunk_to_row
 from log import configure_logging, get_logger, log_operation
 from sources.exp import load_exp_records
 from sources.knowledge import load_knowledge_docs
 from stores.lance import LanceChunkStore
 
 logger = get_logger(__name__)
+
+
+class IndexStateError(ValueError):
+    """索引在磁盘上的实际状态不足以做增量更新。
+
+    ``code`` 供 API 层直接映射成对外错误码：``index_missing`` 表示索引/表
+    不存在，``index_mismatch`` 表示索引与 manifest 对不上（需要 build）。
+    语料本身的问题（YAML/JSONL 结构错误）仍是普通 ``ValueError``。
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -90,6 +105,35 @@ class UpdateCheck:
 
 
 @dataclass(frozen=True)
+class _ManifestEmbedding:
+    """从 manifest 还原的 embedding 描述。
+
+    ``check`` 不加载模型，但生成预览 manifest 需要 ``name/model/dim/
+    normalize/fingerprint()`` 这几项；旧索引的 embedding 信息已经完整记录在
+    manifest 里，直接复用即可，不必去读模型文件。
+    """
+
+    name: str
+    model: str
+    dim: int
+    normalize: bool
+    fingerprint_value: str
+
+    def fingerprint(self) -> str:
+        return self.fingerprint_value
+
+
+def _manifest_embedding(info: EmbeddingInfo) -> _ManifestEmbedding:
+    return _ManifestEmbedding(
+        name=info.provider,
+        model=info.model,
+        dim=info.dim,
+        normalize=info.normalize,
+        fingerprint_value=info.fingerprint,
+    )
+
+
+@dataclass(frozen=True)
 class _UpdatePlan:
     """解析、切块与 diff 的中间结果；check 与 update 共用。"""
 
@@ -97,7 +141,8 @@ class _UpdatePlan:
     records: list[Any]
     chunks: list[Chunk]
     manifest: IndexManifest
-    reused: dict[str, list[float]]
+    reused_vectors: dict[str, list[float]]
+    reused_chunk_ids: set[str]
     texts_to_embed: list[str]
     chunks_to_embed: list[Chunk]
     added_records: set[str]
@@ -141,15 +186,11 @@ def _record_hashes(chunks: Sequence[Chunk]) -> dict[str, str]:
     return hashes
 
 
-def _changed_metadata(
-    chunk: Chunk,
-    old_row: dict[str, Any],
-    vector: Sequence[float],
-) -> bool:
-    expected = chunk_to_row(chunk, vector)
+def _changed_metadata(chunk: Chunk, old_row: dict[str, Any]) -> bool:
+    """旧行的非向量列是否与当前 chunk 不一致（用于判断是否需要重写行）。"""
+
+    expected = chunk_metadata(chunk)
     for key, value in expected.items():
-        if key == "vector":
-            continue
         if old_row.get(key) != value:
             return True
     return False
@@ -185,13 +226,15 @@ def _analyze_update(
     knowledge_dir: str | Path,
     index_dir: str | Path,
     manifest_path: str | Path,
-    provider: EmbeddingProvider,
+    provider: EmbeddingProvider | None = None,
     table_name: str | None = None,
 ) -> _UpdatePlan:
     """读取现状与最新语料，算出记录/chunk 级 diff 与待嵌入清单。
 
-    只做校验和分类，不嵌入、不写盘。维度/fingerprint/表计数不一致时抛
-    ``ValueError``，提示需要全量重建。
+    只做校验和分类，不嵌入、不写盘。``provider`` 为 ``None`` 时走纯只读检查：
+    不加载模型、不读向量列、不比较 embedding 指纹，维度以 manifest 记录为准。
+    传入 ``provider`` 时额外校验维度与 fingerprint，维度/fingerprint/表计数
+    不一致时抛 ``ValueError``，提示需要全量重建。
     """
 
     index_dir = Path(index_dir)
@@ -200,36 +243,54 @@ def _analyze_update(
     if table_name is None:
         table_name = manifest.table
     elif table_name != manifest.table:
-        raise ValueError(
-            f"manifest 表名 {manifest.table!r} 与请求的 {table_name!r} 不一致"
+        raise IndexStateError(
+            "index_mismatch",
+            f"manifest 表名 {manifest.table!r} 与请求的 {table_name!r} 不一致",
         )
 
-    if manifest.embedding.dim != provider.dim:
-        raise ValueError(
-            f"manifest 向量维度 {manifest.embedding.dim} 与 provider.dim {provider.dim} 不一致；"
-            "请全量重建"
-        )
-    fingerprint = provider.fingerprint()
-    if manifest.embedding.fingerprint != fingerprint:
-        raise ValueError("embedding fingerprint 不一致；请全量重建")
+    # 维度以 manifest 为准：check 不加载模型，旧索引记录的维度就是唯一事实来源。
+    dim = manifest.embedding.dim
+    if provider is not None:
+        if dim != provider.dim:
+            raise IndexStateError(
+                "index_mismatch",
+                f"manifest 向量维度 {dim} 与 provider.dim {provider.dim} 不一致；"
+                "请全量重建",
+            )
+        fingerprint = provider.fingerprint()
+        if manifest.embedding.fingerprint != fingerprint:
+            raise IndexStateError(
+                "index_mismatch", "embedding fingerprint 不一致；请全量重建"
+            )
+
+    if not index_dir.is_dir():
+        raise IndexStateError("index_missing", f"索引目录不存在: {index_dir}")
 
     store = LanceChunkStore(index_dir)
     try:
         if not store.table_exists(table_name):
-            raise ValueError(f"索引表不存在: {index_dir / table_name}")
+            raise IndexStateError(
+                "index_missing", f"索引表不存在: {index_dir / table_name}"
+            )
         row_count = store.count_rows(table_name)
         expected_rows = int(manifest.counts.get("chunk_count", -1))
         if row_count != expected_rows:
-            raise ValueError(
-                f"manifest chunk_count {expected_rows} 与表行数 {row_count} 不一致"
+            raise IndexStateError(
+                "index_mismatch",
+                f"manifest chunk_count {expected_rows} 与表行数 {row_count} 不一致",
             )
         existing_dim = store.vector_dim(table_name)
-        if existing_dim != provider.dim:
-            raise ValueError(
-                f"表 vector 维度 {existing_dim} 与 provider.dim {provider.dim} 不一致"
+        if existing_dim != dim:
+            raise IndexStateError(
+                "index_mismatch",
+                f"表 vector 维度 {existing_dim} 与 manifest 维度 {dim} 不一致",
             )
 
-        old_rows = store.read_rows(table_name)
+        # 纯只读检查不需要向量：跳过 1024 维大列，既省内存也更快。
+        columns = CHUNK_COLUMNS if provider is not None else (
+            tuple(name for name in CHUNK_COLUMNS if name != "vector")
+        )
+        old_rows = store.read_rows(table_name, columns=columns)
         old_names = manifest.fts.index_name if manifest.fts is not None else "fts_content"
         fts_present = (
             manifest.fts is not None
@@ -290,7 +351,9 @@ def _analyze_update(
     }
     unchanged_chunk_ids = common_chunks - updated_chunk_ids
 
-    reused: dict[str, list[float]] = {}
+    # check 不读向量列：命中 hash 就只计为可复用，元数据比对照常进行。
+    reused_vectors: dict[str, list[float]] = {}
+    reused_chunk_ids: set[str] = set()
     texts_to_embed: list[str] = []
     chunks_to_embed: list[Chunk] = []
     metadata_changed = False
@@ -298,13 +361,15 @@ def _analyze_update(
     for chunk in chunks:
         row = old_by_id.get(chunk.chunk_id)
         if row is not None and row.get("chunk_hash") == chunk.chunk_hash:
-            vector = [float(value) for value in row.get("vector", [])]
-            if len(vector) != provider.dim:
-                raise ValueError(
-                    f"旧 chunk {chunk.chunk_id} 向量维度 {len(vector)}，期望 {provider.dim}"
-                )
-            reused[chunk.chunk_id] = vector
-            if _changed_metadata(chunk, row, vector):
+            reused_chunk_ids.add(chunk.chunk_id)
+            if provider is not None:
+                vector = [float(value) for value in row.get("vector", [])]
+                if len(vector) != dim:
+                    raise ValueError(
+                        f"旧 chunk {chunk.chunk_id} 向量维度 {len(vector)}，期望 {dim}"
+                    )
+                reused_vectors[chunk.chunk_id] = vector
+            if _changed_metadata(chunk, row):
                 metadata_changed = True
         else:
             texts_to_embed.append(embed_text(chunk))
@@ -315,7 +380,8 @@ def _analyze_update(
         records=records,
         chunks=chunks,
         manifest=manifest,
-        reused=reused,
+        reused_vectors=reused_vectors,
+        reused_chunk_ids=reused_chunk_ids,
         texts_to_embed=texts_to_embed,
         chunks_to_embed=chunks_to_embed,
         added_records=added_records,
@@ -339,18 +405,20 @@ def check_index(
     knowledge_dir: str | Path,
     index_dir: str | Path,
     manifest_path: str | Path,
-    provider: EmbeddingProvider,
     table_name: str | None = None,
-    created_at: str | None = None,
 ) -> UpdateCheck:
-    """只报告增量差异：不嵌入、不写盘、不切换索引。"""
+    """只报告增量差异：不加载模型、不嵌入、不写盘、不切换索引。
+
+    维度与 embedding 指纹以 manifest 记录为准，因此本函数在模型未下载的机器上
+    也能运行；模型变更需要在 ``update`` / ``build`` 阶段发现。
+    """
 
     plan = _analyze_update(
         exp_dir=exp_dir,
         knowledge_dir=knowledge_dir,
         index_dir=index_dir,
         manifest_path=manifest_path,
-        provider=provider,
+        provider=None,
         table_name=table_name,
     )
 
@@ -359,9 +427,8 @@ def check_index(
         # 预览 manifest 的 index_hash 与真正 update 后的值一致，便于比对。
         preview = build_manifest(
             plan.chunks,
-            provider=provider,
+            provider=_manifest_embedding(plan.manifest.embedding),
             table=plan.table,
-            created_at=created_at,
         )
         index_hash = preview.index_hash
 
@@ -371,7 +438,7 @@ def check_index(
         len(plan.chunks),
         plan.changed,
         len(plan.texts_to_embed),
-        len(plan.reused),
+        len(plan.reused_chunk_ids),
     )
     return UpdateCheck(
         table=plan.table,
@@ -386,7 +453,7 @@ def check_index(
         deleted_chunks=len(plan.deleted_chunk_ids),
         unchanged_chunks=len(plan.unchanged_chunk_ids),
         pending_embed_chunks=len(plan.texts_to_embed),
-        reused_chunks=len(plan.reused),
+        reused_chunks=len(plan.reused_chunk_ids),
         changed=plan.changed,
         index_hash=index_hash,
         warnings=plan.warnings,
@@ -434,7 +501,7 @@ def update_index(
         deleted_chunks=len(plan.deleted_chunk_ids),
         unchanged_chunks=len(plan.unchanged_chunk_ids),
         embedded_chunks=len(plan.texts_to_embed),
-        reused_chunks=len(plan.reused),
+        reused_chunks=len(plan.reused_chunk_ids),
         changed=plan.changed,
         promoted=False,
         index_hash=manifest.index_hash,
@@ -476,7 +543,7 @@ def update_index(
 
     rows: list[dict[str, Any]] = []
     for chunk in plan.chunks:
-        vector = plan.reused.get(chunk.chunk_id) or new_vectors.get(chunk.chunk_id)
+        vector = plan.reused_vectors.get(chunk.chunk_id) or new_vectors.get(chunk.chunk_id)
         if vector is None:
             raise RuntimeError(f"chunk {chunk.chunk_id} 没有可用向量")
         rows.append(chunk_to_row(chunk, vector))
@@ -591,7 +658,7 @@ def update_index(
         len(plan.records),
         len(plan.chunks),
         len(plan.texts_to_embed),
-        len(plan.reused),
+        len(plan.reused_chunk_ids),
         backup_index,
     )
     return UpdateResult(**result_counts)

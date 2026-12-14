@@ -78,8 +78,12 @@ def chunk_schema(dim: int) -> pa.Schema:
     )
 
 
-def chunk_to_row(chunk: Chunk, vector: Sequence[float]) -> dict[str, object]:
-    """把 Chunk 与向量展开成 LanceDB 行。"""
+def chunk_metadata(chunk: Chunk) -> dict[str, object]:
+    """Chunk 的全部非向量列。
+
+    增量 diff 只需要比对元数据（向量单独复用或重算），所以把这部分拆出来，
+    让调用方不必为了比对元数据而构造一个 1024 维向量。
+    """
 
     return {
         "chunk_id": chunk.chunk_id,
@@ -108,5 +112,12 @@ def chunk_to_row(chunk: Chunk, vector: Sequence[float]) -> dict[str, object]:
         "record_hash": chunk.record_hash,
         "chunker_version": chunk.chunker_version,
         "schema_version": chunk.schema_version,
-        "vector": [float(value) for value in vector],
     }
+
+
+def chunk_to_row(chunk: Chunk, vector: Sequence[float]) -> dict[str, object]:
+    """把 Chunk 与向量展开成 LanceDB 行。"""
+
+    row = chunk_metadata(chunk)
+    row["vector"] = [float(value) for value in vector]
+    return row

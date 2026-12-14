@@ -95,9 +95,9 @@ def check() -> dict[str, Any]:
     """检查索引相对最新语料落后多少：新增/修改/删除多少 record 与 chunk、
     真正 update 时需要重新嵌入多少 chunk。
 
-    只报告差异，不写盘、不嵌入、不改动索引；返回 changed=false 表示索引已
-    最新。这是 update 前应该先调用的“体检”，与 status（引用前确认索引
-    健康与新鲜度）用途不同——这里是精确的逐条 diff。
+    只报告差异，不写盘、不嵌入、不加载模型、不改动索引；返回 changed=false
+    表示索引已最新。这是 update 前应该先调用的“体检”，与 status（引用前确认
+    索引健康与新鲜度）用途不同——这里是精确的逐条 diff。
     """
 
     return _invoke("check")

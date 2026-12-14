@@ -253,6 +253,36 @@ def test_update_writes_without_dry_run_flag(tiny) -> None:
     assert tiny.api.facets(config=tiny.config)["record_count"] == 3
 
 
+def test_check_reports_missing_index_as_index_missing(tiny) -> None:
+    """索引目录被移走时，check 报 index_missing 而不是 check_failed。"""
+
+    broken = tiny.config.__class__(
+        **{
+            **tiny.config.__dict__,
+            "index_dir": tiny.root / "moved-away" / "lancedb",
+        }
+    )
+
+    with pytest.raises(tiny.api.RagApiError) as excinfo:
+        tiny.api.check(config=broken)
+    assert excinfo.value.code == "index_missing"
+    assert not broken.index_dir.exists()
+
+
+def test_update_reports_mismatch_as_index_mismatch(tiny, monkeypatch) -> None:
+    """provider 与 manifest 维度不一致时，update 报 index_mismatch。"""
+
+    from support import StubEmbeddingProvider
+
+    monkeypatch.setattr(
+        api_module, "_provider", lambda config: StubEmbeddingProvider(dim=16)
+    )
+
+    with pytest.raises(tiny.api.RagApiError) as excinfo:
+        tiny.api.update(config=tiny.config)
+    assert excinfo.value.code == "index_mismatch"
+
+
 def test_missing_index_is_reported(tiny) -> None:
     broken = tiny.config.__class__(
         **{

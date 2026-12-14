@@ -600,7 +600,7 @@ ctf-agents-team/
     ├── AddExp.py               ← Unified exp append — syncs ~/.claude and ~/.codex stores
     ├── ClearExp.py             ← Clean exp_candidate.jsonl + credential scan
     ├── CheckFiles.py           ← Strong file existence check + engineering validation
-    └── CheckKnowledgeRag.py    ← RAG parse check for knowledge frontmatter (update_failed 先看这里)
+    └── CheckKnowledgeRag.py    ← RAG parse check for knowledge frontmatter (check_failed/update_failed 先看这里)
 ```
 
 ## Prerequisites

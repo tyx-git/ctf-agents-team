@@ -7,7 +7,8 @@
    ``rag/log/rag.log``。
 2. 失败统一抛 :class:`RagApiError`：``code`` 是稳定字符串，``message`` 给人看。
 3. 嵌入模型只在 ``search`` / ``update`` / ``_build`` 里加载；``status`` /
-   ``facets`` / ``get_record`` 完全不碰模型，毫秒级返回。
+   ``facets`` / ``get_record`` 完全不碰模型、毫秒级返回，``check`` 不加载模型
+   但会重解析整份语料（耗时与语料规模成正比）。
 4. 读连接与 manifest 按"路径 + manifest 指纹"缓存；``update`` / ``_build`` 写盘前
    先释放连接，避免 Windows 下替换索引目录时被句柄占用。
 """
@@ -27,7 +28,7 @@ from embeddings.base import EmbeddingProvider
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
 from indexing.build import build_index
 from indexing.manifest import IndexManifest, load_manifest
-from indexing.update import check_index, update_index
+from indexing.update import IndexStateError, check_index, update_index
 from log import log_operation
 from retrieval.dense import IndexMismatchError
 from retrieval.hybrid import HybridRetriever, Thresholds
@@ -959,11 +960,12 @@ def _record_payload(
 
 @log_operation("api.check")
 def check(*, config: ApiConfig | None = None) -> dict[str, Any]:
-    """只检查增量差异，不写盘、不嵌入。
+    """只检查增量差异，不写盘、不嵌入、不加载模型。
 
     回答“索引相对最新语料落后多少”：新增/修改/删除多少 record 与 chunk、
     真正 update 时需要重新嵌入多少 chunk。需要索引 manifest 存在（首次仍须
-    build），但只读 manifest，不打开 LanceDB 表、不加载模型，毫秒级返回。
+    build）；维度与 embedding 指纹以 manifest 记录为准，所以没有模型文件也能
+    运行。模型是否被替换由 ``update`` / ``_build`` 负责发现。
     """
 
     config = config or default_config()
@@ -973,20 +975,19 @@ def check(*, config: ApiConfig | None = None) -> dict[str, Any]:
             f"索引 manifest 不存在: {config.manifest_path}；首次使用请先 build",
         )
 
-    provider = _provider(config)
-    _invalidate(close=True)
     try:
         result = check_index(
             exp_dir=config.exp_dir,
             knowledge_dir=config.knowledge_dir,
             index_dir=config.index_dir,
             manifest_path=config.manifest_path,
-            provider=provider,
         )
+    except IndexStateError as exc:
+        raise RagApiError(exc.code, str(exc)) from exc
     except FileNotFoundError as exc:
         raise RagApiError("index_missing", f"索引或语料目录不存在: {exc}") from exc
     except ValueError as exc:
-        raise RagApiError("update_failed", str(exc)) from exc
+        raise RagApiError("check_failed", str(exc)) from exc
 
     return {
         "ok": True,
@@ -1035,6 +1036,8 @@ def update(*, config: ApiConfig | None = None) -> dict[str, Any]:
             manifest_path=config.manifest_path,
             provider=provider,
         )
+    except IndexStateError as exc:
+        raise RagApiError(exc.code, str(exc)) from exc
     except FileNotFoundError as exc:
         raise RagApiError("index_missing", f"索引或语料目录不存在: {exc}") from exc
     except ValueError as exc:
