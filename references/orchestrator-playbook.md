@@ -996,6 +996,46 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 反取证工具链痕迹 | knowledge/forensics-anti-forensic-tool-traces.md |
 | 跨层校验：镜像裁剪、日志注入与时间线矛盾 | knowledge/forensics-ctf-multilayer-gap.md |
 
+| opcache.preload 预加载常驻 | knowledge/web-opcache-preload-memshell.md |
+| JSP 预编译与 .class 直投 | knowledge/web-jsp-precompiled-class.md |
+| ASPX 预编译与 App_Code 动态编译 | knowledge/web-aspx-appcode-dynamic.md |
+| 执行原语替换（词法层抹掉危险函数） | knowledge/web-primitive-substitution.md |
+| 业务同构伪装（vendor 供应链式落地） | knowledge/web-vendor-supply-chain-camouflage.md |
+| JSP 标签文件与 EL 函数 | knowledge/web-jsp-tagfile-el-function.md |
+| Next.js 原型污染内存马 | knowledge/web-nextjs-prototype-memshell.md |
+| Node 中间件/路由表内存马 | knowledge/web-node-router-memshell.md |
+| ASP.NET Core DI/中间件内存马 | knowledge/web-aspnetcore-di-memshell.md |
+| Java WebSocket Endpoint 内存马 | knowledge/web-java-websocket-endpoint-memshell.md |
+| Java WebFlux/Reactor 内存马 | knowledge/web-java-webflux-memshell.md |
+| 隐藏类承载内存马 | knowledge/web-hidden-class-memshell.md |
+| Tomcat 资源层注入 | knowledge/web-tomcat-resource-injection.md |
+| Content-Encoding 压缩体绕过 | knowledge/web-waf-content-encoding-bypass.md |
+| HTTP Trailer 解释漂移 | knowledge/web-http-trailer-desync.md |
+| 慢速分块与 chunk 扩展 | knowledge/web-slow-chunked-bypass.md |
+| Cookie/Authorization 解析差异 | knowledge/web-cookie-authorization-parser-diff.md |
+| Expect: 100-continue 检查时序 | knowledge/web-expect-100-continue.md |
+| WAF 规则指纹与变异搜索 | knowledge/web-waf-rule-fingerprint-mutation.md |
+| 自定义二进制协议回显 | knowledge/web-custom-binary-protocol-c2.md |
+| 业务同构加密回显 | knowledge/web-business-isomorphic-c2.md |
+| WebSocket 全双工信道 | knowledge/web-websocket-full-duplex-c2.md |
+| SSE/长轮询节律伪装 | knowledge/web-sse-longpoll-beacon.md |
+| 合法托管滥用 | knowledge/web-legit-hosting-abuse.md |
+| 应用层隐蔽信道 | knowledge/web-app-layer-covert-channel.md |
+| ClickFix 假 CAPTCHA | knowledge/web-clickfix-fake-captcha.md |
+| AiTM 反向代理钓鱼 | knowledge/web-aitm-proxy-phishing.md |
+| SEO 投毒与恶意广告 | knowledge/web-seo-poisoning-malvertising.md |
+| 二维码钓鱼（Quishing） | knowledge/web-quishing-qr-phishing.md |
+| 云文档/网盘投递 | knowledge/web-cloud-doc-delivery.md |
+| 假更新站与仿冒软件供应链 | knowledge/web-fake-update-sites.md |
+| LLM/多视图检测对抗 | knowledge/web-llm-detector-evasion.md |
+| 云 RASP/内存马检测绕过 | knowledge/web-rasp-memshell-bypass.md |
+| 沙箱/蜜罐识别 | knowledge/web-sandbox-honeypot-detection.md |
+| 内存扫描对抗（web 侧移植） | knowledge/web-memory-scan-evasion.md |
+| 扫描器指纹与差异化响应 | knowledge/web-scanner-fingerprint-cloaking.md |
+| 访问日志定向清理 | knowledge/web-access-log-targeted-cleanup.md |
+| WAF/CDN 侧日志盲区 | knowledge/web-waf-cdn-log-blindspot.md |
+| 应用框架日志清理 | knowledge/web-framework-log-cleanup.md |
+| 跨源时间线矛盾构造 | knowledge/web-cross-source-timeline-forgery.md |
 ### 读取策略
 
 1. 先读 specialist reference（~50 行技术速查）
