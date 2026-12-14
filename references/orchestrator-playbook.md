@@ -727,7 +727,6 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Django Session 与签名机制 | knowledge/web-django-session.md |
 | JDWP 调试端口与远程代码执行 | knowledge/web-jdwp.md |
 
-| Linux 日志与审计反取证 | knowledge/misc-linux-anti-forensics.md |
 | Linux eBPF 与 io_uring 监控盲区 | knowledge/misc-linux-ebpf-evasion.md |
 | Linux LD_PRELOAD 用户态 Rootkit | knowledge/misc-linux-ldpreload-rootkit.md |
 | macOS EndpointSecurity 与公证规避 | knowledge/misc-macos-endpointsecurity.md |
@@ -744,13 +743,11 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | DLL 侧加载与签名程序配对 | knowledge/misc-windows-dll-sideloading.md |
 | 驱动签名策略、HVCI 与测试签名 | knowledge/misc-windows-driver-signing.md |
 | Defender/EDR 遥测位与规避取舍 | knowledge/misc-windows-edr-telemetry.md |
-| ETW 与 ETW-TI 补丁对抗 | knowledge/misc-windows-etw-patching.md |
 | 直接与间接系统调用（Syscall Stub 与门控） | knowledge/misc-windows-indirect-syscalls.md |
 | LOLBAS 执行链与日志特征 | knowledge/misc-windows-lolbins.md |
 | MOTW 绕过与 Zone.Identifier 对抗 | knowledge/misc-windows-motw.md |
 | MSI、ClickOnce 与 AppInstaller 投递 | knowledge/misc-windows-msi-clickonce.md |
 | PE 静态免杀：头、节区与导入表 | knowledge/misc-windows-pe-static-evasion.md |
-| PowerShell 日志绕过（4104/转录/CLM） | knowledge/misc-windows-powershell-logging.md |
 | 父进程、命令行与令牌伪造 | knowledge/misc-windows-ppid-spoofing.md |
 | Process Hollowing 与 Doppelgänging 家族 | knowledge/misc-windows-process-hollowing.md |
 | 现代进程注入原语（APC/线程劫持/Early Bird） | knowledge/misc-windows-process-injection-modern.md |
@@ -918,6 +915,87 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 网络 Stage：DNS/HTTP/SMB | knowledge/pwn-network-stager.md |
 | 注册表/WMI/COM/Section 载体 | knowledge/pwn-image-stager.md |
 | CTF 极小缓冲与可打印栈迁移 | knowledge/pwn-ctf-tiny-buffer.md |
+| DKOM 进程断链与三表交叉 | knowledge/forensics-dkom-process-unlink.md |
+| VAD 树摘除与私有 RX 隐藏 | knowledge/forensics-vad-private-rx-hiding.md |
+| PEB/Ldr 模块链表断链 | knowledge/forensics-peb-ldr-unlink.md |
+| ETHREAD 线程断链与 SystemThread 伪装 | knowledge/forensics-ethread-unlink.md |
+| Process Hollowing 与 Doppelgänging 的内存残片 | knowledge/forensics-hollowing-memory-residue.md |
+| Process Ghosting 与 Herpaderping 的删除文件证据 | knowledge/forensics-ghosting-deleted-file-evidence.md |
+| 内存载荷加密与 sleep 混淆的证据窗口 | knowledge/forensics-memory-payload-sleep.md |
+| 反内存采集：阻断 LiME/AVML/WinPmem | knowledge/forensics-anti-memory-acquisition.md |
+| 取证工具指纹对抗 | knowledge/forensics-forensic-tool-fingerprint.md |
+| 崩溃转储、WER 与 pagefile 清理 | knowledge/forensics-crashdump-wer-pagefile.md |
+| USN Journal 删除与截断 | knowledge/forensics-usn-journal-deletion.md |
+| $LogFile 回绕与伪造 | knowledge/forensics-logfile-wrap-forgery.md |
+| MFT SI/FN 双时间戳定向篡改 | knowledge/forensics-mft-timestomp-si-fn.md |
+| 短名、ADS 与目录索引伪装 | knowledge/forensics-shortname-ads-disguise.md |
+| Prefetch 删除与禁用 | knowledge/forensics-prefetch-removal.md |
+| Amcache/Shimcache/SRUM 定向清理 | knowledge/forensics-registry-artifact-wipe.md |
+| VSS 删除与差异区清理 | knowledge/forensics-vss-diff-area-deletion.md |
+| 文件雕复对抗 | knowledge/forensics-carving-resistance.md |
+| SSD TRIM、GC 与 secure erase 的恢复窗口 | knowledge/forensics-ssd-trim-gc-window.md |
+| HPA/DCO 与服务区隐藏 | knowledge/forensics-hpa-dco-service-area.md |
+| EVTX 单条删除与通道清除 | knowledge/forensics-evtx-record-deletion.md |
+| EVTX 二进制修补与事件注入 | knowledge/forensics-evtx-binary-patch.md |
+| ETW 用户态补丁致盲 | knowledge/forensics-etw-userpatch.md |
+| ETW-TI 内核 registration handle 摘链 | knowledge/forensics-etwti-registration-dkom.md |
+| Sysmon 句柄复制与 ETW 对象篡改 | knowledge/forensics-sysmon-handle-duplication.md |
+| AMSI provider 禁用与 patchless AMSI | knowledge/forensics-amsi-provider-disable.md |
+| PowerShell 4104/转录抑制 | knowledge/forensics-powershell-logging-evasion.md |
+| Defender/MDE 排除项与事件抑制 | knowledge/forensics-defender-exclusion-suppression.md |
+| EDR-Freeze 与 WER PPL 挂起安全进程 | knowledge/forensics-edr-freeze-wer-ppl.md |
+| 时钟偏移与时间线拼接伪造 | knowledge/forensics-clock-skew-timeline-forgery.md |
+| journald vacuum 与轮转清理 | knowledge/forensics-journald-vacuum.md |
+| syslog/auth.log 截断与 inode 证据 | knowledge/forensics-syslog-inode-truncation.md |
+| auditd 规则删除与服务停止 | knowledge/forensics-auditd-rule-suppression.md |
+| wtmp/utmp/lastlog 编辑 | knowledge/forensics-wtmp-utmp-editing.md |
+| shell history 清除与 HISTFILE 重定向 | knowledge/forensics-shell-history-evasion.md |
+| ext4 journal 与 inode 时间戳篡改 | knowledge/forensics-ext4-timestamp-tamper.md |
+| eBPF/LKM rootkit 的隐藏与反查 | knowledge/forensics-ebpf-lkm-rootkit-hiding.md |
+| /proc 与 /sys 视图伪造 | knowledge/forensics-proc-sys-view-spoofing.md |
+| systemd unit/timer 痕迹清除 | knowledge/forensics-systemd-unit-cleanup.md |
+| 容器逃逸后的宿主机日志缺口 | knowledge/forensics-container-host-log-gap.md |
+| macOS unified log 删除与 log erase | knowledge/forensics-unifiedlog-erase.md |
+| FSEvents 与 Spotlight 索引清理 | knowledge/forensics-fsevents-spotlight-cleanup.md |
+| TCC.db 篡改与授权伪造 | knowledge/forensics-tcc-db-tamper.md |
+| launchd 持久化痕迹删除 | knowledge/forensics-launchd-persistence-cleanup.md |
+| EndpointSecurity 客户端盲区 | knowledge/forensics-endpointsecurity-blindspot.md |
+| iOS sysdiagnose 裁剪 | knowledge/forensics-sysdiagnose-trim.md |
+| iOS 备份与 Keychain 清除 | knowledge/forensics-ios-backup-keychain-erase.md |
+| Android logcat/dropbox 清理 | knowledge/forensics-android-logcat-cleanup.md |
+| Android 文件擦除、TRIM 与 f2fs GC | knowledge/forensics-android-trim-f2fs.md |
+| 移动端媒体时间戳与 EXIF 伪造 | knowledge/forensics-mobile-exif-timestamp.md |
+| PCAP snaplen 与捕获过滤规避 | knowledge/forensics-pcap-snaplen-filter.md |
+| TCP 分段/重叠/分片规避 | knowledge/forensics-tcp-reassembly-evasion.md |
+| TLS 指纹伪装（JA3/JA4/uTLS） | knowledge/forensics-tls-ja-fingerprint-spoof.md |
+| ECH/DoH/DoT 下的可见性缺口 | knowledge/forensics-ech-doh-dot.md |
+| 域前置与 CDN 前置 | knowledge/forensics-domain-fronting-cdn.md |
+| DNS 隧道与 DoH 外传 | knowledge/forensics-dns-tunnel-doh-exfil.md |
+| QUIC/HTTP3 旁路 | knowledge/forensics-quic-http3-bypass.md |
+| 包时间戳、TSval 与序号伪造 | knowledge/forensics-packet-timestamp-forgery.md |
+| ICMP/DNS/HTTP 隐蔽信道 | knowledge/forensics-covert-channel-encoding.md |
+| NetFlow/IPFIX 采样规避 | knowledge/forensics-netflow-sampling-evasion.md |
+| CloudTrail StopLogging 与 DeleteTrail | knowledge/forensics-cloudtrail-stoplogging.md |
+| CloudTrail S3 bucket policy 篡改 | knowledge/forensics-cloudtrail-bucket-policy.md |
+| CloudWatch/Firehose 日志管道丢事件 | knowledge/forensics-log-pipeline-drop.md |
+| GuardDuty 抑制规则与自动归档 | knowledge/forensics-guardduty-suppression.md |
+| Azure 诊断设置关闭与保留期缩短 | knowledge/forensics-azure-diagnostic-off.md |
+| GCP audit sink 删除与排除项 | knowledge/forensics-gcp-sink-removal.md |
+| K8s audit policy 删除与 level 降低 | knowledge/forensics-k8s-audit-downgrade.md |
+| Falco ConfigMap 与规则篡改 | knowledge/forensics-falco-config-tamper.md |
+| 容器日志驱动 none 与节点日志清理 | knowledge/forensics-container-log-driver-none.md |
+| 云 IAM 临时凭证与角色信任伪造 | knowledge/forensics-cloud-iam-credential-forgery.md |
+| SSD 固件隐藏区与 OP 区 | knowledge/forensics-ssd-firmware-hidden-area.md |
+| UEFI/SPI flash bootkit 痕迹清除 | knowledge/forensics-uefi-spi-bootkit-trace.md |
+| TPM 与 Measured Boot 日志篡改 | knowledge/forensics-tpm-measuredboot-tamper.md |
+| 虚拟机快照与差分盘合并 | knowledge/forensics-vm-snapshot-merge.md |
+| Hypervisor 日志缺失与 VM escape 痕迹 | knowledge/forensics-hypervisor-log-gap.md |
+| DMA/PCIe 采集对抗 | knowledge/forensics-dma-acquisition-block.md |
+| 供应链签名与构建日志伪造 | knowledge/forensics-supply-chain-signature-forgery.md |
+| 勒索软件影子副本、备份与日志清除链 | knowledge/forensics-ransomware-backup-deletion.md |
+| 反取证工具链痕迹 | knowledge/forensics-anti-forensic-tool-traces.md |
+| 跨层校验：镜像裁剪、日志注入与时间线矛盾 | knowledge/forensics-ctf-multilayer-gap.md |
+
 ### 读取策略
 
 1. 先读 specialist reference（~50 行技术速查）

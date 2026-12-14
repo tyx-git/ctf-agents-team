@@ -2387,6 +2387,30 @@
     "load_when": "题目出现多层编码、二维码、esolang、图片/音频隐写或格式转换。"
   },
   {
+    "file": "forensics-amsi-provider-disable.md",
+    "title": "CTF Forensics - AMSI provider 禁用与 patchless AMSI",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "AMSI 进程内三段链：amsi.dll 加载、provider 初始化、送检回调",
+      "Providers 与 InprocServer32 两跳注册表及断链后果",
+      "硬件断点 patchless 路径的 DR0/VEH 机制与前置条件",
+      "「脚本全文在、检测为零」的交叉验证与缺口定位",
+      "AMSI 相关版本窗口与 2026 年失效分层"
+    ],
+    "signals": [
+      "`HKLM\\SOFTWARE\\Microsoft\\AMSI\\Providers` 子键缺失，或其 InprocServer32 指向不存在的 Platform 目录",
+      "脚本宿主已加载 `amsi.dll`（Sysmon EID 7）但从未加载 `MpOav.dll`",
+      "PowerShell 4104 有完整脚本块，Defender 1116/1117 在窗口内为 0",
+      "`CONTEXT.Dr0` 落在 amsi.dll 映像范围内（需内核或跨线程读取）",
+      "`NtSetContextThread` 类线程上下文操作出现在脚本宿主进程",
+      "`SOFTWARE` hive 的 `AMSI\\Providers` 键 LastWrite 落在攻击窗口且无对应配置事件",
+      "同一脚本在 4688 命令行与 4104 中都可见，却没有任何扫描侧记录"
+    ],
+    "load_when": "目标机上脚本内容完全可见但杀软检测为零、或内存镜像里脚本宿主加载了 amsi.dll 却没有 provider DLL，需要判断是注册表断链、内存补丁还是硬件断点致盲，并给出可验证的缺口结论时加载本文"
+  },
+  {
     "file": "forensics-android-bugreport.md",
     "title": "CTF Forensics - Android bugreport 与 dumpsys 取证（logcat/dropbox/tombstone）",
     "categories": [
@@ -2413,6 +2437,106 @@
     "load_when": "拿到 Android bugreport/dumpsys 输出、需要还原应用行为与崩溃时间线时加载本文"
   },
   {
+    "file": "forensics-android-logcat-cleanup.md",
+    "title": "CTF Forensics - Android logcat/dropbox 清理",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "logd 缓冲区分层与 -b 语义",
+      "dropbox 条目命名、配额与两份副本",
+      "tombstone 与 ANR 的落盘位置",
+      "bugreport 缺失段的判读",
+      "清理后的补位源与时间轴重建"
+    ],
+    "signals": [
+      "`logcat -b events -d` 有 `am_proc_start`，但 main 缓冲区无对应进程日志",
+      "`dumpsys dropbox --print` 条目时间戳出现成段跳过",
+      "`/data/system/dropbox` 里 `event_log@*` 与 `SYSTEM_TOMBSTONE@*` 成对缺失",
+      "bugreport 的 `SYSTEM LOG` 段起始时间晚于 `EVENT LOG` 段",
+      "`logcat -g` 显示缓冲区被缩到 64K 级，历史窗口骤减",
+      "`/data/tombstones` 为空但 dropbox 仍有旧的 `SYSTEM_TOMBSTONE`",
+      "`dmesg` 有 `avc: denied` 而 logcat `events` 无对应记录",
+      "`dumpsys batterystats --history` 的应用启动记录与 logcat 对不上"
+    ],
+    "load_when": "题面给出 Android logcat 导出、dropbox 目录、bugreport 或 tombstone，需要判断缓冲区/崩溃记录是否被清理、清理了哪一层、以及还能从哪些系统服务补回时间线时加载本文"
+  },
+  {
+    "file": "forensics-android-trim-f2fs.md",
+    "title": "CTF Forensics - Android 文件擦除、TRIM 与 f2fs GC",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "f2fs 段、SIT/NAT 与 checkpoint 的落盘布局",
+      "TRIM/discard 三条下传路径与不可逆点",
+      "GC 受害者选择与写时移动留下的恢复窗口",
+      "MediaStore 回收站与 FBE 密钥销毁造成的缺口",
+      "从位图、checkpoint 与 logcat 反推擦除动作"
+    ],
+    "signals": [
+      "superblock magic 0xF2F52010 正常，但目标 inode 所在段 SIT 的 valid_map 位全为 0",
+      "ckpt_flags 两侧副本都带 CP_UMOUNT_FLAG，却仍有 orphan inode 残留",
+      "同一 2 MB 段内出现 4 KB 对齐的连续 0x00 片，前后夹着旧媒体文件明文",
+      "external.db 中 is_trashed=1 且 date_expires 早于镜像采集时间，但 DCIM 下无对应文件",
+      "logcat -b events 出现 vold 的 fstrim 完成事件或 storaged 的 discard 统计",
+      "两次 checkpoint 的 checkpoint_ver 间隔极短，期间 valid_block_count 骤降",
+      "应用 cache 目录条目数骤减而目录 mtime 停留在一次会话内",
+      "文件仍可见但 open() 返回 EIO，dumpsys mount 显示 /data 的 CE 密钥不可用"
+    ],
+    "load_when": "Android f2fs 镜像出现大块清零、删除文件无法恢复或元数据互相矛盾，需要判断擦除由 TRIM、GC、回收站过期还是密钥销毁触发时加载本文"
+  },
+  {
+    "file": "forensics-anti-forensic-tool-traces.md",
+    "title": "CTF Forensics - 反取证工具链痕迹",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "擦除原语与介质层效果",
+      "执行痕迹矩阵与保留期",
+      "驱动、服务与安装记录",
+      "MFT/USN/$LogFile 三角残留",
+      "工具指纹与版本归因"
+    ],
+    "signals": [
+      "Amcache 的 Root\\InventoryApplicationFile 出现 sdelete64.exe，LinkDate 却晚于文件 mtime",
+      "Prefetch 目录没有 SDELETE64.EXE-*.pf，但 Amcache 与 SRUM 都记录了执行",
+      "USN $J 中同一目录数百条 DATA_OVERWRITE 集中在数分钟内，文件大小先增后减",
+      "$MFT 中文件名仍可读，但父目录的 $I30 已无对应索引项",
+      "System32\\drivers 下存在签名不符的 .sys，服务 ImagePath 指向已删除文件",
+      "setupapi.dev.log 有驱动安装记录，DriverStore 中却没有对应包",
+      "System 7045 出现 EraserSvc 安装事件，时间早于文件 mtime 归零",
+      "fsutil usn queryjournal 显示 Journal ID 变化，而 $UsnJrnl 长度未归零"
+    ],
+    "load_when": "题目出现被擦除的文件、残留的工具目录或驱动，需要判断用过哪个反取证工具、何时执行、以及擦除是否真的生效时加载"
+  },
+  {
+    "file": "forensics-anti-memory-acquisition.md",
+    "title": "CTF Forensics - 反内存采集：阻断 LiME/AVML/WinPmem",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "三条采集加载路径的差异",
+      "短读、补零与页账不平",
+      "SMBIOS 容量三重比对",
+      "隐藏模块与采集器盲区",
+      "时间线锚点与休眠错位"
+    ],
+    "signals": [
+      "dump 文件大小除以 4096 得到的页数小于 E820 最高地址折算的页数",
+      "Linux 下 /proc/modules 里没有 LiME，但 kallsyms 或内存扫描能命中模块结构",
+      "dmesg 记录过 out-of-tree module taints kernel，却查不到对应 .ko",
+      "采集输出中间出现成段 0x00，与 page_offset 对应的物理页本应非空",
+      "MemTotal 与 dmidecode type 17 求和相差超过 20%",
+      "Windows 事件 7045 有内核驱动服务安装，但 Sysmon 事件 6 缺失对应 ImageLoaded",
+      "dump 文件 mtime 早于目标进程的 starttime 换算时刻",
+      "AVML 采集在读取 /dev/crash 时返回短读，退出码却为 0"
+    ],
+    "load_when": "拿到一份内存镜像但采集器报错、镜像体积与物理内存不符，或怀疑采集过程被干预需要判断证据缺口时加载"
+  },
+  {
     "file": "forensics-apfs.md",
     "title": "CTF Forensics - APFS 容器、快照与加密卷取证",
     "categories": [
@@ -2436,6 +2560,56 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "forensics-auditd-rule-suppression.md",
+    "title": "CTF Forensics - auditd 规则删除与服务停止",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "内核 audit 子系统与 auditd 的双状态模型",
+      "auditctl -D/-d/-e 的落点与 CONFIG_CHANGE 记录",
+      "systemctl、SysV 脚本与信号三条停服路径的事件缺口",
+      "rules.d、augenrules 与包管理校验的文件侧留痕",
+      "backlog 溢出、lost 计数与 seqnum 断档判据"
+    ],
+    "signals": [
+      "auditctl -s 的 enabled 为 0，而 /etc/audit/rules.d/ 下仍有规则文件",
+      "auditctl -l 无输出但 /etc/audit/audit.rules 非空",
+      "ausearch -m DAEMON_END 无记录，auditd 进程却已消失",
+      "audit.log 中 msg=audit(<epoch>:<serial>) 的 serial 跳号",
+      "auditctl -s 的 lost 非零或 backlog 贴近 backlog_limit",
+      "dmesg 出现 audit: backlog limit exceeded",
+      "rpm -Va audit 报 /etc/audit/rules.d 的大小或摘要不一致",
+      "journalctl -u auditd 有 stop 记录而 audit.log 里没有 DAEMON_END"
+    ],
+    "load_when": "目标出现审计规则为空、DAEMON 事件缺失、audit.log 序列号断档或 dmesg 报 backlog 溢出，需要判断缺口由删规则、停服务还是内核侧禁用造成，以及取证方如何用 journald、包校验与计数器补洞时加载本文"
+  },
+  {
+    "file": "forensics-azure-diagnostic-off.md",
+    "title": "CTF Forensics - Azure 诊断设置关闭与保留期缩短",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Azure 诊断设置（diagnosticSettings）删除与类别裁剪",
+      "Activity Log 90 天窗口与三类导出出口",
+      "retentionPolicy 归零与存储生命周期清理",
+      "Azure Policy DeployIfNotExists 的补位边界",
+      "租户级事件、Defender 连续导出与旁路证据"
+    ],
+    "signals": [
+      "Activity Log 出现 `Microsoft.Insights/diagnosticSettings/delete`，同一 caller 无对应 `write`",
+      "订阅诊断设置 `logs` 数组只剩 `Administrative`，`Security`/`Policy` 类别消失",
+      "存储容器 `insights-activity-logs` 最后一个 blob 的 `Last-Modified` 停在缺口起点",
+      "`AzureActivity` 表按 `bin(TimeGenerated,1h)` 统计在 T 之后归零，其他表仍有数据",
+      "`retentionPolicy.days` 由 365 改为 0，而 `storageAccountId` 仍非空",
+      "Event Hub 命名空间 `IncomingMessages` 指标断崖，但命名空间与授权规则仍存在",
+      "Policy 合规显示 `NonCompliant`，却没有任何 `Microsoft.Resources/deployments` 修复记录",
+      "存储账户新增 `managementPolicies` 规则，delete 动作阈值为 1 天"
+    ],
+    "load_when": "排查 Azure 侧日志缺口、判断诊断设置是否被人为关闭或保留期被压缩时加载本文"
+  },
+  {
     "file": "forensics-btrfs-snapshot.md",
     "title": "CTF Forensics - Btrfs CoW、子卷与快照取证",
     "categories": [
@@ -2457,6 +2631,56 @@
       "btrfs check 报 checksum verify failed on ... wanted ... found ..."
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "forensics-carving-resistance.md",
+    "title": "CTF Forensics - 文件雕复对抗",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "碎片化与覆盖写如何击穿线性签名扫描",
+      "加密容器、嵌套压缩与整盘加密的判据",
+      "签名扫描失效后的替代证据链",
+      "雕复假阳性的三道校验",
+      "元数据残留与覆盖强度的关系"
+    ],
+    "signals": [
+      "`$MFT` 中存在已删记录的 data run，但 foremost/scalpel 对整盘零命中",
+      "文件非驻留 `$DATA` 的 initialized size 小于 real size（非压缩、非稀疏）",
+      "卷熵地图在 7.9 以上且高度均匀，全盘无已知 magic",
+      "偏移 0 出现 `LUKS\\xba\\xbe`，或卷头第 3 字节起为 `-FVE-FS-`",
+      "zip local file header 大量存在但 central directory 缺失",
+      "`$Bitmap` 标记空闲的簇在镜像中全为 0x00，且呈大段连续",
+      "`$UsnJrnl:$J` 中同一文件名反复 FILE_CREATE 与 FILE_DELETE",
+      "恢复出的 JPEG 在 EXIF APP1 段内又出现 FFD8 与 FFD9"
+    ],
+    "load_when": "雕复工具整盘零命中、或恢复结果大量损坏与重复，需要判断是碎片化、覆盖写还是加密压缩导致，并给出可辩护的失败结论时加载"
+  },
+  {
+    "file": "forensics-clock-skew-timeline-forgery.md",
+    "title": "CTF Forensics - 时钟偏移与时间线拼接伪造",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "realtime/monotonic/boot_id 三层时间锚",
+      "文件系统时间与日志时间的矛盾判据",
+      "时钟步进、 slew 与 NTP 痕迹",
+      "时间线拼接的顺序反推",
+      "时区、UTC 与夏令时陷阱"
+    ],
+    "signals": [
+      "journal 中 __REALTIME_TIMESTAMP 与 __MONOTONIC_TIMESTAMP 的差值在同一 boot 内出现阶跃",
+      "audit 记录 msg=audit(秒.毫秒:序号) 的序号连续但相邻时间戳倒退或跳变",
+      "文件 mtime 早于其 inode 的 btime（crtime），或 ctime 晚于 mtime 数天",
+      "同一会话在 last 与 auth.log/journal 中的登录时间相差数分钟以上",
+      "Windows 出现 4616 或 Kernel-General EID 1，但相邻事件时间线没有对应跳变",
+      "chrony/timesyncd 日志出现 clock stepped，而应用日志没有感知到断档",
+      "两个来源的同一事件时间戳相差固定偏移（整小时/半小时）",
+      "日志真空区间的两端恰好是整秒或整分，且无服务停止记录"
+    ],
+    "load_when": "目标出现时间戳互相矛盾、日志区间整齐缺失或时钟跳变记录时，判断是时钟伪造、时间线拼接还是采集侧问题"
   },
   {
     "file": "forensics-cloud-azure.md",
@@ -2509,6 +2733,31 @@
     "load_when": "题目给出 GCP 审计日志导出、Logs Explorer 查询结果、VPC Flow 日志或 Storage 访问记录，需要还原谁在 GCP 上做了什么时加载本文"
   },
   {
+    "file": "forensics-cloud-iam-credential-forgery.md",
+    "title": "CTF Forensics - 云 IAM 临时凭证与角色信任伪造",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "STS AssumeRole 链与临时凭证指纹",
+      "角色信任策略的可写面",
+      "CloudTrail 会话上下文与时间线归因",
+      "审计日志删除面与完整性校验",
+      "不可作为归因依据的字段"
+    ],
+    "signals": [
+      "accessKeyId 以 ASIA 开头且 userIdentity.type 为 AssumedRole",
+      "CloudTrail 的 UpdateAssumeRolePolicy 中 policyDocument 含 Principal 通配",
+      "assumed-role 会话的调用时间早于其 AssumeRole 事件",
+      "roleSessionName 与已知自动化命名规则不符",
+      "同一 accessKeyId 在两个账号出现且 sharedEventID 相同",
+      "StopLogging 或 DeleteTrail 之后 trail 状态为 off",
+      "digest 文件缺失或 validate-logs 报 invalid",
+      "sessionContext.attributes.creationDate 晚于首次调用"
+    ],
+    "load_when": "样本中出现 ASIA 凭证、assumed-role 会话、信任策略变更或 CloudTrail 缺口，需要判断凭证是正常签发还是被冒用、并用 AssumeRole 链还原时间线时加载本文"
+  },
+  {
     "file": "forensics-cloud.md",
     "title": "CTF Forensics - 云日志取证",
     "categories": [
@@ -2530,6 +2779,104 @@
       "access log"
     ],
     "load_when": "题目给云服务日志（CloudTrail/S3/CloudFront/Azure/GCP），需要还原攻击者行为或找泄露数据。"
+  },
+  {
+    "file": "forensics-cloudtrail-bucket-policy.md",
+    "title": "CTF Forensics - CloudTrail S3 bucket policy 篡改",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "CloudTrail 投递所需的桶策略与 KMS 授权",
+      "桶策略、ACL、版本化与对象锁的篡改面",
+      "生命周期规则造成的静默过期",
+      "投递错误、对象连续性与 digest 配对判据"
+    ],
+    "signals": [
+      "桶策略中出现 Principal 为 cloudtrail.amazonaws.com 的显式 Deny",
+      "GetTrailStatus 的 LatestDeliveryError 含 AccessDenied 或 KMS 类错误",
+      "桶版本化状态为 Suspended 且 CloudTrail 目录出现大量删除标记",
+      "对象锁配置由 COMPLIANCE 降为 GOVERNANCE，或桶被同名重建",
+      "PutBucketPolicy、PutBucketAcl 出现在事件历史，但该时段桶内无日志对象",
+      "桶生命周期规则出现 1 天过期且当前版本与非当前版本策略不一致",
+      "KMS key 状态为 PendingDeletion 且别名指向日志桶",
+      "CloudTrail-Digest 目录停止增长而 json.gz 仍在增长"
+    ],
+    "load_when": "日志对象整段消失或停止增长但 IsLogging 仍为 true、需要判断是桶策略、版本化、对象锁、生命周期还是 KMS 造成缺口时加载本文"
+  },
+  {
+    "file": "forensics-cloudtrail-stoplogging.md",
+    "title": "CTF Forensics - CloudTrail StopLogging 与 DeleteTrail",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "CloudTrail 管理事件的三条投递路径",
+      "StopLogging 与 DeleteTrail 的留痕差异",
+      "GetTrailStatus 字段与缺口时间窗计算",
+      "组织级跟踪与成员账号权限边界"
+    ],
+    "signals": [
+      "事件历史出现 StopLogging，但同一 trail 的 S3 前缀整点目录缺失",
+      "GetTrailStatus 返回 IsLogging=false 且 LatestDeliveryTime 停在某一分钟",
+      "S3 对象键 AWSLogs/<acct>/CloudTrail/<region>/<yyyy>/<mm>/<dd>/ 出现整日断档",
+      "同一 principal 在数分钟内连续 StopLogging、PutEventSelectors、UpdateTrail",
+      "GuardDuty 上报 Stealth:IAMUser/CloudTrailLoggingDisabled",
+      "CloudTrail-Digest 目录最后对象时间停止增长而 json.gz 仍在增长",
+      "组织 trail 在成员账号侧 StopLogging 返回 AccessDenied",
+      "StopLogging 事件的 requestParameters.name 指向 ARN 而非裸名字"
+    ],
+    "load_when": "目标出现日志整段断档、事件历史与 S3 投递互相矛盾、需要区分 StopLogging、DeleteTrail 与权限故障时加载本文"
+  },
+  {
+    "file": "forensics-container-host-log-gap.md",
+    "title": "CTF Forensics - 容器逃逸后的宿主机日志缺口",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "内核/运行时/编排三层日志的归属划分",
+      "pid 归因错位：NSpid、cgroup 与 audit 的 pid",
+      "逃逸原语在每一层留下的可见面",
+      "缺口定位矩阵与补采顺序",
+      "cgroup、mountinfo 与 conntrack 的残留锚"
+    ],
+    "signals": [
+      "宿主机 audit 的 `pid=` 在宿主 `/proc` 里对应另一个进程，或根本不存在",
+      "`/proc/<pid>/status` 的 `NSpid:` 有三层而 `ps -o pid` 只有一层",
+      "`cgroup.procs` 里某 pid 打不开，而 `cgroup.events` 仍为 `populated 1`",
+      "kube-apiserver 审计有 `pods/exec` 且 `responseStatus.code` 为 `101`，但没有任何命令内容",
+      "`/var/log/pods/<ns>_<pod>_<uid>/<ctr>/0.log` 的条目数远少于 `crictl logs`",
+      "`audit` 的 `auid=4294967295` 且 `loginuid` 未设置",
+      "`conntrack -L` 仍有 pod IP 的条目，而 `iptables -t nat -L` 的 `KUBE-*` 链已空",
+      "`/proc/<pid>/mountinfo` 有 `overlay` 的 `upperdir=/var/lib/containerd/...` 而 `/proc/mounts` 里没有"
+    ],
+    "load_when": "现场出现「宿主机有进程但编排层无记录」或「编排层有 exec 但内核层无执行」的单侧证据时，用本文定位缺口在哪一层、如何用另一层补采，并区分轮转丢失、命名空间错位与主动清理"
+  },
+  {
+    "file": "forensics-container-log-driver-none.md",
+    "title": "CTF Forensics - 容器日志驱动 none 与节点日志清理",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Docker log driver none 的落盘差异",
+      "containerd CRI 日志路径与 kubelet 轮转",
+      "journald 文件删除与序列号断口",
+      "kubectl logs 的读取边界与旁路",
+      "容器日志缺口的交叉验证"
+    ],
+    "signals": [
+      "docker inspect 的 LogPath 为空且 LogConfig.Type 为 none",
+      "/var/log/pods/<ns>_<pod>_<uid>/ 下只有目录没有 0.log",
+      "kubectl logs 报 not found 但 Pod 仍为 Running",
+      "journalctl --verify 报文件损坏或 __SEQNUM 跳号",
+      "containerd-shim 持有 (deleted) 的日志文件描述符",
+      "kube-apiserver 审计里 pods/exec 的 requestURI 带 command=",
+      "/var/log/journal 目录 crtime 明显晚于节点装机时间",
+      "日志 shipper 的 checkpoint 有 offset 但后端没有对应流"
+    ],
+    "load_when": "样本出现容器日志缺失、kubectl logs 不可用、节点日志被清理或 journald 序列号断裂的迹象，需要判断缺口发生在驱动层、文件层还是采集层时加载本文"
   },
   {
     "file": "forensics-container-overlay.md",
@@ -2556,6 +2903,430 @@
       "mountinfo 中出现 lowerdir=...upperdir=...workdir=..."
     ],
     "load_when": "拿到容器宿主目录/镜像层/运行时目录，需要还原容器内文件变更与删除痕迹时加载本文"
+  },
+  {
+    "file": "forensics-covert-channel-encoding.md",
+    "title": "CTF Forensics - ICMP/DNS/HTTP 隐蔽信道",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "载荷编码与协议字段的容量边界",
+      "熵、包长与时序的统计判据",
+      "DNS/ICMP/HTTP 字段滥用清单",
+      "DoH 与加密信道后的可见面",
+      "载荷还原与完整性校验顺序"
+    ],
+    "signals": [
+      "dns.qry.name 中单个 label 长度长期接近 63 字节",
+      "同一父域下唯一子域数量在数分钟内达到数百",
+      "ICMP echo 的 data.icmp_payload 长度固定且内容高熵，或与系统 ping 默认模式不符",
+      "dns.resp.type 中 TXT/NULL 占比异常，且响应字节数远大于查询字节数",
+      "conn.log 中单流 orig_bytes/resp_bytes 比值长期稳定在 1:10 以上",
+      "HTTP 请求头出现大小写混乱、字段顺序固定、Cookie 值长度异常",
+      "frame.len 呈严格双峰分布（如 1200 与 60），且中间没有过渡"
+    ],
+    "load_when": "流量里出现高熵字段、异常长域名或固定长度小包时，用于判断是否隐蔽信道并决定从哪一层开始还原"
+  },
+  {
+    "file": "forensics-crashdump-wer-pagefile.md",
+    "title": "CTF Forensics - 崩溃转储、WER 与 pagefile 清理",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "反取证",
+      "崩溃转储",
+      "Windows 错误报告",
+      "pagefile 残留",
+      "证据覆盖"
+    ],
+    "signals": [
+      "事件 1001（Microsoft-Windows-WER-SystemErrorReporting）指明 C:\\Windows\\MEMORY.DMP 而文件不存在",
+      "System 日志 volmgr 事件 161 报告转储创建失败",
+      "%LOCALAPPDATA%\\CrashDumps 下同一进程连续多个 .dmp",
+      "WER ReportArchive 里残留 Report.wer 文本而对应 .dmp 已删",
+      "HKLM 或 HKCU 的 Windows Error Reporting\\Disabled 值非零",
+      "CrashControl\\CrashDumpEnabled 为 0 但 System 日志仍有 BugCheck 记录",
+      "$MFT 里 MEMORY.DMP 与 Minidump 目录记录被删、$UsnJrnl 有对应 FILE_DELETE",
+      "pagefile.sys 的 $SI 修改时间早于最后一次关机而 PagingFiles 键已为空"
+    ],
+    "load_when": "题目给出 Windows 磁盘镜像，要求解释崩溃后缺失的转储、WER 报告被清、pagefile 被缩容或清零，并需要从事件与文件系统元数据反推删除顺序时加载"
+  },
+  {
+    "file": "forensics-ctf-multilayer-gap.md",
+    "title": "CTF Forensics - 跨层校验：镜像裁剪、日志注入与时间线矛盾",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "镜像裁剪与短读判据",
+      "EVTX 注入与字段自洽性",
+      "多源时间线锚点与时钟漂移",
+      "偏序图反推删除顺序",
+      "缺口量化与结论表达"
+    ],
+    "signals": [
+      "ewfinfo 报告的媒体大小与 E01 头里的扇区总数不一致",
+      "dd 镜像大小不是 512/4096 的整数倍，末尾出现被截断的 NTFS 记录",
+      "dumpe2fs 的块总数大于镜像可寻址块数",
+      "EVTX 文件头 NumberOfChunks 与实际 chunk 数不符，末 chunk 的 free_space_offset 越界",
+      "同一次登录在 4624 与 Sysmon 1 中的时间差超出时区偏移可解释范围",
+      "$MFT 的 SI ctime 晚于 FN ctime（正常应相反或相等）",
+      "USN 序号在时间轴上回退，而 Journal ID 未变",
+      "分区表第二项起始 LBA 已超出镜像末尾"
+    ],
+    "load_when": "综合题同时给出镜像、事件日志与文件系统导出，需要判断哪里被裁剪、哪条日志是注入的、并把删除动作排出顺序时加载"
+  },
+  {
+    "file": "forensics-defender-exclusion-suppression.md",
+    "title": "CTF Forensics - Defender/MDE 排除项与事件抑制",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Defender 排除项的四类面：路径、扩展名、进程、IP 与本地面/策略面",
+      "5007 配置变更事件与注册表键 LastWrite 的双轨时间线",
+      "实时保护、行为监控、IOAV、签名库四层致盲的差异化残留",
+      "1116/1117 缺口与 1000/1001 扫描节律的联判",
+      "MDE 遥测与 AV 排除的边界：为何排除不等于隐身"
+    ],
+    "signals": [
+      "`Exclusions\\Paths` 下出现作业目录，值为 REG_DWORD 0",
+      "Defender/Operational 有 5007 但在 1116/1117 上出现整齐空洞",
+      "`DisableRealtimeMonitoring`=1 与 5001 事件时间对齐",
+      "`Get-MpComputerStatus` 显示 RealTimeProtectionEnabled=False 而 WinDefend 仍 Running",
+      "签名库版本日期停滞，2000/2001 类更新事件断流",
+      "MPLog 中扫描记录正常但 DetectionHistory 目录被清空",
+      "`Features\\TamperProtection` 被置 0，随后出现排除项写入",
+      "Sysmon EID 11 落盘路径命中排除项，同期无任何 1116"
+    ],
+    "load_when": "在内存镜像、磁盘镜像或集中日志中发现样本明明运行过却没有任何 Defender 检出，需要区分「本就没检出」「被排除项致盲」「实时保护被关」「签名被移除」「保护历史被清」这五种情况，并把配置变更时间线拼出来时加载本文"
+  },
+  {
+    "file": "forensics-dkom-process-unlink.md",
+    "title": "CTF Forensics - DKOM 进程断链与三表交叉",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "DKOM",
+      "EPROCESS.ActiveProcessLinks",
+      "PsActiveProcessHead",
+      "PspCidTable",
+      "池标签扫描",
+      "psxview 交叉视图"
+    ],
+    "signals": [
+      "windows.pslist 与 windows.psscan 的进程数量对不上",
+      "psxview 某行 pslist=False 而 psscan=True",
+      "EPROCESS 偏移 0x1d8 处 Flink/Blink 自环或指向非法地址",
+      "同一 UniqueProcessId 出现在两个 EPROCESS 对象里",
+      "池标签 Proc 的 BlockSize 小于对象 sizeof",
+      "Sysmon EID 1 有进程创建记录但缺 EID 5 终止记录",
+      "进程 CreateTime 早于 4688 审计事件时间"
+    ],
+    "load_when": "遇到内存镜像里 pslist 与 psscan 进程数不一致、线程仍在跑但进程消失、或需要用 CidTable 与池扫描互证是否存在 DKOM 断链时加载。"
+  },
+  {
+    "file": "forensics-dma-acquisition-block.md",
+    "title": "CTF Forensics - DMA/PCIe 采集对抗",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "IOMMU/SMMU 与 ACPI DMAR/IVRS 证据面",
+      "采集设备被阻断的四种形态",
+      "短读、CRC 失配与采集器日志归因",
+      "Kernel DMA Protection 与 Thunderbolt 授权",
+      "固件、TPM、IOMMU、内存的采集顺序"
+    ],
+    "signals": [
+      "外部采集卡插入后 lspci 不枚举或枚举后 BAR 全为 0xFF",
+      "DMA 读取返回定长 0xFF/0x00 且物理地址连续成片",
+      "两次采集同一地址区间 CRC32 不同但目标系统无写入",
+      "dmesg 出现 DMAR: [DMA Read] Request device ... fault",
+      "Windows 报告 Kernel DMA Protection 已开启且采集端口被限制",
+      "IOMMU group 内同时存在采集设备与目标设备，隔离不足",
+      "ACPI DMAR 表覆盖范围小于实际物理内存上限",
+      "Thunderbolt 设备的 authorized 为 0 或 security 为 none"
+    ],
+    "load_when": "需要判断外部 DMA 采集为何被阻断、短读与哈希不一致如何归因、或要固定 IOMMU 与内存采集的先后顺序时加载本文"
+  },
+  {
+    "file": "forensics-dns-tunnel-doh-exfil.md",
+    "title": "CTF Forensics - DNS 隧道与 DoH 外传",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "QNAME/TXT/CNAME 承载数据的原语与容量上限",
+      "权威服务器、递归解析器与日志持有者",
+      "QNAME 熵、唯一子域数与字节比的量纲分析",
+      "DoH/DoT 加密后的端点侧证据迁移",
+      "隧道流量的检测侧补洞与速率指纹"
+    ],
+    "signals": [
+      "同一父域下出现大量高熵、长度接近上限的子域",
+      "zeek dns.log 中 rcode 全为 NOERROR 且 TTL 高度一致",
+      "qtype 为 TXT 或 NULL 的查询占比异常升高",
+      "单条 DNS 查询的 QNAME 长度集中在 50–63 字节",
+      "客户端对单一解析器 IP 的 443 连接持续且流量对称",
+      "解析器日志里存在未被任何业务域引用的 NS 委派",
+      "conn.log 上下行字节比接近 1 的 DNS 会话",
+      "同源 IP 在短窗口内产生数千个唯一子域"
+    ],
+    "load_when": "pcap 或解析器日志出现高熵子域、长 TXT、异常 qtype 分布，或需要判断 DNS 隧道在 DoH/DoT 环境下还剩哪些证据时加载本文"
+  },
+  {
+    "file": "forensics-domain-fronting-cdn.md",
+    "title": "CTF Forensics - 域前置与 CDN 前置",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "SNI 与 Host 分离的原语与前置条件",
+      "主流 CDN 的 SNI-Host 一致性策略与 2026 现状",
+      "边缘日志、DNS 缺席与 421 计数的交叉反证",
+      "回源链路中 Host 被信任的后果",
+      "ECH 之后前置手法的价值迁移"
+    ],
+    "signals": [
+      "同一 TLS 流的 SNI 与明文 Host 指向不同域",
+      "CDN 边缘日志出现 Host 记录但该域从未被解析",
+      "边缘 421/403 在短时间内成簇出现",
+      "TLS 1.2 证书 SAN 覆盖域名与 Host 不一致",
+      "同一 CDN IP 上前置域名的 JA4 与业务域一致",
+      "客户端只解析了 CDN 的公共域名，未解析真实业务域",
+      "源站访问日志的客户端 IP 全是同一段 CDN 回源地址",
+      "outer SNI 为公共名而 Host 出现在 421 响应体"
+    ],
+    "load_when": "抓包里出现 SNI 与 Host 不一致、或 CDN 日志里存在从未被解析的 Host、或需要判断某 CDN 在 2026 年是否仍允许 SNI-Host 分离时加载本文"
+  },
+  {
+    "file": "forensics-ebpf-lkm-rootkit-hiding.md",
+    "title": "CTF Forensics - eBPF/LKM rootkit 的隐藏与反查",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "task/socket/file 三个过滤面与各自的摘链原语",
+      "modules 链、sysfs kobject、kallsyms 的四路交叉",
+      "bpf_prog IDR 与 pinned map 的存活判据",
+      "pid_hash 补位探测与 ns_last_pid 上界",
+      "内核版本窗口与在线/离线采集的分层"
+    ],
+    "signals": [
+      "`/proc` 里 pid 号段有跳号，而被跳过的号 `stat /proc/<pid>` 仍成功",
+      "`/proc/modules` 为空或缺少某模块，但 `/sys/module/<name>/sections/.text` 仍可读",
+      "`/proc/sys/kernel/tainted` 的 0x1000 或 0x2000 位置起",
+      "`bpftool prog show` 的 id 有空洞，或 id 数与 `/proc/kallsyms` 的 `bpf_prog_` 符号数不符",
+      "`ss -tanp` 大量 socket 无进程标注，而 `/proc/net/tcp` 的 inode 齐全",
+      "`/proc/kallsyms` 出现 `bpf_prog_`/`bpf_trampoline_` 符号但 `/sys/fs/bpf` 无 pin",
+      "`dmesg` 有 `tracing program writing to user memory` 一类 helper 告警而 journal 无对应条目",
+      "`insmod` 无回执但 `tainted` 置位，且 `/proc/modules` 行数少于 `/sys/module` 目录数"
+    ],
+    "load_when": "镜像或主机上进程列表、模块列表、监听端口任一路径出现缺席而旁路路径仍能命中时，用本文判定是摘链隐藏、视图过滤还是采集不全，并补齐交叉证据"
+  },
+  {
+    "file": "forensics-ech-doh-dot.md",
+    "title": "CTF Forensics - ECH/DoH/DoT 下的可见性缺口",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "ECH 的握手结构与 outer/inner ClientHello",
+      "HTTPS RR 作为 ECH 启动条件与泄露面",
+      "DoH/DoT/DoQ 对解析链证据的搬移",
+      "端点侧配置、注册表与事件日志的补证",
+      "缺口声明：能证明什么、不能证明什么"
+    ],
+    "signals": [
+      "ClientHello 携带扩展 0xfe0d 且 outer SNI 为公共名",
+      "明文 DNS 中出现 type 65 的 HTTPS RR 查询",
+      "同一域名先 ECH 握手失败后明文 SNI 重试",
+      "主机存在到 1.1.1.1:443 的持续 TLS 而无 dns.log 记录",
+      "浏览器 profile 中 network.trr.mode 非 0",
+      "Windows Dnscache 注册表 EnableAutoDoh=2",
+      "TLS 1.2 流证书 SAN 覆盖域名但 Host 指向另一域",
+      "OCSP/AIA 外联先于应用数据出现"
+    ],
+    "load_when": "抓包里 SNI 只剩公共名或干脆没有 DNS 记录、而主机确实在访问外部域名时加载本文，用于判断缺口来自 ECH、DoH 还是采集点"
+  },
+  {
+    "file": "forensics-edr-freeze-wer-ppl.md",
+    "title": "CTF Forensics - EDR-Freeze 与 WER PPL 挂起安全进程",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "WerFaultSecure 的 PPL 身份与 dump 能力",
+      "MiniDumpWriteDump 的 SuspendThread 语义",
+      "目标进程与采集器同时被冻结",
+      "进程句柄访问掩码与线程状态取证",
+      "事件日志与 Sysmon 的可观测面"
+    ],
+    "signals": [
+      "命令行出现 WerFaultSecure.exe /h /pid /tid /encfile /cancel /type 268310",
+      "某进程全部线程 WaitReason=Suspended 且持续数小时不恢复",
+      "WerFaultSecure.exe 自身长期存活且线程同为 Suspended",
+      "Sysmon EID 10 显示 WerFaultSecure 打开目标进程含 0x800 挂起权限",
+      "临时目录残留 dump_<pid>.txt 或 t.txt 之类的小文本",
+      "EDR 服务进程仍在但不再产生遥测，心跳中断",
+      "事件日志出现 1001 或 WER 相关条目但 dump 文件缺失",
+      "任务管理器能结束进程却无法恢复其线程"
+    ],
+    "load_when": "遇到安全产品突然静默、进程 CPU 归零不可杀或现场采集工具失灵时，判断是否 PPL 转储组件被利用冻结目标"
+  },
+  {
+    "file": "forensics-endpointsecurity-blindspot.md",
+    "title": "CTF Forensics - EndpointSecurity 客户端盲区",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "EndpointSecurity AUTH 与 NOTIFY 的事件覆盖差异",
+      "ES 事件缺失的三种成因：订阅缺项、生命周期窗口、静音",
+      "系统扩展激活、deadline miss 与统一日志管道的时间线断口",
+      "OpenBSM audit、FSEvents 与文件元数据的补位",
+      "CTF 题面里 ES 空窗的判读与举证"
+    ],
+    "signals": [
+      "统一日志出现 `Namespace ENDPOINTSECURITY, Code 2` 的客户端终止原因",
+      "`systemextensionsctl list` 显示客户端 activated 但导出事件整类缺失",
+      "`/var/audit` 为空、`audit -s` 显示审计未启用，`/dev/auditpipe` 无数据",
+      "同一 exec 在 `log show` 的 launchd 记录里存在而 ES 导出中没有",
+      "ES 导出在固定时刻出现等长空窗，空窗前有 deadline 相关日志",
+      "`es_mute_path` 覆盖的路径上文件操作全部不可见，其它路径正常",
+      "sysdiagnose 的 launchctl/ps 快照含可疑二进制但无其启动事件"
+    ],
+    "load_when": "题面给出 EndpointSecurity/eslogger 导出、统一日志或 sysdiagnose，且事件时间轴存在空窗、需要判断缺口是订阅缺项、客户端不在运行窗口还是被静音时加载本文"
+  },
+  {
+    "file": "forensics-ethread-unlink.md",
+    "title": "CTF Forensics - ETHREAD 线程断链与 SystemThread 伪装",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "ETHREAD",
+      "ThreadListHead",
+      "SystemThread 标志",
+      "线程池 worker",
+      "池标签扫描",
+      "CrossThreadFlags"
+    ],
+    "signals": [
+      "windows.threads 的线程数少于 thrdscan 的池扫描结果",
+      "EPROCESS 偏移 0x380 的 ActiveThreads 与链表长度不一致",
+      "ETHREAD 偏移 0x578 的 ThreadListEntry 自环或邻居不回指",
+      "_KTHREAD.MiscFlags(0x74) 的 SystemThread 位 0x400 置位但 Teb(0xf0) 非空",
+      "线程 Win32StartAddress(0x560) 不落在任何模块区间",
+      "orphan_kernel_threads 报出无主内核线程",
+      "Cid(0x508) 的 UniqueProcess 与所属进程不一致",
+      "线程已置 Terminated 位但仍挂在 ThreadListHead 上"
+    ],
+    "load_when": "遇到内存镜像中 threads 与 thrdscan 数量不一致、ActiveThreads 计数对不上、或需要判断线程是被摘链、伪装成系统线程还是线程池 worker 被劫持时加载。"
+  },
+  {
+    "file": "forensics-etw-userpatch.md",
+    "title": "CTF Forensics - ETW 用户态补丁致盲",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "EtwEventWrite 系列到 NtTraceEvent 的收敛路径",
+      "本进程内 ntdll .text 补丁的作用域与 COW 私有页",
+      "内核 provider 与跨进程 provider 为何照常发事件",
+      "内存 vs 磁盘 ntdll 对比与私有页定位",
+      "日志缺失本身如何被证明的取证闭环"
+    ],
+    "signals": [
+      "ntdll 镜像区间内出现 MEM_PRIVATE 且保护为 RWX 的页",
+      "同一进程在 Sysmon EID 1 中存在但 4104/AMSI/ETW-TI 事件为零",
+      "PowerShell 400/600 存在而同一会话 4104 全部缺失",
+      "EtwEventWrite 函数首字节与其磁盘副本不一致（ret 或 xor eax,eax）",
+      "ETW-TI 出现 NtProtectVirtualMemory 对 ntdll 映像页设 PAGE_EXECUTE_READWRITE",
+      "进程存在大量 Kernel-Process 事件但没有任何用户态 provider 事件",
+      "AMSI 提供程序事件缺失而脚本内容却出现在 PSReadLine 历史中",
+      "跨进程 provider（如 Defender 侧）对该进程仍有遥测输出"
+    ],
+    "load_when": "怀疑或需要制造“进程仍在跑但 ETW 遥测消失”的缺口时加载本文"
+  },
+  {
+    "file": "forensics-etwti-registration-dkom.md",
+    "title": "CTF Forensics - ETW-TI 内核 registration handle 摘链",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "ETW-TI provider 的启用条件与单会话约束",
+      "_ETW_GUID_ENTRY 与 _ETW_REG_ENTRY 的注册链结构",
+      "摘链与清启用位两种原语留下的不同证据",
+      "BYOVD 驱动加载、签名与服务痕迹的交叉取证",
+      "TI 静默如何被证明：从缺口到驱动侧闭环"
+    ],
+    "signals": [
+      "logman query providers 显示 Threat-Intelligence 已启用但无任何 TI 事件",
+      "_ETW_GUID_ENTRY.RegListHead 为空而 ProviderEnableInfo.IsEnabled 为 1",
+      "同一 _ETW_REG_ENTRY 在链上出现两次或形成自环",
+      "Sysmon EID 6 出现已知易受攻击驱动（如 appid.sys 旧版本）加载",
+      "系统目录驱动文件版本低于厂商修复版本、签名有效但哈希在黑名单",
+      "内核池中存在与 ETW 结构特征匹配但无对应 GUID 的注册项",
+      "EDR 服务进程被挂起（句柄表/线程状态异常）而其 ETW 注册仍在",
+      "nt!EtwpActiveSystemLoggers 位图被清零导致 autologger 全线静默"
+    ],
+    "load_when": "TI 或 autologger 遥测整体静默、且怀疑存在内核侧摘链或 BYOVD 时加载本文"
+  },
+  {
+    "file": "forensics-evtx-binary-patch.md",
+    "title": "CTF Forensics - EVTX 二进制修补与事件注入",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "BinXML 模板实例、替换数组与 chunk 内模板/字符串表",
+      "records CRC 与 chunk 头 CRC 的两层自洽及其破绽",
+      "注入事件的 provider/字段/时间戳矛盾清单",
+      "记录 ID、时间戳与文件头计数器的三角校验",
+      "修补工具留下的系统性指纹"
+    ],
+    "signals": [
+      "chunk 头 records CRC 正确但记录区存在 8 字节未对齐空洞",
+      "同一 chunk 内两条记录引用同一模板偏移却替换数组长度不同",
+      "EventRecordID 增大而 TimeCreated 反而提前的记录",
+      "Security.evtx 中出现 Channel 为 Sysmon/Operational 的记录",
+      "Provider Name 与 Provider Guid 不匹配、或 Guid 为全零",
+      "4624 的 Keywords/Level/Opcode 与同版本真实样本不同构",
+      "文件头 next_record_id 与 chunk 内最大 ID 恰好相等但 $UsnJrnl 显示改写",
+      "同一 build 的两个 .evtx 模板偏移分布系统性错位"
+    ],
+    "load_when": "目标出现上述信号、需要判断该缺口如何制造或如何反推时加载本文"
+  },
+  {
+    "file": "forensics-evtx-record-deletion.md",
+    "title": "CTF Forensics - EVTX 单条删除与通道清除",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "EVTX 文件头 / chunk 头 / 记录三级结构与可删除粒度",
+      "wevtutil cl 与 1102、104 的成对关系及路径差异",
+      "记录 ID 断号、next_record_id 与 chunk 计数器的三角校验",
+      "WEF 订阅副本、AutoBackup 归档与 VSS 中的第二份日志",
+      "删除后的字节级残留与缺口证明方法"
+    ],
+    "signals": [
+      "Security 通道 1102 与 System 通道 104 同分钟成对出现",
+      "Security 首条 EventRecordID 为 1 但通道创建时间早于该记录",
+      "文件头 next_record_id 远大于库内最大 EventRecordID",
+      "chunk 头 event_records_checksum 与 records 区 CRC32 不符",
+      ".evtx 的 $SI 修改时间晚于文件内最后一条 TimeCreated",
+      "wevtutil gl 显示 enabled: false 而日志中没有 104/1102",
+      "collector 的 ForwardedEvents 有记录而源端同 ID 记录缺失",
+      "$UsnJrnl 中 .evtx 出现 DataTruncation 且无对应 Close"
+    ],
+    "load_when": "目标出现上述信号、需要判断该缺口如何制造或如何反推时加载本文"
   },
   {
     "file": "forensics-ewf-e01.md",
@@ -2606,6 +3377,56 @@
     "load_when": "需要从 ext4 镜像恢复被删文件、判断删除时刻、或解释 journal 中可见/不可见内容时加载"
   },
   {
+    "file": "forensics-ext4-timestamp-tamper.md",
+    "title": "CTF Forensics - ext4 journal 与 inode 时间戳篡改",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "ext4 inode 时间戳的 32 位秒 + extra 布局",
+      "ctime 的不可写性与 utimensat/statx 边界",
+      "debugfs set_inode_field 与 metadata_csum 校验",
+      "jbd2 日志旧副本与 e2fsck 的校验破绽",
+      "crtime、纳秒粒度与目录链的伪造死角"
+    ],
+    "signals": [
+      "stat 的 %w（crtime）晚于 %z（ctime）",
+      "inode 时间戳纳秒部分恰为 0 或不是 1/HZ 的整数倍",
+      "e2fsck -fn 报 inode checksum does not match",
+      "jbd2 logdump 里的 inode 副本时间戳与磁盘现值不一致",
+      "文件 ctime 早于所属目录的 ctime/mtime",
+      "dumpe2fs 的 Last write time 早于任意文件 mtime",
+      "metadata_csum 开启却出现全零校验和",
+      "bigtime 未开启的文件系统里出现 2038 之后的时间"
+    ],
+    "load_when": "目标出现 inode 时间戳互相矛盾、crtime 与 ctime 倒置、journal 副本与磁盘现值不一致，需要判断是否用 debugfs 或裸块改了时间戳，以及取证方如何用 crtime、纳秒粒度、日志副本与 e2fsck 校验补洞时加载本文"
+  },
+  {
+    "file": "forensics-falco-config-tamper.md",
+    "title": "CTF Forensics - Falco ConfigMap 与规则篡改",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "规则加载链：ConfigMap、volume 与 falcoctl",
+      "ConfigMap/DaemonSet 改动的 API 审计与 managedFields",
+      "Helm release Secret 与回滚历史",
+      "sidecar 与 DaemonSet 的覆盖差异",
+      "告警真空期与 Falco 自身存活证据"
+    ],
+    "signals": [
+      "`falco-rules` ConfigMap 的 `resourceVersion`/`managedFields.time` 晚于缺口起点",
+      "DaemonSet `falco` 的 `generation` 增加，而 Pod 模板里只是规则文件变化",
+      "`falco` 容器 `restartCount` 递增，`falcoctl` init 容器日志出现规则同步",
+      "规则出现 `enabled: false`，或 `exceptions` 精确指向某个 `container.image.repository`",
+      "Falco 输出从 JSON 变文本，SIEM 的 `output_fields` 字段整体缺失",
+      "`falco-exporter` 的告警计数在 T 后归零，而集群其它指标正常",
+      "Helm release Secret 多出一个 revision，`helm history` 时间与缺口对齐",
+      "`falcoctl` 配置的 OCI artifact 指向非官方 registry 或旧 tag"
+    ],
+    "load_when": "怀疑 Falco 规则被禁用、配置被改或告警管线被切断，需要判断改动者与补证路径时加载本文"
+  },
+  {
     "file": "forensics-file-carving.md",
     "title": "CTF Forensics - 文件雕复与碎片重组",
     "categories": [
@@ -2630,6 +3451,228 @@
       "同一偏移被多个签名命中（EXIF 缩略图、嵌套压缩包）"
     ],
     "load_when": "拿到磁盘镜像、内存转储或裸数据块，需要按签名恢复文件、修复损坏容器或判断碎片顺序时加载本文"
+  },
+  {
+    "file": "forensics-forensic-tool-fingerprint.md",
+    "title": "CTF Forensics - 取证工具指纹对抗",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "反取证",
+      "分析环境指纹",
+      "沙箱与虚拟机检测",
+      "符号缓存与版本探测",
+      "证据缺口"
+    ],
+    "signals": [
+      "内存镜像或磁盘镜像里出现 volatility3、symbol_cache、windows.pslist 等工具自身字符串",
+      "windows.pslist 里 python.exe 派生 cmd.exe 且子进程秒退",
+      "windows.svcscan 出现 WinPmem、pmem、dumpit 类临时服务",
+      "BIOS 取值 innotek GmbH、VMware Virtual Platform、QEMU、KVM",
+      "事件日志 5857/5858/5860/5861（WMI-Activity）对应 ComputerSystem 类查询",
+      "USN journal 中出现 *.json.xz 符号缓存文件的 FILE_CREATE 与 FILE_DELETE",
+      "bam\\\\State\\\\UserSettings 下有工具路径而文件已不存在"
+    ],
+    "load_when": "题目给出内存或磁盘镜像并要求判断样本是否识别出取证环境、行为为何中途改道、探测动作又留下了哪些可比对的残留时加载"
+  },
+  {
+    "file": "forensics-fsevents-spotlight-cleanup.md",
+    "title": "CTF Forensics - FSEvents 与 Spotlight 索引清理",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "FSEvents 的 .fseventsd 存储、事件号与 flags 语义",
+      "no_log 与目录删除两种关停原语及断口标记",
+      "Spotlight 索引布局与 mdutil 三档操作",
+      "xattr 与索引的独立性：清索引不等于清痕迹",
+      "APFS 快照与 inode 交叉还原被清理时间窗"
+    ],
+    "signals": [
+      "/System/Volumes/Data/.fseventsd/no_log 文件存在，fseventsd 停止记录该卷",
+      ".fseventsd 目录缺失或只剩 fseventsd-uuid，事件文件被整批删除",
+      "FSEvents 记录中出现 MustScanSubDirs / KernelDropped / EventIdsWrapped 标志",
+      "mdutil -s / 显示 Indexing disabled，但 .Spotlight-V100 目录仍在",
+      "mdls 对已知文件返回 (null)，而 xattr 仍能读出 kMDItemWhereFroms",
+      "卷根或目录出现 .metadata_never_index 文件，索引范围被局部挖空",
+      "Store-V2 目录 birthtime 远晚于卷内绝大多数文件 mtime"
+    ],
+    "load_when": "目标出现上述信号、需要判断 FSEvents/Spotlight 的缺口是关闭、删除还是合并造成，或需要用快照与 xattr 补回被清理时段时加载本文"
+  },
+  {
+    "file": "forensics-gcp-sink-removal.md",
+    "title": "CTF Forensics - GCP audit sink 删除与排除项",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Log Router sink 删除、disabled 与 destination 改写",
+      "exclusionFilters 与 _Default 的 30 天窗口",
+      "组织级聚合 sink 与项目级视图错位",
+      "日志桶保留期、locked 与 CMEK 断链",
+      "Admin Activity 不可关闭性与 BigQuery 对账"
+    ],
+    "signals": [
+      "`cloudaudit.googleapis.com%2Factivity` 出现 `google.logging.v2.ConfigServiceV2.DeleteSink`",
+      "`gcloud logging sinks describe` 返回 `disabled: true` 且 `updateTime` 与缺口对齐",
+      "`exclusionFilters` 含 `resource.type=\"gce_instance\"` 或 `severity<ERROR`",
+      "BigQuery 明细表最后一个 `_PARTITIONTIME` 停在 T，`INFORMATION_SCHEMA.PARTITIONS` 无新分区",
+      "用户日志桶 `retentionDays` 从 3650 变为 1，`locked` 仍为 false",
+      "`_Required` 桶仍有 Admin Activity，但 Data Access 记录在 T 后归零",
+      "组织级 sink 列表为空，子项目 `_Default` 仍有近 30 天日志",
+      "`DestroyCryptoKeyVersion` 与日志桶 CMEK 的 key 资源名出现在同一分钟"
+    ],
+    "load_when": "怀疑 GCP 日志路由被删、被排除或被缩短保留期，需要判断缺口范围与补证路径时加载本文"
+  },
+  {
+    "file": "forensics-ghosting-deleted-file-evidence.md",
+    "title": "CTF Forensics - Process Ghosting 与 Herpaderping 的删除文件证据",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "delete-pending 的时序与状态机",
+      "Herpaderping 的磁盘与内存内容分离",
+      "$MFT 与 $UsnJrnl 的删除记录反推",
+      "节对象与 FILE_OBJECT 的引用残留",
+      "Volatility processghosting 插件判读"
+    ],
+    "signals": [
+      "$J 中同一名字出现 FILE_CREATE→DATA_EXTEND→FILE_DELETE，且此后无 FILE_CREATE 重建",
+      "windows.processghosting 输出中 DeletePending=1 或 FileObject=0",
+      "VAD 里 SEC_IMAGE 的文件路径在磁盘镜像上不存在",
+      "磁盘文件存在，但映像节内容与磁盘文件同名节不一致（Herpaderping）",
+      "$MFT 记录 in-use 位为 0，$FILE_NAME 仍挂在原父目录下",
+      "文件 $DATA 最后写入时间晚于进程 CreateTime",
+      "Sysmon EID 11 与 EID 23 相距不足一秒，中间没有 EID 1",
+      "进程主映像位于 %TEMP%，而该目录在采集时已为空"
+    ],
+    "load_when": "内存里进程有完整映像但磁盘上找不到源文件、或磁盘文件与内存节内容不一致，需要据 $MFT/$UsnJrnl 反推删除与覆盖时序时加载"
+  },
+  {
+    "file": "forensics-guardduty-suppression.md",
+    "title": "CTF Forensics - GuardDuty 抑制规则与自动归档",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "GuardDuty 抑制规则与归档语义",
+      "Detector 停用与删除的差别",
+      "下游副本：Security Hub、EventBridge 与 S3 导出",
+      "组织成员与委派管理员的可见边界"
+    ],
+    "signals": [
+      "事件历史出现 guardduty.amazonaws.com 的 CreateFilter 或 UpdateFilter",
+      "GetDetector 返回 Status=DISABLED 或该 region 已无 detector",
+      "EventBridge 上 GuardDuty Finding 规则的匹配数归零",
+      "Security Hub 中同一 finding type 条数与 ListFindings 不一致",
+      "S3 导出桶的 findings 对象停止增长",
+      "ListMembers 的 RelationshipStatus 出现 Removed 或 Resigned",
+      "某 finding type 在 D 日后归零但高风险 API 调用持续",
+      "CreateFilter 的 FindingCriteria 出现单一宽条件或空条件集"
+    ],
+    "load_when": "告警量突然归零但云上高危 API 仍在、需要判断是抑制规则、Detector 停用还是下游断供时加载本文"
+  },
+  {
+    "file": "forensics-hollowing-memory-residue.md",
+    "title": "CTF Forensics - Process Hollowing 与 Doppelgänging 的内存残片",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Process Hollowing 的映像替换残片",
+      "Doppelgänging 与 TxF 事务证据",
+      "PEB、VAD 与节对象的三层交叉",
+      "内存映像与磁盘映像的哈希对账",
+      "Sysmon 25 与 ETW-TI 的检测面"
+    ],
+    "signals": [
+      "malfind 命中 MZ 头，但该区的 VadInfo 无文件映射且保护为 PAGE_EXECUTE_READWRITE",
+      "PEB 的 ImageBaseAddress 指向页首时读不到该进程磁盘映像的 PE 签名",
+      "Sysmon EID 25 的 Type 为 Image is replaced，同 PID 的 EID 1 Image 路径与内存节不一致",
+      "windows.hollowprocesses 的输出与 windows.pslist 的映像路径对不上",
+      "VAD 中存在 SEC_IMAGE 节，但 ControlArea 的 FilePointer 为空或带 DeletePending",
+      "主映像的 SizeOfImage 与 VAD 覆盖跨度相差超过一个页",
+      "内存 dump 出的 .text 节哈希与磁盘同名文件同节哈希不同",
+      "同一 PID 先出现 EID 10 的 GrantedAccess=0x1F0FFF，随后 EID 1 的父进程不是 explorer"
+    ],
+    "load_when": "进程列表与内存节区对不上、需要判断是空洞化、模块踩踏还是 Doppelgänging，并据残片反推替换时序时加载"
+  },
+  {
+    "file": "forensics-hpa-dco-service-area.md",
+    "title": "CTF Forensics - HPA/DCO 与服务区隐藏",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "ATA SET MAX ADDRESS 与 HPA 的可逆性",
+      "DCO 与设备配置覆盖对容量与特性的裁剪",
+      "容量、分区表、镜像长度三处对账",
+      "服务区与固件模块为何在 LBA 之外",
+      "取证侧先探后恢复再镜像的采集顺序"
+    ],
+    "signals": [
+      "`hdparm -N` 输出中 current 小于 native，或直接标注 HPA is enabled",
+      "`hdparm --dco-identify` 的 Real max sectors 大于 Current max sectors",
+      "`dmesg` 出现 `HPA detected: current ..., native ...`",
+      "`parted` 报 backup GPT table is not at the end of the disk",
+      "镜像最后一个 LBA 小于 GPT 主头记录的 AlternateLBA",
+      "分区表最后分区的结束扇区超出镜像末尾",
+      "`blockdev --getsz` 的扇区数小于 `smartctl -i` 的 User Capacity 换算值",
+      "同一个盘直连 SATA 与经 USB 桥接时报告容量不同"
+    ],
+    "load_when": "镜像或设备报告的容量比预期少、分区表与镜像长度对不上、或怀疑尾部存在隐藏分区与厂商服务区时加载"
+  },
+  {
+    "file": "forensics-hypervisor-log-gap.md",
+    "title": "CTF Forensics - Hypervisor 日志缺失与 VM escape 痕迹",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "宿主层证据面：配置、日志、运行时、设备树、时序",
+      "虚拟设备与 hypercall 的可观测面",
+      "guest 侧不可见与采集器不可见的区分",
+      "宿主日志被清空、截断、轮转后的缺口判读",
+      "固件与虚拟化证据的固定采集顺序"
+    ],
+    "signals": [
+      "只提供 guest 的 vmdk/qcow2，没有 vmx/vmcx 与 vmware.log",
+      "vmware.log 时间戳在案发区间出现整段空洞但文件未被轮转",
+      "vmksummary.log 的开关机记录少于 guest 内 Kernel-General 12/13 计数",
+      "guest 内 lspci 出现与 vmx 配置不符的 PCI 设备",
+      "hostd.log/vpxd.log 里 vMotion 或 Reconfigure 任务缺失却存在对应磁盘状态变化",
+      "QEMU 进程存在 qemu.log 但 -d 未开启，日志为空文件",
+      "guest 内 MSR 0x40000000 签名与题目声称的平台不一致",
+      "宿主 dmesg 出现 kvm_exit 异常退出或 QEMU 段错误的时间点"
+    ],
+    "load_when": "题目只给 guest 侧产物却要求判断宿主发生过什么、或日志出现无法解释的空洞、需要区分宿主证据与 guest 证据时加载本文"
+  },
+  {
+    "file": "forensics-ios-backup-keychain-erase.md",
+    "title": "CTF Forensics - iOS 备份与 Keychain 清除",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "加密备份的目录结构与三份元数据",
+      "Manifest.db 的行/blob 双向对账",
+      "Keychain 条目在备份中的边界条件",
+      "清除后的可恢复面：freelist、WAL 与孤儿 blob",
+      "iCloud 侧的可见性缺口"
+    ],
+    "signals": [
+      "`Manifest.db` 的 `Files` 表有行，但对应 `<2hex>/<40hex>` blob 不存在",
+      "备份目录存在未被任何行引用的孤儿 blob",
+      "`Manifest.plist` 的 `IsEncrypted` 为 true，但 `KeychainDomain` 下没有 `keychain-backup.plist`",
+      "`Status.plist` 的 `Date` 早于 blob 的最新 mtime",
+      "`Info.plist` 的 `Last Backup Date` 与备份目录 mtime 相差数天",
+      "`Manifest.db` 的 `freelist_count` 占 `page_count` 比例异常，残留 `AppDomain-*` 字符串",
+      "`Manifest.db-wal` 体积大于主库，删改尚未 checkpoint",
+      "`Properties` 与 `Info.plist` 的 `Product Version` 不一致"
+    ],
+    "load_when": "题面给出 iTunes/Finder 本地备份目录或其中单个文件，需要判断备份是否被裁剪、Keychain 条目为何缺失、以及删除后还能从哪些残留里恢复时加载本文"
   },
   {
     "file": "forensics-ios-sysdiagnose.md",
@@ -2658,6 +3701,56 @@
     "load_when": "拿到 iOS sysdiagnose 包、需要从统一日志/panic/analytics 还原操作时间线时加载本文"
   },
   {
+    "file": "forensics-journald-vacuum.md",
+    "title": "CTF Forensics - journald vacuum 与轮转清理",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "journal 文件命名与 seqnum 单调序列",
+      "vacuum-size/time/files 的实际删除范围",
+      "FSS 封印与删除整文件的盲区",
+      "seqnum_id 断口与文件头解析",
+      "转发副本与 /var/log 残留"
+    ],
+    "signals": [
+      "/var/log/journal/<machine-id>/ 下文件数量明显少于 SystemMaxFiles 却仍有缺口",
+      "相邻两个 journal 文件的文件名首条 seqnum 不连续",
+      "journalctl --list-boots 缺 boot 而 /var/log/wtmp 有对应重启记录",
+      "同一 seqnum 区间内文件头 tail_entry_seqnum 与文件名不符",
+      "journalctl --verify 通过但存在无法解释的 seqnum 跳号",
+      "/var/log/syslog 或 messages 保留了 journal 中已消失的时间段",
+      "远端 syslog 或 journal-upload 接收端有主机未保留的条目",
+      "journal 目录内出现 seqnum_id 不同的两套文件"
+    ],
+    "load_when": "发现系统日志时间线中间缺一段、journal 文件数量与轮转策略不符或 seqnum 不连续时，判断是否被 vacuum 或整文件删除"
+  },
+  {
+    "file": "forensics-k8s-audit-downgrade.md",
+    "title": "CTF Forensics - K8s audit policy 删除与 level 降低",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "audit policy 结构与 level 语义",
+      "静态 Pod 清单修改与 apiserver 重启痕迹",
+      "直连 kubelet 10250 绕过 API server audit 的边界",
+      "缺口判据：计数器、日志尾巴与请求缺失",
+      "etcd、容器运行时与网络面的补位证据"
+    ],
+    "signals": [
+      "`process_start_time_seconds` 与 `apiserver_audit_event_total` 同时归零",
+      "`/etc/kubernetes/manifests/kube-apiserver.yaml` 的 mtime 落在缺口起点前 1–2 分钟",
+      "`pods/exec` 审计条目消失，但节点 journal 里仍有 kubelet 的 exec 会话",
+      "audit 日志按 `--audit-log-maxbackup` 轮转，缺口前最后一个文件以半行 JSON 截断",
+      "规则从 `RequestResponse` 降为 `Metadata`，`requestObject`/`responseObject` 整体消失",
+      "policy 的 `userGroups` 出现 `system:masters`，该组请求一条不剩",
+      "`apiserver_request_total` 正常而 `apiserver_audit_event_total` 斜率骤降",
+      "托管集群的 audit 日志类别（CloudWatch / Cloud Audit / kube-audit）被关"
+    ],
+    "load_when": "怀疑 K8s 审计策略被删改、或需要判断直连 kubelet 是否绕过 apiserver 审计时加载本文"
+  },
+  {
     "file": "forensics-k8s-audit.md",
     "title": "CTF Forensics - Kubernetes 审计日志与集群取证",
     "categories": [
@@ -2681,6 +3774,30 @@
       "etcd 快照里存在 compact_rev_key，或读 --rev 时报 required revision has been compacted"
     ],
     "load_when": "题目给出 k8s 审计日志、etcd 快照、节点磁盘镜像或云上集群日志，需要还原谁在何时对哪个对象做了什么时加载本文"
+  },
+  {
+    "file": "forensics-launchd-persistence-cleanup.md",
+    "title": "CTF Forensics - launchd 持久化痕迹删除",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "五类 launchd 落点与 launchd 运行时命名空间的不一致",
+      "BTM 存储格式与删 plist 后的 ghost 条目",
+      "disabled 列表与 overrides 残留的 label 证据",
+      "安装回执、install.log 对删除动作的补位",
+      "EndpointSecurity BTM 事件与 Sequoia 后的审批语义"
+    ],
+    "signals": [
+      "launchctl print system 里仍有服务，但其 plist 路径在磁盘上不存在",
+      "sfltool dumpbtm 中出现 item not found 或 executable 路径缺失的条目",
+      "/var/db/com.apple.xpc.launchd/disabled.*.plist 里残留目标 label",
+      "BackgroundItems-v*.btm 的 birthtime 远晚于系统安装时间",
+      "/var/log/install.log 有包安装记录，但对应 /Library/LaunchDaemons 下无 plist",
+      "pkgutil --files 列出的 plist 在磁盘上已消失",
+      "unified log 中 com.apple.xpc.launchd 有 load 记录但无对应 unload 记录"
+    ],
+    "load_when": "目标出现上述信号、需要判断持久化项是被 bootout、删 plist 还是整库重置清理，或需要用 BTM/disabled/安装回执补齐被删条目时加载本文"
   },
   {
     "file": "forensics-linux-memory.md",
@@ -2714,6 +3831,54 @@
       "memfd"
     ],
     "load_when": "题目给出 Linux 内存镜像、syslog/journald 日志、容器层导出或 LUKS/LVM 磁盘镜像时加载。"
+  },
+  {
+    "file": "forensics-log-pipeline-drop.md",
+    "title": "CTF Forensics - CloudWatch/Firehose 日志管道丢事件",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "CloudWatch Logs 订阅过滤器与投递语义",
+      "Firehose 缓冲、重试与失败备份桶",
+      "源侧计数与目标侧计数的对账方法",
+      "保留期与转发函数造成的静默丢失"
+    ],
+    "signals": [
+      "日志组 IncomingLogEvents 稳定而 ForwardedLogEvents 归零",
+      "Firehose 的 DeliveryToS3.DataFreshness 持续上升不回落",
+      "S3 目标前缀下出现 errors/ 目录且对象数骤增",
+      "日志组 retentionInDays 从 365 变为 1",
+      "PutSubscriptionFilter 或 DeleteSubscriptionFilter 紧贴缺口起点",
+      "投递流的 RoleARN 被换成不含 s3:PutObject 的角色",
+      "Kinesis 流 RetentionPeriodHours 被下调且分片数变化",
+      "Lambda 转发函数的 ReservedConcurrentExecutions 被设为 0"
+    ],
+    "load_when": "日志在源端有量、目标端缺段，需要判断断在订阅、Firehose、保留期还是转发函数时加载本文"
+  },
+  {
+    "file": "forensics-logfile-wrap-forgery.md",
+    "title": "CTF Forensics - $LogFile 回绕与伪造",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "NTFS $LogFile 布局",
+      "LSN 与事务回绕",
+      "chkdsk /l 缩容",
+      "事务伪造与校验破绽",
+      "ext4 jbd2 对照"
+    ],
+    "signals": [
+      "$LogFile 的 $DATA 实际簇数远小于同版本同容量卷的基线",
+      "RSTR 页头 ChkdskLsn 非零且超前于日志内保留事务的 LSN 区间",
+      "client 数组缺少 NTFS 项，或出现未知的 4 字符 client 名",
+      "页首 LSN 的偏移分量回跳而序列号未同步递增",
+      "$MFT 记录头 LSN 早于日志中删除该文件的那条事务",
+      "USN 有 FILE_CREATE 记录但 $LogFile 里找不到对应事务",
+      "Chkdsk 事件 26212/26213/26214 与 $LogFile 的 $SI 修改时间对不上"
+    ],
+    "load_when": "当题目给出 NTFS 卷镜像或 $LogFile 抽取件，需要判断日志是否被缩容、自然回绕或离线伪造，或需要解释\"为什么某个删除动作在日志里查不到\"时阅读。"
   },
   {
     "file": "forensics-luks.md",
@@ -2787,6 +3952,81 @@
     "load_when": "题目给 macOS 磁盘镜像/日志/用户目录，需要还原用户行为或找隐藏文件。"
   },
   {
+    "file": "forensics-memory-payload-sleep.md",
+    "title": "CTF Forensics - 内存载荷加密与 sleep 混淆的证据窗口",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "sleep 混淆的加密与解密窗口",
+      "定时器与 APC 的唤醒来路",
+      "页级熵图与保护属性翻转",
+      "唤醒窗口捕获与连续扫描",
+      "高熵页误判的排除方法"
+    ],
+    "signals": [
+      "同一区间在 PAGE_EXECUTE_READWRITE 与 PAGE_READWRITE 之间周期性切换",
+      "私有页熵高于 7.8 且无 MZ 头，但线程栈上存在指向该区的返回地址",
+      "线程起始地址落在 ntdll!NtContinue，CONTEXT 指针指向堆",
+      "windows.timers 列出的回调地址不在任何已加载模块内",
+      "PE-sieve 连续两次扫描同一 PID 的植入计数不一致",
+      "进程 CPU 时间呈与固定间隔对齐的尖峰",
+      "堆区出现 RC4 S-box 初始化常量或 SystemFunction032 的导入引用",
+      "ETW-TI 记录到线程上下文异常切换，但同一时刻没有 image load 事件"
+    ],
+    "load_when": "内存镜像里出现无法解释的高熵私有页、保护位周期翻转或 NtContinue/定时器异常，需要判断是否为 sleep 混淆并定位唤醒窗口时加载"
+  },
+  {
+    "file": "forensics-mft-timestomp-si-fn.md",
+    "title": "CTF Forensics - MFT SI/FN 双时间戳定向篡改",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "$STANDARD_INFORMATION 与 $FILE_NAME 时间戳的字段偏移",
+      "只改 SI 留下的 FN/I30 矛盾",
+      "raw $MFT 写入的前置条件与 USA fixup",
+      "$LogFile 与 $UsnJrnl 给出的时间窗",
+      "时间戳矛盾判据与误报边界"
+    ],
+    "signals": [
+      "同一记录内 SI 创建时间与 FN 创建时间不相等",
+      "Sysmon EID 2 命中目标文件（进程修改了文件创建时间）",
+      "$UsnJrnl 出现 USN_REASON_BASIC_INFO_CHANGE 但无 DATA_OVERWRITE",
+      "SI 四个时间全为零或 1601-01-01 00:00:00",
+      "文件创建时间早于父目录创建时间",
+      "$I30 索引项内嵌的 FILE_NAME 时间与 0x30 属性不一致",
+      "VSS 旧快照中的 SI 与现卷不同且快照更晚",
+      "LNK/Prefetch/SRUM 中的首次出现时间晚于文件 SI 创建时间"
+    ],
+    "load_when": "目标出现 SI 与 FN 时间不一致、创建早于修改或 Sysmon EID 2 等信号，需要判断时间戳是否被定向篡改、如何复现原语、以及从其它工件反推真实区间时加载本文"
+  },
+  {
+    "file": "forensics-mobile-exif-timestamp.md",
+    "title": "CTF Forensics - 移动端媒体时间戳与 EXIF 伪造",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "EXIF IFD 结构与四类时间字段的写入者",
+      "缩略图与 MakerNote 这两个常被漏改的面",
+      "文件系统、MediaStore 与云备份的三方对账",
+      "重编码与容器结构暴露的编辑链",
+      "伪造粒度、单调性与时区偏移的判据"
+    ],
+    "signals": [
+      "DateTimeOriginal 与 OffsetTimeOriginal 缺失而 GPS 时间是 UTC，两者换算差出整数小时",
+      "缩略图像素内容与主图不一致（同一场景不同取景或不同人）",
+      "MakerNote 中的厂商拍摄字段与主 IFD 的 DateTimeOriginal 相差数天",
+      "ext4 的 crtime 晚于 EXIF DateTimeOriginal，但 mtime 早于 ctime",
+      "MediaStore 的 date_taken 来自 EXIF，而 generation_modified 说明该行被重写过",
+      "JPEG APP1 段长度大于序列化后的 IFD 长度，尾部有多余 0x00 填充",
+      "HEIC 的 meta/iinf/iloc 指向的 EXIF item 长度与主图尺寸不匹配",
+      "XMP 的 xmp:CreateDate 与 EXIF DateTimeDigitized 冲突，或 Software 标签被清空"
+    ],
+    "load_when": "遇到手机拍摄的图片/视频时间戳互相矛盾，需要判断是相机时钟漂移、编辑工具重写还是人为改 EXIF 造成时加载本文"
+  },
+  {
     "file": "forensics-mobile.md",
     "title": "CTF Forensics - 移动取证（Android / iOS）",
     "categories": [
@@ -2808,6 +4048,30 @@
       "iTunes"
     ],
     "load_when": "题目给手机镜像/备份/APK/IPA，需要还原聊天、位置、账号等数据。"
+  },
+  {
+    "file": "forensics-netflow-sampling-evasion.md",
+    "title": "CTF Forensics - NetFlow/IPFIX 采样规避",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "确定性采样相位与包数对齐规避",
+      "活跃/非活跃超时对流记录的切碎与合并",
+      "接口计数器与导出流总和的对账",
+      "导出丢包、模板不同步与 NAT 聚合塌缩",
+      "端点侧补采与 flow 证据的定案边界"
+    ],
+    "signals": [
+      "nfdump 统计的 flow 字节总和显著低于 ifHCInOctets 增量（差异超过采样率容差）",
+      "flow 记录中 start 与 end 完全相同（零时长）占比异常升高",
+      "同一五元组在大象流阴影下出现规律性的 15 秒或 1800 秒分段",
+      "采样告警显示 Sampler 选项模板的 samplingPacketSpace 与基线配置不一致",
+      "flow 侧看不到某主机，但 DNS 日志与端点 auditd 显示该主机有外连",
+      "collector 侧序列号/模板 ID 缺失，出现无模板可解的 data record",
+      "NAT 出口后多个内网地址塌缩为单一公网 IP，flow 侧无法归属到主机"
+    ],
+    "load_when": "题面只给 NetFlow/IPFIX 导出或流量统计缺失、需要在流数据里证明某主机曾有外连时使用"
   },
   {
     "file": "forensics-network.md",
@@ -2869,6 +4133,179 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "forensics-packet-timestamp-forgery.md",
+    "title": "CTF Forensics - 包时间戳、TSval 与序号伪造",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "pcap/pcapng 时间戳字段与解释歧义",
+      "TSval/tsecr 单调性与 PAWS 约束",
+      "序号、窗口与重传的一致性矛盾",
+      "多采集点对时与单向时延判定",
+      "伪造痕迹的验证与反推顺序"
+    ],
+    "signals": [
+      "pcapng 的 if_tsresol 为非常规值，或同一文件内多个 IDB 分辨率不同",
+      "ISB 的 isb_starttime/isb_endtime 与 EPB 首末包时间对不上",
+      "同一 TCP 流内 tcp.options.timestamp.tsval 出现回退，且无对应重传",
+      "tcp.options.timestamp.tsecr 不回声对端最新 tsval",
+      "tcp.window_size 与 SYN 中 wscale 移位后换算结果矛盾",
+      "两份抓包计算的单向时延出现负值或随时间线性漂移",
+      "frame.time_epoch 严格单调但 tcp.time_delta 分布出现零值簇"
+    ],
+    "load_when": "题目给出多份抓包要求判断哪份被改过、或时间线与主机日志对不上时，用于定位是时间戳、序号还是采集点时钟被动手脚"
+  },
+  {
+    "file": "forensics-pcap-snaplen-filter.md",
+    "title": "CTF Forensics - PCAP snaplen 与捕获过滤规避",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "pcap/pcapng 的截断字段与 snaplen 语义",
+      "snaplen、BPF 过滤、ring buffer 三种缺失来源",
+      "SPAN、TAP、主机内、容器内的捕获点位置差异",
+      "与接口计数器、flow 统计的对账与缺口量化",
+      "TLS/SNI 在截断与 ECH 下的可见边界"
+    ],
+    "signals": [
+      "大量数据包 incl_len 恒等于同一常数且小于 orig_len",
+      "capinfos 报 packet size limit 为 96 或 128，远小于实际载荷",
+      "ifHCInOctets 与 pcap 总字节数差数倍，但抓包工具未报丢包",
+      "同一五元组只有单向数据，反方向连 SYN-ACK 都不存在",
+      "握手三包齐全、首个数据段之后整段缺失，且无 RST/FIN",
+      "pcapng 的 EPB 里 captured_len < original_len，ISB 的 isb_ifdrop 非 0",
+      "在容器 veth 内抓包只见本 pod 流量，宿主网桥上同一会话完整",
+      "snaplen 只留到 TLS ClientHello 中段，SNI 可读但证书链不可见"
+    ],
+    "load_when": "pcap 缺包、被截断或只有单向流量，需要判断是 snaplen 设置、BPF 过滤、捕获点位置还是 ring buffer 丢包造成时加载本文"
+  },
+  {
+    "file": "forensics-peb-ldr-unlink.md",
+    "title": "CTF Forensics - PEB/Ldr 模块链表断链",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "PEB.Ldr",
+      "LDR_DATA_TABLE_ENTRY",
+      "模块链表",
+      "映像 VAD",
+      "Wow64",
+      "PE 头扫描"
+    ],
+    "signals": [
+      "windows.ldrmodules 某模块 InLoad=False 而 InMem=True",
+      "dlllist 的模块数少于 modscan 扫到的 PE 映像数",
+      "PEB 偏移 0x18 处的 Ldr 为 NULL 或非页对齐",
+      "InLoadOrderLinks 自环或邻居不回指",
+      "_LDR_DATA_TABLE_ENTRY.Flags 的 InLegacyLists(0x40)/InIndexes(0x80) 已清但链表仍在",
+      "32 位 PEB 与 64 位 PEB 的模块数量不一致",
+      "映像 VAD 的文件名在 PEB 模块表里找不到",
+      "线程栈返回地址落在无模块背书的区间"
+    ],
+    "load_when": "遇到内存镜像中 dlllist 与内存扫描出的 PE 映像数量不一致、ldrmodules 三列不同时为 True，或需要判断模块是被正常卸载、反射加载还是从 Ldr 链表摘除时加载。"
+  },
+  {
+    "file": "forensics-powershell-logging-evasion.md",
+    "title": "CTF Forensics - PowerShell 4104/转录抑制",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "4104、4103 与转录三条独立日志管道的配置面",
+      "ScriptBlockId 分片与 MessageTotal 配对：截断与丢失的区分",
+      "策略键、通道禁用、引擎降级、转发断链四层抑制",
+      "PSv2 降级的版本窗口与 24H2 之后的失效",
+      "抑制后的补位证据：4688、Sysmon、网络与文件侧"
+    ],
+    "signals": [
+      "PowerShell/Operational 只有 400/403 而 4104 为零",
+      "4104 的 MessageNumber/MessageTotal 配对不完整，缺中间片",
+      "4103 有模块事件但同期 4104 无对应 ScriptBlockId",
+      "`EnableScriptBlockLogging` 为 0，且策略键 LastWrite 落在触发窗口",
+      "4688 命令行出现 `-Version 2` 而 PowerShell 侧无 4104",
+      "`Transcription\\OutputDirectory` 指向不存在目录或空目录",
+      "通道 `enabled: false`，或 evtx 首条 EventRecordID 从 1 重新开始",
+      "`ConsoleHost_history.txt` 的 mtime 与同期 4688 启动时间不匹配"
+    ],
+    "load_when": "目标机上 PowerShell 活动明显存在但 4104/4103/转录中至少一条完全缺失或成片截断，需要判断是策略未启用、被定向关闭、通道被禁、引擎降级还是转发断链，并给出可复核的缺口边界时加载本文"
+  },
+  {
+    "file": "forensics-prefetch-removal.md",
+    "title": "CTF Forensics - Prefetch 删除与禁用",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      ".pf 头部字段、SCCA 签名与 Win10 的 MAM 压缩体",
+      "SysMain、EnablePrefetcher 与首次运行 10 秒窗口",
+      "删文件 / 关开关 / 停服务三种粒度的落盘差异",
+      "缺口补位：BAM、UserAssist、Amcache、SRUM"
+    ],
+    "signals": [
+      "C:\\Windows\\Prefetch 为空或只剩 ReadyBoot 子目录",
+      "SysMain 服务 Start 值为 4 且无对应的变更记录",
+      "PrefetchParameters 下 EnablePrefetcher 为 0",
+      "$UsnJrnl 中存在多个 *.pf 的 FILE_DELETE 记录",
+      "Amcache/SRUM 显示某程序运行过但无对应 .pf",
+      "ReadyBoot 轨迹仍在而对应程序的 .pf 已消失",
+      "System 日志 7036/7040 显示 SysMain 停止或启动类型变更",
+      ".pf 文件名里的哈希与头部哈希字段不一致"
+    ],
+    "load_when": "目标出现 Prefetch 目录空白、SysMain 被禁用、pf 缺失或哈希不符等信号，需要判断执行痕迹是被删除还是被禁用、以及从哪些旁证工件补回执行时间线时加载本文"
+  },
+  {
+    "file": "forensics-proc-sys-view-spoofing.md",
+    "title": "CTF Forensics - /proc 与 /sys 视图伪造",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "readdir 链与 filldir64 的劫持点",
+      "fd、task、mounts 三类目录项的过滤语义",
+      "syscall 与 netlink sock_diag 的独立实现",
+      "cgroup 与 namespace 的残留锚点",
+      "用户态 LD_PRELOAD 伪装的生效边界"
+    ],
+    "signals": [
+      "`ls /proc` 缺少某 pid 而 `stat /proc/<pid>/status` 成功",
+      "`/proc/self/mountinfo` 条数少于 `/proc/1/mountinfo`，且 `findmnt` 与二者都不一致",
+      "`/proc/<pid>/fd` 列为空但 `/proc/<pid>/fdinfo/<n>` 可读",
+      "`ss -e` 显示 inode 而 `ss -p` 无进程，`/proc/net/tcp` 该 inode 也在",
+      "`/sys/fs/cgroup/.../cgroup.procs` 里有 pid，而 `/proc/<pid>` 打不开",
+      "`getdents64` 返回的 `d_reclen` 不是 8 的倍数，或 `d_name` 里出现内嵌 NUL",
+      "`/proc/<pid>/status` 的 `Threads:` 大于 `/proc/<pid>/task` 的条目数",
+      "`/etc/ld.so.preload` 的 mtime 晚于已安装软件包的最后更新时间"
+    ],
+    "load_when": "同一目录或同一 pid 的列表、按名访问、链接读取三种视角互相矛盾时，用本文区分是 readdir 层过滤、用户态 preload 伪装还是 namespace/hidepid 造成的视角差异"
+  },
+  {
+    "file": "forensics-quic-http3-bypass.md",
+    "title": "CTF Forensics - QUIC/HTTP3 旁路",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "QUIC 加密分层与旁观者可解范围",
+      "Initial 密钥派生、keylog 与 qlog 取证",
+      "连接迁移、0-RTT 与五元组断链",
+      "CID、Retry、spin bit 等端点旁证",
+      "采集侧真实覆盖面与 ECH 的影响"
+    ],
+    "signals": [
+      "frame.protocols 末尾出现 quic 而 tcp 缺席，udp.port==443 流量占主导",
+      "tshark 能解出 tls.handshake.extensions_server_name 但后续 quic 载荷无法解密",
+      "同一 quic.dcid 出现在多个五元组上，flow 记录被拆成多条",
+      "quic.version 为非 0x00000001 的取值，或出现 version negotiation 包",
+      "UDP 443 大量数据报长度为 1200 字节整，包长分布被 padding 压平",
+      "NetFlow/IPFIX 只有一条长 UDP 流，而端点 pcap 有上百条短连接",
+      "DNS 侧存在 HTTPS/SVCB 记录但 pcap 里看不到 SNI，疑似 ECH 生效"
+    ],
+    "load_when": "目标流量以 UDP 443 为主、SNI 缺失或抓包解不开时，用于判断是 QUIC 旁路还是采集侧缺 keylog，并据此补证"
+  },
+  {
     "file": "forensics-raid-lvm.md",
     "title": "CTF Forensics - RAID/LVM 重组与条带偏移",
     "categories": [
@@ -2893,6 +4330,56 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "forensics-ransomware-backup-deletion.md",
+    "title": "CTF Forensics - 勒索软件影子副本、备份与日志清除链",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "VSS 影子副本与差异区删除",
+      "备份 catalog 与远程备份清除",
+      "事件日志清除的四种形态",
+      "删除顺序反推与偏序约束",
+      "多源同时缺失的缺口建模"
+    ],
+    "signals": [
+      "vssadmin delete shadows /all /quiet 后 Win32_ShadowCopy 为空但卷上仍有差异区文件",
+      "System 日志 7036 显示 VSS 服务停止，但 Application 日志没有对应的 8193/8224",
+      "wbadmin delete catalog -quiet 后 WindowsServerBackup 目录 mtime 更新而备份事件缺失",
+      "Security 1102 的 EventRecordID 不是清除后新日志的第 1 条",
+      "Sysmon EID 1 出现 bcdedit /set {default} recoveryenabled no 的命令行",
+      "USN $J 中 vssadmin.exe/wbadmin.exe 的 CLOSE 记录早于大批文件的 RENAME_NEW_NAME",
+      "System Volume Information 的 ctime 晚于用户文档批量加密时间",
+      "同一分钟内出现数百条 USN DATA_OVERWRITE 且 $MFT 记录被复用"
+    ],
+    "load_when": "题目给出勒索后的磁盘镜像或仅剩的事件日志，需要判断备份与日志是被删除还是从未产生、并反推清除顺序时加载"
+  },
+  {
+    "file": "forensics-registry-artifact-wipe.md",
+    "title": "CTF Forensics - Amcache/Shimcache/SRUM 定向清理",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Amcache.hve 的 regf 结构、InventoryApplicationFile 与旧版 Root\\File 布局",
+      "Shimcache 在 SYSTEM hive 中的位置与跨版本条目差异",
+      "SRUDB.dat 的 ESE 页结构、删除粒度与页内残留",
+      "hive 脏标记、序号回退与 LOG1/LOG2 事务日志回放",
+      "三件套缺失后的补位路径与检测面"
+    ],
+    "signals": [
+      "Amcache.hve 不存在但 .LOG1/.LOG2 还在",
+      "hive 基块主序号与次序号不相等（脏标记）",
+      "SYSTEM 里 AppCompatCache 值缺失或长度为 0",
+      "SRUDB.dat 为 0 字节或只剩 SRU.log",
+      "AppCompat 目录与 sru 目录的修改时间晚于系统正常运行期",
+      "同机有进程创建日志却三处工件同时空白",
+      "hive 最后写入时间早于其内部键的最后写入时间",
+      "SRUDB.dat 的 USN 出现 DATA_OVERWRITE 而无对应服务停止"
+    ],
+    "load_when": "发现 Amcache/Shimcache/SRUM 三件套存在缺失、被截断、hive 脏标记或数据被压实，需要判断是定向清理还是版本差异、并从未分配 cell、ESE 页空闲空间与事务日志中恢复记录时加载本文"
+  },
+  {
     "file": "forensics-registry-usrclass.md",
     "title": "CTF Forensics - UsrClass.dat 与 Shellbags 目录访问痕迹",
     "categories": [
@@ -2915,6 +4402,55 @@
       "ShellBags Explorer 载入 UsrClass.dat 后列表为空但文件大小正常"
     ],
     "load_when": "需要从注册表证明目录/驱动器/网络位置被浏览过，或 UsrClass.dat 解析异常、需恢复被删 Shellbag 键时加载"
+  },
+  {
+    "file": "forensics-shell-history-evasion.md",
+    "title": "CTF Forensics - shell history 清除与 HISTFILE 重定向",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "bash 历史的内存、文件、环境三层",
+      "HISTFILE/HISTCONTROL/HISTIGNORE 的可见面",
+      "history -c、unset HISTFILE 与 /dev/null 的差异",
+      "HISTTIMEFORMAT 时间戳行与缺口判据",
+      "zsh/fish/工具历史的旁路与 PAM 计数"
+    ],
+    "signals": [
+      "~/.bash_history 大小为 0 而登录次数非零",
+      "history 输出有条目但 HISTFILE 指向的文件不存在",
+      "~/.bash_history 是指向 /dev/null 的符号链接或字符设备",
+      "历史文件里出现 #0 或 #<epoch> 行之间大幅跳号",
+      "进程 environ 中出现 HISTFILE=/dev/null",
+      "~/.bash_history.swp 或 .viminfo 里出现该文件路径",
+      "同主机 zsh/fish/python 历史齐全而 bash 历史为空",
+      "auditd 有 rm/shred 的 execve 而文件仍在（被恢复或替换）"
+    ],
+    "load_when": "目标出现 bash 历史为空、历史时间线断档、HISTFILE 被重定向或历史文件被编辑，需要判断是清理、重定向还是从未记录，以及取证方如何用 PAM 登录计数、TTY 审计、其它 shell 历史与文件元数据补洞时加载本文"
+  },
+  {
+    "file": "forensics-shortname-ads-disguise.md",
+    "title": "CTF Forensics - 短名、ADS 与目录索引伪装",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "NTFS 三个名字面：0x30 属性、$I30 索引项、Win32 视图",
+      "ADS 的磁盘形态与复制、执行边界",
+      "8.3 短名生成规则与冲突利用",
+      "INDX 块 slack 与被覆盖前的旧名"
+    ],
+    "signals": [
+      "dir /r 出现除 $DATA 之外的流名",
+      "$MFT 同一记录出现两个 0x30 属性且命名空间不同",
+      "fsutil 8dot3name query 显示已禁用但目录中仍有 ~1 短名",
+      "dir 枚举结果与 fls 直读 $MFT 结果不一致",
+      "USN 记录出现 USN_REASON_STREAM_CHANGE 或流名 FILE_CREATE",
+      "下载文件缺少 Zone.Identifier 流（MOTW 被剥离）",
+      "INDX 块空闲区出现当前目录已不存在的文件名",
+      "同名文件的 Length 很小但分配簇数异常偏大"
+    ],
+    "load_when": "目标出现多余数据流、8.3 短名、目录枚举与 MFT 不一致或 MOTW 缺失等信号，需要判断文件名/流是否被伪装、旧名能否从索引与日志里捞回时加载本文"
   },
   {
     "file": "forensics-smb-kerberos.md",
@@ -2943,6 +4479,230 @@
     "load_when": "pcap 中出现 445/139 端口 SMB 会话与 88 端口 Kerberos 票据交互，需要导出哈希、还原文件操作或判定横向移动时加载本文"
   },
   {
+    "file": "forensics-ssd-firmware-hidden-area.md",
+    "title": "CTF Forensics - SSD 固件隐藏区与 OP 区",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "over-provisioning 与保留块",
+      "HPA/DCO 容量伪装",
+      "Identify 与 SMART 容量对账",
+      "芯片级读取与采集阶梯",
+      "FTL 映射与固件元数据"
+    ],
+    "signals": [
+      "smartctl 的 User Capacity 与 NAND 标称差值接近 7%",
+      "分区表最后 LBA 小于块设备可寻址扇区数",
+      "hdparm -N 的 max sectors 小于 IDENTIFY 的 LBA 总数",
+      "nvme id-ns 的 nsze 与 ncap 不相等",
+      "镜像文件大小与 blockdev --getsize64 不一致",
+      "SMART 属性 5/187/197 增长但文件系统无坏块记录",
+      "USB 桥接后容量被取整到 GiB 边界",
+      "固件版本 fr 与厂商发布记录不符"
+    ],
+    "load_when": "样本给出 SSD 镜像、smartctl 输出或设备容量异常，需要判断差异来自 OP 区、HPA/DCO 伪装、桥接截断还是单位换算时加载本文"
+  },
+  {
+    "file": "forensics-ssd-trim-gc-window.md",
+    "title": "CTF Forensics - SSD TRIM、GC 与 secure erase 的恢复窗口",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "TRIM/discard 的语义边界：LBA 映射失效与 NAND 擦除分离",
+      "Windows 与 Linux 上 TRIM 生效状态的取证采集点",
+      "读回值与 $Bitmap、文件系统的三类矛盾",
+      "主控 GC、写放大与 OP 区对物理恢复窗口的影响",
+      "SATA security erase、NVMe format 与 sanitize 的厂商差异"
+    ],
+    "signals": [
+      "`fsutil behavior query DisableDeleteNotify` 返回 0，且卷为 NTFS",
+      "`lsblk -D` 显示非零 DISC-GRAN 与非零 DISC-MAX",
+      "`$Bitmap` 标记空闲的簇在镜像中整段为 0x00，跨越 GB 级连续区间",
+      "已删文件的 data run 指向的簇读回全 0x00 或全 0xFF",
+      "SMART 的 Total_LBAs_Written 远高于文件系统侧统计的写入量",
+      "镜像长度小于 `blockdev --getsz` 报告的扇区数",
+      "`Optimize-Volume -Analyze` 输出 ReTrim 可用，但卷已启用了删除通知",
+      "qcow2 转 raw 后出现大段零洞，虚拟磁盘未实际扩容"
+    ],
+    "load_when": "在 SSD 或虚拟磁盘镜像上做删除恢复、雕复整盘零命中、或需要判断 TRIM 是否已把证据擦掉并估算窗口时加载"
+  },
+  {
+    "file": "forensics-supply-chain-signature-forgery.md",
+    "title": "CTF Forensics - 供应链签名与构建日志伪造",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Authenticode 与 RFC 3161 时间戳链",
+      "Sigstore 透明日志与 keyless 签名",
+      "SLSA 构建证明与产物哈希绑定",
+      "构建日志与产物的跨层一致性",
+      "伪造破绽与验证顺序"
+    ],
+    "signals": [
+      "PE 的 Authenticode 验证通过，但 RFC 3161 时间戳时间晚于产物 mtime",
+      "证书表 size 被改为 0，sigcheck 显示 Unsigned 而构建日志声称已签名",
+      "cosign verify 通过但 bundle 的 logIndex 在公开 Rekor 中查不到对应条目",
+      "provenance 的 builder.id 与构建日志里的 CI 系统不是同一个平台",
+      "SBOM 列出的组件版本在二进制导入表或版本资源中找不到对应串",
+      "证书的 SCT 数量为 0，或 SCT 时间落在证书 notBefore 之前",
+      "构建日志的 commit 与 provenance 的 resolvedDependencies 摘要不一致",
+      "签名有效但证书表之后被追加了数据，且 PE 校验和为 0"
+    ],
+    "load_when": "题目给出签名产物、构建日志、SBOM 与透明日志导出，需要判断签名链、构建证明或日志哪一层被伪造时加载"
+  },
+  {
+    "file": "forensics-sysdiagnose-trim.md",
+    "title": "CTF Forensics - iOS sysdiagnose 裁剪",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "sysdiagnose 归档结构与 system_logs.logarchive",
+      "logarchive 的 tracev3 时间模型与完整性判据",
+      "panic/analytics 与 powerlog 的交叉验证",
+      "裁剪窗口与设备活动的对齐方法",
+      "采集完整性校验的边界"
+    ],
+    "signals": [
+      "sysdiagnose 顶层时间戳与 `system_logs.logarchive` 起始时间相差数小时",
+      "`log show` 的 `=== system boot` 数量少于 `Analytics` 里记录的崩溃次数",
+      "分钟桶出现连续 10 分钟以上空窗，空窗前后均有高频日志",
+      "`Analytics` 中 `.ips` 的 `timestamp` 落在 logarchive 空窗内",
+      "`powerlogs/*.PLSQL` 在空窗时段有表行，说明设备并未休眠",
+      "归档内 `*.tracev3` 数量与体积明显低于同型号同版本基线",
+      "`Info.plist` 的 `Build` 与题面设备版本不一致，疑似换机拼接",
+      "归档内个别文件 mtime 早于生成时刻数天，疑似替换"
+    ],
+    "load_when": "题面给出 iOS sysdiagnose 或 `system_logs.logarchive`，需要判断日志是否被裁剪、裁剪在哪一段、以及能否用 panic/powerlog 交叉补位时加载本文"
+  },
+  {
+    "file": "forensics-syslog-inode-truncation.md",
+    "title": "CTF Forensics - syslog/auth.log 截断与 inode 证据",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "truncate、copytruncate 与 rm 重建的 inode 差异",
+      "wtmp/utmp/lastlog 二进制账本的结构与矛盾",
+      "auditd 停止与内核审计状态的两面性",
+      "eBPF/LKM 隐藏的版本边界与检测面",
+      "文件系统级残留与日志转发副本"
+    ],
+    "signals": [
+      "auth.log 大小为 0 而 inode 的 btime 早于 mtime 数周",
+      "syslog 行数与文件大小比例异常，或文件尾部有 NUL 填充",
+      "wtmp 中某用户的登录在 auth.log 中完全没有对应记录",
+      "lastlog 显示从未登录，但 journal 里有该用户的 session opened",
+      "auditctl -s 显示 enabled=1 但 audit.log 在数小时前停止增长",
+      "rpm -V audit 或 dpkg -V auditd 报出被修改的二进制",
+      "bpftool prog show 存在挂到 getdents64 的可疑程序",
+      "/proc/modules 与 /sys/module 的模块列表数量不一致"
+    ],
+    "load_when": "发现日志文件被清空、登录记录互相矛盾或审计与内核状态不符时，判断是截断伪造、账本编辑还是内核级隐藏"
+  },
+  {
+    "file": "forensics-sysmon-handle-duplication.md",
+    "title": "CTF Forensics - Sysmon 句柄复制与 ETW 对象篡改",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Sysmon 进程/驱动/私有 ETW 会话三段结构与事件来源分工",
+      "停服、杀进程、改配置、会话控制、句柄与对象篡改五类致盲路径",
+      "SystemExtendedHandleInformation 枚举到 NtDuplicateObject 的对象级原语",
+      "缺口形状判读：全盲、半盲、选择性盲的区分",
+      "Sysmon 13–15 版本窗口与 2026 年失效分层"
+    ],
+    "signals": [
+      "Sysmon EID 1 在窗口内整段缺失，但 EID 4/16 与 4688 正常",
+      "`logman query -ets` 中 Sysmon 私有会话消失而 Sysmon64 仍在运行",
+      "System 日志无 7036/7034，但 Sysmon 事件流出现整齐的起点断口",
+      "Sysmon EID 10 出现对 Sysmon64.exe 的 PROCESS_DUP_HANDLE 访问",
+      "Sysmon EID 25（ProcessTampering）存在但对应 EID 1 缺失",
+      "`HKLM\\SYSTEM\\CurrentControlSet\\Services\\SysmonDrv\\Parameters\\Config` 的 LastWrite 与 EID 16 不匹配",
+      "Sysmon64.exe 的 .text 页变成私有无备份页，与磁盘副本哈希不一致",
+      "同一时段 4688 有 cmd/powershell 创建，Sysmon 侧 0 条 EID 1"
+    ],
+    "load_when": "目标主机 Sysmon 服务在跑但事件流出现整段或按 EventID 的选择性缺失，需要判断是配置过滤、停服、ETW 会话控制还是进程内对象篡改导致，并从其他证据源反推缺口窗口时加载本文"
+  },
+  {
+    "file": "forensics-systemd-unit-cleanup.md",
+    "title": "CTF Forensics - systemd unit/timer 痕迹清除",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "journal 中 unit 相关字段与历史名反查",
+      "unit 文件删除后仍存在的五处残留",
+      "daemon-reload 与 start/stop 的时间线锚点",
+      "包管理回执与文件系统 ctime 证据",
+      "timer 的 monotonic 时间与 stamp 文件"
+    ],
+    "signals": [
+      "`journalctl -F _SYSTEMD_UNIT` 里出现某 unit，而 `/etc/systemd/system` 下无对应文件",
+      "`systemctl status <name>` 报 `could not be found`，但 journal 仍有该 unit 的 `Starting`/`Started`",
+      "`/sys/fs/cgroup/system.slice/<unit>.service/` 目录存在且 `cgroup.events` 为 `populated 0`",
+      "`/var/lib/systemd/timers/stamp-<unit>` 存在但无同名 `.timer`",
+      "`/etc/systemd/system/*.wants/` 里有悬空软链指向不存在的 unit",
+      "`/run/systemd/units/invocation:<unit>` 的软链目标与 `_SYSTEMD_INVOCATION_ID` 对不上",
+      "`rpm -Va` 报某 unit 文件 `missing`，而 `/var/log/dpkg.log` 无 remove 记录",
+      "`journalctl --verify` 报段文件损坏或 `seqnum` 不连续"
+    ],
+    "load_when": "现场出现「有运行痕迹但没有 unit 文件」或「unit 文件在但没有启用记录」的任一侧矛盾时，用本文判断是正常删除、临时 unit、还是日志被裁与被伪造，并补齐时间线与包管理证据"
+  },
+  {
+    "file": "forensics-tcc-db-tamper.md",
+    "title": "CTF Forensics - TCC.db 篡改与授权伪造",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "系统库与用户库的权限域差异及 SIP 边界",
+      "access 表字段语义与哪些列可以被伪造",
+      "EndpointSecurity tcc_modify 覆盖与漏报",
+      "WAL/freeblock 里被删授权行的恢复",
+      "Sequoia 之后 responsible process 导致的伪造失效"
+    ],
+    "signals": [
+      "access 表中 auth_value=2 但 csreq 为 NULL",
+      "last_modified 晚于当前 boot 时间或落在未来",
+      "同一 (service, client) 出现两条 auth_value 相反的授权行",
+      "client_type=1 的 client 路径在磁盘上不存在",
+      "auth_reason 取值不在 2/3/4/6 之内（非用户同意/用户设置/系统设置/MDM）",
+      "TCC.db 的 mtime 与 unified log 中 tccd 的最后一条活动时间对不上",
+      "csrutil status 显示 disabled，或 NVRAM 中 csr-active-config 非零"
+    ],
+    "load_when": "目标出现上述信号、需要判断授权行是伪造还是 tccd 正常写入，或需要从 WAL/空闲页恢复被删授权、从 responsible process 语义反推伪造失效原因时加载本文"
+  },
+  {
+    "file": "forensics-tcp-reassembly-evasion.md",
+    "title": "CTF Forensics - TCP 分段/重叠/分片规避",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "OS、NIDS 与端点三套重组策略的差异矩阵",
+      "TCP 重叠的三种几何与 insertion/evasion 语义",
+      "TTL 与路径差异制造单向可见性",
+      "IP 分片重叠、微小分片与重组超时",
+      "序号图、SACK 与端点日志的三角校验"
+    ],
+    "signals": [
+      "同一方向两个段的序号区间重叠，且重叠部分载荷字节不同",
+      "tcp.analysis.retransmission 与 out_of_order 在同一流上大量并存",
+      "重叠段的 TTL 比同流其它段小 1–2，且端点从未确认该段",
+      "IPv4 分片重叠区间内数据不同，首片 MF=1 但总长异常短",
+      "端点 bytes_received 大于 pcap 重组出的应用层字节数",
+      "同一请求在 IDS 日志里是正常路径，在应用日志里是穿越路径",
+      "流中出现大量 1 字节载荷的小段，且序号连续无空洞",
+      "分片在 ipfrag_time 内未集齐，端点却完整收到了数据报"
+    ],
+    "load_when": "pcap 中同一 TCP 流序号重叠、载荷矛盾或分片异常，需要判断是链路故障、NIDS 误报还是刻意规避重组时加载本文"
+  },
+  {
     "file": "forensics-tls-decrypt.md",
     "title": "CTF Forensics - PCAP 中的 TLS 解密与明文恢复",
     "categories": [
@@ -2969,6 +4729,180 @@
     "load_when": "pcap 中出现 TLS/QUIC 握手与加密应用数据，需要判断能否用 keylog 或服务器私钥还原明文时加载本文"
   },
   {
+    "file": "forensics-tls-ja-fingerprint-spoof.md",
+    "title": "CTF Forensics - TLS 指纹伪装（JA3/JA4/uTLS）",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "JA3/JA3S 的取值构造与三类失稳源",
+      "JA4 排序哈希的设计取舍与可伪造性",
+      "uTLS 对齐浏览器 ClientHello 的路径与马脚",
+      "TLS、HTTP/2、TCP-IP、UA-CH 四层一致性交叉",
+      "TLS 1.3 与 ECH 对握手可见性的改写"
+    ],
+    "signals": [
+      "同一源 IP 连续握手的 JA3 各不相同而 JA4 完全一致",
+      "JA4 落在 Chrome 模板但两次 ClientHello 字节序完全相同",
+      "JA4 为浏览器值而 HTTP/2 SETTINGS 呈现 Go 默认参数",
+      "TCP TTL=64、窗口 64240 与 JA4 声明的操作系统矛盾",
+      "ALPN 仅 http/1.1 而 UA 声称 Chrome 120 以上",
+      "session_ticket 扩展常驻但票长恒为 0",
+      "TLS 1.2 流中证书 CN 与 HTTP Host 指向不同域",
+      "ClientHello 携带 0xfe0d 且 outer SNI 为公共名而非目标域"
+    ],
+    "load_when": "PCAP 里 TLS 指纹与 UA、Host、TTL、HTTP/2 参数互相矛盾，需要判断这是 uTLS 伪装、采集丢包还是中间盒改写时加载本文"
+  },
+  {
+    "file": "forensics-tpm-measuredboot-tamper.md",
+    "title": "CTF Forensics - TPM 与 Measured Boot 日志篡改",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "TCG 度量日志结构与 PCR 重放对账",
+      "TPM quote、nonce 与 AK 信任链",
+      "MeasuredBoot 目录删除与 vTPM 快照回滚",
+      "SRTM/DRTM 的 PCR 分层与伪造边界",
+      "BitLocker 保护器配置与度量缺口的关联"
+    ],
+    "signals": [
+      "PCR 值为非零但 System32/LogFiles/MeasuredBoot 目录为空或只剩 0 字节日志",
+      "度量日志重放结果与 tpm2_pcrread 实测值在 PCR[0]/[4]/[7] 处失配",
+      "TPMS_ATTEST 中的 nonce 与取证方现场下发值不等，或 quote 时钟早于采集开始",
+      "EV_SEPARATOR 事件缺失、事件序号断裂或条目数少于 lastEventNumber",
+      "同一 vTPM 两次采集 PCR[11] 由非零回退到启动初值",
+      "BitLocker 保护器从 TPM+PIN 降为仅 TPM，或存在挂起保护的记录",
+      "系统日志出现 TPM 清除动作后紧跟 AK 证书变更",
+      "UsnJrnl 中出现 MeasuredBoot 下 .log 的删除记录但 MFT 无对应项"
+    ],
+    "load_when": "遇到 PCR 与度量日志对不上、MeasuredBoot 目录异常为空、quote 中的 nonce 不可信或 vTPM 有回滚迹象，需要判定缺口是删除、裁剪还是回滚造成时加载本文"
+  },
+  {
+    "file": "forensics-uefi-spi-bootkit-trace.md",
+    "title": "CTF Forensics - UEFI/SPI flash bootkit 痕迹清除",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "SPI flash 与固件卷布局",
+      "bootkit 落点与持久化",
+      "Secure Boot 签名链校验",
+      "TPM PCR 与事件日志对账",
+      "清除动作后的证据缺口"
+    ],
+    "signals": [
+      "UEFITool 中多出未签名的 freeform 卷或 FFS 文件",
+      "SPI dump 字节数与 flash 芯片 datasheet 容量不符",
+      "BootOrder 指向不存在的设备路径或未知 EFI 文件",
+      "事件日志中 PCR[7] 条目少于预期 db/dbx 更新",
+      "dmesg 的 EFI 行缺失或时间戳晚于内核启动",
+      "fwupd 记录的固件版本与厂商发布记录不一致",
+      "同批次机器的 BIOS region 哈希互不相同",
+      "OptionROM 出现在启动链但无对应策略记录"
+    ],
+    "load_when": "样本给出 SPI/BIOS dump、固件更新日志或启动异常，需要判断是否存在固件级植入、清除动作留下了哪些缺口时加载本文"
+  },
+  {
+    "file": "forensics-unifiedlog-erase.md",
+    "title": "CTF Forensics - macOS unified log 删除与 log erase",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "tracev3/uuidtext/timesync 三件套的互相依赖与断口指纹",
+      "log erase 与 log config 裁剪的作用面差异",
+      "logarchive 与第三方日志副本的取证价值",
+      "FSEvents 与 APFS 快照对日志缺口的补位",
+      "mach 绝对时间、boot UUID 与墙上时钟的换算链"
+    ],
+    "signals": [
+      "log show 有输出但大量条目显示 <compose failure> 或只有裸 UUID 没有进程名",
+      "/var/db/diagnostics 下 tracev3 序号回退且目录 birthtime 晚于系统安装时间",
+      "/var/db/uuidtext 为空，或缺少与目标 boot UUID 对应的 dsc 目录",
+      "/var/db/diagnostics/timesync 目录为空，事件时间无法落到墙上时钟",
+      "com.apple.logd 启动记录存在，但中间数小时到数天完全无任何条目",
+      "/Library/Preferences/Logging/Subsystems 下出现非 Apple 下发的 Level=Off plist",
+      "logarchive 的 Info.plist 采集时间晚于目标事件时间，归档内首条记录却更晚"
+    ],
+    "load_when": "目标出现上述信号、需要判断日志缺口由 erase/裁剪/关级别造成，或需要从归档副本与文件系统侧反推被删时间段时加载本文"
+  },
+  {
+    "file": "forensics-usn-journal-deletion.md",
+    "title": "CTF Forensics - USN Journal 删除与截断",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "反取证",
+      "USN 变更日志",
+      "NTFS 元数据",
+      "证据缺口",
+      "日志截断"
+    ],
+    "signals": [
+      "$UsnJrnl 文件记录存在但 $J 流逻辑大小为 0",
+      "fsutil usn queryjournal 报 FirstUsn < LowestValidUsn",
+      "$MFT 每条记录的 $STANDARD_INFORMATION 尾部 Usn 字段全为 0",
+      "$UsnJrnl:$Max 仍保留参数而 $J 已空",
+      "USN 时间线中 NextUsn 远大于最后一条记录的 Usn",
+      "已删除文件在 $MFT 可恢复但 USN 里没有 FILE_DELETE",
+      "事件日志出现两次开机记录而 USN 覆盖窗口被跳过"
+    ],
+    "load_when": "题目给出 NTFS 卷镜像并要求判断变更日志是否被删除、截断或重新启用，或需要解释\"为什么某个文件的删除记录查不到\"时加载"
+  },
+  {
+    "file": "forensics-vad-private-rx-hiding.md",
+    "title": "CTF Forensics - VAD 树摘除与私有 RX 隐藏",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "VAD 树",
+      "_MMVAD_SHORT",
+      "VadRoot",
+      "私有可执行内存",
+      "页表漫游",
+      "PFN 数据库"
+    ],
+    "signals": [
+      "vadinfo 枚举的区间数少于 memmap 里已映射的页数",
+      "PTE 存在但 VadRoot 树中找不到覆盖该 Vpn 的节点",
+      "EPROCESS 偏移 0x568 的 VadCount 与遍历节点数不一致",
+      "CommitCharge 非零而私有 VAD 的 CommitCharge 之和为零",
+      "_MMVAD_SHORT.VadNode 的 ParentValue 低位颜色位异常",
+      "malfind 无输出但 memmap 中存在可执行私有页",
+      "线程 Win32StartAddress 落在任何 VAD 都不覆盖的区间",
+      "VadHint 指向的节点不在树上"
+    ],
+    "load_when": "遇到内存镜像里存在可执行私有页但 vadinfo 查不到对应区间、vadinfo 与 memmap 结果对不上，或需要判断 VAD 节点是被摘除还是仅改了保护标志时加载。"
+  },
+  {
+    "file": "forensics-vm-snapshot-merge.md",
+    "title": "CTF Forensics - 虚拟机快照与差分盘合并",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "VMDK 描述符与 CID/parentCID 链结构",
+      "VHDX Parent Locator 与检查点文件族",
+      "consolidate/merge 的落盘语义与残留",
+      "回滚造成的时间线矛盾与跨层证据",
+      "孤儿 delta 与链断裂的恢复窗口"
+    ],
+    "signals": [
+      "描述符里 parentCID 与父盘 CID 不相等，vmkfstools 报父盘不匹配",
+      "目录存在 000001.vmdk 或 avhdx 却没有 vmsd/vmcx 里的快照条目",
+      "vmsd 的 snapshot 计数与磁盘链层数不一致",
+      "guest 内 Kernel-General 12/13 的启动次数多于宿主侧电源事件",
+      "guest 盘符内文件 mtime 落在宿主 vmdk mtime 之后",
+      "vmem/vmrs 文件存在但 vmsn 缺失，说明内存状态被单独删除",
+      "qemu-img info 报 backing file not found 或链深与预期不符",
+      "合并后父盘 CID 等于子盘旧 CID，而父盘 inode 时间被整体刷新"
+    ],
+    "load_when": "遇到虚拟机目录、残缺快照链、差分盘合并痕迹，需要判断回滚是否抹掉了 guest 内证据、以及链上缺了哪一层时加载本文"
+  },
+  {
     "file": "forensics-vmdk-vhdx.md",
     "title": "CTF Forensics - VMDK/VHDX 虚拟磁盘解析",
     "categories": [
@@ -2992,6 +4926,31 @@
       "qemu-img info 报 backing file 或 invalid header"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "forensics-vss-diff-area-deletion.md",
+    "title": "CTF Forensics - VSS 删除与差异区清理",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "VSS 差异区（store）与 catalog 的落盘布局",
+      "vssadmin、diskshadow、CIM 三条删除路径的痕迹差异",
+      "copy-on-write 旧块在空闲簇中的残留判据",
+      "系统保护注册表开关与 FilesNotToSnapshot 预清空",
+      "勒索前置行为链的时间线重建"
+    ],
+    "signals": [
+      "`vssadmin list shadows` 为空但 System Volume Information 下有 GB 级 `{GUID}{3808876b-...}` 文件",
+      "Application 日志出现 Volsnap 源事件 25，且同时段快照消失",
+      "Security 4688 或 Sysmon EID 1 出现 `vssadmin.exe delete shadows /all /quiet`",
+      "catalog 文件 `{3808876b-c176-4e48-b7ae-04046e6cc752}` 仍在但 `vssadmin list shadows` 无条目",
+      "`$UsnJrnl:$J` 中 System Volume Information 出现 FILE_DELETE 或 DATA_TRUNCATION 记录",
+      "注册表 `SystemRestore` 下出现 `DisableSR=1`，且 `_restore{GUID}` 目录残留 RP 文件",
+      "卷偏移 0x1E00 的 VSS 卷头标识 GUID 仍在，与空 catalog 形成矛盾",
+      "`Control\\BackupRestore\\FilesNotToSnapshot` 被写入目标路径，快照始终不含该文件"
+    ],
+    "load_when": "镜像里快照列表为空但 System Volume Information 仍有大文件、或需要判断删除卷影副本的落盘后果与反推路径时加载"
   },
   {
     "file": "forensics-windows-amcache.md",
@@ -3267,6 +5226,31 @@
       "Prefetch"
     ],
     "load_when": "题目给出 Windows 事件日志、注册表 hive、Prefetch/Amcache、NTFS 镜像、内存转储，或需要重建主机时间线时加载。"
+  },
+  {
+    "file": "forensics-wtmp-utmp-editing.md",
+    "title": "CTF Forensics - wtmp/utmp/lastlog 编辑",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "struct utmp 的二进制布局与字段偏移",
+      "登录会话的 ut_type 序列与 wtmp 追加语义",
+      "utmpdump 往返、dd 覆写与 lastlog 稀疏文件",
+      "last、sshd、journald、lastlog 四处交叉判据",
+      "btmp、faillock 与轮转副本的旁路证据"
+    ],
+    "signals": [
+      "wtmp 文件长度不是 384 的整数倍",
+      "last 输出有 USER_PROCESS 而没有配对的 DEAD_PROCESS",
+      "lastlog 的 ll_time 晚于 wtmp 里同用户最后一条记录",
+      "wtmp 里的 ut_pid 指向一个已不存在的进程",
+      "journalctl 有 Accepted publickey 而 last 无对应会话",
+      "wtmp 的 inode 变化且 mtime/ctime 集中在同一秒",
+      "btmp 为空但 auth.log 里有连续 Failed password",
+      "last 打印的 wtmp begins 晚于 /proc/uptime 推算的开机时间"
+    ],
+    "load_when": "目标出现登录记录缺失、last 与 journald 或 sshd 日志对不上、lastlog 与 wtmp 矛盾，需要判断是截断了 wtmp、改写了单条记录，还是容器/无 utmp 环境导致根本没有记录，以及取证方如何从 inode、稀疏文件与转发副本补洞时加载本文"
   },
   {
     "file": "forensics-zfs-forensics.md",
@@ -4378,32 +6362,6 @@
       "出现 `constructor.constructor('return process')()` 取值链"
     ],
     "load_when": "拿到仅由极少数符号构成、变量名无意义或含颜文字的 JS 文件时加载，用于判定混淆器家族并还原出可读逻辑与 flag"
-  },
-  {
-    "file": "misc-linux-anti-forensics.md",
-    "title": "CTF Misc - Linux 日志与审计反取证",
-    "categories": [
-      "misc"
-    ],
-    "topics": [
-      "journald 存储布局与 FSS 封印",
-      "auditd 规则锁定与丢失面",
-      "chattr +i/+a 与 FS_IOC_SETFLAGS",
-      "ctime 伪造与 ext4 journal 残留",
-      "utmp/lastlog 二进制结构偏移",
-      "远端 syslog 与 audisp-remote 副本"
-    ],
-    "signals": [
-      "`journalctl --verify` 输出 `Missing data object` 或 `File corruption`",
-      "`lsof +L1` 中 rsyslogd 或 auditd 持有已删除的 `.log` 文件",
-      "`/var/log/auth.log` 大小为 0 但 inode 与 mtime 仍持续变化",
-      "`auditctl -s` 显示 `enabled 2` 且 `lost` 计数非 0",
-      "`lsattr /var/log/auth.log` 返回 `----i---------e----`",
-      "`stat -c '%y %z'` 中 mtime 早于 ctime 超过一年",
-      "`journalctl --list-boots` 的 boot 序号出现缺口",
-      "`/etc/rsyslog.d/*.conf` 中出现 `@@10.0.0.5:514` 或 6514"
-    ],
-    "load_when": "需要清理或伪造 Linux 主机上的登录、审计与操作痕迹，或判断某条日志是否已有远端副本、删掉之后还能不能恢复时加载"
   },
   {
     "file": "misc-linux-ebpf-evasion.md",
@@ -5879,31 +7837,6 @@
     "load_when": "需要评估目标机器的可观测面、决定先降噪还是换执行链时加载；也可用于自查实验机的日志与 ETW 覆盖是否足以复现检测"
   },
   {
-    "file": "misc-windows-etw-patching.md",
-    "title": "CTF Misc - ETW 与 ETW-TI 补丁对抗",
-    "categories": [
-      "misc"
-    ],
-    "topics": [
-      "ETW 用户态写入路径",
-      "EtwEventWrite stub 补丁",
-      "ETW-TI 内核 provider",
-      "provider GUID 与消费者分工",
-      "遥测缺口与自洽性校验",
-      "EventPipe 与 EventSource 通道"
-    ],
-    "signals": [
-      "ntdll!EtwEventWrite 的首字节为 0xC3，或为 0x33 0xC0",
-      "logman query -ets 中看不到 Microsoft-Windows-Threat-Intelligence 会话",
-      "logman start 以该 provider GUID 开会话时报 Access is denied",
-      "进程存在 PowerShell 执行痕迹，但 4104 与 4688 同时为空",
-      "dotnet-trace 能抓到该进程的 runtime 事件，而 .etl 里对应时间段为空",
-      "EDR agent 内有周期性读取 ntdll 代码段的线程（线程起始地址不在模块内）",
-      "Sysmon 事件 1/3 正常，而该进程的 .NET/脚本事件为零"
-    ],
-    "load_when": "载荷需要压掉日志、或发现 EDR 依赖 ETW-TI 遥测时，判断 patch 位是否可行、哪些通道根本关不掉、以及关掉后会在哪一层被反查时加载"
-  },
-  {
     "file": "misc-windows-indirect-syscalls.md",
     "title": "CTF Misc - 直接与间接系统调用（Syscall Stub 与门控）",
     "categories": [
@@ -6032,31 +7965,6 @@
       "COFF Machine 为 0x8664 而 OptionalHeader.Magic 为 0x10b"
     ],
     "load_when": "需要只靠文件就判断 PE 是否被人为改过头部、节区或导入表，或反推静态引擎与签名策略为何放行或拦截时加载；适合样本初筛与免杀效果评估"
-  },
-  {
-    "file": "misc-windows-powershell-logging.md",
-    "title": "CTF Misc - PowerShell 日志绕过（4104/转录/CLM）",
-    "categories": [
-      "misc"
-    ],
-    "topics": [
-      "4104 脚本块日志字段语义",
-      "模块日志与转录配置",
-      "编码命令为何仍被记录",
-      "PowerShell v2 引擎降级现状",
-      "CLM 与 __PSLockDownPolicy",
-      "4104 与 4688 交叉验证"
-    ],
-    "signals": [
-      "Microsoft-Windows-PowerShell/Operational 中持续出现事件 4104",
-      "4688 的命令行含 -EncodedCommand 且为 base64",
-      "Documents 目录存在 PowerShell_transcript.* 文件",
-      "$ExecutionContext.SessionState.LanguageMode 返回 ConstrainedLanguage",
-      "环境变量 __PSLockDownPolicy 值为 4",
-      "Get-WindowsOptionalFeature 显示 MicrosoftWindowsPowerShellV2 已禁用",
-      "运行 powershell.exe -Version 2 立即退出且无 400 事件"
-    ],
-    "load_when": "需要通过 PowerShell 落地执行但目标开了脚本块日志、或拿到一批 4104/4688 事件要判断攻击面时加载；用于确认哪些日志面真的会记、v2 降级是否还成立、以及怎么用事件差异反推执行链"
   },
   {
     "file": "misc-windows-ppid-spoofing.md",

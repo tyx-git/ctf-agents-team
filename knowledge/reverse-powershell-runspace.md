@@ -25,7 +25,7 @@ load_when: "目标出现无文件的 PowerShell 执行、4104/AMSI 事件与进�
 > **最后更新**：2026-12-14
 > **覆盖**：Runspace 对象模型、4104/4103 日志关系、AMSI 可见性、Add-Type/反射加载差异、宿主与语言模式约束；不覆盖 PowerShell 语法基础与具体 C2 框架
 > **参考**：Microsoft PowerShell Hosting Quickstart、about_Logging_Windows、AMSI 文档、MITRE ATT&CK T1059.001
-> **边界**：与 `knowledge/misc-windows-powershell-logging.md` 的分工：该文讲日志通道、GPO 与事件字段全集，本文只讲“Runspace 内存执行”这一路径如何被看见、哪里仍有缺口
+> **边界**：与 `knowledge/forensics-powershell-logging-evasion.md` 的分工：该文讲日志通道、GPO 与事件字段全集，本文只讲“Runspace 内存执行”这一路径如何被看见、哪里仍有缺口
 
 **目录**
 
