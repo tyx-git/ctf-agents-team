@@ -7,7 +7,7 @@ topics:
   - global 键驻留与隐蔽路由
   - V8 堆快照与进程侧取证
 signals:
-  - 访问日志出现 Accept: gzipp 这类拼写异常的请求头且返回 204/自定义头
+  - 访问日志出现 Accept/Accept-Encoding 拼写异常的请求头且返回 204/自定义头
   - globalThis 上出现 p_<32位十六进制> 形式的异常键
   - http.Server.prototype.emit.toString() 显示包装函数而非原生代码
   - next-server 进程 uptime 远长于容器/部署时间

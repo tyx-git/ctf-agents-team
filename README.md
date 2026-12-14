@@ -599,7 +599,8 @@ ctf-agents-team/
     ├── bootstrap-linux.sh      ← Tool installation script (pyenv + full baseline)
     ├── AddExp.py               ← Unified exp append — syncs ~/.claude and ~/.codex stores
     ├── ClearExp.py             ← Clean exp_candidate.jsonl + credential scan
-    └── CheckFiles.py           ← Strong file existence check + engineering validation
+    ├── CheckFiles.py           ← Strong file existence check + engineering validation
+    └── CheckKnowledgeRag.py    ← RAG parse check for knowledge frontmatter (update_failed 先看这里)
 ```
 
 ## Prerequisites
@@ -650,6 +651,8 @@ The skill searches this library during reconnaissance and appends new entries af
    {"file": "pwn-stack-rop.md", "title": "CTF Pwn - Stack ROP 与 Ret2* 攻击", "categories": ["pwn"], "topics": ["...", "..."], "signals": ["...", "..."], "load_when": "遇到栈溢出/ROP 时"}
    ```
 3. Optionally add a row to `references/orchestrator-playbook.md` (知识加载指南) for human navigation.
+
+Before indexing, run `python scripts/CheckKnowledgeRag.py --all`（或 `--commits N` 只看最近提交新增）。它直接调用 RAG 的解析器：`title`/`load_when` 必须是非空字符串，`categories`/`topics`/`signals` 必须是非空字符串数组——YAML 里未加引号的 `- 文本: 文本` 会被解析成 mapping，索引时报 `items must be non-empty strings`。
 
 CI checks that every `knowledge/*.md` is indexed, that all six frontmatter keys exist, and that all relative links resolve.
 

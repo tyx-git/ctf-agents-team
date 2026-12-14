@@ -7,7 +7,7 @@ topics:
   - 匿名载体在 /proc 下的审计痕迹
   - 无文件 payload 的落地与取证对抗
 signals:
-  - maps 中出现 /dev/shm 或 /memfd: 路径且带 (deleted) 后缀
+  - maps 中出现 /dev/shm 或 /memfd 路径，且带 (deleted) 后缀
   - 目标只给 fd 不给路径，需要靠 /proc/pid/fd 反推载体
   - 题目出现 secretmem、memfd_secret 或"秘密内存"字样
   - ptrace/process_vm_readv 读某段映射始终 EFAULT

@@ -218,7 +218,8 @@ for msg in can.Bus(interface='socketcan', channel='vcan0'):
 ```bash
 # ICSim 造车：仪表盘 + 控制面板
 git clone --depth 1 https://github.com/zombieCraig/ICSim && cd ICSim && make
-./icsim vcan0 & ./controls vcan0 &            # 方向键加速，观察 244/224/3D0 帧变化```
+./icsim vcan0 & ./controls vcan0 &            # 方向键加速，观察 244/224/3D0 帧变化
+```
 
 ## 易错点与验证
 
