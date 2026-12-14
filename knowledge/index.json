@@ -5521,6 +5521,56 @@
     "load_when": "附件是三维模型、G-code 或点云，需要把几何数据渲染成文字/轨迹，或检查二进制冗余字段与容器附加数据时加载本文"
   },
   {
+    "file": "misc-access-accdb.md",
+    "title": "CTF Misc - Access .accdb 宏投递",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "AutoExec 宏",
+      "MSysAccessStorage",
+      "MSACCESS.EXE",
+      "Trust Center 宏设置",
+      "ACE 页结构"
+    ],
+    "signals": [
+      "头部为 00 01 00 00 且偏移 4 起是 Standard ACE DB",
+      "MSysObjects 里出现 Type=-32766 的 AutoExec 对象",
+      "MSysAccessStorage 表存在且含大二进制记录",
+      "MSACCESS.EXE 派生出 cmd.exe 或 wscript.exe",
+      "Access\\Security\\VBAWarnings 被置为 1",
+      "信任位置指向 UNC 或用户可写目录",
+      "同目录残留 .laccdb 锁文件",
+      "olevba 报无宏但页数据里能搜到 AutoExec"
+    ],
+    "load_when": "题目给出一份 .accdb/.mdb、Access 相关的进程时间线或宏告警日志，需要判断宏藏在哪里、AutoExec 为什么没触发、以及 2022 年后的 Internet 宏阻断如何影响这条投递链时加载本文。"
+  },
+  {
+    "file": "misc-adcs-esc1-esc8.md",
+    "title": "CTF Misc - AD CS ESC1 与 ESC8 证书攻击",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "AD CS 证书模板",
+      "ESC1 可控 SAN",
+      "ESC8 NTLM 中继",
+      "PKINIT 证书登录",
+      "4886/4887 取证"
+    ],
+    "signals": [
+      "证书模板的 msPKI-Certificate-Name-Flag 含 ENROLLEE_SUPPLIES_SUBJECT",
+      "Domain Users 或 Authenticated Users 对模板有 Enroll 权限且无需审批",
+      "CA 上安装了 Certificate Authority Web Enrollment 角色，存在 /certsrv 端点",
+      "申请结果里 Subject 与请求者身份不一致，SAN 出现管理员 UPN",
+      "CA 主机上 4624 类型 3 的来源是发起中继的主机而非 DC",
+      "certutil -CAInfo 显示 Web Enrollment 使用 NTLM/Negotiate",
+      "Event 4886 请求量与 4887 颁发量在同一时间窗内不匹配",
+      "KDC 日志出现 PKINIT 预认证且 4768 的证书映射主体是普通账户"
+    ],
+    "load_when": "题目给出域环境、CA 或证书模板、/certsrv 端点、PKINIT 登录痕迹，需要判定 ESC1 可控 SAN 或 ESC8 NTLM 中继并还原证书滥用链时加载。"
+  },
+  {
     "file": "misc-ais-ship.md",
     "title": "CTF Misc - AIS 船舶报文解析",
     "categories": [
@@ -5545,6 +5595,84 @@
     "load_when": "输入出现 AIVDM/AIVDO 语句、需要还原船舶轨迹或从船名等自由文本字段取隐藏数据时加载"
   },
   {
+    "file": "misc-android-hiddenapi-bypass.md",
+    "title": "CTF Misc - Android hiddenapi 绕过",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "hiddenapi",
+      "VMRuntime",
+      "非 SDK 接口限制",
+      "反射与 Unsafe",
+      "ART 运行时",
+      "logcat 检测"
+    ],
+    "signals": [
+      "logcat 出现 Accessing hidden ... (blocked, reflection, denied)",
+      "崩溃栈顶层是 NoSuchMethodException 且方法名是 @hide 成员",
+      "APK 里出现 dalvik/system/VMRuntime 或 setHiddenApiExemptions 字符串",
+      "targetSdk 与设备 API level 的组合正好落在 max-target-<s> 的过期区间",
+      "native 库 dlsym 引用 libart.so 或 _ZN3art 前缀符号",
+      "settings get global hidden_api_policy 返回 0 或 1",
+      "进程 maps 出现 liblsplant、libfrida 等注入段",
+      "Android 16（API 36）设备上使用旧豁免前缀后仍被拒"
+    ],
+    "load_when": "题目要求在 Android 应用或 CTF 样本里调用 @hide 接口、给出的崩溃是 NoSuchMethodException/NoSuchFieldException，或需要判断某个 hiddenapi 绕过手法在 API 28–36 的哪一档仍然有效时加载。"
+  },
+  {
+    "file": "misc-android-play-integrity-bypass.md",
+    "title": "CTF Misc - Play Integrity 判定绕过",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Play Integrity API",
+      "IntegrityToken 判定链",
+      "DroidGuard 与 GMS",
+      "MEETS_* verdict",
+      "nonce 与 requestHash 校验",
+      "Frida 与 maps 检测"
+    ],
+    "signals": [
+      "dex 中出现 com/google/android/play/core/integrity/IntegrityManager",
+      "抓包看到 playintegrity.googleapis.com 的 decodeIntegrityToken 调用",
+      "logcat 出现 DroidGuard、IntegrityService 或 IntegrityTokenRequest 关键字",
+      "deviceRecognitionVerdict 只返回 MEETS_BASIC_INTEGRITY",
+      "appRecognitionVerdict 为 UNRECOGNIZED_VERSION",
+      "ro.build.tags=test-keys 且 ro.debuggable=1",
+      "/proc/self/maps 出现 frida-agent、gum-js-loop 或 memfd 可执行段",
+      "同一个 nonce 在两次请求中重复出现"
+    ],
+    "load_when": "题目出现 Play Integrity 校验、MEETS_* 判定、IntegrityToken 解析，或需要判断 root/模拟器隐藏是否足以拿到设备完整性档位时加载。"
+  },
+  {
+    "file": "misc-android-zygisk-denylist.md",
+    "title": "CTF Misc - Zygisk 与 DenyList 隐藏",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Magisk Zygisk 注入",
+      "DenyList 生效范围",
+      "mount namespace 卸载",
+      "KernelSU 与 APatch",
+      "maps 与 mountinfo 检测",
+      "Shamiko 白名单"
+    ],
+    "signals": [
+      "/proc/self/mountinfo 出现 debug_ramdisk、magisk 或 overlay 挂载",
+      "/data/adb/magisk 与 /data/adb/modules 目录存在",
+      "/proc/self/maps 出现 [anon:libzygisk.so] 或 memfd 命名段",
+      "magisk 可执行文件出现在 PATH 或 /debug_ramdisk 下",
+      "su --version 返回 MagiskSU、KernelSU 或 APatch 版本",
+      "ro.boot.verifiedbootstate 为 orange 或 yellow",
+      "dmesg 或 kallsyms 出现 kernelsu、apatch 符号",
+      "目标 App 的包列表里出现随机包名的 Magisk stub"
+    ],
+    "load_when": "题目要求判断 root/Magisk 隐藏是否生效、DenyList 是否够用，或需要在 Android 上对抗 maps/mountinfo 类检测时加载。"
+  },
+  {
     "file": "misc-anti-forensics-techniques.md",
     "title": "CTF Misc - 反取证与痕迹对抗",
     "categories": [
@@ -5565,6 +5693,83 @@
       "NTFS 卷存在 $UsnJrnl 但 USN 记录在某个时间点整体断裂"
     ],
     "load_when": "题目给出磁盘镜像/内存镜像并暗示\"有人清理过痕迹\"，或需要判断某份证据是否被篡改、被删除的文件能否恢复时加载本文"
+  },
+  {
+    "file": "misc-apk-signing-block-covert.md",
+    "title": "CTF Misc - APK Signing Block 隐蔽数据",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "APK Signing Block",
+      "APK Signature Scheme v2/v3",
+      "ID-value 对",
+      "zipalign",
+      "apksigner",
+      "隐性载荷"
+    ],
+    "signals": [
+      "最后一个 zip 条目结束处与 Central Directory 起点之间多出 N 字节空隙",
+      "EOCD 的 cdOffset 字段与按条目推算的 CD 起点不一致",
+      "apksigner verify 通过但 APK 比同源构建产物固定大出若干 KB",
+      "Signing Block 内出现非 0x7109871a 或 0xf05368c0 的 ID",
+      "zipalign -c 4 报 Verification FAILED 而 apksigner 仍通过",
+      "块内前 8 字节 size 与尾 8 字节 size 不相等",
+      "apkanalyzer files list 与 unzip -l 的清单一致但三者的 offset 对不上",
+      "重签名一次后块内容消失，说明它是签名后被追加进去的"
+    ],
+    "load_when": "题目给出体积异常但校验通过的 APK、要求在 APK 内藏/取一段不在 zip 条目里的数据，或需要判断某段载荷是签名块、zip 注释还是 v1 条目时加载。"
+  },
+  {
+    "file": "misc-appcertdlls.md",
+    "title": "CTF Misc - AppCertDlls 进程创建全局注入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "AppCertDlls",
+      "DLL 注入",
+      "Session Manager",
+      "持久化",
+      "CreateProcess",
+      "注册表 ACL"
+    ],
+    "signals": [
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\AppCertDlls 下出现指向非系统目录的字符串值",
+      "Sysmon 7 中同一个 Image 被 explorer.exe、svchost.exe、services.exe 等互不相关的进程反复加载",
+      "该 Image 路径不在 System32/WinSxS 下，且 Signed 字段为 false 或签名为非微软",
+      "ImageLoad 时间紧贴 ProcessCreate 之前，加载者是父进程而不是新建的子进程",
+      "线程栈上出现 kernelbase 的 CreateProcess 路径，其上方的模块正是该 DLL",
+      "SYSTEM hive 中 Session Manager\\AppCertDlls 键的 mtime 与系统补丁/装机时间不符",
+      "4657 注册表审计事件记录该键 SetValue，主体是普通用户 SID 而非 SYSTEM/TrustedInstaller",
+      "Amcache.hve 里该 DLL 的首次出现时间与键写入时间落在同一分钟"
+    ],
+    "load_when": "加载本文的条件：题目给出注册表 SAM/SYSTEM hive、Sysmon 7 映像加载日志或一组「同一 DLL 被大量进程加载」的记录，需要判断是否为 AppCertDlls 全局注入；或需要在授权环境验证该持久化点是否仍然生效、与 AppInit_DLLs/IFEO 如何区分时。"
+  },
+  {
+    "file": "misc-appexecutionalias-hijack.md",
+    "title": "CTF Misc - AppExecutionAlias 别名劫持",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "appexecutionalias",
+      "reparse-point",
+      "msix",
+      "uac",
+      "hijack"
+    ],
+    "signals": [
+      "用户在命令行敲 python、wt、winget 等未安装工具时仍能\"执行\"并弹出商店页面或报错",
+      "%LOCALAPPDATA%\\Microsoft\\WindowsApps 目录内出现 0 字节、无图标、无法复制的 exe 条目",
+      "fsutil reparsepoint query 显示标签为 AppExecLink（0x8000001b）",
+      "Get-Command 把某命令解析为 Application 且 Source 落在 WindowsApps 而非 Program Files",
+      "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths 下出现指向用户可写目录的条目",
+      "某用户目录的 PATH 前置了一个可写目录，其中放有与系统工具同名的 exe",
+      "Appx 包已卸载，但 HKCU\\Software\\Classes\\Local Settings\\...\\Packages 下仍残留包注册",
+      "Sysmon 1 的 Image 落在 WindowsApps 但 ParentImage 是 cmd.exe 或脚本宿主"
+    ],
+    "load_when": "当命令解析结果与文件系统所见不一致、用户在 WindowsApps 目录内发现可疑零字节 exe，或 CTF 要求判断别名与 App Paths 哪一层被劫持时加载本文。"
   },
   {
     "file": "misc-archives-compression.md",
@@ -5593,6 +5798,31 @@
       "encrypted archive"
     ],
     "load_when": "题目给加密/损坏/嵌套压缩包，需要口令恢复、明文攻击、CRC 爆破或结构修复。"
+  },
+  {
+    "file": "misc-atom-bombing.md",
+    "title": "CTF Misc - AtomBombing 全局原子表注入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "全局原子表",
+      "APC 注入",
+      "NtQueueApcThread",
+      "跨进程数据通道",
+      "EDR 可见面"
+    ],
+    "signals": [
+      "目标线程的 APC 队列里 NormalRoutine 指向 user32 的 GlobalGetAtomNameW 或 GlobalGetAtomNameA",
+      "全局原子表 0xC000-0xFFFF 区段出现大量长度接近 255 的高熵字符串项",
+      "注入进程对目标只做了极小规模的 VirtualAllocEx 加 WriteProcessMemory，载荷字节从不经过写内存调用",
+      "目标进程出现 MEM_PRIVATE 可写可执行页，内容为多个原子字符串按序拼接",
+      "目标线程处于可警报等待（SleepEx 或 WaitForSingleObjectEx 的 UserRequest 等待），随后从非模块地址开始执行",
+      "同一会话里原子表条目数在攻击前后突增又骤降，GlobalDeleteAtom 调用密集",
+      "ETW-TI 或内核审计里出现跨进程 NtQueueApcThread 排队，且调用方与目标线程不属于同一进程",
+      "目标进程崩溃时异常地址落在 user32 的原子 API 内部，栈上参数指向已释放页"
+    ],
+    "load_when": "遇到不通过写内存就能把载荷送进目标进程的注入题、内存镜像里出现大量等长原子字符串或 APC 例程是 GlobalGetAtomNameW、需要解释 APC 排队却无 CreateRemoteThread 的日志时加载。"
   },
   {
     "file": "misc-audio-video-forensics.md",
@@ -5696,6 +5926,32 @@
     "load_when": "题目涉及下注、赔率、资金曲线、随机结果预测或概率建模时加载"
   },
   {
+    "file": "misc-bits-notifycmdline.md",
+    "title": "CTF Misc - BITS NotifyCmdLine 回调执行",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "BITS",
+      "notifycmdline",
+      "持久化",
+      "svchost",
+      "qmgr 作业存储",
+      "作业所有权"
+    ],
+    "signals": [
+      "注册表 BITS 配置键下出现 NotifyCmdLine / SetNotifyCommandLine 一类字符串值",
+      "作业 XML 中出现 <NotifyCmdLine><Command> 与 <NotifyFlags> 组合",
+      "svchost.exe -k netsvcs 的直接子进程是 cmd.exe / powershell.exe / 非系统目录程序",
+      "Microsoft-Windows-Bits-Client/Operational 中 59 或 60 之后紧跟同一秒内的进程创建记录",
+      "%ALLUSERSPROFILE%\\Microsoft\\Network\\Downloader 下 qmgr*.dat 的 mtime 与大小增长，但无对应用户下载行为",
+      "bitsadmin /list /allusers 显示 owner 为 SYSTEM 且 state 为 TRANSFERRED、notify 命令行非空的作业",
+      "NotifyFlags 的 DWORD 值落在 0x1/0x2/0x3，而作业的字节传输量为 0",
+      "Sysmon 3 记录到 svchost.exe 向非常规 HTTP 端点的连接，且该连接没有浏览器父链"
+    ],
+    "load_when": "加载本文的条件：题目给出 BITS 作业列表、qmgr 存储文件、Bits-Client 事件或 svchost 异常子进程，需要判断通知命令行是否构成持久化回调；或需要在受限权限下用 BITS 作业做定时执行与 SYSTEM 上下文切换时。"
+  },
+  {
     "file": "misc-blockchain-forensics.md",
     "title": "CTF Misc - 链上取证：RLP、交易/收据结构、地址推导与蜜罐识别",
     "categories": [
@@ -5744,6 +6000,32 @@
     "load_when": "题目给出 BLE 抓包（pcap/btsnoop）、蓝牙 MAC/UUID 线索或需要连设备读写特征值取 flag。"
   },
   {
+    "file": "misc-bootexecute-native.md",
+    "title": "CTF Misc - BootExecute 原生应用加载",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "BootExecute",
+      "原生应用",
+      "Session Manager",
+      "smss.exe",
+      "启动链",
+      "持久化"
+    ],
+    "signals": [
+      "BootExecute 值中出现 autocheck autochk * 之外的额外行或路径",
+      "BootExecute 被改成 REG_SZ，或值里出现 %SystemRoot% 以外的绝对路径",
+      "出现名为 autocheck 或 autochk 的可执行文件但签名/路径与系统文件不符",
+      "System32 下存在 PE Subsystem=1(NATIVE) 且导入表只有 ntdll 的可执行文件",
+      "Session Manager 键的 mtime 异常，或 BootExecute 指向的文件已从镜像中删除",
+      "smss.exe 在启动早期创建了非系统映像子进程，且该进程无 Win32 事件痕迹",
+      "ControlSet001 与 CurrentControlSet 下的 BootExecute 内容不一致",
+      "注册表出现未文档化的 BootExecuteNoPnpSync 值并被非空填充"
+    ],
+    "load_when": "加载本文的条件：题目给出 SYSTEM hive 的 Session Manager 键、启动期进程列表或一个 Subsystem=NATIVE 的 PE，需要判断 BootExecute 是否被改写、原生应用为何绕过常规 EDR 与 Sysmon、以及它与驱动/服务/登录链持久化的分工差异。"
+  },
+  {
     "file": "misc-browser-forensics.md",
     "title": "CTF Misc - 浏览器取证",
     "categories": [
@@ -5780,6 +6062,31 @@
     "load_when": "拿到浏览器 profile 目录、History/Cookies 数据库或 .sqlite 文件，需要还原访问记录、解密凭据或找隐藏 flag 时。"
   },
   {
+    "file": "misc-catroot2-trust-poisoning.md",
+    "title": "CTF Misc - CatRoot2 与 CRL 缓存信任投毒",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "catroot2",
+      "catalog-signing",
+      "crl-cache",
+      "winverifytrust",
+      "authenticode"
+    ],
+    "signals": [
+      "C:\\Windows\\System32\\CatRoot2\\{F750E6C3-38EE-11D1-85E5-00C04FC295EE} 下 .cat 的 mtime 与系统安装时间不一致",
+      "catdb 只剩 edb.log 没有正常数据库文件，或体积远小于同版本基线",
+      "目标机无外网但 certutil -URLCache 里存在未过期的 CRL/OCSP 条目",
+      "Get-AuthenticodeSignature 返回 NotSigned，而 signtool verify /pa 通过（目录签名）",
+      "signtool verify 失败而 certutil -verify 通过，两者结论矛盾",
+      "Root 或 Disallowed 存储里出现非企业来源、非 Microsoft 的证书",
+      "Microsoft-Windows-CAPI2/Operational 里密集出现链构建与 URL 取回相关事件",
+      "同一个 .cat 被多个互不相关的驱动或可执行文件引用"
+    ],
+    "load_when": "遇到「文件明明没有签名却通过验证」「离线机器上吊销检查却成功」「签名结论随时间或机器变化」这类题，需要判断签名判定链依赖的本地目录库与缓存是否被人改过时读本文"
+  },
+  {
     "file": "misc-chess-engine.md",
     "title": "CTF Misc - 棋类引擎逻辑与 CTF 博弈题",
     "categories": [
@@ -5803,6 +6110,107 @@
       "棋盘坐标以 a1–h8 或 `e2e4` 形式传递"
     ],
     "load_when": "目标出现上述信号、需要解析棋局数据、与引擎交互或求解必胜策略时加载本文"
+  },
+  {
+    "file": "misc-cloud-sandbox-fingerprint.md",
+    "title": "CTF Misc - 云沙箱指纹与延迟执行",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "云沙箱指纹",
+      "SMBIOS 与 WMI 交叉校验",
+      "出口 IP 与 ASN",
+      "SubmitSamplesConsent",
+      "延迟执行闸门"
+    ],
+    "signals": [
+      "Win32_ComputerSystem 的厂商与型号指向虚拟化平台",
+      "物理内存与可用内存几乎相等且总量偏小",
+      "磁盘型号或序列号为空、全零、含虚拟字样",
+      "系统启动不足十分钟且用户配置文件刚创建",
+      "出口 IP 落在云厂商 ASN 且反向解析指向云主机",
+      "SubmitSamplesConsent 与 SpynetReporting 同时关闭",
+      "WMI 与注册表 BIOS 信息不一致",
+      "休眠或延迟函数返回时间远小于请求时间"
+    ],
+    "load_when": "需要判断样本是否运行在云沙箱、设计延迟与分叉策略，或在 CTF 中还原沙箱环境识别逻辑时加载本文。"
+  },
+  {
+    "file": "misc-com-plus-catalog.md",
+    "title": "CTF Misc - COM+ 目录注册代理加载",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "com-plus",
+      "comadmin-catalog",
+      "servicedcomponent",
+      "dllhost-surrogate",
+      "appid"
+    ],
+    "signals": [
+      "进程树出现 dllhost.exe /Processid:{GUID}，且父进程不是 RPCSS 相关的 svchost",
+      "%SystemRoot%\\Registration 下 R0000000000XX.clb 的 mtime 与事件窗口对齐",
+      "HKCR\\AppID\\{GUID} 新增，RunAs 或 DllSurrogate 指向非系统目录",
+      "regsvcs.exe 或 msiexec 在短时间内完成 COM+ 应用导入，随后出现 dllhost 激活",
+      "Sysmon 7 记录 dllhost.exe 加载用户可写目录 DLL，而非 comsvcs 或 mscoree",
+      "CLSID\\InprocServer32 默认值指向 mscoree.dll，同时带 Assembly/Class/RuntimeVersion 三个值",
+      "System 日志 10016 大量出现，DCOM 激活被拒但进程仍在反复尝试",
+      "COM+ 应用的 Identity 被设为交互用户，目录项里出现密码类属性"
+    ],
+    "load_when": "加载本文的条件：题目给出 dllhost 命令行、COM+ 目录文件、CLSID/AppID 注册项，或要求判断「COM+ 应用被注册为持久化代理」与普通 COM 劫持的差别时。"
+  },
+  {
+    "file": "misc-composite-telemetry-gap.md",
+    "title": "CTF Misc - 多层遥测缺口叠加（CTF 综合）",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "WDAC 拒绝驱动加载",
+      "ETW provider 降级",
+      "云查延迟与判定窗口",
+      "EventRecordID 断号",
+      "遥测缺口定位",
+      "时间线反推"
+    ],
+    "signals": [
+      "CodeIntegrity 3077 存在但目标服务 START_TYPE 为 4",
+      "Autologger 提供程序键 Enabled=0 而会话仍在运行",
+      "通道 EventRecordID 中段跳号且没有 1102",
+      "缺口窗内 Sysmon 全静默但 $MFT 有写入",
+      "MAPSReporting=0 且 5001/5010 缺失",
+      "Kernel-General 12/13 与 System 41 互斥",
+      "chunk header 首末记录号与解析结果不符",
+      "EVTX 文件 last write 早于内部最后一条事件时间"
+    ],
+    "load_when": "当题目给出「日志看似完整但关键事件缺失」的 Windows 镜像，或要求构造并自证多层遥测缺口时加载，用于定位缺口层、判定缺口类型与反推禁用顺序。"
+  },
+  {
+    "file": "misc-conhost-injection.md",
+    "title": "CTF Misc - ConsoleWindowClass 与 conhost 注入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "控制台宿主 conhost",
+      "ConsoleWindowClass",
+      "AttachConsole",
+      "ConPTY 伪控制台",
+      "句柄继承"
+    ],
+    "signals": [
+      "非交互进程突然持有 \\Device\\ConDrv 句柄或非零的 GetConsoleWindow 返回值",
+      "GetConsoleProcessList 返回的 PID 列表里出现与原控制台无关的进程",
+      "ConsoleWindowClass 窗口的线程归属与发起控制台分配的进程不一致",
+      "Sysmon 记录到对 conhost.exe 的 PROCESS_VM_READ|PROCESS_VM_WRITE|THREAD_SET_CONTEXT 访问",
+      "WriteConsoleInput 写入的 INPUT_RECORD 出现在目标控制台输入缓冲，目标程序随即按预设按键行事",
+      "ReadConsoleOutput 或 ReadConsoleOutputCharacter 被非交互进程调用，屏幕内容被整屏读取",
+      "AttachConsole 返回失败且 GetLastError 为 5 或 87，随后出现 FreeConsole 调用",
+      "ConPTY 场景下 CreatePseudoConsole 创建出 HPCON，两条匿名管道的一端出现在无关进程的句柄表里"
+    ],
+    "load_when": "遇到通过控制台附件、conhost 进程、ConsoleWindowClass 窗口或伪控制台完成读写与执行的 Misc 题，或需要在内存与句柄层判断控制台是否被劫持时加载。"
   },
   {
     "file": "misc-control-system-sim.md",
@@ -5857,6 +6265,32 @@
     "load_when": "题目给打不开的图片/文件、魔数错误、截断、CRC 失败或需从二进制中 carve 出文件。"
   },
   {
+    "file": "misc-cpl-control-panel.md",
+    "title": "CTF Misc - .cpl 控制面板小程序",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "CPlApplet 导出",
+      "control.exe 加载宿主",
+      "rundll32 Control_RunDLL",
+      ".cpl 后缀伪装",
+      "位数与导出表校验",
+      "explorer 内嵌加载"
+    ],
+    "signals": [
+      ".cpl 文件的导出表存在 CPlApplet",
+      "control.exe 命令行指向用户目录下的 .cpl",
+      "rundll32.exe 参数含 shell32.dll,Control_RunDLL",
+      "Sysmon 7 显示 .cpl 被映射进 control.exe",
+      "explorer.exe 加载了非系统目录的 .cpl",
+      "32 位 CPL 在 64 位宿主上加载失败",
+      "文件缺失 CPlApplet 导出但扩展名为 .cpl",
+      "同一 .cpl 同时被多个宿主进程加载"
+    ],
+    "load_when": "拿到 .cpl 样本或看到 control.exe/rundll32.exe 加载异常路径的 DLL 时，需要判定它是否是可执行的控制面板小程序、走哪个宿主、以及如何取证时加载本文。"
+  },
+  {
     "file": "misc-database-forensics.md",
     "title": "CTF Misc - 数据库文件取证与删除记录恢复",
     "categories": [
@@ -5883,6 +6317,82 @@
       ".wt"
     ],
     "load_when": "附件是数据库文件、数据库目录或 WAL/binlog/journal 残留，需要恢复已删除的记录、还原 schema 或重建操作时间线。"
+  },
+  {
+    "file": "misc-dde-field.md",
+    "title": "CTF Misc - Office DDE 字段执行",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "DDE/DDEAUTO 字段",
+      "域更新与链接提示",
+      "WINWORD 子进程",
+      "受保护视图",
+      "Excel DDE 公式"
+    ],
+    "signals": [
+      "document.xml 里出现 DDEAUTO 或 DDE 指令串",
+      "OLE 文档的 WordDocument 流含 0x13 域起始符",
+      "WINWORD.EXE 拉起 cmd.exe/powershell.exe/mshta.exe",
+      "打开时弹出「此文档包含可能引用其他文件的链接」",
+      "样本带 Zone.Identifier 且进入受保护视图",
+      "登记表存在 DontUpdateLinks 或 UpdateAutomaticLinksAtOpen",
+      "Excel 单元格公式以 =cmd| 或 = 应用名| 开头",
+      "Defender ASR 1121/1122 命中 Office 子进程规则"
+    ],
+    "load_when": "拿到无宏却仍要执行命令的 Word/Excel 样本、看到 DDEAUTO 字段或 =cmd| 公式、或需要判断域更新提示在当前 Office 版本上是否还会出现时加载本文。"
+  },
+  {
+    "file": "misc-defender-submitsamples-consent.md",
+    "title": "CTF Misc - Defender 提交样本同意项探测",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "SubmitSamplesConsent 取值",
+      "Spynet 与云查前置",
+      "BAFS 依赖链",
+      "MpCmdRun 验证",
+      "注册表读取遥测",
+      "离线 hive 取证"
+    ],
+    "signals": [
+      "HKLM\\SOFTWARE\\Microsoft\\Windows Defender\\Spynet\\SubmitSamplesConsent 值为 2",
+      "策略键 HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet 下有同名值",
+      "Get-MpPreference 输出 SubmitSamplesConsent 为 NeverSend",
+      "Microsoft-Windows-Windows Defender/Operational 出现 5007 配置变更",
+      "MpCmdRun.exe -ValidateMapsConnection 返回连接失败",
+      "CloudExtendedTimeout 被设为 50 且首见样本被长时间挂起",
+      "DisableBlockAtFirstSeen 为 1",
+      "WinDefend 服务停止或 Get-MpComputerStatus 显示第三方 AV 接管"
+    ],
+    "load_when": "需要判断某台 Windows 主机是否会把样本上传微软云查、首见样本会被挂起多久，或要写低噪声的 Defender 配置探测脚本时加载。"
+  },
+  {
+    "file": "misc-delegateexecute-verb.md",
+    "title": "CTF Misc - DelegateExecute 文件关联动词劫持",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "DelegateExecute",
+      "用户级文件关联",
+      "COM 本地服务器",
+      "shell 动词解析",
+      "UsrClass.dat 残留"
+    ],
+    "signals": [
+      "HKCU\\Software\\Classes 下 ProgID 或扩展名的 shell\\open\\command 默认值指向用户可写目录",
+      "command 键下出现 DelegateExecute 值，且为 CLSID 形态或空串",
+      "HKCU\\Software\\Classes\\CLSID\\{guid}\\LocalServer32 指向 %LOCALAPPDATA% 下的 EXE",
+      "explorer.exe 直接派生非系统目录进程，命令行带目标文件名",
+      "DLL 出现在 explorer.exe 的模块列表但无对应进程创建事件",
+      "Sysmon 13 的 TargetObject 落在 \\REGISTRY\\USER\\<SID>\\Software\\Classes 分支",
+      "双击文件弹出「你要如何打开这个文件？」而非直接执行",
+      "COM 激活失败并返回 0x80040154 或 0x80080005"
+    ],
+    "load_when": "题目给出 Windows 用户目录取证、UsrClass.dat、被改写的文件关联或提权宿主行为，需要还原 DelegateExecute 动词劫持链与残留时加载。"
   },
   {
     "file": "misc-disk-forensics.md",
@@ -5996,6 +6506,58 @@
       "whiteout"
     ],
     "load_when": "题目给 image tar、oci 目录、registry 地址或 /var/lib/docker 快照，要从层里找 flag 或被删文件。"
+  },
+  {
+    "file": "misc-dpapi-masterkey.md",
+    "title": "CTF Misc - DPAPI 主密钥与凭据解封",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "dpapi",
+      "masterkey",
+      "cryptunprotectdata",
+      "credential-manager",
+      "sid",
+      "backup-key"
+    ],
+    "signals": [
+      "%APPDATA%\\Microsoft\\Protect\\<SID> 下出现新的 GUID 文件或 Preferred 的 mtime 变化",
+      "Security 日志出现 4693（DPAPI master key 恢复尝试），带 MasterKeyId 字段",
+      "%LOCALAPPDATA%\\Microsoft\\Credentials 或 Vault 目录被批量复制",
+      "文件中出现 01 00 00 00 + df9d8cd0-1501-11d1-8c7a-00c04fc297eb 的 DPAPI blob 头",
+      "同一用户目录下 Protect 与 Credentials 被一起打包，但 SECURITY/SYSTEM hive 缺失",
+      "Chrome/Edge 的 Local State 中 os_crypt.encrypted_key 被单独取出",
+      "域内 SECURITY hive 被导出，随后出现 G$BCKUPKEY_* 的解析痕迹",
+      "解出的 hash 无法打开同机 master key，或换机器后解封失败"
+    ],
+    "load_when": "加载本文的条件：题目给出 Protect 目录、Credential/Vault 文件、浏览器 Local State 或域内 SECURITY hive，要求判断 DPAPI 密钥链哪一层缺失、用口令或备份密钥解封、并解释 4693 与文件访问证据时。"
+  },
+  {
+    "file": "misc-dpapi-ng.md",
+    "title": "CTF Misc - DPAPI-NG 与保护描述符",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "dpapi-ng",
+      "ncryptprotect",
+      "protection-descriptor",
+      "gkdi",
+      "kds-root-key",
+      "web-credentials"
+    ],
+    "signals": [
+      "文件头出现 UTF-16LE 文本 SID=S-1-5-21-... 或 WEBCREDENTIALS= 形式的保护描述符",
+      "同一份密文在任意域内用户手上都能解开，换成本地账户则报 NTE_NO_KEY",
+      "调用方引用 ncryptprotect.dll / NCryptProtectSecret / NCryptUnprotectSecret",
+      "Protect 目录里没有对应的 master key 文件，却存在可解的密文",
+      "AD 配置分区出现 CN=Master Root Keys,CN=Group Key Distribution Service 下的 msKds 对象",
+      "日志里出现对 KDS 根密钥或 DPAPI-NG 备份密钥对象的目录服务访问",
+      "strings 输出里同时有 SID 字符串与一段高熵二进制，且两者相邻",
+      "取证镜像里有 Computer\\SystemCertificates 与 DPAPI-NG 相关 CSP 注册，但无用户 Protect 目录"
+    ],
+    "load_when": "加载本文的条件：遇到 Win8 以后由 CNG DPAPI 保护的密文、需要按保护描述符判断谁能解、区分 DPAPI-NG 与经典 DPAPI、或要从 KDS 根密钥推导组密钥做离线解密时。"
   },
   {
     "file": "misc-drone-gps.md",
@@ -6134,6 +6696,30 @@
     "load_when": "源码只由极少数符号构成、或是一张色块图/一堆空白字符，需要判定是哪种 esolang 并跑出 flag。"
   },
   {
+    "file": "misc-etw-autologger-tampering.md",
+    "title": "CTF Misc - ETW Autologger 关键字篡改",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "etw",
+      "autologger",
+      "telemetry-tampering",
+      "registry",
+      "event-tracing"
+    ],
+    "signals": [
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\WMI\\Autologger 下会话的 Start 值变为 0 或整键消失",
+      "会话下 {ProviderGuid} 子键的 Enabled 为 0，或该子键被删除",
+      "MatchAnyKeyword 非 0 且与 provider 实际发出的事件关键字不相交，导致定向丢事件",
+      "Autologger 键的 LastWriteTime 晚于系统启动时间，说明是启动后改的",
+      "logman query -ets 里看不到本应在启动时就自动开始的会话",
+      "%SystemRoot%\\System32\\LogFiles\\WMI\\<session>.etl 体积长期不增长或 mtime 停在某天",
+      "Microsoft-Windows-Kernel-EventTracing 出现事件 2（会话启动失败）或事件 0（写日志失败）"
+    ],
+    "load_when": "遇到「同一个 provider 在别的机器有事件、这台机器没有」「日志文件在却不增长」「停掉会话后重启又恢复」这类题，需要判断 Autologger 会话与 provider 关键字在注册表层是否被改过、以及改动何时生效时读本文"
+  },
+  {
     "file": "misc-evtx-forensics.md",
     "title": "CTF Misc - Windows EVTX 取证：文件头、chunk、记录头与 BinXML",
     "categories": [
@@ -6157,6 +6743,56 @@
       "wevtutil"
     ],
     "load_when": "附件是 .evtx 或疑似 Windows 事件日志二进制，需要用偏移硬解记录头、还原时间线或判断日志是否被清除时加载本篇。"
+  },
+  {
+    "file": "misc-fake-av-registration.md",
+    "title": "CTF Misc - 伪造 AV 注册与安全中心欺骗",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Windows Security Center",
+      "SecurityCenter2 WMI",
+      "productState 位布局",
+      "Defender 被动模式",
+      "注册残留对账"
+    ],
+    "signals": [
+      "AntiVirusProduct 多出陌生 displayName 或 instanceGuid",
+      "Provider\\Av 注册表出现新建 GUID 子键",
+      "Defender 进入 Passive Mode 但无第三方 AV 产品目录",
+      "pathToSignedProductExe 指向不存在或未签名文件",
+      "WinDefend 服务被置为禁用但无策略下发记录",
+      "wscsvc 宿主进程加载了非微软签名模块",
+      "安全中心 UI 显示第三方 AV 而程序目录为空",
+      "卸载后 AV 条目仍残留导致 Defender 长期被动"
+    ],
+    "load_when": "遇到安全中心显示异常、Defender 被莫名关闭、需要判断是否为伪造 AV 注册，或在 CTF 中还原 WSC 欺骗链时加载本文。"
+  },
+  {
+    "file": "misc-fulltrust-process-launcher.md",
+    "title": "CTF Misc - FullTrustProcessLauncher 跳出 AppContainer",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "AppContainer 边界",
+      "MSIX 包身份",
+      "fullTrustProcess 扩展",
+      "runFullTrust 受限能力",
+      "AppModel 事件对账"
+    ],
+    "signals": [
+      "桌面进程父进程是 RuntimeBroker.exe 或 svchost.exe，自身却带包身份（PFN 可查）而 TokenIsAppContainer 为 0",
+      "包清单 AppxManifest.xml 同时出现 rescap runFullTrust 与 desktop windows.fullTrustProcess 扩展",
+      "同一 PFN 的包在 AppxAllUserStore 下有注册项，但 InstallLocation 指到 WindowsApps 之外的松散目录",
+      "HKLM AppModelUnlock 的 AllowAllTrustedApps 或 AllowDevelopmentMode 被置 1",
+      "Sysmon 1 里该进程 CommandLine 为空或极短，父进程与调用方 AppContainer 进程不是父子关系",
+      "进程能读写 LOCALAPPDATA Packages 下自己的 LocalState 目录，却不具备 AppContainer SID",
+      "Microsoft-Windows-AppModel-Runtime Admin 通道在进程创建前后出现同一 PFN 的激活记录",
+      "全信任子进程由包内应用拉起，却从未出现用户双击或 shell 激活的 TWinUI 事件"
+    ],
+    "load_when": "遇到 MSIX/AppX 包内应用需要拉起容器外桌面进程、或 CTF 给出包清单与 AppModel 事件要求还原容器外执行链、判断某进程是否由 FullTrustProcessLauncher 激活时加载。"
   },
   {
     "file": "misc-game-protocol.md",
@@ -6262,6 +6898,83 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "misc-includepicture-field.md",
+    "title": "CTF Misc - INCLUDEPICTURE 远程字段",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "INCLUDEPICTURE 域",
+      "INCLUDETEXT 与 LINK 域",
+      "域更新触发时机",
+      "WebClient 与 WebDAV",
+      "NTLM 认证外带",
+      "受保护视图"
+    ],
+    "signals": [
+      "document.xml 中出现 INCLUDEPICTURE 与 \\d 开关",
+      "settings.xml 中 updateFields 为 true",
+      "域的 instrText 被拆成多个 run",
+      "字段目标为 http 或 UNC 路径",
+      "WINWORD.EXE 无子进程却主动出网",
+      "WebClient 服务被拉起并出现 DavWWWRoot",
+      "4624 类型 3 来自 Word 所在会话",
+      "同一文档打开后对同一域名发起多次请求"
+    ],
+    "load_when": "遇到 docx/doc/rtf 需要判断其中的域代码是否会在打开、打印或合并时回连外网，或需要证明「无子进程也会出网」时加载本文。"
+  },
+  {
+    "file": "misc-ios-mdm-enrollment.md",
+    "title": "CTF Misc - iOS MDM 注册与静默安装",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "iOS MDM",
+      "com.apple.mdm",
+      "InstallProfile",
+      "InstallApplication",
+      "监管设备",
+      "APNs"
+    ],
+    "signals": [
+      "设置里出现远程管理描述文件",
+      "/var/mobile/Library/ConfigurationProfiles 新增 plist",
+      "mdmd 进程周期性外联",
+      "CheckIn 请求携带 Authenticate 或 TokenUpdate",
+      "描述文件带 PayloadRemovalDisallowed",
+      "非监管设备出现静默安装",
+      "AccessRights 为全权限值",
+      "InstallApplication 触发 installd 安装"
+    ],
+    "load_when": "题目给出 iOS MDM 注册描述文件、mdmd 日志或需要复现 CheckIn/InstallProfile 命令通道时加载本文，重点区分监管与非监管设备的命令权限。"
+  },
+  {
+    "file": "misc-ios-webclip.md",
+    "title": "CTF Misc - iOS WebClip 描述文件投递",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "iOS WebClip",
+      "配置描述文件",
+      "mobileconfig",
+      "installd 取证",
+      "主屏投递"
+    ],
+    "signals": [
+      "主屏出现不可删除的网页图标",
+      "设备管理里出现含 com.apple.webClip.managed 的描述文件",
+      "/var/mobile/Library/WebClips 下出现新目录",
+      "installd 日志出现 WebClip 安装记录",
+      "描述文件为 CMS 签名且组织名可疑",
+      "WebClip 的 URL 指向短链或 punycode 域名",
+      "FullScreen 或 IgnoreManifestScope 被置为 true",
+      "sysdiagnose 中描述文件带 PayloadRemovalDisallowed"
+    ],
+    "load_when": "题目给出 .mobileconfig 或 iOS 文件系统镜像，需要判断描述文件是否投放 WebClip、还原主屏图标指向的 URL，或解释安装残留时加载本文。"
+  },
+  {
     "file": "misc-jails-multilang.md",
     "title": "CTF Misc - 多语言沙箱逃逸",
     "categories": [
@@ -6364,6 +7077,108 @@
     "load_when": "拿到仅由极少数符号构成、变量名无意义或含颜文字的 JS 文件时加载，用于判定混淆器家族并还原出可读逻辑与 flag"
   },
   {
+    "file": "misc-kdp-dse-data-bypass.md",
+    "title": "CTF Misc - KDP 与 DSE 数据型绕过",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "kdp",
+      "dse",
+      "ci.dll",
+      "hvci",
+      "driver-signature"
+    ],
+    "signals": [
+      "启用 VBS 的机器上写 ci!g_CiOptions 后回读值不变且 NtLoadDriver 仍返回 0xC0000428",
+      "写入内核全局后立即 CRITICAL_STRUCTURE_CORRUPTION (0x109) 或 VBS 违规错误检查",
+      "Win32_DeviceGuard 的 SecurityServicesRunning 含 2 且 VirtualizationBasedSecurityStatus=2",
+      "ci.dll 代码节与磁盘映像一致（!chkimg 无差异）但 DSE 已被关闭",
+      "内存中的 WDAC 策略副本与磁盘 SiPolicy.p7b 的选项位不一致",
+      "未签名驱动加载成功但 CodeIntegrity 日志里只有更早的一次验证事件",
+      "CodeIntegrity/Operational 出现 3033 或 3077 并带有映像路径与哈希",
+      "驱动文件 Get-AuthenticodeSignature 返回 NotSigned 但 driverquery 显示 Running"
+    ],
+    "load_when": "加载本文的条件：需要在启用了 VBS/HVCI 的 Windows 上解释「为什么改 g_CiOptions 无效」、判断某次驱动加载绕过发生在数据面还是代码面、或 CTF 给出未签名驱动已加载却查不到代码补丁时。"
+  },
+  {
+    "file": "misc-kerberos-s4u.md",
+    "title": "CTF Misc - Kerberos S4U 委派链",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "kerberos",
+      "s4u2self",
+      "s4u2proxy",
+      "constrained-delegation",
+      "rbcd",
+      "service-ticket"
+    ],
+    "signals": [
+      "4769 中同一账户短时间内为多个不同用户名请求服务票据",
+      "4769 的 Ticket Options 含 forwardable 位（0x40000000）且 Transited Services 非空",
+      "服务账户 userAccountControl 含 0x1000000（TRUSTED_TO_AUTH_FOR_DELEGATION）",
+      "计算机对象出现 msDS-AllowedToActOnBehalfOfOtherIdentity 属性",
+      "5136/4662 显示对 msDS-AllowedToActOnBehalfOfOtherIdentity 的写入",
+      "域内新增了 MachineAccountQuota 范围内的计算机账户，随后立即被用于申请票据",
+      "服务票据 Encryption Type 为 0x17（RC4）而域策略要求 AES",
+      "同一 SPN 在多个账户上重复注册，或 SPN 被写到可控账户上"
+    ],
+    "load_when": "加载本文的条件：遇到需要以服务身份替用户取票（S4U2Self/S4U2Proxy）、判断约束委派与资源约束委派差异、从 4769 日志或票据缓存还原委派链、或在 CTF 里复现「一条 S4U 链拿域管」时。"
+  },
+  {
+    "file": "misc-linux-binfmt-misc.md",
+    "title": "CTF Misc - binfmt_misc 解释器注册",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "binfmt_misc",
+      "解释器注册",
+      "magic 与 mask",
+      "open-binary",
+      "credentials",
+      "容器命名空间"
+    ],
+    "signals": [
+      "/proc/sys/fs/binfmt_misc 出现非 qemu 条目",
+      "register 串含 :M:: 或 :E::",
+      "解释器指向可写目录",
+      "flags 含 C 或 F",
+      "容器内挂载 binfmt_misc",
+      "执行未知格式返回 Exec format error",
+      "audit execve 出现 interpreter 字段",
+      "后注册条目覆盖同名解释器"
+    ],
+    "load_when": "题目出现 /proc/sys/fs/binfmt_misc、register 注册串、陌生格式可执行文件或容器内解释器劫持时加载本文，重点还原注册串语义、flags 差异与命名空间可见性。"
+  },
+  {
+    "file": "misc-linux-bpf-token.md",
+    "title": "CTF Misc - BPF token 非特权加载",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "BPF token",
+      "bpffs",
+      "user namespace",
+      "CAP_BPF",
+      "eBPF 加载"
+    ],
+    "signals": [
+      "bpffs 挂载参数含 delegate_cmds",
+      "进程持有 bpf-token 匿名 fd",
+      "无 CAP_BPF 却成功 prog_load",
+      "audit 出现 BPF_TOKEN_CREATE",
+      "fdinfo 里有 bpf token 字段",
+      "unprivileged_bpf_disabled=2 仍加载成功",
+      "bpffs 位于私有 mount namespace",
+      "加载器 attr 带 token_fd"
+    ],
+    "load_when": "题目出现 bpffs 挂载选项、bpf-token fd、无 CAP_BPF 的 eBPF 加载或容器内 token 委派时加载本文，重点还原 6.9+ 的委派路径与取证面。"
+  },
+  {
     "file": "misc-linux-ebpf-evasion.md",
     "title": "CTF Misc - Linux eBPF 与 io_uring 监控盲区",
     "categories": [
@@ -6388,6 +7203,58 @@
       "strace -f 输出里只有 io_uring_enter，没有对应的 openat"
     ],
     "load_when": "目标 Linux 装有 eBPF 型 EDR（Falco/Tetragon/Tracee），需要判断其观测面、寻找 syscall 审计盲区，或评估 memfd 与 io_uring 路径的可见性时加载"
+  },
+  {
+    "file": "misc-linux-initramfs-persistence.md",
+    "title": "CTF Misc - initramfs 启动前持久化",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "initramfs",
+      "update-initramfs",
+      "early cpio",
+      "switch_root",
+      "启动前执行",
+      "镜像对账"
+    ],
+    "signals": [
+      "/boot/initrd.img-* 的 mtime 晚于 /var/lib/initramfs-tools/<kver> 标记文件",
+      "lsinitramfs 列出 scripts/ 或 hooks/ 下的非发行版路径",
+      "initramfs 内出现非 busybox 的静态链接 ELF 且 strings 命中 socket 或 cryptsetup",
+      "cpio 条目 mtime 集中在同一分钟且 uid/gid 全为 0",
+      "镜像体积比同内核版本基线大出固定 KB 数",
+      "dracut 镜像里能打出 /etc/systemd/system 下不存在的 unit",
+      "update-initramfs 无对应 dpkg 日志记录但镜像已更新",
+      "UKI 的 .initrd section 与 /boot/initrd.img-<ver> 的 sha256 不一致"
+    ],
+    "load_when": "题目给出 /boot 下的 initrd.img、要求分析根文件系统挂载之前的执行面，或在取证镜像里发现 initramfs 与包管理器记录不一致时加载。"
+  },
+  {
+    "file": "misc-linux-ld-so-cache-poison.md",
+    "title": "CTF Misc - ld.so.cache 与 soname 投毒",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "ld.so.cache",
+      "ldconfig",
+      "soname",
+      "动态链接搜索顺序",
+      "glibc-hwcaps",
+      "库劫持对账"
+    ],
+    "signals": [
+      "LD_DEBUG=libs 显示某 soname 解析到 /lib 或 /usr/lib 之外",
+      "ldconfig -p 中同一 soname 出现两条记录且首条指向可写目录",
+      "/etc/ld.so.cache 的 mtime 晚于所有 .so 与 .conf",
+      "/etc/ld.so.conf.d/ 下存在 dpkg -S 或 rpm -qf 无归属的 .conf",
+      "库文件 objdump -p 的 SONAME 与文件名不一致",
+      "进程 /proc/<pid>/maps 里出现 /opt、/usr/local、/tmp 下的 libc 或 libz",
+      "/var/cache/ldconfig/aux-cache 与 ldconfig -p 的输出互相矛盾",
+      "setuid 程序行为改变但 LD_PRELOAD 并未设置"
+    ],
+    "load_when": "题目给出可疑的 ld.so.conf.d 配置、ldconfig -p 输出、或某个 soname 解析到异常路径的现场，需要判断库替换是否成立、以及如何在不破坏 ABI 的前提下验证时加载。"
   },
   {
     "file": "misc-linux-ldpreload-rootkit.md",
@@ -6416,6 +7283,31 @@
     "load_when": "目标 Linux 主机需要用户态持久化、进程或文件隐藏，或怀疑已有 preload 注入需要排查时加载；也用于判断 LD_PRELOAD 在容器、setuid 程序、静态二进制上的失效边界"
   },
   {
+    "file": "misc-llm-assisted-polymorphism.md",
+    "title": "CTF Misc - LLM 辅助多态与聚类检测",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "语义等价改写",
+      "多态样本聚类",
+      "编译产物指纹",
+      "代码风格指纹",
+      "母本推断"
+    ],
+    "signals": [
+      "同族样本的 Rich header 完全一致但 .text 哈希差异极大",
+      "注释语言与标识符语言不一致或带有 LLM 口吻",
+      "同一二进制内命名风格出现断层",
+      "导入表顺序偏离链接器默认顺序",
+      "变体间 SSDEEP 或 TLSH 距离落在同族区间而节表差异很大",
+      "PDB 路径与 TimeDateStamp 时间线互相矛盾",
+      "字符串长度分布高度模板化",
+      "编译器版本横幅与代码使用的语言特性不匹配"
+    ],
+    "load_when": "遇到一批行为相同但字节差异很大的样本，需要判断是否同源、是否由 LLM 批量改写，或要设计/反推多态免杀题时加载本文。"
+  },
+  {
     "file": "misc-log2timeline.md",
     "title": "CTF Misc - 日志归一化与时间线重建：多源字段映射、时区与漂移校正",
     "categories": [
@@ -6441,6 +7333,81 @@
     "load_when": "题目给多份异构日志（auth.log、access.log、IIS、JSON 事件）并要求按时间还原攻击链、找首次出现或计算事件间隔时加载本篇。"
   },
   {
+    "file": "misc-lsa-secrets.md",
+    "title": "CTF Misc - LSA Secrets 离线读取",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "SECURITY hive 解析",
+      "bootkey 推导",
+      "PolEKList 解密",
+      "DPAPI_SYSTEM 机器密钥",
+      "服务账户口令取证"
+    ],
+    "signals": [
+      "题面或镜像给出 SECURITY 与 SYSTEM hive（或 reg export 的 .hiv）",
+      "SECURITY\\Policy\\Secrets 下出现 CurrVal/OldVal/CupdTime 结构",
+      "Policy\\PolEKList 或 Policy\\PolSecretEncryptionKey 存在",
+      "SYSTEM\\CurrentControlSet\\Control\\Lsa 下 JD/Skew1/GBG/Data 的类名可读",
+      "secretsdump 输出含 $MACHINE.ACC、DPAPI_SYSTEM 或 _SC_ 条目",
+      "hive 头 regf 的 Sequence1/Sequence2 不相等，旁边有 .LOG1/.LOG2",
+      "服务以域账户运行，服务配置 StartName 指向域用户",
+      "解出的 DPAPI_SYSTEM 为 44 字节（4 字节头 + 20 + 20）"
+    ],
+    "load_when": "题目给出 SECURITY/SYSTEM hive、注册表导出、bootkey 或 DPAPI 机器密钥，需要离线解出 LSA secret、服务账户口令与机器密钥时加载。"
+  },
+  {
+    "file": "misc-lsaiso-credential-guard.md",
+    "title": "CTF Misc - LSAISO 与 Credential Guard 隔离",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Credential Guard",
+      "LSAISO",
+      "VBS 安全内核",
+      "Win32_DeviceGuard",
+      "Kerberos 票据旁路"
+    ],
+    "signals": [
+      "lsaiso.exe 常驻且命令行无可执行参数",
+      "Win32_DeviceGuard 的 SecurityServicesRunning 含 bit 1",
+      "注册表 Scenarios\\CredentialGuard\\Enabled=1 且 WasEnabledBy 非零",
+      "Lsa\\LsaCfgFlags=1 与 DeviceGuard\\Locked=1 同时成立",
+      "Secure System 进程与 securekernel 模块存在",
+      "sekurlsa 只出票据不出 NTLM 哈希",
+      "OpenProcess(lsass) 返回 0xC0000022",
+      "DeviceGuard 通道记录 VBS 启动与失败原因"
+    ],
+    "load_when": "题目给出 Windows 内存镜像、EDR 日志或注册表导出，需要判断 Credential Guard 是否生效、为什么读不到 lsass 凭据，或者要在 CG 主机上找仍可用的票据与凭据面时加载本文。"
+  },
+  {
+    "file": "misc-lsass-manual-rebuild.md",
+    "title": "CTF Misc - 无 dbghelp 的 LSASS 手工重建",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "lsass",
+      "credential-dump",
+      "virtualqueryex",
+      "minidump",
+      "memory-forensics",
+      "ppl"
+    ],
+    "signals": [
+      "Sysmon 10 记录某 SourceImage 对 lsass.exe 的 GrantedAccess 为 0x1010/0x1410",
+      "主机上没有 dbghelp.dll/dbgcore.dll 的加载记录，却出现对 lsass 的大段读取",
+      "产物不是标准 MDMP 头，而是自定义容器或按区段切分的裸内存文件",
+      "同一 lsass 句柄被反复打开，每次读 64KB–1MB，累计读量接近 LSASS 私有提交",
+      "LSASS 以 PPL 运行（WinInit 事件 12 报 level 4），OpenProcess 返回 0x5",
+      "内存镜像里存在 lsass.exe 的 PEB/LDR，但模块列表被抹或与磁盘版本不一致",
+      "未签名的采集进程访问 lsass 后，Defender 的 ASR 事件与句柄审计同时出现"
+    ],
+    "load_when": "加载本文的条件：题目给的是 LSASS 内存区段、残缺 dump 或只有原始内存镜像，要求在不依赖 dbghelp/MiniDumpWriteDump 的前提下重建可解析结构、定位凭据并解释句柄与读取节律的证据时。"
+  },
+  {
     "file": "misc-lua-sandbox.md",
     "title": "CTF Misc - Lua 沙箱逃逸与字节码分析",
     "categories": [
@@ -6463,6 +7430,54 @@
       "出现 debug.getregistry / debug.setupvalue / newproxy"
     ],
     "load_when": "遇到 Lua 沙箱解题环境或需要还原 luac/字节码校验逻辑时加载"
+  },
+  {
+    "file": "misc-macos-authorization-execute.md",
+    "title": "CTF Misc - AuthorizationExecuteWithPrivileges 提权",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Authorization Services",
+      "AuthorizationExecuteWithPrivileges",
+      "security_authtrampoline",
+      "authd 日志",
+      "SMJobBless 与 SMAppService"
+    ],
+    "signals": [
+      "二进制导入 _AuthorizationExecuteWithPrivileges",
+      "进程树出现 /usr/libexec/security_authtrampoline",
+      "authd 记录 system.privilege.admin 请求",
+      "helper 位于用户可写目录",
+      "osascript 带 with administrator privileges",
+      "SecurityAgent 授权框由后台进程触发",
+      "同一 right 在 timeout 窗口内复用"
+    ],
+    "load_when": "遇到 macOS app 或 pkg 以管理员授权执行 helper、需要判断 AuthorizationExecuteWithPrivileges 当前是否仍可用、或要定位 authd 与 SecurityAgent 证据时加载。"
+  },
+  {
+    "file": "misc-macos-directoryservice-plugin.md",
+    "title": "CTF Misc - DirectoryService 插件加载",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "DirectoryService 插件",
+      "dsplug",
+      "opendirectoryd",
+      "dspluginhelperd",
+      "Open Directory 节点"
+    ],
+    "signals": [
+      "/Library/DirectoryServices/PlugIns 出现 .dsplug",
+      "dspluginhelperd 进程加载第三方 bundle",
+      "opendirectoryd 日志报插件加载失败",
+      "dscl 查询出现合成用户或节点",
+      "插件 bundle 签名或架构异常",
+      "开机后新增本地目录节点",
+      "插件二进制含目录服务 API 符号"
+    ],
+    "load_when": "遇到 /Library/DirectoryServices/PlugIns 下的 .dsplug、opendirectoryd/dspluginhelperd 异常加载、或需要判断 macOS 目录服务插件持久化面时加载。"
   },
   {
     "file": "misc-macos-endpointsecurity.md",
@@ -6491,6 +7506,108 @@
     "load_when": "目标 macOS 部署了 EndpointSecurity 型 EDR，需要评估它的授权面与订阅盲区，或要在不触发 Gatekeeper/公证的前提下落地未签名或 adhoc 代码时加载"
   },
   {
+    "file": "misc-macos-hdiutil-dmg.md",
+    "title": "CTF Misc - hdiutil 静默挂载 DMG",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "hdiutil",
+      "DMG 挂载",
+      "Gatekeeper",
+      "quarantine 属性",
+      "diskimages-helper",
+      "公证与签名"
+    ],
+    "signals": [
+      "进程列表出现 hdiutil 或 diskimages-helper 且父进程为 osascript 或终端",
+      "hdiutil info 列出未在 Finder 侧栏显示的 /Volumes 挂载点",
+      "mount 输出显示 /Volumes 下只读卷且 noowners",
+      "xattr 显示镜像内 app 带 com.apple.quarantine 且 AgentName 为浏览器",
+      "统一日志出现 hdiutil attach 的 -nobrowse 参数",
+      "spctl 评估 DMG 返回 rejected 且 source 为 no usable signature",
+      "ls -l@ 显示镜像文件带 com.apple.quarantine 与 com.apple.provenance",
+      "kernel 日志出现 apfs 或 hfs 的挂载记录但无对应用户打开动作"
+    ],
+    "load_when": "题目给出 .dmg 样本、需要判定静默挂载与 Gatekeeper 绕过路径，或要还原挂载到执行的完整链条时加载本文。"
+  },
+  {
+    "file": "misc-macos-osascript-clickfix.md",
+    "title": "CTF Misc - macOS osascript 与 Script Editor ClickFix",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "macOS ClickFix",
+      "osascript",
+      "Script Editor",
+      "TCC AppleEvents",
+      "applescript URL scheme",
+      "剪贴板诱导"
+    ],
+    "signals": [
+      "终端或浏览器父进程下出现 osascript 子进程且参数含长串 base64",
+      "applescript://com.apple.ScriptEditor.id 前缀的 URL 被打开后 Script Editor 在无前台窗口时启动",
+      "TCC.db 出现 kTCCServiceAppleEvents 且 indirect_object_identifier 指向 System Events",
+      "tccd 日志出现 kTCCServiceAppleEvents 的 AUTHREQ 事件",
+      "进程树 Terminal/Safari -> osascript -> /bin/sh -> curl",
+      "zsh_history 出现 do shell script 或 curl 管道到 bash",
+      "Script Editor 进程无用户点击却执行 do shell script",
+      "xattr 显示 quarantine 的 AgentName 为浏览器且时间戳与 osascript 启动接近"
+    ],
+    "load_when": "遇到 macOS 钓鱼页剪贴板诱导、osascript 或 Script Editor 执行链样本，或需要判读 TCC 自动化授权残留时加载本文。"
+  },
+  {
+    "file": "misc-macos-securityagent-plugins.md",
+    "title": "CTF Misc - SecurityAgent 登录插件",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "SecurityAgent",
+      "AuthorizationPluginCreate",
+      "system.login.console",
+      "authdb 机制链",
+      "SFAuthorizationPluginView"
+    ],
+    "signals": [
+      "/Library/Security/SecurityAgentPlugins 出现新 bundle",
+      "system.login.console 含非 builtin/loginwindow 机制",
+      "SecurityAgent 日志加载第三方插件",
+      "登录前出现自定义授权 UI",
+      "插件 bundle 未签名或 team 不一致",
+      "authd 记录异常机制链",
+      "登录窗口崩溃后反复重启"
+    ],
+    "load_when": "遇到 macOS 登录窗口出现陌生授权界面、authdb 的 system.login.console 被改写、或需要分析 /Library/Security/SecurityAgentPlugins 下的插件时加载。"
+  },
+  {
+    "file": "misc-macos-tcc-appleevents.md",
+    "title": "CTF Misc - TCC AppleEvents 授权滥用",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "TCC",
+      "AppleEvents",
+      "AEDeterminePermissionToAutomateTarget",
+      "NSAppleScript",
+      "tccd 日志",
+      "responsible process"
+    ],
+    "signals": [
+      "TCC.db 的 access 表出现 service 为 kTCCServiceAppleEvents 的行",
+      "indirect_object_identifier 指向 com.apple.systemevents 或 com.apple.finder",
+      "client_type 为 1 表示客户端按绝对路径记账而非 bundle id",
+      "auth_value 为 0 或 2 分别对应拒绝与允许且同一 client 有多条目标记录",
+      "tccd 日志出现 AppleEvents 的 AUTHREQ 事件且带客户端与目标标识",
+      "osascript 返回 -1743 或 -1744 而非普通 AppleScript 语法错误",
+      "系统设置隐私与安全性自动化面板列出 app 到目标的授权对",
+      "tccutil reset AppleEvents 后对应行消失且再次触发重新弹窗"
+    ],
+    "load_when": "需要判定 macOS 自动化授权状态、还原 AppleEvent 授权弹窗与残留，或在 CTF 中构造与破解依赖 AppleEvents 的执行链时加载本文。"
+  },
+  {
     "file": "misc-macos-tcc-gatekeeper.md",
     "title": "CTF Misc - macOS TCC 与 Gatekeeper 绕过",
     "categories": [
@@ -6515,6 +7632,32 @@
       "目标文件有 `com.apple.provenance` 但没有 `com.apple.quarantine`"
     ],
     "load_when": "目标 macOS 需要访问摄像头、屏幕录制、全盘文件等受 TCC 保护的资源，或要运行未公证的二进制，需要判断当前版本哪条授权路径还可用、会留下什么日志时加载"
+  },
+  {
+    "file": "misc-macos-xprotect-evasion.md",
+    "title": "CTF Misc - XProtect Remediator 规避",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "XProtect",
+      "XProtect Remediator",
+      "YARA 规则",
+      "syspolicyd",
+      "周期扫描",
+      "持久化对账"
+    ],
+    "signals": [
+      "/Library/Apple/System/Library/CoreServices/XProtect.app 存在且 Info.plist 版本号可读",
+      "进程列表短时出现 XProtectRemediator 加家族名的扫描器",
+      "统一日志出现 XProtectRemediator 的 scan started 与 scan completed 成对记录",
+      "launchctl print system 中出现 xprotect 相关 job",
+      "XProtect.yara 的 mtime 与 ConfigData 版本更新同步",
+      "syspolicyd 日志出现对某二进制的 XProtect 扫描结果",
+      "样本 exec 后 1 至 3 秒内被 kill 且无崩溃报告",
+      "fs_usage 显示扫描器成批读取 /Users 与 /Library 下的 plist"
+    ],
+    "load_when": "题目要求绕过 macOS 内置签名扫描与周期清除、或需要从一个被清除的样本反推 XProtect 行为与版本窗口时加载本文。"
   },
   {
     "file": "misc-malware-analysis.md",
@@ -6554,6 +7697,31 @@
     "load_when": "拿到可疑 exe/elf/dll/脚本样本，需要判断家族、脱壳、提取 C2 配置或模拟 shellcode 时。"
   },
   {
+    "file": "misc-mhtml-delivery.md",
+    "title": "CTF Misc - MHTML 远程内容投递",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "MHTML/MHT 容器",
+      "Content-Location 基址",
+      "mhtml: 协议处理器",
+      "远程 HTML 拉取",
+      "受保护视图"
+    ],
+    "signals": [
+      "附件是 .mht/.mhtml 或邮件正文为 multipart/related",
+      "部件头部出现指向外部主机的 Content-Location",
+      "mhtml: 开头的 URL 且带 !x-usc: 段",
+      "WINWORD.EXE 出网拉取 text/html",
+      "mshtml.dll 被加载进 Office 进程",
+      "打开后出现 WINWORD/iexplore/msedge 子进程",
+      "样本带 ZoneId=3 却未进受保护视图",
+      "同一样本在不同机器上呈现不同渲染结果"
+    ],
+    "load_when": "拿到 .mht/.mhtml 样本、看到 mhtml: 开头的外部关系或快捷方式 URL、需要判断远程 HTML 在当前 Office/Edge 上还能否被拉取渲染时加载本文。"
+  },
+  {
     "file": "misc-midi.md",
     "title": "CTF Misc - MIDI 文件与音频事件隐写",
     "categories": [
@@ -6576,6 +7744,31 @@
       "meta 文本块里出现长串可打印字符"
     ],
     "load_when": "题目给出 .mid/.rmi 文件、要求还原旋律、或怀疑事件字段承载数据时加载"
+  },
+  {
+    "file": "misc-minifilter-altitude.md",
+    "title": "CTF Misc - 自注册 minifilter 与 Altitude 伪装",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "minifilter",
+      "altitude",
+      "fltregisterfilter",
+      "fltmc",
+      "filter-manager"
+    ],
+    "signals": [
+      "fltmc filters 出现陌生 Filter Name，Altitude 落在 320000-329999 段却没有对应厂商签名",
+      "fltmc instances -f <name> 只在系统卷挂载一个实例，而同类安全产品通常多卷多实例",
+      "Services\\<name> 的 Type 为 2 且 Group 属于文件系统过滤组，但 Publisher 信息为空或与驱动签名者不符",
+      "Instances\\<name>\\Altitude 的 REG_SZ 值与 INF 中声明的不同，说明注册表被单独改过",
+      "某一进程打开指定文件返回 0xC0000034，而同目录其它文件正常，dir 也仍能看到该文件名",
+      "目录枚举正常但所有打开请求失败，说明只挂了 IRP_MJ_CREATE 的 pre-op",
+      "filter 的 Frame 列为 0 而同组安全产品在非 0 frame，说明它不是通过正规安装进入 frame",
+      "驱动加载时间紧贴系统启动且没有 pnputil 安装记录，只剩 Services 键与 Instances 子键"
+    ],
+    "load_when": "加载本文的条件：需要在文件系统层对特定路径做「看起来不存在」、解释某文件打不开但目录仍在、从 fltmc 与 Services 注册表反推是否装了自研 minifilter、或 CTF 给出过滤驱动清单要求判断哪个是植入的时。"
   },
   {
     "file": "misc-mitre-attack.md",
@@ -6624,6 +7817,56 @@
     "load_when": "题目给一个入口点，需要扫内网、横向到其他主机，或建立隧道访问隔离网段。"
   },
   {
+    "file": "misc-network-provider.md",
+    "title": "CTF Misc - Network Provider 登录期加载",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "network-provider",
+      "providerorder",
+      "nplogonnotify",
+      "mpr",
+      "logon-persistence"
+    ],
+    "signals": [
+      "Control\\NetworkProvider\\Order 的 ProviderOrder 多出非标准项，且顺序把它排在 LanmanWorkstation 之前",
+      "Services\\<名字>\\NetworkProvider 的 ProviderPath 指向 %TEMP%、用户目录或非 System32 路径",
+      "Sysmon 7 记录 explorer.exe、svchost.exe 或 mpnotify.exe 加载 mpr.dll 之外的自定义 DLL",
+      "登录后数秒内出现 DLL 加载，父链可追到 winlogon，而用户尚未启动任何程序",
+      "net use 或访问 UNC 路径时 Process Monitor 里出现未知 provider 的 NPGetCaps 调用",
+      "存在 NetworkProvider 子键但对应服务没有可执行体，服务管理器里看不到可启动的映像",
+      "SysWOW64 下出现同名 32 位 provider DLL，而系统主体是 64 位",
+      "Security 4624 登录类型 2/10 之后立刻有 DLL 落地或网络连接，二者时间差在秒级"
+    ],
+    "load_when": "加载本文的条件：题目给出 NetworkProvider 注册表键、mpr.dll 加载记录、登录后立即执行的 DLL，或要求判断「登录期加载」与普通 DLL 旁加载的差别时。"
+  },
+  {
+    "file": "misc-ngc-windows-hello.md",
+    "title": "CTF Misc - NGC 与 Windows Hello 密钥容器",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "NGC 容器",
+      "Windows Hello for Business",
+      "TPM 密钥绑定",
+      "PIN 校验",
+      "NgcCtnrSvc"
+    ],
+    "signals": [
+      "%LOCALAPPDATA%\\Microsoft\\Ngc 下出现 GUID 目录",
+      "目录内含 1.dat / 2.dat 与 PinHash",
+      "NgcCtnrSvc 与 NgcSvc 服务在运行",
+      "dsregcmd 的 NgcSet 为 YES",
+      "certutil -csp 列出平台加密提供程序密钥",
+      "复制容器到另一台机器后 PIN 失效",
+      "事件通道记录 Hello 注册与解锁失败",
+      "TPM 被清除后 Hello 需重新注册"
+    ],
+    "load_when": "题目给出 Windows 用户目录、注册表或内存镜像，需要判断目标是否设置了 Windows Hello、NGC 容器里有什么、为什么复制容器换机器后 PIN 或私钥不可用，以及还能从哪一侧拿到可用凭据时加载本文。"
+  },
+  {
     "file": "misc-node-sandbox.md",
     "title": "CTF Misc - Node.js 沙箱逃逸",
     "categories": [
@@ -6648,6 +7891,31 @@
     "load_when": "遇到 Node.js vm/eval 沙箱题、需要从沙箱内取得 process 或排查逃逸失败原因时加载"
   },
   {
+    "file": "misc-ntlm-relay.md",
+    "title": "CTF Misc - NTLM 中继与认证投毒",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "NTLM 认证投毒",
+      "LLMNR/NBT-NS 欺骗",
+      "SMB 与 LDAP 中继",
+      "强制认证触发",
+      "签名与通道绑定约束"
+    ],
+    "signals": [
+      "抓包出现 LLMNR/NBT-NS/mDNS 查询后攻击机立即返回响应",
+      "受害主机向攻击机发起 445/389 连接，但攻击机不提供对应服务",
+      "NTLMSSP Type3 AUTHENTICATE 的 domain/user/workstation 与目标服务不匹配",
+      "Security 4624 类型 3 的 Logon Process 为 NtLmSsp、源 IP 是攻击机",
+      "DC 上 4776 高频出现且源工作站名与真实客户端不符",
+      "LDAP 未强制签名，出现 2889 告警或未签名 SASL 绑定",
+      "EFSRPC/DFSNetPath 调用后紧跟受害机向攻击机的出站 SMB 连接",
+      "4662 出现对 msDS-AllowedToActOnBehalfOfOtherIdentity 的写入"
+    ],
+    "load_when": "题目给出内网 pcap、NTLMSSP 报文、Responder 或 ntlmrelayx 痕迹、强制认证与中继链，需要判定投毒源、中继目标与签名约束时加载。"
+  },
+  {
     "file": "misc-ntp.md",
     "title": "CTF Misc - NTP 协议与时间伪造",
     "categories": [
@@ -6670,6 +7938,31 @@
       "服务端用时间差判定 token 有效期"
     ],
     "load_when": "题目涉及 UDP 123、48 字节时间戳载荷、时间校验绕过、伪造 NTP 响应或 chrony/ntpd 配置时加载"
+  },
+  {
+    "file": "misc-ntusersendinput-syscall.md",
+    "title": "CTF Misc - NtUserSendInput 直接系统调用注入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "win32k",
+      "syscall",
+      "sendinput",
+      "uipi",
+      "etw"
+    ],
+    "signals": [
+      "进程映像导入表里没有 user32.dll / win32u.dll，却出现输入行为",
+      "线程在非模块内存（堆或匿名映射）里执行 syscall 指令",
+      "Microsoft-Windows-Win32k 提供程序出现输入相关事件，调用者地址不在系统模块内",
+      "目标机装有挂钩 user32!SendInput 的 EDR，输入仍然投递成功",
+      "事件链上无 SetForegroundWindow 调用，但目标窗口收到按键",
+      "进程为 Medium 完整性，却向 Elevated 窗口投递输入成功",
+      "服务会话（session 0）里的进程出现输入注入痕迹",
+      "同一投递序列只出现在 win32k 侧日志，用户态 API 监控完全空白"
+    ],
+    "load_when": "当怀疑输入注入绕过了用户态 API 钩子、需要判断 win32k 系统调用号是否被手工解析，或 CTF 给出 IAT 与输入证据矛盾时加载本文。"
   },
   {
     "file": "misc-object-storage-forensics.md",
@@ -6715,6 +8008,32 @@
       "tesseract 输出大量空串或单字符乱码，conf 普遍低于 60"
     ],
     "load_when": "题目给的是图像而非文本，需要把像素还原成可读字符串、表格或判断图像是否被改过时加载本文"
+  },
+  {
+    "file": "misc-office-uri-protocol.md",
+    "title": "CTF Misc - Office URI 协议拉起远程文档",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "ms-word:ofe|u| 协议串",
+      "HKCR 协议处理器",
+      "OfficeClickToRun 与 MSIX 形态",
+      "AppX 激活日志",
+      "浏览器到 Office 的跳转链",
+      "WebDAV 取文档"
+    ],
+    "signals": [
+      "命令行出现 ms-word:ofe|u| 前缀",
+      "HKCR\\ms-word 下存在 URL Protocol 值",
+      "WINWORD.EXE 的父进程是 explorer.exe 而非浏览器",
+      "浏览器先弹外部协议确认对话框",
+      "Word 启动后立即向 WebDAV 主机取文件",
+      "AppXDeploymentServer 日志出现 Office 激活记录",
+      "进程树里没有下载器却出现临时 docx",
+      "同一 URI 在无用户手势时被浏览器静默丢弃"
+    ],
+    "load_when": "遇到钓鱼页、快捷方式或文档超链接要用 ms-word: 一类协议直接拉起 Office 并加载远程文档，或需要判断本机协议处理器是否被改写时加载本文。"
   },
   {
     "file": "misc-osint.md",
@@ -6766,6 +8085,32 @@
     "load_when": "拿到哈希/加密文档/压缩包密码，需要离线破解或爆破时。"
   },
   {
+    "file": "misc-pe-metadata-pollution.md",
+    "title": "CTF Misc - PE 元数据污染与情报误导",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "TimeDateStamp 语义",
+      "PDB 路径与 RSDS",
+      "VS_VERSIONINFO 一致性",
+      "Rich header 指纹",
+      "imphash 与聚类",
+      "样本归因干扰"
+    ],
+    "signals": [
+      "TimeDateStamp 晚于证书签名时间或晚于导入 API 的引入年份",
+      "存在 IMAGE_DEBUG_TYPE_REPRO 条目但时间戳形如正常日期",
+      "PDB 路径指向用户目录却声称是某公司产品",
+      "VS_VERSIONINFO 的 CompanyName 与签名主体不一致",
+      "OriginalFilename 与实际文件名不符",
+      "Rich header 缺失或产品 ID 与 MajorLinkerVersion 矛盾",
+      ".NET 的 InformationalVersion 带 git commit 后缀但与版本资源冲突",
+      "多份样本共享同一 PDB GUID 但时间戳不同"
+    ],
+    "load_when": "题目给出两个以上 PE 样本要求判断同源/归属/编译时间，或要求伪造 PE 元数据让静态情报误判时加载。"
+  },
+  {
     "file": "misc-pki-certificate-forensics.md",
     "title": "PKI 证书与 CT 日志取证",
     "categories": [
@@ -6814,6 +8159,30 @@
       "~/Library/LaunchAgents/*.plist 含 RunAtLoad 或 ProgramArguments 键"
     ],
     "load_when": "题目给出 macOS 家目录/系统目录、.plist、.tracev3、.logarchive 或 TCC.db，需要还原应用行为、持久化项或事件时间线"
+  },
+  {
+    "file": "misc-pnp-driverstore-install.md",
+    "title": "CTF Misc - PnP 与 DriverStore 驱动安装链",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "driverstore",
+      "pnputil",
+      "pnp-manager",
+      "setupapi-log",
+      "driver-rank"
+    ],
+    "signals": [
+      "DriverStore\\FileRepository 下出现新的 <inf名>_<架构>_<hash> 目录，LastWriteTime 与安装事件同秒级吻合",
+      "C:\\Windows\\INF 下 oem*.inf 数量变化，编号与 DriverStore 里的包目录不能一一对应",
+      "setupapi.dev.log 尾部出现 cpy: Target Path = ...DriverStore\\FileRepository\\... 与 idb: {Register Driver Package 两行",
+      "Kernel-PnP/Configuration 在时间点前后有设备配置事件，而 System 日志里没有对应的 SCM 建服务记录",
+      "pnputil /enum-drivers 里同一原始 INF 名出现两个发布名，签名者字段不一致",
+      "某驱动在 fltmc / driverquery 中可见，但 C:\\Windows\\System32\\drivers\\ 下没有同名 .sys，实际文件在 DriverStore",
+      "设备类 GUID 下的 UpperFilters 或 LowerFilters 被追加了厂商默认值之外的名字"
+    ],
+    "load_when": "加载本文的条件：驱动只可能在 pnputil 安装后出现、需要在没有 SCM 建服务日志的主机上还原驱动包来源、或 CTF 给出 setupapi.dev.log 片段要求判断驱动是 PnP 装进去还是手工 sc create 时。"
   },
   {
     "file": "misc-poker-game.md",
@@ -6867,6 +8236,31 @@
     "load_when": "目标出现上述信号、需要判断是否为 PowerPC 并按 PPC ABI 还原逻辑时加载本文"
   },
   {
+    "file": "misc-print-processor.md",
+    "title": "CTF Misc - 打印处理器 DLL 加载",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "print-processor",
+      "spooler-persistence",
+      "t1547-012",
+      "printservice-logs",
+      "prtprocs"
+    ],
+    "signals": [
+      "注册表 Print\\Environments\\Windows x64\\Print Processors 下新增条目，Driver 值指向非 winprint.dll 的文件",
+      "C:\\Windows\\System32\\spool\\prtprocs\\x64 下出现非微软签名 DLL，mtime 与 spooler 重启时间对齐",
+      "Sysmon 7 记录 spoolsv.exe 加载的 Image 不在 prtprocs 目录，或签名缺失",
+      "驱动键 Drivers\\Version-3\\<驱动名> 的 Print Processor 值被改成自定义处理器名",
+      "System 日志 7036 显示 Print Spooler 反复启停，随后出现可疑 DLL 落地",
+      "spoolss 命名管道上出现 AddPrintProcessor 或 EnumPrintProcessors 的 RPC 调用",
+      "Windows 11 24H2+ 启用 Windows Protected Print 后处理器键仍在，但 spoolsv 不再加载该 DLL",
+      "提交打印作业后 spoolsv.exe 模块列表出现用户可写目录的 DLL，作业卡在 spooling 或直接失败"
+    ],
+    "load_when": "加载本文的条件：题目给出打印服务相关注册表、spoolsv.exe 模块列表、PrintService 事件，或要求判断「打印处理器持久化」在哪个版本成立、在哪个版本失效时。"
+  },
+  {
     "file": "misc-prompt-injection-llm.md",
     "title": "CTF Misc - LLM/Agent 提示注入：同通道、间接注入与工具调用劫持",
     "categories": [
@@ -6890,6 +8284,81 @@
       "chatbot"
     ],
     "load_when": "题目给出聊天机器人/Agent 接口、可注入的网页或文件、或要求让模型吐出 flag 时加载本篇。"
+  },
+  {
+    "file": "misc-propagate-window-subclass.md",
+    "title": "CTF Misc - PROPagate 窗口子类化注入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "窗口子类化",
+      "窗口属性",
+      "explorer 消息泵",
+      "SetProp/GetProp",
+      "跨进程消息触发"
+    ],
+    "signals": [
+      "explorer.exe 的 SHELLDLL_DefView 或任务栏窗口上出现 UxSubclassInfo / CC32SubclassInfo 属性且值指向非模块页",
+      "目标进程私有 RW 页里出现 _SUBCLASS_HEADER 布局：uRefs、uAlloc、uCleanup、dwThreadId、pFrameCur 加 CallArray",
+      "CallArray[0].pfnSubclass 指向的地址不属于任何已加载模块，却与窗口过程签名一致",
+      "线程栈出现 DispatchMessageW 之后直接进入非模块地址，且该线程属于 GUI 线程",
+      "攻击进程持有目标窗口所属进程的 PROCESS_VM_READ|PROCESS_VM_WRITE|PROCESS_VM_OPERATION 句柄",
+      "Sysmon 记录到 explorer.exe 的进程访问但没有任何 CreateRemoteThread 或 APC 排队事件",
+      "同一窗口的属性在两次快照间被替换，窗口类名与样式却完全没变",
+      "explorer 收到 WM_CLOSE / WM_PAINT 后在毫秒级执行非模块代码，随后属性被恢复"
+    ],
+    "load_when": "遇到只靠改 explorer 窗口属性就完成执行、日志里没有远程线程也没有 APC、内存中出现 UxSubclassInfo 结构或 DispatchMessage 直落非模块地址的注入题时加载。"
+  },
+  {
+    "file": "misc-psscapturesnapshot-lsass.md",
+    "title": "CTF Misc - PssCaptureSnapshot 读取 LSASS",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "process-snapshot",
+      "lsass-dump",
+      "va-clone",
+      "process-rights",
+      "credential-extraction"
+    ],
+    "signals": [
+      "Sysmon 10 对 lsass.exe 的 GrantedAccess 含 0x0080（PROCESS_CREATE_PROCESS）却不含 0x0010",
+      "进程树里出现父子同为 lsass.exe 的克隆进程，命令行为空且立即挂起",
+      "kernel32!PssCaptureSnapshot 在目标进程的导入表或 API Monitor 调用栈里出现",
+      "内存里出现含 MDMP 头的转储文件，但生成者不是 procdump 或 comsvcs.dll",
+      "EDR 只在 lsass 句柄上看到 PROCESS_QUERY_LIMITED_INFORMATION，后续却读到了完整地址空间",
+      "系统句柄表中存在类型为 Process Snapshot 的对象，且其持有进程已退出",
+      "任务管理器出现无窗口的 lsass 副本进程，其父进程 PID 等于原 lsass",
+      "Sysmon 11 记录 .dmp 落地，路径在 %TEMP% 或用户可写目录，时间紧贴 4624 登录事件"
+    ],
+    "load_when": "加载本文的条件：题目给出 lsass 句柄访问记录、克隆进程、MDMP 转储或要求区分 PssCaptureSnapshot 与 OpenProcess+ReadProcessMemory 两条读内存路径时。"
+  },
+  {
+    "file": "misc-publisher-pub.md",
+    "title": "CTF Misc - Publisher .pub 文档投递",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      ".pub 载体",
+      "MSPUB.EXE",
+      "CFB 复合文档",
+      "Publisher VBA",
+      "邮件合并数据源"
+    ],
+    "signals": [
+      "文件头为 D0CF11E0A1B11AE1 但扩展名是 .pub",
+      "OLE 目录里出现 Contents 与 VBA 存储",
+      "进程树出现 MSPUB.EXE 派生的 cmd.exe",
+      "SummaryInformation 的 AppName 为 Microsoft Publisher",
+      "ObjectPool 下存在嵌入对象",
+      "Contents 流内出现 UNC 数据源字符串",
+      "注册表 Publisher\\Security\\VBAWarnings 被改为 1",
+      "机器上根本没有 MSPUB.EXE，双击时弹出打开方式"
+    ],
+    "load_when": "题目给出一份扩展名是 .pub 或来历不明的复合文档、邮件附件样本或主机进程时间线，需要判断 Publisher 载体是否成立、宏与嵌入对象在哪、以及 2026-10 退役后这类投递链还剩什么时加载本文。"
   },
   {
     "file": "misc-quantum.md",
@@ -7001,6 +8470,56 @@
     "load_when": "题目给出卡片 dump（.mfd/.bin）、UID 十六进制串、NFC 抓包或要求克隆/模拟一张门禁卡。"
   },
   {
+    "file": "misc-rtf-objupdate.md",
+    "title": "CTF Misc - RTF objupdate 自动加载",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "RTF \\objupdate 控制字",
+      "OLE2Link 转换链",
+      "objclass 伪装",
+      "受保护视图",
+      "WINWORD 子进程链",
+      "FileBlock 策略"
+    ],
+    "signals": [
+      "样本以 {\\rtf1\\ansi 开头却使用 .doc 扩展名",
+      "\\objupdate 与 \\objemb 同现于同一个 object 组",
+      "\\objclass 声明 Package、OLE2Link 或 Equation.3",
+      "\\objdata 后跟超长连续十六进制串",
+      "objdata 解出流以 D0CF11E0A1B11AE1 开头",
+      "WINWORD.EXE 直接派生 cmd.exe 或 mshta.exe",
+      "WINWORD.EXE 主动外联 445 或 80/443",
+      "受保护视图标题与 ZoneId=3 同时存在却仍发生激活"
+    ],
+    "load_when": "拿到 .rtf 或伪装成 .doc 的样本，需要判定是否由 OLE 对象自动激活、并要复现 WINWORD 到子进程与出网的证据链时加载本文。"
+  },
+  {
+    "file": "misc-rtl-create-process-reflection.md",
+    "title": "CTF Misc - RtlCreateProcessReflection 进程反射注入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "process-reflection",
+      "dirty-vanity",
+      "process-injection",
+      "edr-evasion"
+    ],
+    "signals": [
+      "进程列表出现与目标同映像路径、但父进程与创建调用链异常的克隆体",
+      "EDR 只记录原进程的分配/写入，没有记录克隆体里的执行",
+      "ntdll!RtlCreateProcessReflection 或 RtlpProcessReflectionStartup 出现在线程起始地址",
+      "目标进程被打开时请求 PROCESS_VM_OPERATION + PROCESS_CREATE_THREAD + PROCESS_DUP_HANDLE",
+      "克隆体与磁盘文件哈希不一致，但 ProcessImageFileName 仍指向原路径",
+      "克隆体中 user32!gSharedInfo 等 ViewUnmap 节缺失，payload 只能走 ntdll",
+      "事件序列里 CreateProcess 审计缺失，却有进程创建回调与句柄继承",
+      "短时间内在同一映像上出现两个进程对象、节对象不同的实例"
+    ],
+    "load_when": "加载本文的条件：需要在 Windows 上做进程注入与 EDR 阶段分离、遇到同映像双进程或反射克隆取证、编写/分析 Dirty Vanity 类载荷、CTF 中给出进程列表与内存镜像要求解释克隆体来源时。"
+  },
+  {
     "file": "misc-rtsp-onvif-camera.md",
     "title": "CTF Misc - RTSP/ONVIF 摄像头：Digest 认证、SDP 与 FU-A 分片",
     "categories": [
@@ -7049,6 +8568,30 @@
       "Modbus 响应功能码高位为 1（如 0x83），携带异常码 02/03"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
+  },
+  {
+    "file": "misc-safari-web-extension.md",
+    "title": "CTF Misc - Safari Web Extension 注入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Safari Web Extension",
+      "SFSafariExtension",
+      "PlugInKit",
+      "content script 注入",
+      "native messaging"
+    ],
+    "signals": [
+      "pluginkit 列表出现第三方 Safari 扩展",
+      "appex 的 NSExtensionPointIdentifier 为 com.apple.Safari.web-extension",
+      "Safari 设置出现陌生扩展",
+      "~/Library/Containers 新增扩展容器",
+      "manifest.json 请求 all_urls 或 cookies",
+      "后台页或 native handler 出现网络请求",
+      "Safari 加载非 Apple 签名的 appex"
+    ],
+    "load_when": "遇到 Safari 扩展包、appex、pluginkit 注册异常，或需要分析 content script/native messaging 注入与扩展取证时加载。"
   },
   {
     "file": "misc-satellite-geo.md",
@@ -7140,6 +8683,31 @@
       "msgpack"
     ],
     "load_when": "附件是 .msgpack/.cbor/.bson/.pb/.avro 二进制、流量里出现 application/cbor 或 grpc，或题目要求从无 schema 的二进制里恢复结构。"
+  },
+  {
+    "file": "misc-servicedll-svchost.md",
+    "title": "CTF Misc - ServiceDll 共享 svchost 持久化",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "ServiceDll",
+      "svchost",
+      "服务持久化",
+      "Sysmon 7",
+      "签名校验"
+    ],
+    "signals": [
+      "svchost.exe 加载了 System32 之外的 DLL 且该 DLL 未签名",
+      "某个共享进程服务的 Parameters 键 LastWriteTime 晚于系统更新时间",
+      "服务启动方式仍是 svchost -k 但 ServiceDll 指向 ProgramData 或用户目录",
+      "System 日志出现 7031 或 7034 而该服务此前从未崩溃",
+      "同一 DLL 被多个 svchost 实例加载但只对应一个服务名",
+      "服务键 ACL 包含非 Administrators 的写权限",
+      "svchost 命令行出现 -k 后跟非标准分组名",
+      "7045 缺失而服务的 ImagePath 或 ServiceDll 已被改写"
+    ],
+    "load_when": "加载本文的条件：需要在 Windows 上判断某服务是否被 ServiceDll 改写劫持、解释 svchost 加载了可疑 DLL、或从离线 SYSTEM hive 还原被篡改的服务配置时。"
   },
   {
     "file": "misc-shell-history.md",
@@ -7252,6 +8820,31 @@
     "load_when": "拿到磁盘/分区镜像、需要定位分区偏移、恢复删除文件、提取 ADS 或重建文件系统时间线时加载本文"
   },
   {
+    "file": "misc-smartscreen-reputation-farming.md",
+    "title": "CTF Misc - SmartScreen 信誉洗白",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "SmartScreen 应用信誉",
+      "MOTW 与 Zone.Identifier",
+      "代码签名证书信誉",
+      "哈希信誉曲线",
+      "签名时间线对账"
+    ],
+    "signals": [
+      "同一证书短期内签名大量 PE 且元数据互相矛盾",
+      "已签名文件仍带 Zone.Identifier 且 HostUrl 指向新域名",
+      "PE 编译时间早于证书生效时间",
+      "证书主体为空壳公司且缺少 RFC3161 时间戳",
+      "文件哈希首次出现时间远晚于签名时间",
+      "SmartScreen 策略被置为关闭",
+      "下载源为直链且无 referrer、文件名为随机串",
+      "同证书先有高下载量干净文件随后集中出现举报"
+    ],
+    "load_when": "需要判断一个签名样本是否在洗白信誉、分析 SmartScreen 拦截与放行差异，或在 CTF 中还原证书与哈希的信誉时间线时加载本文。"
+  },
+  {
     "file": "misc-spreadsheet-forensics.md",
     "title": "CTF Misc - 电子表格隐藏数据与公式分析",
     "categories": [
@@ -7360,6 +8953,56 @@
     "load_when": "题目提供包源码、lockfile、node_modules 或 site-packages，需要判断安装期是否执行任意代码、定位被投毒依赖时加载本文"
   },
   {
+    "file": "misc-systemmoduleinformation-hiding.md",
+    "title": "CTF Misc - SystemModuleInformation 驱动枚举隐藏",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "driver-enumeration",
+      "psloadedmodulelist",
+      "unloaded-drivers",
+      "kernel-objects",
+      "rootkit"
+    ],
+    "signals": [
+      "NtQuerySystemInformation(SystemModuleInformation) 的模块数少于 \\Driver 对象目录里的键数",
+      "EnumDeviceDrivers 返回的基址在 !address 里不对应任何有名字的模块",
+      "PsLoadedModuleList 在 WinDbg 里 !list 断链或长度与 !for_each_module 不一致",
+      "MmUnloadedDrivers 里出现仍在服务的驱动名（真名残留）",
+      "driverquery / Get-CimInstance Win32_SystemDriver 有项而 SystemModuleInformation 无项",
+      "ntoskrnl 的 .data 段 !chkimg 有差异，!address 显示链表头被改",
+      "\\Driver 目录下的对象其 DriverSection 指向未入链的 _LDR_DATA_TABLE_ENTRY",
+      "内存池里存在 MZ 头但模块枚举里查不到对应映像"
+    ],
+    "load_when": "遇到「驱动确实在跑但枚举工具看不见」「两个枚举 API 结果对不上」「需要从残留结构反推被摘链驱动真名」这类题，需要判断枚举链路被谁改过、还能从哪里对账时读本文"
+  },
+  {
+    "file": "misc-taskcache-direct-write.md",
+    "title": "CTF Misc - TaskCache 直写计划任务",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "TaskCache",
+      "计划任务",
+      "注册表直写",
+      "Tarrask",
+      "取证对账"
+    ],
+    "signals": [
+      "TaskCache Tree 下有任务 GUID 但 System32 下没有对应 XML 文件",
+      "schtasks 与 Get-ScheduledTask 对同一任务名的可见性不一致",
+      "Tree 子键缺少 SD 值导致任务在计划任务控制台消失",
+      "Tasks 下的 Hash 与磁盘 XML 内容对不上",
+      "Tasks 条目存在于重启前的注册表快照中、重启后消失",
+      "TaskScheduler 操作日志出现 106 注册但无对应的 4698 审计",
+      "同一任务名在 Tree 与 Tasks 中的 GUID 不一致",
+      "$MFT 中无 Tasks 目录新建记录而注册表 Tree 有新键"
+    ],
+    "load_when": "加载本文的条件：需要在 Windows 上判断某个计划任务是否被注册表直写伪造、解释 schtasks 与注册表可见性矛盾、或从离线 SOFTWARE hive 还原被隐藏任务时。"
+  },
+  {
     "file": "misc-telecom-signaling.md",
     "title": "CTF Misc - 电信信令与核心网攻防（SS7/Diameter/GTP）",
     "categories": [
@@ -7407,6 +9050,81 @@
     "load_when": "题目出现 6 位动态验证码、otpauth URI、google_authenticator 文件、HOTP 计数器或时间步长参数时加载"
   },
   {
+    "file": "misc-tsf-input-method-injection.md",
+    "title": "CTF Misc - TSF 输入法框架注入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "tsf",
+      "text-services-framework",
+      "tip-registration",
+      "input-method",
+      "inproc-com"
+    ],
+    "signals": [
+      "HKLM\\SOFTWARE\\Microsoft\\CTF\\TIP 下出现新的 {CLSID} 子键，且对应 InProcServer32 指向非系统目录",
+      "同一份 DLL 被 explorer.exe、msedge.exe、taskmgr.exe 等没有输入法需求的 GUI 进程重复加载（Sysmon 7）",
+      "语言栏/输入指示器里多出描述为空、图标缺失或名字乱码的输入法条目",
+      "进程模块列表里 msctf.dll 与目标 DLL 的加载时间差小于 1 秒，且目标 DLL 无签名",
+      "目标机没有安装第三方输入法，CTF\\TIP 却比基线多出条目",
+      "CLSID 的 InProcServer32 只写文件名不带全路径，或路径落在 %TEMP%、%APPDATA%",
+      "注销重登后 DLL 自动回到浏览器主进程，全程没有任何父进程拉起动作",
+      "注册表 12/13 事件集中在 CTF\\TIP\\{CLSID}\\LanguageProfile，同一时段没有对应安装包日志"
+    ],
+    "load_when": "在 Windows 主机上遇到无法解释的跨进程 DLL 加载、语言栏多出陌生输入法条目，或 CTF 给出 CTF\\TIP 注册表快照要求判断注入面与持久化方式时加载本文。"
+  },
+  {
+    "file": "misc-uiaccess-manifest.md",
+    "title": "CTF Misc - UIAccess 清单与跨级输入",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "uiaccess",
+      "uipi",
+      "manifest",
+      "code-signing",
+      "token"
+    ],
+    "signals": [
+      "进程令牌带 UIAccess 标志，但对应映像没有有效 Authenticode 签名",
+      "映像带 uiAccess=true 清单却放在 %APPDATA%、%TEMP% 等非安全路径",
+      "同一用户下出现新目录 C:\\Program Files\\<陌生名>，目录内只有单个 exe 或指向用户目录的 junction",
+      "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System 的 EnableSecureUIAPaths 被改为 0",
+      "低完整性进程成功向高完整性窗口发送输入或窗口消息（UIPI 未拦截）",
+      "事件链上 shell 启动了一个带 uiAccess 清单的未签名程序，父进程是 explorer.exe",
+      "TokenUIAccess 为 1 的进程在 Sysmon 1 里 IntegrityLevel 仍是 Medium",
+      "程序签名者为自签证书，且该根证书在受信任根存储里没有安装记录的时间线"
+    ],
+    "load_when": "在 Windows 主机上遇到低权限进程能向管理员窗口发输入、或 CTF 给出进程令牌与清单要求判断提权与跨级输入可行性时加载本文。"
+  },
+  {
+    "file": "misc-url-file-unc.md",
+    "title": "CTF Misc - .url 快捷方式与 UNC 触发",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "InternetShortcut INI",
+      "IconFile UNC",
+      "WebClient/WebDAV",
+      "强制认证",
+      "NetNTLM 泄露"
+    ],
+    "signals": [
+      "文件是 [InternetShortcut] 段的 INI 文本",
+      "IconFile 指向 \\\\HOST\\share 形式的 UNC",
+      "URL= 值以 mhtml: 或 http 开头",
+      "explorer.exe 向 445 或 139 发起连接",
+      "4624 类型 3 且认证包为 NTLM",
+      "WebClient 服务被启动（System 日志 7036）",
+      "文件夹一打开就出现出网，无需双击",
+      "同一目录里混有 .library-ms 与 .url"
+    ],
+    "load_when": "拿到 .url 快捷方式样本、看到 IconFile 指向 UNC、或需要判断浏览器/资源管理器在什么条件下会对远程共享发起 NTLM 认证时加载本文。"
+  },
+  {
     "file": "misc-usb-hid-traffic.md",
     "title": "CTF Misc - USB HID 流量深度解析",
     "categories": [
@@ -7427,6 +9145,57 @@
       "中断传输载荷恒为 8 字节且首字节落在 0x00–0x02 或 0xE0 附近"
     ],
     "load_when": "附件是 pcap/pcapng 且含 USB 流量、需要把键盘击键或鼠标轨迹还原成明文，或要从 USB 存储流量里捞文件时加载本文"
+  },
+  {
+    "file": "misc-userinit-winlogon.md",
+    "title": "CTF Misc - Userinit 与 Winlogon 登录链",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Winlogon",
+      "Userinit",
+      "Notify 包",
+      "登录链",
+      "持久化",
+      "Wow6432Node"
+    ],
+    "signals": [
+      "Winlogon 键的 Userinit 值出现逗号分隔的第二个路径",
+      "Shell 值不是 explorer.exe，或 explorer.exe 后面跟了额外参数",
+      "Winlogon\\Notify 下出现新的子键，内含 DllName 且路径不在 System32",
+      "Sysmon 7 中 winlogon.exe 自身加载了非微软签名的 DLL",
+      "explorer.exe 的父进程不是 userinit.exe，或 userinit.exe 长时间不退出",
+      "Wow6432Node 下的同名 Winlogon 键被改写，而 64 位键保持默认值",
+      "4657 注册表审计记录 Winlogon 键写入，主体是普通用户 SID",
+      "HKCU 的 Winlogon\\Shell 被设置成本地路径，而 HKLM 仍是 explorer.exe"
+    ],
+    "load_when": "加载本文的条件：题目给出注册表 SOFTWARE hive 的 Winlogon 键、登录期进程树或 4624/4657 事件，需要判断登录链是否被改写、改写点属于 Userinit/Shell/Notify 哪一类；或需要区分 Winlogon 链与计划任务、Run 键、GPO 登录脚本的分工时。"
+  },
+  {
+    "file": "misc-visio-vsd.md",
+    "title": "CTF Misc - Visio .vsd 文档投递",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "Visio 宏文档",
+      "OLE 复合文件",
+      "Document_DocumentOpened",
+      "宏安全策略",
+      "VISIO.EXE 子进程"
+    ],
+    "signals": [
+      "附件或样本为 .vsd/.vss/.vst 等 Visio 旧格式",
+      "文件头是 D0CF11E0A1B11AE1 的 CFB 容器",
+      "CFB 内存在 VBA 存储与 _VBA_PROJECT 流",
+      "oleid 报告 VBA Macros 为 Yes",
+      "VISIO.EXE 拉起 cmd.exe/powershell.exe/wscript.exe",
+      "样本带 Zone.Identifier 且 ZoneId=3",
+      "Visio 宏设置为 1 或 2（启用/带通知启用）",
+      "打开后 %TEMP% 出现新写入的可执行文件"
+    ],
+    "load_when": "遇到 Visio 文档附件、VISIO.EXE 出现异常子进程、或需要判断 .vsd 宏在 Office 2016–2024/365 上是否还能落地时加载本文。"
   },
   {
     "file": "misc-voip-sip.md",
@@ -7502,6 +9271,55 @@
       "报错原文 memory access out of bounds 或 indirect call type mismatch"
     ],
     "load_when": "拿到 .wasm/.wat 或页面内嵌 wasm 模块，需要反编译、动态调试或绕过校验时加载"
+  },
+  {
+    "file": "misc-wdac-edr-block.md",
+    "title": "CTF Misc - WDAC 策略滥用屏蔽 EDR",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "wdac",
+      "app-control",
+      "edr-evasion",
+      "boot-driver"
+    ],
+    "signals": [
+      "系统只剩 Defender 工作，第三方 EDR 服务全部停止且启动类型被改为禁用",
+      "CodeIntegrity/Operational 出现 3077 阻止与 3076 审计事件",
+      "C:\\Windows\\System32\\CodeIntegrity 下出现新的 SiPolicy.p7b 或 CiPolicies\\Active\\*.cip",
+      "Win32_DeviceGuard 的 CodeIntegrityPolicyEnforcementStatus 从关闭变为强制",
+      "EDR 的 ELAM 驱动未加载，驱动文件仍在磁盘但服务依赖启动失败",
+      "重启前一切正常、重启后 EDR 消失，期间没有任何卸载日志",
+      "事件日志里出现「Code Integrity determined that the image failed validation」",
+      "安全产品控制台显示设备离线，但系统仍可正常执行未签名程序（策略未覆盖用户态）"
+    ],
+    "load_when": "加载本文的条件：需要在 Windows 上研究应用控制策略滥用、解释 EDR 重启后消失、从策略文件与事件号反推屏蔽顺序、或 CTF 中给出只剩 Defender 的主机要求定位原因时。"
+  },
+  {
+    "file": "misc-wfp-callout-telemetry.md",
+    "title": "CTF Misc - WFP callout 驱动断遥测",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "wfp",
+      "callout",
+      "fwpm-layer",
+      "bfe",
+      "netsh-wfp"
+    ],
+    "signals": [
+      "netsh wfp show filters 导出的 XML 出现陌生 filterKey，layerKey 为 ALE_AUTH_CONNECT_V4 且 action 为 block",
+      "EDR 控制台显示设备离线，但本地 EDR 服务仍在运行且本地日志持续写入，说明是出站连接被拦而非服务停止",
+      "目标进程的 socket 返回 10061 或 10060，netstat -anob 里却找不到对应远端地址的已建立连接",
+      "系统上多出一个非微软签名的内核驱动，driverquery 可见但其服务键没有 InfPath，setupapi 日志也无安装记录",
+      "netsh wfp show callouts 出现非微软 providerKey，且 applicableLayer 集中在连接授权层",
+      "BFE 服务被停止或启动类型被改，随后所有基于 WFP 的过滤同时失效，防火墙与第三方网络管控一起失灵",
+      "只阻断 IPv4 时 IPv6 上传仍通，双栈环境下遥测部分恢复，表现为间歇性在线",
+      "netsh wfp capture 生成的诊断包里 filter 的 weight 高于同层厂商条目，出现权重抢占"
+    ],
+    "load_when": "加载本文的条件：需要解释 EDR 在线状态与本地服务状态矛盾、从 netsh wfp 导出与 BFE 状态反推是否存在 callout 级阻断、或 CTF 给出网络过滤清单要求定位哪条规则切断了上传时。"
   },
   {
     "file": "misc-wifi-80211.md",
@@ -8116,6 +9934,80 @@
       "ETW-TI 出现 TASK_MAPVIEW，目标进程对 \\KnownDlls\\ntdll.dll 建了第二个视图"
     ],
     "load_when": "发现 ntdll 首字节被改成 jmp、或调用被 EDR 记录时，判断该重映射干净副本、只恢复少数函数、还是干脆改走直接/间接系统调用时加载"
+  },
+  {
+    "file": "misc-winre-persistence.md",
+    "title": "CTF Misc - WinRE 恢复环境持久化",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "winre",
+      "recovery-partition",
+      "reagentc",
+      "bcd-recoverysequence",
+      "wim-mount"
+    ],
+    "signals": [
+      "reagentc /info 的 Windows RE 状态为 Enabled，但位置指向非默认分区，或 BCD identifier 与 bcdedit 里的 recoverysequence 不一致",
+      "恢复分区内 \\Recovery\\WindowsRE\\Winre.wim 的 Size 与 LastWriteTime 和 C:\\Windows\\System32\\Recovery\\Winre.wim 对不上",
+      "dism /Get-WimInfo 显示 Winre.wim 的索引数或映像描述与厂商基线不同，多出非微软条目",
+      "BCD 里 recoverysequence 指向的设备项使用了非默认 ramdisksdidevice，或 recoveryenabled 从 Yes 变成 No",
+      "ReAgent.xml 的 InstallState 与 reagentc /info 输出相互矛盾，说明文件被单独改过",
+      "恢复分区被分配了盘符，正常安装下该分区应无盘符且不挂载",
+      "Winre.wim 内出现非微软签名的 startup.bat、WinREConfig.xml 或额外可执行文件"
+    ],
+    "load_when": "加载本文的条件：需要在只有恢复分区可用的机器上做开机即执行、解释重启后 WinRE 做了什么、从 reagentc 输出与 BCD 反推是否改过恢复环境、或 CTF 给出 Winre.wim 与 ReAgent.xml 要求还原改造步骤时。"
+  },
+  {
+    "file": "misc-wmi-permanent-subscription.md",
+    "title": "CTF Misc - WMI 永久事件订阅持久化",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "WMI 永久订阅",
+      "__FilterToConsumerBinding",
+      "ActiveScriptEventConsumer",
+      "5861 事件",
+      "WMI 仓库"
+    ],
+    "signals": [
+      "WMI-Activity/Operational 出现 5861 且订阅 XML 含 CommandLineEventConsumer",
+      "root\\subscription 命名空间出现非默认的 __EventFilter 实例",
+      "scrcons.exe 出现且父进程为 WmiPrvSE.exe",
+      "WmiPrvSE.exe 长期挂有 cmd.exe 或 powershell.exe 子进程",
+      "__EventConsumer 的 ScriptText 含 WScript.Shell 或 -EncodedCommand",
+      "OBJECTS.DATA 与 INDEX.BTR 修改时间落在无人值守时段",
+      "Sysmon 19/20/21 与运维排期不对应",
+      "查询订阅类返回空但 5861 记录显示绑定已创建"
+    ],
+    "load_when": "加载本文的条件：需要在 Windows 上判断 WMI 永久订阅是否被用于持久化、解释 WmiPrvSE 或 scrcons 的异常子进程、或从离线镜像还原被删改的 __EventFilter 与 __FilterToConsumerBinding 时。"
+  },
+  {
+    "file": "misc-wsl2-payload-staging.md",
+    "title": "CTF Misc - WSL2 载荷暂存与遥测盲区",
+    "categories": [
+      "misc"
+    ],
+    "topics": [
+      "WSL2",
+      "ext4-vhdx",
+      "wsl.exe",
+      "遥测盲区",
+      "虚拟化取证"
+    ],
+    "signals": [
+      "ext4.vhdx 的 mtime 持续增长但 Windows 侧无对应文件写入审计",
+      "wsl.exe 命令行含 -d、-- 或 bash -c 参数而子进程只有 wslhost.exe",
+      "vmmem 或 wslservice.exe 常驻且生命周期与 wsl.exe 不同步",
+      "Microsoft-Windows-Subsystem-Linux 通道存在但默认未启用",
+      "存在 vEthernet (WSL) 适配器与 NAT 网段却无 Windows 进程持有套接字",
+      ".wslconfig 或 wsl.conf 出现 boot command 等非默认项",
+      "\\\\wsl.localhost 或 \\\\wsl$ 被访问但无文件复制审计",
+      "WSLService 与 LxssManager 二选一存在且启动时间早于可疑活动"
+    ],
+    "load_when": "加载本文的条件：遇到只看到 wsl.exe 却找不到真正执行体的 Windows 主机、需要在 ext4.vhdx 里定位暂存载荷、或 CTF 给出 vhdx 镜像要求还原 Linux 侧时间线时。"
   },
   {
     "file": "misc-yara-capa.md",

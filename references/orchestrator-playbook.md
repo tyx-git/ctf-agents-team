@@ -1036,6 +1036,82 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | WAF/CDN 侧日志盲区 | knowledge/web-waf-cdn-log-blindspot.md |
 | 应用框架日志清理 | knowledge/web-framework-log-cleanup.md |
 | 跨源时间线矛盾构造 | knowledge/web-cross-source-timeline-forgery.md |
+| RtlCreateProcessReflection 进程反射注入 | knowledge/misc-rtl-create-process-reflection.md |
+| FullTrustProcessLauncher 跳出 AppContainer | knowledge/misc-fulltrust-process-launcher.md |
+| AtomBombing 全局原子表注入 | knowledge/misc-atom-bombing.md |
+| PROPagate 窗口子类化注入 | knowledge/misc-propagate-window-subclass.md |
+| ConsoleWindowClass 与 conhost 注入 | knowledge/misc-conhost-injection.md |
+| TSF 输入法框架注入 | knowledge/misc-tsf-input-method-injection.md |
+| UIAccess 清单与跨级输入 | knowledge/misc-uiaccess-manifest.md |
+| AppExecutionAlias 别名劫持 | knowledge/misc-appexecutionalias-hijack.md |
+| NtUserSendInput 直接系统调用注入 | knowledge/misc-ntusersendinput-syscall.md |
+| DelegateExecute 文件关联动词劫持 | knowledge/misc-delegateexecute-verb.md |
+| WDAC 策略滥用屏蔽 EDR | knowledge/misc-wdac-edr-block.md |
+| KDP 与 DSE 数据型绕过 | knowledge/misc-kdp-dse-data-bypass.md |
+| CatRoot2 与 CRL 缓存信任投毒 | knowledge/misc-catroot2-trust-poisoning.md |
+| SystemModuleInformation 驱动枚举隐藏 | knowledge/misc-systemmoduleinformation-hiding.md |
+| ETW Autologger 关键字篡改 | knowledge/misc-etw-autologger-tampering.md |
+| PnP 与 DriverStore 驱动安装链 | knowledge/misc-pnp-driverstore-install.md |
+| WinRE 恢复环境持久化 | knowledge/misc-winre-persistence.md |
+| 自注册 minifilter 与 Altitude 伪装 | knowledge/misc-minifilter-altitude.md |
+| WFP callout 驱动断遥测 | knowledge/misc-wfp-callout-telemetry.md |
+| WSL2 载荷暂存与遥测盲区 | knowledge/misc-wsl2-payload-staging.md |
+| TaskCache 直写计划任务 | knowledge/misc-taskcache-direct-write.md |
+| ServiceDll 共享 svchost 持久化 | knowledge/misc-servicedll-svchost.md |
+| WMI 永久事件订阅持久化 | knowledge/misc-wmi-permanent-subscription.md |
+| BITS NotifyCmdLine 回调执行 | knowledge/misc-bits-notifycmdline.md |
+| AppCertDlls 进程创建全局注入 | knowledge/misc-appcertdlls.md |
+| Userinit 与 Winlogon 登录链 | knowledge/misc-userinit-winlogon.md |
+| BootExecute 原生应用加载 | knowledge/misc-bootexecute-native.md |
+| 打印处理器 DLL 加载 | knowledge/misc-print-processor.md |
+| COM+ 目录注册代理加载 | knowledge/misc-com-plus-catalog.md |
+| Network Provider 登录期加载 | knowledge/misc-network-provider.md |
+| PssCaptureSnapshot 读取 LSASS | knowledge/misc-psscapturesnapshot-lsass.md |
+| 无 dbghelp 的 LSASS 手工重建 | knowledge/misc-lsass-manual-rebuild.md |
+| DPAPI 主密钥与凭据解封 | knowledge/misc-dpapi-masterkey.md |
+| DPAPI-NG 与保护描述符 | knowledge/misc-dpapi-ng.md |
+| Kerberos S4U 委派链 | knowledge/misc-kerberos-s4u.md |
+| AD CS ESC1 与 ESC8 证书攻击 | knowledge/misc-adcs-esc1-esc8.md |
+| NTLM 中继与认证投毒 | knowledge/misc-ntlm-relay.md |
+| LSA Secrets 离线读取 | knowledge/misc-lsa-secrets.md |
+| LSAISO 与 Credential Guard 隔离 | knowledge/misc-lsaiso-credential-guard.md |
+| NGC 与 Windows Hello 密钥容器 | knowledge/misc-ngc-windows-hello.md |
+| Publisher .pub 文档投递 | knowledge/misc-publisher-pub.md |
+| Access .accdb 宏投递 | knowledge/misc-access-accdb.md |
+| Visio .vsd 文档投递 | knowledge/misc-visio-vsd.md |
+| MHTML 远程内容投递 | knowledge/misc-mhtml-delivery.md |
+| .url 快捷方式与 UNC 触发 | knowledge/misc-url-file-unc.md |
+| Office DDE 字段执行 | knowledge/misc-dde-field.md |
+| RTF objupdate 自动加载 | knowledge/misc-rtf-objupdate.md |
+| INCLUDEPICTURE 远程字段 | knowledge/misc-includepicture-field.md |
+| Office URI 协议拉起远程文档 | knowledge/misc-office-uri-protocol.md |
+| .cpl 控制面板小程序 | knowledge/misc-cpl-control-panel.md |
+| macOS osascript 与 Script Editor ClickFix | knowledge/misc-macos-osascript-clickfix.md |
+| hdiutil 静默挂载 DMG | knowledge/misc-macos-hdiutil-dmg.md |
+| XProtect Remediator 规避 | knowledge/misc-macos-xprotect-evasion.md |
+| TCC AppleEvents 授权滥用 | knowledge/misc-macos-tcc-appleevents.md |
+| AuthorizationExecuteWithPrivileges 提权 | knowledge/misc-macos-authorization-execute.md |
+| SecurityAgent 登录插件 | knowledge/misc-macos-securityagent-plugins.md |
+| DirectoryService 插件加载 | knowledge/misc-macos-directoryservice-plugin.md |
+| Safari Web Extension 注入 | knowledge/misc-safari-web-extension.md |
+| iOS WebClip 描述文件投递 | knowledge/misc-ios-webclip.md |
+| iOS MDM 注册与静默安装 | knowledge/misc-ios-mdm-enrollment.md |
+| BPF token 非特权加载 | knowledge/misc-linux-bpf-token.md |
+| binfmt_misc 解释器注册 | knowledge/misc-linux-binfmt-misc.md |
+| initramfs 启动前持久化 | knowledge/misc-linux-initramfs-persistence.md |
+| ld.so.cache 与 soname 投毒 | knowledge/misc-linux-ld-so-cache-poison.md |
+| Android hiddenapi 绕过 | knowledge/misc-android-hiddenapi-bypass.md |
+| APK Signing Block 隐蔽数据 | knowledge/misc-apk-signing-block-covert.md |
+| Play Integrity 判定绕过 | knowledge/misc-android-play-integrity-bypass.md |
+| Zygisk 与 DenyList 隐藏 | knowledge/misc-android-zygisk-denylist.md |
+| Defender 提交样本同意项探测 | knowledge/misc-defender-submitsamples-consent.md |
+| PE 元数据污染与情报误导 | knowledge/misc-pe-metadata-pollution.md |
+| LLM 辅助多态与聚类检测 | knowledge/misc-llm-assisted-polymorphism.md |
+| 云沙箱指纹与延迟执行 | knowledge/misc-cloud-sandbox-fingerprint.md |
+| 伪造 AV 注册与安全中心欺骗 | knowledge/misc-fake-av-registration.md |
+| SmartScreen 信誉洗白 | knowledge/misc-smartscreen-reputation-farming.md |
+| 多层遥测缺口叠加（CTF 综合） | knowledge/misc-composite-telemetry-gap.md |
+
 ### 读取策略
 
 1. 先读 specialist reference（~50 行技术速查）

@@ -202,7 +202,7 @@ fs.writeFileSync("out.txt", out.join("\n"));
 
 - **分层口径**：L1 规范/算法层（JSFuck 依赖的 ECMAScript 类型转换与构造器语义是否还成立）｜L2 实现/库层（Node 的 `vm` 与 V8、javascript-obfuscator 4.x、Babel 7.24 的具体行为）｜L3 工具/环境层（Node 18–24 的全局对象、浏览器 CSP、离线环境里的 npm 依赖）｜L4 题型/出题层（纯六字符签到题还是混淆器组合题）；L1 的原子表十年没动，失效压力全压在 L3 的执行环境上。
 - **L1｜六字符原子表与取字符手法**：仍然成立。`![]` 为 false、`[]+[]` 为空串、`[]["filter"]["constructor"]` 取到 `Function`，这些是 ES2023/ES2024 的类型转换与内建方法语义，没有哪个引擎会"修掉"它们；本文第 2 节的原子表可以直接照抄，膨胀比仍是 150–250 倍量级。
-- **L2｜`node:vm` 的上下文隔离**：已失效。Node 20/22/24 的文档继续声明 `vm` 不是安全机制，默认上下文里 `[]["filter"]["constructor"]("return process")()` 照样拿到宿主 `process`；只有给 `vm.createContext` 传 `codeGeneration: {strings: false, wasm: false}` 才拦得住 `eval` 与 `Function` 构造，本文"用 vm 受控执行"必须带上这两个开关才算真隔离。
+- **L2｜`node:vm` 的上下文隔离**：已失效。Node 20/22/24 的文档继续声明 `vm` 不是安全机制，默认上下文里 `[]["filter"]["constructor"] ("return process")()` 照样拿到宿主 `process`；只有给 `vm.createContext` 传 `codeGeneration: {strings: false, wasm: false}` 才拦得住 `eval` 与 `Function` 构造，本文"用 vm 受控执行"必须带上这两个开关才算真隔离。
 - **L2｜javascript-obfuscator 4.x 的产物结构**：仍然成立。4.1（2024）输出仍是 `_0x` 前缀的字符串数组加旋转循环、`while(!![])` 控制流平坦化，`selfDefending` 依旧会让格式化后语法崩坏；本文"先删自校验段再 `js-beautify`"的顺序今天仍然有效，直接上 AST 遍历会被它自身的 `Function.prototype.toString` 检测打断。
 - **L2｜`@babel/parser` 7.24 以上的 `path.evaluate()`**：仍然成立。常量折叠对 `'a'+'b'`、`!0`、`0x10^0x01` 仍返回 `confident: true`，对引用外部变量或 `this` 的表达式返回 `confident: false`；但 7.24 之前的老版本解析不了 `??`、`?.` 与静态块，遇到新语法先升到 7.24 以上再谈去混淆。
 - **L2｜jjencode 与 aaencode**：仅历史题。两个编码器都是 2010 年前后的作品，2023 年后新题几乎不用；一旦出现 `$=~[]` 或颜文字标识符，按本文展开 `$` 表仍能还原，但它考的是耐心而不是新知识，遇到两层壳（颜文字包 packer）要由外向内逐层剥。
