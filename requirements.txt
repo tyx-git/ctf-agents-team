@@ -1,14 +1,12 @@
-# Core package dependency
-pydantic>=2.0
-
-# MCP runtime and vector index
+# Mirror of rag/pyproject.toml + mcp/pyproject.toml（CI 会校验这里不漂移）
+# 运行时依赖以两个 pyproject 为唯一来源；这个文件只是给 pip 用户的便捷入口。
+PyYAML>=6
+lancedb>=0.42
+pyarrow>=15
+onnxruntime>=1.20
+tokenizers>=0.20
+numpy>=1.26
 mcp>=1.0
-lancedb>=0.17
-FlagEmbedding>=1.2
 
 # Test suite
 pytest>=8.0
-
-# Optional standalone solver helpers used by scripts/solvers/
-pwntools
-Pillow

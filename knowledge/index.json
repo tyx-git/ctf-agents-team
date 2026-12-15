@@ -1009,7 +1009,7 @@
       "题干要求对同一个承诺给出两个不同的打开值",
       "出现 EIP-4844 / point evaluation precompile / 0x0a"
     ],
-    "load_when": "遇到以多项式承诺、可信设置、配对验证为核心的密码题，或需要在 KZG 上伪造或双开证明时加载"
+    "load_when": "遇到以多项式承诺、可信设置、配对验证为核心的密码题，或需要在 KZG 上伪造或双开证明时加载本文"
   },
   {
     "file": "crypto-mac-forgery.md",
@@ -14066,9 +14066,7 @@
       "无文件 payload 的落地与取证对抗"
     ],
     "signals": [
-      {
-        "maps 中出现 /dev/shm 或 /memfd": "路径且带 (deleted) 后缀"
-      },
+      "maps 中出现 /dev/shm 或 /memfd 路径，且带 (deleted) 后缀",
       "目标只给 fd 不给路径，需要靠 /proc/pid/fd 反推载体",
       "题目出现 secretmem、memfd_secret 或\"秘密内存\"字样",
       "ptrace/process_vm_readv 读某段映射始终 EFAULT",
@@ -16591,7 +16589,7 @@
       "jit page rwx"
     ],
     "signals": [
-      "\\0asm",
+      "\u0000asm",
       "wasm",
       "wat2wasm",
       "instance.exports",
@@ -16656,13 +16654,13 @@
     "topics": [
       "驱动加载门槛：签名、WHQL、微软黑名单与 Vulnerable Driver Blocklist",
       "IOCTL 通信模型：METHOD_BUFFERED / IN/OUT_DIRECT 与 SYSTEM_BUFFER",
-      "任意物理内存读写驱动的典型实现与指针校验缺口；从驱动原语到内核任意读写：MmMapIoSpace / \\\\Device\\\\PhysicalMemory",
+      "任意物理内存读写驱动的典型实现与指针校验缺口；从驱动原语到内核任意读写：MmMapIoSpace / \\Device\\PhysicalMemory",
       "关闭 DSE 与 pgm 的目标内核差异",
       "EDR 检测面：驱动加载审计与 IOCTL 行为特征"
     ],
     "signals": [
       "目标机上有第三方驱动 .sys 且服务 ImagePath 可写",
-      "存在 \\\\Device\\\\ 或 \\\\DosDevices\\\\ 设备对象名可被 CreateFile 打开",
+      "存在 \\Device\\ 或 \\DosDevices\\ 设备对象名可被 CreateFile 打开",
       "驱动版本号落在已知易受攻击驱动清单区间"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
@@ -16746,7 +16744,7 @@
     ],
     "signals": [
       "题目给 .sys 驱动与一个用户态调用示例",
-      "驱动注册了 \\\\Device\\\\ 名称但无符号",
+      "驱动注册了 \\Device\\ 名称但无符号",
       "调用返回 STATUS_INVALID_PARAMETER 但长度不同结果不同",
       "需要先猜出 IOCTL 码才能触发漏洞"
     ],
@@ -16836,7 +16834,7 @@
       "共享内存与消息模式边界"
     ],
     "signals": [
-      "程序创建 \\\\\\\\.\\\\pipe\\\\ 下的管道或用 CreateNamedPipe 服务端",
+      "程序创建 \\\\.\\pipe\\ 下的管道或用 CreateNamedPipe 服务端",
       "存在以 SYSTEM 运行且等待客户端连接的管道服务",
       "管道 ACL 允许低权限用户连接或创建同名实例"
     ],
@@ -17160,9 +17158,7 @@
     ],
     "signals": [
       "文件头 00 00 03 F3（Amiga HUNK_HEADER）",
-      "大端字节序，反汇编出现 move.l a7",
-      "-(sp)、lea $dff000",
-      "a6、dbra d0",
+      "大端字节序，反汇编出现 move.l a7,-(sp)、lea $dff000,a6、dbra d0",
       "数据或立即数中出现 $DFF180 等自定义芯片地址",
       "无 ELF/PE 头但长度规整、按 4 字节对齐",
       "Atari ST 的 .PRG 头 60 1A 与 GEMDOS trap #1（4E 41）"
@@ -17558,8 +17554,7 @@
     "signals": [
       "META-INF/ 下同时出现 MANIFEST.MF、CERT.SF、CERT.RSA 三件套（v1 签名特征）",
       "中央目录之前出现 16 字节 magic 41 50 4B 20 53 69 67 20 42 6C 6F 63 6B 20 34 32（APK Sig Block 42）",
-      "代码调用 PackageManager.getPackageInfo(...",
-      "GET_SIGNATURES) 或 getInstallSourceInfo，并读取 signatures[0]",
+      "代码调用 PackageManager.getPackageInfo(..., GET_SIGNATURES) 或 getInstallSourceInfo，并读取 signatures[0]",
       "strings 命中 signatures、CERT.RSA、SHA-256、INSTALL_PARSE_FAILED_NO_CERTIFICATES",
       "重打包后启动即闪退，logcat 出现“签名校验失败”或 PackageParser 相关报错"
     ],
@@ -17605,10 +17600,8 @@
       "arm32",
       "thumb",
       "armv7",
-      "ldr r3",
-      "[pc",
-      "push {r4",
-      "lr}",
+      "ldr r3, [pc",
+      "push {r4, lr}",
       "cpsr",
       "beq",
       "bx lr",
@@ -18592,8 +18585,7 @@
       "同一局部变量既按 `int` 参与算术又按指针解引用",
       "反编译出的函数参数个数与调用点实参个数不符",
       "Ghidra 输出 `undefined4 uVar1` 且各分支对它的赋值类型互相矛盾",
-      "栈变量被识别成 `char v3[4]`，代码却用 `mov eax",
-      "dword ptr [rbp-0x10]` 四字节访问"
+      "栈变量被识别成 `char v3[4]`，代码却用 `mov eax, dword ptr [rbp-0x10]` 四字节访问"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
@@ -19350,11 +19342,8 @@
     ],
     "signals": [
       "VirtualAlloc/VirtualProtect 之后向新页写入并跳转（push reg + ret 或 call [reg]），导入表只剩 VirtualAlloc、VirtualProtect、LoadLibrary",
-      "可执行段熵接近 8.0，入口点反汇编出现大量 add byte ptr [eax]",
-      "al（机器码 00 00）类垃圾指令",
-      "EntryPoint 代码量极少且以解密循环开头：mov ecx",
-      "imm 后紧跟 xor byte ptr [reg]",
-      "imm",
+      "可执行段熵接近 8.0，入口点反汇编出现大量 add byte ptr [eax],al（机器码 00 00）类垃圾指令",
+      "EntryPoint 代码量极少且以解密循环开头：mov ecx, imm 后紧跟 xor byte ptr [reg], imm",
       "节表 SizeOfRawData 为 0 或远小于 VirtualSize，重定位目录 RVA/Size 被清零"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
@@ -20590,12 +20579,9 @@
       "trace 归约"
     ],
     "signals": [
-      "mov rax",
-      "rax",
-      "add rsp",
-      "0",
-      "xchg eax",
-      "eax",
+      "mov rax, rax",
+      "add rsp, 0",
+      "xchg eax, eax",
       "state 分发变量",
       "x*(x+1) % 2 == 0"
     ],
@@ -21012,7 +20998,7 @@
     "signals": [
       ".luac",
       "1B 4C 75 61",
-      "\\x1bLua",
+      "\u001bLua",
       "1B 4C 4A",
       "LuaJIT",
       "luac -l",
@@ -21396,8 +21382,7 @@
       "mips64",
       "branch delay slot",
       "jr ra",
-      "addiu sp",
-      "sp",
+      "addiu sp,sp",
       "lui gp",
       "0x03e00008",
       "0x27bd"
@@ -21590,8 +21575,7 @@
       "文件尾以 80 00、00 C0 之类的 16 位小端地址收尾（MSP430 复位向量在 0xFFFE）",
       "出现 0x0022、0x0160 这类 0x03FF 以内的外设绝对地址操作数；0x3FFF 这类高值常量多半是 14 位掩码，不是端口",
       "Intel HEX 首行是 :020000040000FA 这类扩展线性地址记录",
-      "PIC 固件反复出现 MOVLW/MOVWF，查表处是 CALL + ADDWF PCL",
-      "F + RETLW",
+      "PIC 固件反复出现 MOVLW/MOVWF，查表处是 CALL + ADDWF PCL,F + RETLW",
       "反汇编对齐落在 2 字节（MSP430）或 14 位指令字（PIC）边界上"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
@@ -22281,7 +22265,7 @@
       "文件头 8 字节是 PS-X EXE，且文件总长度是 2048 的倍数（CD 扇区对齐）",
       "反汇编出现 lui $v0,0x8001、jal、jr $ra，跳转后跟 nop 延迟槽",
       "PS2 ELF 的 e_machine 是 EM_MIPS(8) 且 e_flags 含 EF_MIPS_ABI_EABI32(0x3000)",
-      "PBP 容器头魔术 \\\\0PBP（字节序列 00 50 42 50）",
+      "PBP 容器头魔术 \\0PBP（字节序列 00 50 42 50）",
       "ISO9660 扇区 16 出现 CD001，SYSTEM.CNF 内有 BOOT = cdrom:"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
@@ -22387,12 +22371,8 @@
     "signals": [
       "文件头前 6 字节为 7F 45 4C 46 01 02，紧随的 e_machine 为 20/21（PowerPC/PPC64）或 2/18/43（SPARC 系）",
       "Mach-O fat 头以 CA FE BA BE 开头，且其后不是 Java class 的 minor/major 版本对",
-      "反汇编出现 mflr r0、stw r0",
-      "4(r1)、stwu r1",
-      "-N(r1) 或 bl 后跟 mtctr/bctrl",
-      "反汇编出现 save %sp",
-      "-96",
-      "%sp、retl、restore 三件套",
+      "反汇编出现 mflr r0、stw r0,4(r1)、stwu r1,-N(r1) 或 bl 后跟 mtctr/bctrl",
+      "反汇编出现 save %sp,-96,%sp、retl、restore 三件套",
       "同一 4 字节常量在十六进制视图里显示成 01 00 00 00，按小端读才得到 1"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
@@ -22508,7 +22488,7 @@
       "PUP 固件包与分区镜像"
     ],
     "signals": [
-      "文件魔数为 SCE\\\\0 或 PK\\\\x03\\\\x04 且含 sce_sys/param.sfo",
+      "文件魔数为 SCE\\0 或 PK\\x03\\x04 且含 sce_sys/param.sfo",
       "出现 0x2F7D0001 等 NID 常量或 taiHEN 字符串",
       "题目要求找到模块导出或补丁点"
     ],
@@ -22734,7 +22714,7 @@
       "远程主机报 cannot open display、X11 forwarding 被拒，只剩 ssh 会话，无法启动 IDA 或 Ghidra",
       "文件头是 7f 45 4c 46 或 4d 5a 但符号被剥离，afl 只能看到 fcn.0040xxxx 这类自动名",
       "题目文件被 file 判为 data，段名缺失，需要手工指定 -a/-b/-m",
-      "二进制里硬编码 \\\"Correct!\\\"、\\\"wrong\\\"、\\\"flag{\\\" 之类字符串，需要配合交叉引用定位校验分支"
+      "二进制里硬编码 \"Correct!\"、\"wrong\"、\"flag{\" 之类字符串，需要配合交叉引用定位校验分支"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
@@ -24285,7 +24265,7 @@
       "deobfuscation"
     ],
     "signals": [
-      "\\0asm",
+      "\u0000asm",
       ".wasm",
       "wasm2wat",
       "obfuscator.io",
@@ -24380,7 +24360,7 @@
       "IRP_MJ_DEVICE_CONTROL",
       "METHOD_BUFFERED",
       "IoCreateDevice",
-      "\\\\Device\\\\",
+      "\\Device\\",
       "DosDevices"
     ],
     "load_when": "分析 Windows 内核驱动暴露的攻击面，或对用户态程序调用 DeviceIoControl 的流程与 IOCTL 码做还原和漏洞判断。"
@@ -24534,9 +24514,7 @@
     "signals": [
       ".tap/.tzx/.sna/.z80 后缀",
       "GB 头 0x104 处 CE ED 66 66",
-      "反汇编出现 LD A",
-      "(HL)、LDIR、OUT (0FEh)",
-      "A",
+      "反汇编出现 LD A,(HL)、LDIR、OUT (0FEh),A",
       "数据区出现 0x4000/0x5800/0x8000/0xC000 常量",
       "RST 10h 打印序列"
     ],
@@ -24762,7 +24740,7 @@
     ],
     "signals": [
       "12800 端口返回 /graphql 的 introspection 结果，或 8080 出现 SkyWalking 的 UI 资源与 graphql 请求",
-      "响应 JSON 含 \\\"data\\\":{\\\"version\\\" 或 query 里出现 queryDashboards/queryAlarm/queryTrace 字段",
+      "响应 JSON 含 \"data\":{\"version\" 或 query 里出现 queryDashboards/queryAlarm/queryTrace 字段",
       "版本字符串形如 9.x / 10.x，配置里能看到 SW_STORAGE / SW_CORE_REST_PORT"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
@@ -25443,10 +25421,10 @@
     "signals": [
       "X-Frame-Options",
       "frame-ancestors",
-      "addEventListener(\\\"message\\\"",
+      "addEventListener(\"message\"",
       "postMessage(",
       "window.opener",
-      "target=\\\"_blank\\\"",
+      "target=\"_blank\"",
       "sandbox="
     ],
     "load_when": "题目出现 iframe 嵌套、admin bot 访问 URL、postMessage 处理函数或 window.opener 交互，需要构造 UI redress 或消息注入时加载。"
@@ -26106,7 +26084,7 @@
     ],
     "signals": [
       "响应里有 webpack-dev-server 的 /sockjs-node 或 Vite 的 @vite/client，端口常见 3000/5173/8080",
-      "页面 head 里出现 <script type=\\\"module\\\" src=\\\"/@vite/client\\\">，或 bundle 末尾带 //# sourceMappingURL=main.js.map",
+      "页面 head 里出现 <script type=\"module\" src=\"/@vite/client\">，或 bundle 末尾带 //# sourceMappingURL=main.js.map",
       "访问 /bundle.js.map 返回的 JSON 里有 sources 与 sourcesContent、且 version 为 3"
     ],
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
@@ -26243,7 +26221,7 @@
       "2375",
       "/var/run/docker.sock",
       "/containers/create",
-      "\\\"ApiVersion\\"
+      "\"ApiVersion\""
     ],
     "load_when": "遇到 2375/2376 端口暴露、/var/run/docker.sock 可读写、或返回 Docker Engine API JSON 特征时"
   },
@@ -26391,8 +26369,7 @@
     ],
     "signals": [
       "_cat/indices",
-      "you know",
-      "for search",
+      "you know, for search",
       "script_fields",
       "9200"
     ],
@@ -28273,7 +28250,7 @@
       "ObjectId 与 $regex 盲注"
     ],
     "signals": [
-      "?id[$ne]=1 或 {\\\"$ne\\\":null}",
+      "?id[$ne]=1 或 {\"$ne\":null}",
       "MongoError / CastError / BSONTypeError",
       "E11000 duplicate key error",
       "?id=1&id=2 被当成数组",
@@ -28457,9 +28434,7 @@
       "V8 堆快照与进程侧取证"
     ],
     "signals": [
-      {
-        "访问日志出现 Accept": "gzipp 这类拼写异常的请求头且返回 204/自定义头"
-      },
+      "访问日志出现 Accept/Accept-Encoding 拼写异常的请求头且返回 204/自定义头",
       "globalThis 上出现 p_<32位十六进制> 形式的异常键",
       "http.Server.prototype.emit.toString() 显示包装函数而非原生代码",
       "next-server 进程 uptime 远长于容器/部署时间",
@@ -29822,7 +29797,7 @@
       "gopher://",
       "file://",
       "DOCTYPE",
-      "SYSTEM \\\"file",
+      "SYSTEM \"file",
       "system(",
       "Transfer-Encoding",
       "Content-Length"
@@ -30725,7 +30700,7 @@
     "signals": [
       "multipartfile",
       "上传",
-      "filename=\\",
+      "filename=\"",
       "临时文件",
       "Tomcat Upload",
       "boundary"
@@ -30749,7 +30724,7 @@
       "FeignException",
       "lb://",
       "feign.Client",
-      "url = \\\"${"
+      "url = \"${"
     ],
     "load_when": "目标使用 Spring Cloud OpenFeign，且存在代理/回调/图片抓取类接口或响应中泄漏 Feign 异常栈时加载"
   },
@@ -30880,7 +30855,7 @@
       "thymeleaf",
       "springboot ssti",
       "视图名",
-      "return \\\"redirect:\\",
+      "return \"redirect:\"",
       "T(java.lang.Runtime)",
       "th:replace",
       "__${"
@@ -30969,7 +30944,7 @@
     ],
     "signals": [
       "sort= 或 orderby= 参数",
-      "Unknown column in 'order clause",
+      "Unknown column in 'order clause'",
       "ORDER BY position N is not in select list",
       "ids[]=1 数组参数",
       "LIMIT 1 procedure analyse",

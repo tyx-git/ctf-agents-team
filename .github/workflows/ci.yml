@@ -5,114 +5,156 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 jobs:
-  validate:
+  # 文档与知识库：只装 PyYAML，几秒内给出 frontmatter / 索引 / 链接结论。
+  markdown:
+    name: Markdown & knowledge docs
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: rag/pyproject.toml
+
+      # CheckKnowledgeRag 直接 import rag/src/sources/knowledge.py，只额外需要 PyYAML。
+      - name: Install PyYAML
+        run: python -m pip install "PyYAML>=6"
+
       - name: Validate SKILL.md frontmatter
         run: |
-          python3 - << 'PY'
-          from pathlib import Path
-          text = Path('SKILL.md').read_text(encoding='utf-8')
-          if not text.startswith('---\n'):
-              raise SystemExit('FAIL: SKILL.md missing YAML frontmatter')
-          head = text.split('---\n', 2)[1]
-          for key in ('name:', 'description:'):
-              if key not in head:
-                  raise SystemExit(f'FAIL: SKILL.md frontmatter missing {key}')
-          print('SKILL.md frontmatter OK')
+          python - <<'PY'
+          import pathlib, sys, yaml
+
+          text = pathlib.Path("SKILL.md").read_text(encoding="utf-8")
+          if not text.startswith("---\n"):
+              sys.exit("FAIL: SKILL.md missing YAML frontmatter")
+          data = yaml.safe_load(text.split("---\n", 2)[1])
+          if not isinstance(data, dict):
+              sys.exit("FAIL: SKILL.md frontmatter is not a mapping")
+          for key in ("name", "description"):
+              value = data.get(key)
+              if not isinstance(value, str) or not value.strip():
+                  sys.exit(f"FAIL: SKILL.md frontmatter {key!r} must be a non-empty string")
+          print(f"SKILL.md frontmatter OK (name={data['name']!r})")
           PY
 
-      - name: Validate referenced files exist
+      # 用 RAG 的真实解析器校验全部知识卡：YAML 可解析、字段类型正确、标题不重复。
+      - name: Validate knowledge frontmatter with the RAG parser
+        run: python scripts/CheckKnowledgeRag.py --all
+
+      # 索引元数据必须与 frontmatter 逐字段一致，且与文件双向覆盖。
+      - name: Validate knowledge/index.json consistency
+        run: python scripts/CheckKnowledgeIndex.py
+
+      - name: Validate headers have no trailing whitespace
         run: |
-          python3 - << 'PY'
-          from pathlib import Path
-          import re, sys
+          python - <<'PY'
+          import pathlib, re, sys
 
-          errors = 0
-          files = [Path('SKILL.md'), *Path('references').glob('*.md'), *Path('knowledge').glob('*.md')]
-          def strip_fenced_code(text):
-              return re.sub(r'```.*?```', '', text, flags=re.S)
-
+          FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+          HEADER = re.compile(r"^#{1,6}[ \t].*[ \t]+$")
+          files = [
+              pathlib.Path("SKILL.md"),
+              pathlib.Path("README.md"),
+              pathlib.Path("exp/README.md"),
+              *sorted(pathlib.Path("references").glob("*.md")),
+              *sorted(pathlib.Path("knowledge").glob("*.md")),
+          ]
+          errors = []
           for md in files:
-              text = strip_fenced_code(md.read_text(encoding='utf-8'))
-              for link in re.findall(r'\]\(([^)]+)\)', text):
-                  if link.startswith(('http://', 'https://', '#')):
+              inside = False
+              for lineno, line in enumerate(md.read_text(encoding="utf-8").splitlines(), 1):
+                  if FENCE.match(line):
+                      inside = not inside
                       continue
-                  target = (md.parent / link).resolve()
-                  root_target = Path(link).resolve()
-                  if not target.exists() and not root_target.exists():
-                      print(f'FAIL: {md} references missing file: {link}')
-                      errors += 1
+                  if not HEADER.match(line):
+                      continue
+                  if inside:
+                      print(f"::warning file={md},line={lineno}::trailing whitespace in header inside fenced code")
+                  else:
+                      errors.append(f"{md}:{lineno}: trailing whitespace in header")
+          for line in errors:
+              print(f"FAIL: {line}")
           if errors:
               sys.exit(1)
-          print('Referenced files OK')
+          print("Header trailing whitespace OK")
           PY
 
-      - name: Validate knowledge index and frontmatter
+      - name: Validate relative links resolve
         run: |
-          python3 - << 'PY'
-          from pathlib import Path
-          import json, sys
+          python - <<'PY'
+          import pathlib, posixpath, re, sys
 
-          index_path = Path('knowledge/index.json')
-          if not index_path.is_file():
-              raise SystemExit('FAIL: missing knowledge/index.json')
-          index = json.loads(index_path.read_text(encoding='utf-8'))
-          if not isinstance(index, list):
-              raise SystemExit('FAIL: knowledge/index.json must be a list')
+          FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+          LINK = re.compile(r"\]\(([^)]+)\)")
+          SKIP_SCHEMES = ("http://", "https://", "mailto:", "tel:", "javascript:", "data:")
 
-          md_files = {p.name for p in Path('knowledge').glob('*.md')}
-          indexed = set()
-          required = {'file', 'title', 'categories', 'topics', 'signals', 'load_when'}
-          errors = 0
+          def strip_fenced(text: str) -> str:
+              out, fence = [], None
+              for line in text.splitlines():
+                  match = FENCE.match(line)
+                  if fence is not None:
+                      if match and match.group(1)[0] == fence:
+                          fence = None
+                      out.append("")
+                      continue
+                  if match:
+                      fence = match.group(1)[0]
+                      out.append("")
+                      continue
+                  out.append(line)
+              return "\n".join(out)
 
-          for i, item in enumerate(index):
-              if not isinstance(item, dict):
-                  print(f'FAIL: index[{i}] is not object')
-                  errors += 1
-                  continue
-              missing = required - set(item)
-              if missing:
-                  print(f'FAIL: index[{i}] missing keys: {sorted(missing)}')
-                  errors += 1
-              file_name = item.get('file')
-              if file_name not in md_files:
-                  print(f'FAIL: index[{i}] file not found: {file_name}')
-                  errors += 1
-              else:
-                  indexed.add(file_name)
-              for key in ('categories', 'topics', 'signals'):
-                  if not isinstance(item.get(key), list) or not item.get(key):
-                      print(f'FAIL: index[{i}].{key} must be non-empty list')
-                      errors += 1
-
-          missing_from_index = md_files - indexed
-          if missing_from_index:
-              print(f'FAIL: markdown files missing from knowledge/index.json: {sorted(missing_from_index)}')
-              errors += 1
-
-          for md in sorted(Path('knowledge').glob('*.md')):
-              text = md.read_text(encoding='utf-8')
-              if not text.startswith('---\n'):
-                  print(f'FAIL: {md} missing YAML frontmatter')
-                  errors += 1
-                  continue
-              fm = text.split('---\n', 2)[1]
-              for key in ('title:', 'categories:', 'topics:', 'signals:', 'load_when:'):
-                  if key not in fm:
-                      print(f'FAIL: {md} frontmatter missing {key}')
-                      errors += 1
-
+          files = [
+              pathlib.Path("SKILL.md"),
+              pathlib.Path("README.md"),
+              pathlib.Path("exp/README.md"),
+              *sorted(pathlib.Path("references").glob("*.md")),
+              *sorted(pathlib.Path("knowledge").glob("*.md")),
+          ]
+          errors, checked = [], 0
+          for md in files:
+              for raw in LINK.findall(strip_fenced(md.read_text(encoding="utf-8"))):
+                  link = raw.strip()
+                  if link.startswith("<") and link.endswith(">"):
+                      link = link[1:-1].strip()
+                  if link.startswith(("#",) + SKIP_SCHEMES):
+                      continue
+                  link = re.split(r'\s+["\']', link, maxsplit=1)[0]
+                  target = link.split("#", 1)[0].split("?", 1)[0].strip()
+                  if not target:
+                      continue
+                  checked += 1
+                  candidates = [
+                      posixpath.normpath(posixpath.join(md.parent.as_posix(), target)),
+                      posixpath.normpath(target),
+                  ]
+                  if not any(pathlib.Path(c).exists() for c in candidates):
+                      errors.append(f"{md}: broken link: {raw}")
+          for line in errors:
+              print(f"FAIL: {line}")
           if errors:
               sys.exit(1)
-          print(f'Knowledge index OK: {len(index)} entries')
+          print(f"Relative links OK: {checked} checked in {len(files)} files")
           PY
 
-      - name: Validate reference files have consistent structure
+      - name: Validate specialist reference sections
         run: |
           for ref in references/pwn-agent.md references/web-agent.md references/reverse-agent.md \
                      references/crypto-agent.md references/misc-agent.md references/forensics-agent.md \
@@ -123,53 +165,79 @@ jobs:
             fi
             for section in "Mission" "When Selected" "First Pass" "Escalation"; do
               if ! grep -q "## $section\|## .*$section" "$ref"; then
-                echo "WARN: $ref missing section '$section'"
+                echo "::warning file=$ref::$section section not found"
               fi
             done
           done
           echo "Reference structure validation OK"
 
+  # 脚本与 exp schema：不装第三方包，纯 stdlib。
+  scripts:
+    name: Scripts & exp schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Validate Python scripts syntax
         run: |
-          python3 -m py_compile scripts/AddExp.py scripts/CheckFiles.py scripts/ClearExp.py \
-            scripts/DispatchPlan.py scripts/CollectFlags.py scripts/status.py
+          python -m py_compile scripts/AddExp.py scripts/CheckFiles.py \
+            scripts/CheckKnowledgeIndex.py scripts/CheckKnowledgeRag.py \
+            scripts/ClearExp.py scripts/DispatchPlan.py scripts/CollectFlags.py \
+            scripts/status.py
           if ls scripts/solvers/*.py >/dev/null 2>&1; then
-            python3 -m py_compile scripts/solvers/*.py
+            python -m py_compile scripts/solvers/*.py
           fi
           echo "Python syntax OK"
 
-      - name: Run RAG test suite
-        run: |
-          python3 -m pip install "lancedb>=0.42" "pyarrow>=15" "onnxruntime>=1.20" \
-            "tokenizers>=0.20" "numpy>=1.26" "PyYAML>=6" pytest
-          cd rag
-          python3 -m pytest -q
-
-      - name: Run MCP test suite
-        run: |
-          python3 -m pip install "mcp>=1.0"
-          cd mcp
-          python3 -m pytest -q
-
       - name: Validate exp/ JSONL strict schema
-        run: |
-          python3 scripts/CheckFiles.py . --exp-dir exp --json
+        run: python scripts/CheckFiles.py . --exp-dir exp --json
 
       - name: Validate exp guard negative cases
         run: |
           set +e
-          python3 scripts/AddExp.py --commit '{"challenge":"Web","name":"GuardTest","technique":"TechniqueName","status":"solved","experience":["这是一条足够长的经验内容用于测试。","这是一条可能包含推测词的经验内容。","这是第三条足够长的经验内容用于测试。"]}' --json > /tmp/addexp-spec.json
+          python scripts/AddExp.py --commit '{"challenge":"Web","name":"GuardTest","technique":"TechniqueName","status":"solved","experience":["这是一条足够长的经验内容用于测试。","这是一条可能包含推测词的经验内容。","这是第三条足够长的经验内容用于测试。"]}' --json > "$RUNNER_TEMP/addexp-spec.json"
           code=$?
           set -e
           test $code -ne 0
-          grep -q '未验证推测' /tmp/addexp-spec.json
+          grep -q '未验证推测' "$RUNNER_TEMP/addexp-spec.json"
 
           set +e
-          python3 scripts/AddExp.py --commit '{"challenge":"Web","name":"GuardTest","technique":"TechniqueName","status":"partial","experience":["这是一条足够长的经验内容用于测试。","这是另一条足够长的经验内容用于测试。","这是第三条足够长的经验内容用于测试。"],"artifacts":{"token":"abcdefghijk"}}' --json > /tmp/addexp-token.json
+          python scripts/AddExp.py --commit '{"challenge":"Web","name":"GuardTest","technique":"TechniqueName","status":"partial","experience":["这是一条足够长的经验内容用于测试。","这是另一条足够长的经验内容用于测试。","这是第三条足够长的经验内容用于测试。"],"artifacts":{"token":"abcdefghijk"}}' --json > "$RUNNER_TEMP/addexp-token.json"
           code=$?
           set -e
           test $code -ne 0
-          grep -q '敏感字段' /tmp/addexp-token.json
+          grep -q '敏感字段' "$RUNNER_TEMP/addexp-token.json"
+
+      # 正例：假 HOME 下应发现一个 exp 仓库并成功追加（status=partial 不触发推测词守卫）。
+      - name: Validate AddExp.py positive case with fake HOME
+        run: |
+          fake_home="$(mktemp -d)"
+          mkdir -p "$fake_home/.claude/skills/ctf-agents-team/exp/web"
+          HOME="$fake_home" python scripts/AddExp.py --commit \
+            '{"challenge":"Web","name":"FakeHome","technique":"TechniqueName","status":"partial","experience":["这是一条足够长的经验内容用于测试。","这是另一条足够长的经验内容用于测试。","这是第三条足够长的经验内容用于测试。"]}' \
+            --json > "$fake_home/out.json"
+          python - "$fake_home" <<'PY'
+          import json, pathlib, sys
+
+          home = pathlib.Path(sys.argv[1])
+          payload = json.loads((home / "out.json").read_text(encoding="utf-8"))
+          assert payload["status"] == "appended", payload
+          assert payload["stores"] == 1 and payload["appended"] == 1, payload
+          target = home / ".claude/skills/ctf-agents-team/exp/web/web.jsonl"
+          records = [
+              json.loads(line)
+              for line in target.read_text(encoding="utf-8").splitlines()
+              if line.strip()
+          ]
+          assert [record["name"] for record in records] == ["FakeHome"], records
+          print("AddExp positive case OK")
+          PY
+          rm -rf "$fake_home"
 
       - name: Smoke test workflow scripts
         run: |
@@ -178,48 +246,151 @@ jobs:
           printf 'FLAG: flag{a}\nSTATUS: solved\nTIMESTAMP: 2026-05-29T00:00:00Z\n' > "$tmpdir/web/A/flag.found"
           printf 'FLAG: flag{b}\nSTATUS: solved\nTIMESTAMP: 2026-05-29T00:00:00Z\n' > "$tmpdir/Web/B/flag.found"
 
-          python3 scripts/DispatchPlan.py "$tmpdir" --exp-dir exp --json > "$tmpdir/dispatch.json"
-          python3 - << 'PY' "$tmpdir/dispatch.json"
+          python scripts/DispatchPlan.py "$tmpdir" --exp-dir exp --json > "$tmpdir/dispatch.json"
+          python - "$tmpdir/dispatch.json" <<'PY'
           import json, sys
-          data = json.load(open(sys.argv[1], encoding='utf-8'))
-          assert data['summary']['unsolved_count'] == 1, data['summary']
-          assert data['summary']['skipped_solved_count'] == 1, data['summary']
-          assert data['summary']['invalid_category_dir_count'] == 1, data['summary']
-          assert any('Web' in item['path'] for item in data['invalid_category_dirs'])
-          assert not any(a['category'] == 'web' for a in data['dispatch_agents'])
-          assert any(a['category'] == 're' for a in data['dispatch_agents'])
+
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert data["summary"]["unsolved_count"] == 1, data["summary"]
+          assert data["summary"]["skipped_solved_count"] == 1, data["summary"]
+          assert data["summary"]["invalid_category_dir_count"] == 1, data["summary"]
+          assert any("Web" in item["path"] for item in data["invalid_category_dirs"])
+          assert not any(a["category"] == "web" for a in data["dispatch_agents"])
+          assert any(a["category"] == "re" for a in data["dispatch_agents"])
           PY
 
-          python3 scripts/CollectFlags.py "$tmpdir" --json > "$tmpdir/collect.json"
+          python scripts/CollectFlags.py "$tmpdir" --json > "$tmpdir/collect.json"
           grep -q '\[Web\]\[A\] flag{a}' "$tmpdir/flag.log"
           ! grep -q '\[Web\]\[B\] flag{b}' "$tmpdir/flag.log"
 
-          python3 scripts/status.py "$tmpdir" --json > "$tmpdir/status.json"
-          python3 -m json.tool "$tmpdir/status.json" >/dev/null
+          python scripts/status.py "$tmpdir" --json > "$tmpdir/status.json"
+          python -m json.tool "$tmpdir/status.json" >/dev/null
 
           rm -rf "$tmpdir"
           echo "Workflow scripts smoke test OK"
 
-      - name: Markdown lint basic
+      # requirements.txt 必须与两个 pyproject 的依赖完全一致，避免再次出现版本漂移。
+      - name: Validate requirements.txt matches pyproject files
         run: |
-          for f in SKILL.md references/*.md knowledge/*.md; do
-            if grep -Pn '^#{1,6} .*\s+$' "$f"; then
-              echo "WARN: Trailing whitespace in headers in $f"
-            fi
-          done
-          echo "Basic markdown lint OK"
+          python - <<'PY'
+          import pathlib, re, sys, tomllib
 
-      - name: Summary
-        run: |
-          echo "=== Project Stats ==="
-          echo "SKILL.md: $(wc -l < SKILL.md) lines"
-          echo "References: $(wc -l references/*.md | tail -1)"
-          echo "Knowledge: $(wc -l knowledge/*.md | tail -1)"
-          echo "Knowledge index entries: $(python3 - << 'PY'
-          import json
-          print(len(json.load(open('knowledge/index.json', encoding='utf-8'))))
+          def norm(spec: str) -> str:
+              return re.sub(r"\s+", "", spec).lower()
+
+          expected = set()
+          for path in ("rag/pyproject.toml", "mcp/pyproject.toml"):
+              project = tomllib.loads(pathlib.Path(path).read_text(encoding="utf-8"))["project"]
+              expected |= {norm(dep) for dep in project.get("dependencies", [])}
+              for deps in project.get("optional-dependencies", {}).values():
+                  expected |= {norm(dep) for dep in deps}
+
+          actual = {
+              norm(line)
+              for line in pathlib.Path("requirements.txt").read_text(encoding="utf-8").splitlines()
+              if line.strip() and not line.lstrip().startswith("#")
+          }
+
+          if actual != expected:
+              print(f"FAIL: requirements.txt drift: extra={sorted(actual - expected)} "
+                    f"missing={sorted(expected - actual)}")
+              sys.exit(1)
+          print("requirements.txt OK")
           PY
-          )"
-          echo "Total markdown files: $(find . -name '*.md' -not -path './.git/*' | wc -l)"
-          echo "Exp entries: $(cat exp/*/*.jsonl 2>/dev/null | wc -l)"
-          echo "Solver scripts: $(ls scripts/solvers/*.py 2>/dev/null | wc -l)"
+
+  # RAG 流水线：依赖只从 rag/pyproject.toml 读取。
+  rag:
+    name: RAG test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: rag/pyproject.toml
+
+      - name: Install RAG dependencies
+        run: |
+          python - <<'PY' > "$RUNNER_TEMP/rag-deps.txt"
+          import pathlib, tomllib
+
+          project = tomllib.loads(
+              pathlib.Path("rag/pyproject.toml").read_text(encoding="utf-8")
+          )["project"]
+          print("\n".join(project["dependencies"]))
+          PY
+          cat "$RUNNER_TEMP/rag-deps.txt"
+          python -m pip install -r "$RUNNER_TEMP/rag-deps.txt" pytest
+
+      - name: Run RAG test suite
+        working-directory: rag
+        run: python -m pytest -q
+
+  # MCP 薄服务器：复用 RAG 依赖，并真正安装本包以验证入口点。
+  mcp:
+    name: MCP server tests
+    needs: [rag]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            rag/pyproject.toml
+            mcp/pyproject.toml
+
+      # mcp/tests 会 import rag 的 support 与 api，所以先装 RAG 依赖。
+      - name: Install RAG dependencies
+        run: |
+          python - <<'PY' > "$RUNNER_TEMP/rag-deps.txt"
+          import pathlib, tomllib
+
+          project = tomllib.loads(
+              pathlib.Path("rag/pyproject.toml").read_text(encoding="utf-8")
+          )["project"]
+          print("\n".join(project["dependencies"]))
+          PY
+          python -m pip install -r "$RUNNER_TEMP/rag-deps.txt"
+
+      - name: Install MCP package
+        run: python -m pip install -e "mcp[test]"
+
+      # 索引在 CI 里不存在；--check 只打印 [!] 并以 0 退出。grep 防止 SDK 缺失时空过。
+      - name: MCP entry point self-check
+        run: |
+          ctfrag-mcp --check | tee "$RUNNER_TEMP/mcp-check.txt"
+          grep -Fq '[ok] rag/src:' "$RUNNER_TEMP/mcp-check.txt"
+          grep -Fq '[ok] MCP SDK' "$RUNNER_TEMP/mcp-check.txt"
+
+      - name: MCP module self-check
+        working-directory: mcp
+        run: python -m src --check
+
+      - name: Run MCP test suite
+        working-directory: mcp
+        run: python -m pytest -q
+
+  # 汇总：分支保护只需要一个稳定的 required check。
+  summary:
+    name: Summary
+    needs: [markdown, scripts, rag, mcp]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report job results
+        run: |
+          echo "markdown=${{ needs.markdown.result }}"
+          echo "scripts=${{ needs.scripts.result }}"
+          echo "rag=${{ needs.rag.result }}"
+          echo "mcp=${{ needs.mcp.result }}"
+      - name: Fail if any upstream job failed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

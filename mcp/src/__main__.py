@@ -35,7 +35,7 @@ def _check() -> int:
     try:
         payload = api.status()
     except api.RagApiError as exc:
-        print(f"[x] {exc.code}: {exc.message}", file=sys.stderr)
+        print(f"[x] {exc.code}: {exc}", file=sys.stderr)
         return 1
 
     index = payload["index"]
@@ -56,7 +56,7 @@ def _check() -> int:
     try:
         diff = api.check()
     except api.RagApiError as exc:
-        print(f"[!] 无法检查增量差异：{exc.code}: {exc.message}")
+        print(f"[!] 无法检查增量差异：{exc.code}: {exc}")
     else:
         if diff["changed"]:
             print(
