@@ -20,10 +20,11 @@ load_when: 拿到哈希/加密文档/压缩包密码，需要离线破解或爆�
 
 # CTF Misc - 密码破解实战
 
-> **适用版本**: hashcat 6.2+、John the Ripper jumbo、常见哈希格式
-> **最后更新**: 2026-11-29
-> **覆盖**: 哈希识别、hashcat 模式、字典/规则/掩码/组合、文档与压缩包、Kerberos/WPA、性能技巧
-> **参考**: hashcat 文档、John jumbo、SecLists
+> **适用版本**: hashcat 6.2+/7.x、John the Ripper jumbo（bleeding）、hcxtools 6.x、hashcat-utils 1.9
+> **最后更新**: 2026-12-14
+> **覆盖**: 哈希识别与模式编号、字典/规则/掩码/组合/PRINCE、Kerberos 13100、WPA 22000、文档与压缩包提取、GPU 调参与成本判断
+> **参考**: hashcat 文档、hashcat-utils、John jumbo、SecLists、hcxtools
+> **边界**: 哈希构造与碰撞攻击见 `knowledge/crypto-classic-hash.md`，Kerberos 票据获取与利用见 `knowledge/active-directory.md`
 
 ## Table of Contents
 
@@ -171,25 +172,112 @@ hashcat -m 22000 wpa.hc22000 rockyou.txt
 
 ## 攻击链与解题流程
 
-### Step 1：识别哈希
+### Step 1：识别哈希并定模式
+
+**前置条件**：拿到一段哈希、一个加密文档或一个握手包，但不知道类型与模式编号。
+
+**命令**：
 
 ```bash
-hashid -m 'hash'
+hashid -m '$2y$10$...'                       # 给出候选 + hashcat -m
+hashcat --example-hashes | grep -i -A2 bcrypt
+python - <<'PY'
+import re
+h = open('hash.txt').read().strip()
+prefix = {'$1$':500,'$2y$':3200,'$5$':7400,'$6$':1800,'$krb5tgs$':13100,
+          '$krb5asrep$':18200,'$pkzip2$':17200,'$7z$':11600,'$office$':9600}
+print([ (p,m) for p,m in prefix.items() if h.startswith(p) ] or len(h))
+PY
 ```
 
-### Step 2：选字典
+**预期输出**：`hashid` 打印 2–3 个候选模式；自定义前缀脚本直接给出 `-m`；bcrypt 例子输出 cost 参数。得到「模式 + 成本参数」这一对信息。
 
-rockyou、SecLists（`10-million-password-list-top-1000000.txt`）、题目提示词。
+**失败分支**：① `hashid` 给多个候选 → 用 `--example-hashes` 对比长度与字符集，逐个数验证，别猜；② 是「32 位 hex」这类 MD5/NTLM 歧义 → 看来源：`SAM`/`NTDS.dit` 里是 NTLM（1000），网页库常见 MD5（0）；③ 完全没有前缀 → 先 `file` 看容器类型，再用对应 `*2john` 提取出带前缀的行。
 
-### Step 3：选模式与规则
+### Step 2：字典与规则先行
 
-先字典 + best64，再掩码，再组合。
+**前置条件**：模式已定，且哈希成本允许暴力（NTLM/MD5 级别）。
 
-### Step 4：验证
+**命令**：
 
 ```bash
-hashcat -m <mode> hash.txt --show
+hashcat -m 1000 -a 0 ntlm.txt rockyou.txt -r rules/best64.rule -O -w 3
+hashcat -m 1000 -a 0 ntlm.txt rockyou.txt -r OneRuleToRuleThemAll.rule --stdout | head
+printf 'c $1 $2\nsa@\nl\nu\n' > my.rule          # 首字母大写 + 尾部加 1/2 + a→@
+hashcat -m 1000 -a 0 ntlm.txt rockyou.txt -r my.rule
 ```
+
+规则语法最小集：`:` 原样、`l`/`u`/`c` 大小写、`$X` 尾部追加、`^X` 头部插入、`sa` 把 a 换成 @、`@x` 删除字符 x、`T0` 切换大小写、`<<N` 删前 N 个字符。PRINCE 用 hashcat-utils 的 `pp64.bin` 生成候选再管道进来：
+
+```bash
+pp64.bin --pw-min=6 words.txt | hashcat -m 1000 -a 0 ntlm.txt --stdin
+```
+
+**预期输出**：`--stdout` 能看到规则展开后的候选（用来检查规则是否写对）；正式跑时 `--status --status-timer=10` 有进度与速率。
+
+**失败分支**：① 规则包缺失（`rules/` 空）→ 从 hashcat 源码或 `hashcat-utils` 拷一份；② `pp64.bin` 未安装 → 用 `-a 1` 组合或 `-g` 随机规则替代；③ 速度极低 → 先确认不是走 CPU（`hashcat -I`），再谈规则。
+
+### Step 3：掩码、组合与混合
+
+**前置条件**：字典跑完无结果，但知道密码长度或结构（题目提示、策略、常见格式）。
+
+**命令**：
+
+```bash
+hashcat -m 1000 -a 3 ntlm.txt '?u?l?l?l?l?d?d?s'      # 8 位结构
+hashcat -m 1000 -a 3 ntlm.txt -1 '?l?d' 'flag?1?1?1?1'
+hashcat -m 1000 -a 6 ntlm.txt rockyou.txt '?d?d?d?d'   # 字典 + 4 位数字
+hashcat -m 1000 -a 7 ntlm.txt '?d?d' rockyou.txt       # 2 位数字 + 字典
+hashcat -m 1000 -a 3 ntlm.txt --increment --increment-min=6 '?a?a?a?a?a?a?a?a'
+```
+
+**预期输出**：`-a 3` 的 keyspace 与速率相乘可估时间（`hashcat` 启动时打印 `Time.Started`/`Time.Estimated`）；`--increment` 会从小到大逐长度跑。
+
+**失败分支**：① keyspace 爆炸（`?a` 十位以上）→ 缩小字符集或改 `-a 6/7`；② `-O` 报「密码过长」→ 优化内核上限 31 字符，去掉 `-O` 或截断；③ 混合模式参数顺序反了 → `-a 6` 是「字典在前、掩码在后」，`-a 7` 相反，用 `--stdout` 验证输出形状。
+
+### Step 4：Kerberos、WPA 与文档压缩包
+
+**前置条件**：哈希不是普通口令哈希，而是票据、握手或加密容器。
+
+**命令**：
+
+```bash
+# Kerberos：RC4 票据 13100、etype17/18 分别 19600/19700、AS-REP 18200
+hashcat -m 13100 tgs_rc4.txt rockyou.txt
+hashcat -m 19700 tgs_aes256.txt rockyou.txt
+# WPA：抓包 -> hc22000 -> 22000
+hcxdumptool -i wlan0 -w dump.pcapng --enable_status=3
+hcxpcapngtool -o wpa.hc22000 dump.pcapng
+hashcat -m 22000 wpa.hc22000 rockyou.txt
+# 压缩包/文档：先提取成 john 格式，再决定用 john 还是转 hashcat
+zip2john secret.zip > zip.hash && john zip.hash --wordlist=rockyou.txt
+7z2john.pl secret.7z > 7z.hash && john 7z.hash --wordlist=rockyou.txt
+pdf2john.pl secret.pdf > pdf.hash && john pdf.hash --wordlist=rockyou.txt
+```
+
+**预期输出**：`zip2john` 输出以 `$pkzip2$` 开头的单行；`hcxpcapngtool` 输出 `WPA*02*...`；`hashcat` 破解成功后 `--show` 打印 `hash:明文`。
+
+**失败分支**：① `zip2john` 报「not a zip file」→ 文件其实是 7z/RAR，换对应脚本；② WPA 跑完不中 → 握手不完整（缺 4 次握手中的任意一次）或 PMKID-only 抓包，先 `hcxpcapngtool` 看 `EAPOL` 计数；③ Kerberos 票据 etype 不是 23 → 13100 不适用，按 `$krb5tgs$17$`/`18$` 换 19600/19700。
+
+### Step 5：验证结果并调参
+
+**前置条件**：已有破解输出或需要提升速度。
+
+**命令**：
+
+```bash
+hashcat -m 1000 ntlm.txt --show
+hashcat -m 1000 ntlm.txt --left
+hashcat -I                                     # 设备与后端
+hashcat -m 1000 -a 0 ntlm.txt rockyou.txt -O -w 4 -n 32 -u 1024
+john --show zip.hash
+```
+
+`-n/--kernel-accel` 与 `-u/--kernel-loops` 是性能主旋钮：`-n` 增大并行度、`-u` 增大单次迭代，二者与 `-w` 组合调；显存不足时先降 `-n` 再降 `-w`。`--show` 与 `--left` 能确认「哪些已破、哪些还没」。
+
+**预期输出**：`--show` 逐行 `hash:明文`；`--left` 只剩未破条目；`hashcat -I` 列出 GPU 型号与 OpenCL/CUDA 版本，速率符合该卡量级。
+
+**失败分支**：① `--show` 为空但破解时提示已恢复 → potfile 路径不同，用 `--potfile-path` 指定；② 设备列表只有 CPU → 容器没透传 `/dev/dri` 或驱动缺失；③ 换机器后速度骤降 → `-O` 与 `-w` 的档位要按新卡重调，不要照搬。
 
 ## 常见变体与绕过
 
@@ -199,8 +287,27 @@ hashcat -m <mode> hash.txt --show
 - **长密码**：规则/组合，不要纯掩码。
 - **bcrypt 慢**：小字典 + 规则，别硬爆。
 - **WPA**：先抓有效握手（含 4 次握手）。
+- **自定义 KDF**：题目给 `sha256(salt+pass)` 的伪代码时，用模式 1400 + `--hex-salt`，或写 Python 直接验。
+- **多哈希合并**：同模式的哈希放一个文件，`hashcat` 一次跑完，比逐条快。
+- **已知部分密码**：`--increment` + 前缀掩码（`flag?d?d?d`）。
+- **rule 与 mask 混用**：`-a 6` 的字典侧仍可用 `-r`，规则先作用于字典再拼掩码。
+- **空密码/默认口令**：先用 `--stdin` 灌 `admin/root/123456` 几个词，比大字典快。
+- **哈希带不可打印字符**：用 `--hex-wordlist` 或 `--hex-charset` 避免 shell 转义问题。
 
 ## 工具与脚本模板
+
+- **hashcat**：主力，`-m` 模式、`-a` 攻击模式、`-r` 规则。
+- **hashcat-utils**：`pp64.bin`（PRINCE）、`cap2hccapx`、`combinator.bin`。
+- **John the Ripper jumbo**：`*2john` 生态与 `--format` 自动识别。
+- **hashid / hash-identifier**：前缀识别。
+- **hcxdumptool / hcxpcapngtool**：WPA 抓包与转 22000。
+- **impacket**：`secretsdump` 导出 SAM/NTDS。
+- **unshadow**：合并 passwd/shadow。
+- **kwprocessor / princeprocessor**：候选生成。
+- **SecLists / rockyou**：字典。
+- **statsgen / maskgen**：从已有密码统计掩码结构。
+- **hydra / medusa**：在线爆破（CTF 少用，注意授权）。
+- **potfile 管理**：`--potfile-path`、`--show`、`--left`。
 
 ### 字典 + 规则
 
@@ -245,6 +352,10 @@ john h.txt --wordlist=rockyou.txt
 | 掩码长度错 | 空间爆炸 | 用已知长度 |
 | GPU 内存不足 | 报错 | 降 `-w`/`-O` |
 | 握手无效 | 破解无意义 | 校验 4 次握手 |
+| `-O` 后密码截断 | 长密码跑不出 | 去掉 `-O` 或确认上限 31 |
+| `-a 6/7` 顺序反 | 输出形状不对 | `-a 6` 字典在前、`-a 7` 掩码在前 |
+| 规则文件路径错 | 静默无效果 | `--stdout` 验证规则生效 |
+| potfile 混用 | `--show` 为空 | 显式 `--potfile-path` |
 
 ## 进阶方向
 
@@ -255,8 +366,13 @@ john h.txt --wordlist=rockyou.txt
 
 ## 参考来源
 
-- [hashcat](https://hashcat.net/hashcat/) — 访问于 2026-11-29
-- [hashcat 示例哈希](https://hashcat.net/wiki/doku.php?id=example_hashes) — 访问于 2026-11-29
-- [John the Ripper jumbo](https://github.com/openwall/john) — 访问于 2026-11-29
-- [SecLists](https://github.com/danielmiessler/SecLists) — 访问于 2026-11-29
-- [hashcat 使用教程](https://www.cnblogs.com/Junglezt/p/16044372.html) — 访问于 2026-11-29
+- [hashcat](https://hashcat.net/hashcat/) — 访问于 2026-12-14
+- [hashcat 示例哈希](https://hashcat.net/wiki/doku.php?id=example_hashes) — 访问于 2026-12-14
+- [hashcat Wiki: Rule-based Attack](https://hashcat.net/wiki/doku.php?id=rule_based_attack) — 访问于 2026-12-14
+- [John the Ripper jumbo](https://github.com/openwall/john) — 访问于 2026-12-14
+- [hashcat-utils](https://github.com/hashcat/hashcat-utils) — 访问于 2026-12-14
+- [SecLists](https://github.com/danielmiessler/SecLists) — 访问于 2026-12-14
+- [hcxtools](https://github.com/ZerBea/hcxtools) — 访问于 2026-12-14
+- [Kerberoasting 与 hashcat 13100](https://hashcat.net/wiki/doku.php?id=example_hashes) — 访问于 2026-12-14
+- [impacket secretsdump](https://github.com/fortra/impacket) — 访问于 2026-12-14
+- [hashcat 使用教程](https://www.cnblogs.com/Junglezt/p/16044372.html) — 访问于 2026-12-14

@@ -184,9 +184,53 @@ def test_warning_prefix_is_highlighted_separately(
 ) -> None:
     out = _run_check(monkeypatch, coloured=True)
 
-    # ``!`` 用警告色，位置用路径色，正文保持默认色。
-    assert "\x1b[33m!\x1b[0m" in out
+    # ``!`` 用亮黄警告色，位置用 #cccccc，消息体压成 #626161。
+    assert "\x1b[93m!\x1b[0m" in out
+    assert "\x1b[38;2;204;204;204mexp/forensics/forensics.jsonl\x1b[0m:" in out
+    assert "\x1b[38;2;98;97;97m title 'CTFd Platform Navigation'" in out
     assert "exp/forensics/forensics.jsonl" in term.strip_ansi(out)
+
+
+def test_warning_body_is_dimmed_but_title_quotes_stay_in_it() -> None:
+    """警告消息体（含 title/H1 引号段）整体为 #626161，不做局部强调。"""
+
+    payload = {
+        "changed": False,
+        "record_count": 0,
+        "chunk_count": 0,
+        "warnings": ["knowledge/x.md:18: title 'A' differs from H1 'B'"],
+    }
+    buffer = io.StringIO()
+    cli._print_check(payload, term.Console(buffer, enabled=True))
+    text = buffer.getvalue()
+
+    assert "\033[38;2;98;97;97m title 'A' differs from H1 'B'\033[0m" in text
+
+
+def test_record_body_stays_default_but_status_keeps_semantic_colour() -> None:
+    """题名、正文、chunk 标签保持终端默认色，状态与失败证据才上色。"""
+
+    payload = {
+        "found": True,
+        "warnings": [],
+        "record": {
+            "record_id": "r", "source_type": "exp", "name": "Demo Challenge",
+            "challenge": "Web", "status": "partial", "technique": "a + b",
+            "source_path": "exp/web/web.jsonl", "source_line": 3,
+            "chunks": [{"kind": "record", "content": "body"},
+                       {"kind": "fail", "content": "oops"}],
+        },
+    }
+    buffer = io.StringIO()
+    cli._print_record(payload, term.Console(buffer, enabled=True))
+    out = buffer.getvalue()
+
+    assert out.startswith("Demo Challenge \033[2m(r)")
+    assert "[record] body" in out
+    assert "\033[93m[fail]\033[0m" in out
+    assert "\033[93mpartial\033[0m" in out
+    assert "\033[38;2;204;204;204mexp/web/web.jsonl:3\033[0m" in out
+    assert "38;2;98;97;97" not in out
 
 
 def test_status_missing_keeps_dash_prefix() -> None:
@@ -211,5 +255,5 @@ def test_search_state_has_semantic_colour() -> None:
     buffer = io.StringIO()
     cli._print_search(payload, term.Console(buffer, enabled=True))
 
-    # insufficient_evidence 走黄粗，而不是退化的暗色。
-    assert "\033[1;33minsufficient_evidence\033[0m" in buffer.getvalue()
+    # insufficient_evidence 走亮黄粗，而不是退化的暗色。
+    assert "\033[1;93minsufficient_evidence\033[0m" in buffer.getvalue()

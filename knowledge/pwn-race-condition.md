@@ -202,7 +202,7 @@ strings -a ./chall | grep -Ei "sleep|race|thread|lock"
 - **信号竞争**：`SIGALRM`/`SIGCHLD` 处理函数里 `free`，主流程仍在使用；用 `setitimer` 精确触发。
 - **fork 继承 fd**：子进程关闭 fd 影响父进程语义（fd 表是复制的，但文件偏移共享），可制造读写错位。
 - **`system` 并发**：`system` 内部 `fork`，与父进程的缓冲区/临时文件竞争。
-- **limit overrun**：HTTP 层并发绕过次数限制，见 `knowledge/web-race-cache-host.md`。
+- **limit overrun**：HTTP 层并发绕过次数限制，见 `knowledge/web-single-packet-race.md`。
 - **tcache 并发**：glibc 2.31 前 tcache 无锁保护，2.32+ 有 `tcache_key`，直接并发 double free 大概率 abort。
 - **文件锁误用**：`flock` 只锁 fd 不锁路径，换路径即绕过。
 

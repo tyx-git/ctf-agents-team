@@ -16,10 +16,12 @@ signals:
 load_when: 题目给了域名但访问受限（403/验证码/打不动），或需要绕过 CDN 直接打源站、探测源站 IP 白名单时使用。
 ---
 
+# CDN 源站发现与回源绕过：favicon 指纹、历史 DNS 与 IP 白名单探测
+
 > **适用版本**: Cloudflare（15 段 IPv4 网段，见正文）、Akamai、Fastly、阿里云 SLB/WAF、AWS CloudFront；工具 curl 7.88+/dig/dnsx/subfinder/mmh3
 > **最后更新**: 2026-12-06
 > **覆盖**: 源站 IP 的六条发现路径、favicon mmh3 指纹、仍在 CDN 的判据、Host 直连与默认 vhost、IP 白名单探测、只放行 CDN 时的绕过、CTF 判读顺序
-> **边界**: 缓存键理论与缓存投毒见 `web-cache-poisoning.md`；缓存欺骗见 `web-cache-deception.md`；Host 头注入见 `web-race-cache-host.md`
+> **边界**: 缓存键理论与缓存投毒见 `web-cache-poisoning.md`；缓存欺骗见 `web-cache-deception.md`；Host 头注入见 `web-host-header-injection.md`
 
 ## 识别与 Triage
 

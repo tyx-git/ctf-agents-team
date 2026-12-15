@@ -23,32 +23,24 @@ load_when: 题目用异或/流密码加密、给出 LFSR 输出、RC4 密文或 
 
 # CTF Crypto - 流密码与 LFSR
 
-> **适用版本**: Python 3.12，SageMath 10.x，pycryptodome 3.19，z3 4.12
-> **最后更新**: 2026-11-28
-> **覆盖**: 密钥流复用、many-time pad、LFSR 与 BM、相关攻击、RC4 偏置、ChaCha20/CTR nonce 问题
-> **参考**: ctf-wiki 流密码, RFC 7539, RC4 分析, BM 算法, CryptoHack 对称
+> **适用版本**: Python 3.12、SageMath 10.x、pycryptodome 3.19、z3 4.12（2026）
+> **最后更新**: 2026-12-14
+> **覆盖**: 密钥流复用、many-time pad 的 crib dragging、LFSR 与 Berlekamp-Massey、RC4 KSA/PRGA 与 Fluhrer-McGrew 偏置、ChaCha20 nonce 结构、CTR 计数器复用
+> **参考**: RFC 8439、Fluhrer-McGrew 论文、CryptoHack 对称课、ctf-wiki 流密码
+> **边界**: 分组密码的 CBC/ECB 结构攻击见 `knowledge/crypto-block-ciphers.md`，哈希长度扩展见 `knowledge/crypto-classic-hash.md`
 
 ---
 
 ## Table of Contents
+
 - [识别与 Triage](#识别与-triage)
 - [核心知识点](#核心知识点)
-  - [流密码模型](#流密码模型)
-  - [密钥流复用](#密钥流复用)
-  - [Many-time pad](#many-time-pad)
-  - [LFSR 基础](#lfsr-基础)
-  - [Berlekamp-Massey](#berlekamp-massey)
-  - [相关攻击](#相关攻击)
-  - [RC4](#rc4)
-  - [ChaCha20 与 CTR](#chacha20-与-ctr)
 - [攻击链与解题流程](#攻击链与解题流程)
 - [常见变体与绕过](#常见变体与绕过)
 - [工具与脚本模板](#工具与脚本模板)
 - [易错点与验证](#易错点与验证)
 - [进阶方向](#进阶方向)
 - [参考来源](#参考来源)
-
----
 
 ## 识别与 Triage
 
@@ -203,34 +195,125 @@ c = m ⊕ AES(key, nonce||counter)
 
 ## 攻击链与解题流程
 
-### Step 1：读加密实现
+### Step 1：读实现并给密钥流复用定档
 
-确认算法、密钥/IV 来源、是否固定、是否复用。
+**前置条件**：拿到加密脚本与若干密文，先判断「密钥流是否复用」「密钥/IV 从哪来」。
 
-### Step 2：分类
+**命令**：
 
-- 多条密文同密钥流 → many-time pad；
-- 单密文 + 已知明文头 → 恢复前缀；
-- LFSR → BM/解方程；
-- RC4 → 偏置统计。
+```python
+from pathlib import Path
+ct = [Path(f'c{i}.bin').read_bytes() for i in range(3)]
+print([len(c) for c in ct], [c[:8].hex() for c in ct])
+# 两条密文异或：若同 nonce 同密钥，等于两条明文异或
+x = bytes(a ^ b for a, b in zip(ct[0], ct[1]))
+print(x[:64])
+```
 
-### Step 3：恢复密钥流
+定档看三件事：算法（脚本里的 `ChaCha20.new`/`ARC4`/自己写的 LFSR）、nonce 与 counter 的构造（固定、递增、随机、取时间戳）、密钥派生（`hashlib.md5(key).digest()` 之类）。只要出现「固定 nonce」或「counter 从 0 重来」，就是密钥流复用，直接转 Step 2；如果是 LFSR，转 Step 3；RC4/ChaCha20 且只有单条密文，转 Step 4 的统计偏置。
 
-XOR 已知明文；crib dragging；BM 预测后续比特。
+**预期输出**：密文长度、复用判定、可用的已知明文位置。
 
-### Step 4：解密/伪造
+**失败分支**：① 长度都不同 → 可能截断或多段拼接，先按最短对齐；② nonce 随机 → 放弃复用，转已知明文或结构攻击；③ 密钥每次从时间派生 → 爆破时间窗口。
 
-解目标密文；或构造合法密文骗过校验。
+### Step 2：many-time pad 与 crib dragging
 
-### Step 5：拿 flag
+**前置条件**：多条密文共享同一密钥流（或 CTR 的 counter 重放）。
 
-明文里找 flag；注意 padding/编码。
+**命令**：
 
-### Step 6：验证
+```python
+def xor(a, b): return bytes(x ^ y for x, y in zip(a, b))
+c1 = open('c1.bin','rb').read(); c2 = open('c2.bin','rb').read()
+x = xor(c1, c2)                      # = p1 ^ p2
+# crib dragging：把候选词拖到每个偏移，看异或结果是否像自然语言
+for word in [b'flag', b'the ', b'and ', b'CTF{', b'is a']:
+    for off in range(0, 64):
+        seg = xor(x[off:off+len(word)], word)
+        if all(32 <= b < 127 for b in seg):
+            print(off, word, seg)
+```
 
-重加密得同密文；统计上自然。
+原理：`C1⊕C2 = P1⊕P2`，与密钥流无关。若已知 `P1` 的片段（常见词、`flag{`、JSON 头、HTTP 头），把它拖到偏移 `off`，`P2[off:off+n] = C1⊕C2⊕crib`，全可打印即命中。空格是最好的锚点：英文里空格与字母异或得到大小写互换的字母，`x ^ 0x20` 立刻暴露词边界。实际流程是「先猜短词锁定一小段 → 用它反推同位置另一条明文 → 新明文又能当 crib 继续drag」，逐段滚雪球，直到整段明文出来。
+
+**预期输出**：两条明文的可读段落，逐步扩张到含 flag 的完整明文。
+
+**失败分支**：① 全不可打印 → crib 语言/编码不对，试 UTF-16 或压缩头 `PK\x03\x04`；② 只有一条密文 → 无 crib，只能猜头（已知明文攻击）或用 Step 4 的偏置；③ 结果为乱码但长度对 → 明文是 base64/hex，先解码再拖。
+
+### Step 3：LFSR 与 Berlekamp-Massey
+
+**前置条件**：题目给 LFSR 输出比特流、或给「抽头未知」的反馈结构，要求预测后续比特或恢复初态。
+
+**命令**：
+
+```python
+from sage.all import *
+seq = [int(b) for b in '1011010011...']          # 至少 2L 位
+R = berlekamp_massey(seq)                        # 返回特征多项式（Sage 内建）
+print('L =', R.degree())
+print('coeffs =', R.list())
+# 已知抽头结构、未知初态：解 GF(2) 线性方程组
+L = R.degree()
+A = Matrix(GF(2), L, L, lambda i, j: seq[(i + j) % len(seq)])
+b = vector(GF(2), [seq[L + i] for i in range(L)])
+c = A.solve_right(b)
+```
+
+BM 的迭代步骤：维护当前多项式 `C(x)`、上一版 `B(x)`、当前阶 `L` 与位移计数 `m`，逐位算偏差 `d = s_n + Σ c_i s_{n-i}`；`d=1` 时令 `T(x)=C(x)`、`C(x) = C(x) + x^m B(x)`，若 `2L ≤ n` 则 `L = n+1-L`、`B=T`、`m=1`，否则 `m+=1`。结论：长度 `2L` 的序列足以唯一确定最短 LFSR；`L` 超过一半长度说明序列有噪或非线性，要先做相关/纠错（`sage` 的 `berlekamp_massey` 对含噪序列会给出错误多项式，这是最常见的坑）。
+
+**预期输出**：特征多项式的阶与抽头、后续比特、或初态向量。
+
+**失败分支**：① `L` 接近序列长度 → 序列太短或含噪，加长/多数表决；② 解出多组解 → 方程不满秩，补输出位；③ 多项式阶数不稳 → 输出被非线性滤波，换相关攻击。
+
+### Step 4：RC4 与 ChaCha20/CTR 的结构攻击
+
+**前置条件**：单条密文但算法固定，或需要判断「nonce 是否复用」「counter 是否回绕」。
+
+**命令**：
+
+```python
+def rc4(key, data):
+    S = list(range(256)); j = 0
+    for i in range(256):
+        j = (j + S[i] + key[i % len(key)]) & 0xff
+        S[i], S[j] = S[j], S[i]
+    out = bytearray(); i = j = 0
+    for byte in data:
+        i = (i + 1) & 0xff
+        j = (j + S[i]) & 0xff
+        S[i], S[j] = S[j], S[i]
+        out.append(byte ^ S[(S[i] + S[j]) & 0xff])
+    return bytes(out)
+```
+
+RC4 的 KSA 用密钥搅乱 `S`，PRGA 每字节输出 `S[S[i]+S[j]]`。Fluhrer-McGrew 偏置：`Z_1` 偏向 0、`Z_2` 偏向 0，`Z_256` 偏向 0，且当 `i=1` 时 `Z_i` 与 `S` 的分布有可预测偏差；已知 IV 拼密钥的 WEP/FMS 攻击就是利用「IV 首字节决定 `j`」。CTF 里更常见的是「多密文同密钥流」→ 每位置投票取众数即可恢复密钥流，样本越多越准。ChaCha20 的结构是 96-bit nonce + 32-bit counter（RFC 8439）或 64-bit nonce + 64-bit counter（原版），counter 回绕意味着同一 nonce 下两块使用同一密钥流，`C1⊕C2 = P1⊕P2`。
+
+**预期输出**：恢复的密钥流前缀、投票结果、nonce 复用证据。
+
+**失败分支**：① 投票不出众数 → 样本太少或被 drop 前 N 字节，按偏移对齐；② ChaCha20 nonce 每次递增 → 无复用，改打计数器回绕；③ 密文很短 → 偏置统计不显著，转已知明文。
+
+### Step 5：解密、伪造与验证
+
+**前置条件**：已恢复密钥流/密钥，目标是解出 flag 或伪造合法密文。
+
+**命令**：
+
+```python
+ks = xor(c1, known_plaintext)              # 已知明文反推密钥流
+pt = xor(target_ct, ks[:len(target_ct)])   # 用同一密钥流解目标
+assert re.fullmatch(rb'[ -~]+', pt)
+# 伪造：改密文对应位 = 改明文对应位（流密码无扩散）
+forged = bytes(a ^ b for a, b in zip(target_ct, b'flag'))
+```
+
+流密码是逐字节异或，没有扩散：知道 `P1` 就能构造任意 `P1'` 对应的密文 `C1' = C1 ⊕ P1 ⊕ P1'`。验证三点：重加密得到的密文与原密文逐字节一致；明文是合法编码（UTF-8/JSON/base64）且长度符合 padding 规则；统计上密钥流没有明显周期性（避免误把重复密钥 XOR 当成流密码）。最后检查 flag 的包裹格式与题目要求，别漏掉尾部换行。
+
+**预期输出**：明文 flag、伪造后的合法密文。
+
+**失败分支**：① 解密后半段乱码 → 密钥流只恢复了前缀，用 crib 继续扩；② 伪造被校验拒 → 存在 MAC/HMAC，转长度扩展或密钥恢复；③ 明文含不可打印字节 → 是压缩/加密层，先解一层。
 
 ## 常见变体与绕过
+
 
 - **密钥重复 XOR**：按密钥长度分组，用 `xortool`。
 - **密钥流偏移**：nonce 递增导致偏移，需对齐。
@@ -238,9 +321,25 @@ XOR 已知明文；crib dragging；BM 预测后续比特。
 - **RC4 drop N**：前 N 字节丢弃，偏置减弱。
 - **ChaCha20 计数器溢出**：32 位回绕。
 - **压缩+加密**：CRIME 类，长度泄露。
+- **重复密钥 XOR**：按密钥长度分组，用 `xortool -l` 猜长度 + 空格频率打分。
+- **密钥流偏移**：nonce 递增导致两条密文错位，按偏移对齐后再异或。
+- **LFSR 带噪**：相关攻击/多数表决先纠错，再跑 BM。
+- **RC4 drop N**：前 N 字节丢弃，偏置减弱，需更多样本或改用全密钥流复用。
 
 ## 工具与脚本模板
 
+- **SageMath**：`berlekamp_massey`、GF(2) 线性方程。
+- **pycryptodome**：`ARC4`/`ChaCha20` 复现。
+- **xortool**：重复密钥 XOR 的长度与密钥猜测。
+- **CyberChef**：XOR/crib 快速试探。
+- **z3**：LFSR 抽头未知时的约束求解。
+- **Python itertools**：crib 偏移暴力。
+- **hexdump/xxd**：密文头尾检查。
+- **scipy/numpy**：偏置统计与投票。
+- **hashcat**：WEP/WPA 相关（仅授权环境）。
+- **Wireshark**：抓包里的 IV 序列观察。
+- **pwntools**：远程交互与逐字节预言。
+- **pytest 脚本**：批量回归 payload。
 ```python
 # 1. many-time pad 异或
 def xor(a, b): return bytes(x ^ y for x, y in zip(a, b))
@@ -292,6 +391,9 @@ print([v.most_common(1) for v in votes[:16]])
 | RC4 投票失败 | drop/多密钥 | 调整偏移/样本 |
 | CTR 解不出 | counter 起始未知 | 爆破偏移 |
 | 密钥流重复 | nonce 构造错 | 打印 nonce/counter |
+| 把密钥流复用当已知明文 | 两者是不同假设 | 先确认 nonce 固定/重复 |
+| BM 直接跑含噪序列 | 多项式阶数错 | 先纠错或用相关攻击 |
+| ChaCha20 nonce 当 12 字节乱填 | 与 counter 拼错 | 按 RFC 8439 的 96+32 布局 |
 
 验证：重加密一致；明文格式合理；统计偏置显著。
 
@@ -305,11 +407,13 @@ print([v.most_common(1) for v in votes[:16]])
 
 ## 参考来源
 
-- [ctf-wiki 流密码](https://ctf-wiki.org/crypto/streamcipher/intro/) — 访问于 2026-11-28
-- [Stream cipher 百科](https://en.wikipedia.org/wiki/Stream_cipher) — 访问于 2026-11-28
-- [Berlekamp–Massey](https://en.wikipedia.org/wiki/Berlekamp%E2%80%93Massey_algorithm) — 访问于 2026-11-28
-- [RC4 百科](https://en.wikipedia.org/wiki/RC4) — 访问于 2026-11-28
-- [RFC 7539 ChaCha20](https://www.rfc-editor.org/rfc/rfc7539) — 访问于 2026-11-28
-- [xortool](https://github.com/hellman/xortool) — 访问于 2026-11-28
-- [CryptoHack 对称](https://cryptohack.org/courses/symmetric/) — 访问于 2026-11-28
-- [相关攻击](https://en.wikipedia.org/wiki/Correlation_attack) — 访问于 2026-11-28
+- [RFC 8439（ChaCha20-Poly1305）](https://www.rfc-editor.org/rfc/rfc8439) — 访问于 2026-12-14
+- [Fluhrer-McGrew 偏置](https://www.cs.cornell.edu/people/egs/615/rc4_ksaproc.pdf) — 访问于 2026-12-14
+- [Berlekamp–Massey](https://en.wikipedia.org/wiki/Berlekamp%E2%80%93Massey_algorithm) — 访问于 2026-12-14
+- [RC4 百科](https://en.wikipedia.org/wiki/RC4) — 访问于 2026-12-14
+- [ctf-wiki 流密码](https://ctf-wiki.org/crypto/streamcipher/intro/) — 访问于 2026-12-14
+- [CryptoHack 对称课](https://cryptohack.org/courses/symmetric/) — 访问于 2026-12-14
+- [xortool](https://github.com/hellman/xortool) — 访问于 2026-12-14
+- [SageMath 文档](https://doc.sagemath.org/) — 访问于 2026-12-14
+- [相关攻击](https://en.wikipedia.org/wiki/Correlation_attack) — 访问于 2026-12-14
+- [many-time pad 笔记](https://crypto.stackexchange.com/questions/2249/how-does-one-attack-a-two-time-pad) — 访问于 2026-12-14

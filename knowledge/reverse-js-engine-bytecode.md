@@ -22,14 +22,13 @@ load_when: 遇到被打包成字节码或快照的 JS 程序（V8 snapshot、Her
 
 # JS 引擎字节码逆向（V8 / Hermes / QuickJS / JSC）
 
-> **适用版本**: V8 9.x–13.x（Ignition/Sparkplug/Maglev/TurboFan）、Hermes 0.12+、QuickJS 2021-03-27 及 quickjs-ng、JavaScriptCore（Safari 15+）
-> **最后更新**: 2026-12-04
-> **覆盖**: 各引擎字节码容器格式、字段偏移、反汇编手段、字节码→伪 JS 的还原路径
+> **适用版本**: V8 9.x–13.x（Ignition/Sparkplug/Maglev/TurboFan）、Hermes 0.12+、QuickJS 2021-03-27 与 quickjs-ng、JavaScriptCore（Safari 15+）
+> **最后更新**: 2026-12-14
+> **覆盖**: 各引擎字节码容器格式、字段偏移、反汇编手段、字节码到伪 JS 的还原路径、版本差异与失效分层
 > **参考**: 各引擎源码与官方文档（见文末）
+> **边界**: 浏览器内的 JIT 漏洞利用见 `knowledge/pwn-browser-jsc.md`；WASM 模块格式见 `knowledge/reverse-wasm-js.md`
 
----
-
-**目录**
+## Table of Contents
 
 - [识别与 Triage](#识别与-triage)
 - [核心知识点](#核心知识点)
@@ -40,280 +39,392 @@ load_when: 遇到被打包成字节码或快照的 JS 程序（V8 snapshot、Her
 - [进阶方向](#进阶方向)
 - [参考来源](#参考来源)
 
----
-
 ## 识别与 Triage
 
-### 第一信号
+### 容器形态
 
-- 出现 `V8 version` / `node` 字样且后接大段二进制或 Base64 → V8 snapshot / code cache。
-- 魔数 `0xC61FBB6B`（文件首字节 `6B BB 1F C6`）→ Hermes HBC。
-- 出现 `QuickJS` 字符串、`qjsc` 生成的 C 数组，或以 `0x02` 开头的小体积紧凑串 → QuickJS bytecode。
-- `__TEXT,__jsc` 段、`.jsc` 文件、32 位对齐的 opcode 数组 → JavaScriptCore。
-- 只有 `%GetOptimizationStatus` 之类内建调用 → 还在源码层，先做反混淆。
+| 引擎 | 产物 | 魔数/特征 | 反汇编工具 |
+| --- | --- | --- | --- |
+| V8 | snapshot（`snapshot_blob.bin`）、`.jsc`（bytenode） | `V8` 版本串、`natives_blob` | `--print-bytecode`、`v8dasm` |
+| Hermes | `.hbc`、`index.android.bundle` | `0xC61FBBF7`（小端 `F7 BB 1F C6`） | `hbctool`、`hermes-dec` |
+| QuickJS | `qjsc` 生成的 C 数组/`.so` | 版本号 + atom 表 | 自写解析器、`js_dump_function_bytecode` |
+| JSC | `jsc` 的 `.jsc`、Safari 缓存 | LLInt opcode 表 | `--dumpBytecode`（Debug 构建） |
 
-### 5 分钟检查清单
+### 首轮命令
 
 ```bash
-file target.bin && xxd -l 64 target.bin      # 魔数粗看
-binwalk target.bin 2>/dev/null | head        # 是否有压缩/加密外壳
-python3 - <<'EOF'
-d = open('target.bin','rb').read()
-for m in (b'\x6b\xbb\x1f\xc6', b'\xc6\x1f\xbb\x6b', b'V8 version', b'QuickJS', b'JavaScriptCore'):
-    i = d.find(m)
-    if i >= 0: print(m, hex(i))
-EOF
+xxd -l 32 app.hbc
+strings -a app.hbc | head -20
+file app.hbc
+node --version 2>/dev/null; hermes --version 2>/dev/null; qjsc -h 2>/dev/null | head -3
 ```
 
-### 现象→推断
+`.hbc` 的头 4 字节是 `F7 BB 1F C6`（`0xC61FBBF7` 的小端），第 5–8 字节是版本号（91–96 对应 Hermes 0.12–0.14）。V8 的 snapshot 没有固定魔数，靠 `strings` 里的版本串与 `natives` 判断。
+
+### 现象与推断
 
 | 现象 | 推断 | 下一步 |
-|---|---|---|
-| 文件头 `6b bb 1f c6` | Hermes HBC | `hbctool disasm` |
-| 小整数流 + 紧随字符串区 | QuickJS | 解析 atom 表 |
-| 段名 `__TEXT,__jsc` | JSC bytecode | 定位 LLInt opcode |
-| base64 解码后熵 ≈ 7.9 | 加密字节码 | 找 loader 里的解密函数 |
-| 依赖 `vm.Script` / `new Function` | V8 code cache | `--print-bytecode` 对齐 |
+| --- | --- | --- |
+| `.bundle` 文件头 `F7 BB 1F C6` | Hermes HBC | hbctool disasm |
+| App 内有 `libhermes.so` | React Native（Hermes） | 同上 |
+| `strings` 有 `V8 version 12.x` | V8 snapshot | `--print-bytecode` 或 v8dasm |
+| `.jsc` 文件头是版本号 + `V8` | bytenode 产物 | 用同版本 Node 加载 |
+| C 数组 `0x0c, 0x00, ...` | qjsc 输出 | 解析 atom 表 |
+| `.so` 里 `JS_Eval` | QuickJS 嵌入 | gdb 断点 dump |
+| Safari 缓存 `.jsc` | JSC 字节码 | `--dumpBytecode` |
 
----
+`**为什么这么排**`：这张表按「文件头 → 依赖库 → 字符串」三层，前两层能在不运行的情况下确定引擎，第三层才需要工具。之所以把 Hermes 放第一行，是因为它在移动端 App 里出现频率最高（React Native 默认引擎），且魔数固定、识别成本几乎为零；V8 snapshot 反而需要看版本串，因为它的容器没有统一魔数。
 
 ## 核心知识点
 
-### V8 Ignition：BytecodeArray 与 handler 表
+### 1. V8 的 BytecodeArray 布局
 
-Ignition 字节码存在 `BytecodeArray` 里，关键字段（V8 13.x，开启指针压缩后偏移会变，务必以 `--print-bytecode` 为准）：
+V8 的字节码存在 `BytecodeArray` 对象里，结构（64 位 + 指针压缩）：
 
-```
-BytecodeArray
-  +0x00  map
-  +0x04  length             // 字节码总长度
-  +0x08  wrapper            // 关联的 JSFunction
-  +0x0C  source_positions   // SourcePositionTable
-  +0x10  handler_table      // 异常表：uint32 偏移数组 + kNoHandler 哨兵
-  +0x14  constant_pool      // FixedArray，指向堆常量
-  +0x18  parameter_size
-  +0x20  bytecode[]         // 真实指令流
-```
+| 字段 | 偏移（压缩指针） | 说明 |
+| --- | --- | --- |
+| `map` | 0x00（4 字节） | 指向 `BytecodeArray` 的 Map |
+| `length` | 0x04 | 字节码长度（含操作数） |
+| `wrapper` | 0x08 | 参数数量等打包信息 |
+| `frame_size` | 0x0c | 栈帧大小（含参数与局部变量） |
+| `parameter_size` | 0x0e | 形式参数个数 |
+| `max_arguments` | 0x10 | 最大实参 |
+| `max_locals` | 0x12 | 局部变量槽数 |
+| `constant_pool` | 0x18 | 常量池（`FixedArray`，8 字节槽） |
+| `handler_table` | 0x20 | 异常处理表 |
+| `source_position_table` | 0x28 | 源码位置表 |
+| `bytecode` | 0x30 起 | 真正的指令流 |
 
-- 指令流常以 `LdaUndefined`(0x0b) / `Star0` 开头，可直接当特征。
-- **handler table**：每项两个 `uint32`（`start_offset_delta`、`handler_offset_delta`），以 `0xFFFFFFFF` 结尾；try/catch/finally 全靠它还原。
-- **常量池**：`FixedArray`，元素为 `String` / `HeapNumber` / `Oddball`（undefined/true/false/null）；`SeqOneByteString`、`SeqTwoByteString` 可按 length+chars 直接 dump。
-- 可靠入口只有运行时：`node --print-bytecode --print-bytecode-filter='*' app.js`，或 `d8 --print-bytecode`。
-- **TurboFan 优化后的机器码不还原**：优化后语义结构已丢失，正确做法是保持 `--no-opt` / `--jitless` / `--always-sparkplug`，只看 InterpretedFrame 与字节码。Sparkplug/Maglev 同理，只在跟踪数据流时看寄存器搬运。
+字段宽度随 V8 版本变化（`bytecode_age`/`interrupt_budget` 在部分版本里是单独字段），**不要硬编码**：正确做法是用 `%DebugPrint(fn)` 或 `--print-bytecode` 让引擎自己打印，再用手工解析做批量。
 
-### Hermes HBC：文件格式
+常量池是理解字节码的关键：`LdaConstant [index]` 里的 `index` 是常量池下标，常量池里放的是 `String`/`FixedArray`/`HeapNumber`/`ScopeInfo` 等堆对象。恢复字符串时**不能只看指令立即数**，要按常量池下标取对象；字符串对象本身是 `SeqOneByteString`/`SeqTwoByteString`，前 8 字节是 map + hash，字符数据在 0x0c 之后。
 
-魔数 `0xC61FBB6B`（LE 读即 `6B BB 1F C6`）。Header：
+`source_position_table` 把字节码偏移映射回源码行列，`--print-bytecode` 输出里的 `@ 12 : 5` 就是「偏移 12 对应第 5 行」；用它可以把字节码块与源码片段对齐，逆向混淆代码时非常省事。
 
-```
-0x00 magic=0xC61FBB6B   0x04 version(96=0.12.x)   0x08 sourceHash
-0x0C fileLength         0x10 globalCodeIndex     0x14 functionCount
-0x18 stringKindCount    0x1C identifierCount     0x20 stringCount
-0x24 overflowStringCount 0x28 stringStorageSize   0x2C bigIntCount/Size
-0x34 regExpCount/Size   0x3C arrayBufferSize     0x40 objKeyBufferSize
-0x44 objValueBufferSize 0x48 segmentID           0x4C cjsModuleCount
-```
+读 `--print-bytecode` 输出时注意三件事：① 每个函数以 `[generated bytecode for function: <name>]` 开头，`name` 可能是 `<anonymous>`；② 指令左侧是偏移（十六进制），右侧是操作数；③ 末尾的 `Handler Table` 列出异常区间，`Constant pool` 段落列出常量池内容（字符串会直接显示）。如果把这几段一起抄下来，手工还原的准确率远高于只读指令流。
 
-- 之后是 **function table**：每项 `FunctionHeader`（`offset`、`paramCount`、`frameSize`、`environmentSize`、`bytecodeSize`、`infoOffset`、`functionName`、`infoCount`）。
-- **字符串链**：`StringKind` 表 → `IdentifierTable`（hash→偏移）→ `StringTable`（偏移数组）→ `stringStorage`（Pascal 串，首字节为长度，>255 走 `overflow` 分支）。
-- `serializedLiteral`、`objKeyBuffer`、`objValueBuffer` 存对象字面量，是恢复配置/密钥表的关键。
-- `segmentID` + `cjsModuleCount` 表示按需加载分包，多段时必须全部合并。
+`BytecodeArray` 在堆里常被 `SharedFunctionInfo` 引用，`%DebugPrint(fn)` 会打印 `shared_info` → `bytecode_array` 的地址链；拿到地址后用 `--allow-natives-syntax` 的 `%DebugPrintPtr` 可以确认字段值。这比盲猜偏移可靠，尤其是在题目给的 V8 版本与本地不一致时。
 
-```bash
-pip install hbctool
-hbctool disasm index.android.bundle index.hasm
-hbctool asm index.hasm index.patched.bundle
-```
+### 2. Ignition 的 handler 表与派发
 
-`.hasm` 里函数名、字符串、跳转标签齐全，改完能 `asm` 回去并在设备上验证。
+Ignition 是「字节码 + 直接线程化解释器」：每条指令 1 字节 opcode + 变长操作数，解释器用 `DispatchTable[opcode]` 跳到对应 handler。
 
-### QuickJS bytecode：atom 表与 opcode
+| 概念 | 说明 |
+| --- | --- |
+| `DispatchTable` | 256 项函数指针表，`Builtins::kInterpreterEnter` 附近 |
+| handler | 每个 opcode 对应一段机器码，`InterpreterDispatch` 尾部 `jmp` 回派发 |
+| `--trace-ignition` | 打印每条执行的指令 |
+| `--print-bytecode-filter=*name*` | 只打印匹配函数的字节码 |
+| `handler_table` | 异常表：`(start, end, handler, code)` 四元组 |
+| `--no-lazy` | 强制编译所有函数（否则只打印已执行的） |
 
-- `qjsc` 产物以字节码版本号（如 `0x02`）开头，随后 `atom_count` + atom 表（`uint32` 偏移指向字符串区）。
-- opcode 定义在 `quickjs-opcode.h`，分 short opcode 与 `OP_TEMP` 模板指令（`get_field`、`call`、`add`）；`OP_FMT_*`（`none/u8/u32/i32/atom/label`）决定操作数编码。
-- 函数体 `JSFunctionBytecode`：`byte_code_buf`、`cpool[]`（atom/数字/字符串/闭包）、`arg_count`、`var_count`、`stack_size`、行号表。
-- 反汇编：同版本 `qjs -d bytecode.bin`，版本不同必然错位。
+**为什么要 agent 表**：`try/catch` 的字节码不内联跳转，而是查 `handler_table`：解释器抛异常时按当前字节码偏移查表，找到 handler 偏移再跳。静态分析只读指令流会看不到异常分支，必须把 handler 表一起打印（`--print-bytecode` 会附在函数末尾）。
 
-### JavaScriptCore：LLInt
+**派发的观测点**：`--trace-ignition` 输出的是「执行到哪条」，适合定位崩溃前的最后指令；`--print-bytecode` 输出的是「编译后的全量」，适合静态读。两者结合：先 `--print-bytecode` 找 `Call`/`LdaNamedProperty` 的偏移，再用 `--trace-ignition` 看实际走了哪个分支。
 
-- LLInt 指令集由 `LowLevelInterpreter.asm` 生成（`LLIntOpcode` 宏）。
-- 特征：opcode 为 `uint16`/`uint32`，函数头是 `UnlinkedCodeBlock`（`instructions`、`constantPool`、`identifiers`、`metadata`）。
-- dump：`JSC_dumpBytecode=1 ./jsc app.js`，或 Safari 调试端口 `__jsc`。
-- 与 V8 不同，JSC 字节码寄存器显式（`dst`、`src1`、`src2`），数据流分析更容易。
+**Maglev/TurboFan 的干扰**：热点函数会被优化成机器码，`--print-bytecode` 仍然打印字节码，但 `--trace-opt` 会显示优化过程；如果程序在优化后行为不同（deopt bug），要 `--no-opt` 关闭优化再复现。`--sparkplug` 是基线编译器，与 Ignition 共用字节码，不影响静态分析。
 
-### Frida 拦截 eval / compileFunction
+`DispatchTable` 的定位办法：在 `libv8`/`node` 符号里搜 `InterpreterDispatchTable`，或在 gdb 里断 `Builtins_InterpreterEntryTrampoline`，随后 `x/256gx` 读出一张表；表项指向 handler 的代码地址。写 V8 插件（`v8::internal` API）时可用 `interpreter::GetBytecodeHandler` 直接取，但普通逆向不需要做到这一步——`--trace-ignition` 已经能给出「执行序」。
 
-```javascript
-var m = Module.findExportByName(null, 'v8::ScriptCompiler::CompileUnboundScript');
-if (m) Interceptor.attach(m, {
-  onEnter(a) { this.src = a[0]; },
-  onLeave(ret) { console.log('BytecodeArray @', ret); }
-});
-// Android RN：hook hermes::vm::Runtime::evaluateJavaScript 拿 Buffer+长度
-```
+**handler 与字节码的一一对应**：同一个 opcode 名字在不同版本里编号可能变，但 `--print-bytecode` 打印的是名字，所以按名字匹配是最稳的；自己写解析器时必须用目标版本的 `bytecodes.h` 生成枚举，不能复用别的版本。
 
-### 从 snapshot / .hbc 恢复字符串与逻辑
+### 3. Hermes HBC 文件格式
 
-1. **先提字符串**：HBC 按 `StringTable` 偏移遍历 Pascal 串；V8 snapshot 靠 `SeqOneByteString` 的 length+parent 指针扫描。
-2. **再提常量**：`objKeyBuffer`/`objValueBuffer` 里常有 API 地址、固定盐值、flag 前缀。
-3. **建调用图**：从 `globalCodeIndex` 出发，跟随 `call` 的 function id，把校验/加密函数聚簇。
-4. **最后反推**：把字节码当 VM 指令模拟执行，或用 patch 后的引擎打印栈，配合 JS 语义（`add`/`get_field`/`call1`）还原伪代码。
+Hermes 是 React Native 的默认引擎，`.hbc` 是「字节码 + 字符串表 + 函数表」的序列化：
 
----
+| 偏移 | 字段 | 说明 |
+| --- | --- | --- |
+| 0x00 | magic | `0xC61FBBF7`（小端 `F7 BB 1F C6`） |
+| 0x04 | version | 91–96（0.12–0.14），版本不同字段布局不同 |
+| 0x08 | sourceHash | 源码哈希 |
+| 0x0c | fileLength | 文件总长 |
+| 0x10 | globalCodeIndex | 全局函数下标 |
+| 0x14 | functionCount | 函数个数 |
+| 0x18 | stringKindCount | 字符串种类数 |
+| 0x1c | identifierCount | 标识符数量 |
+| … | stringTable / functionHeaders | 变长表 |
+
+函数头（`FunctionHeader`）里最有用的是 `bytecodeOffset` + `bytecodeSize`（指向函数字节码）、`paramCount`/`frameSize`、`exceptionHandlerInfo` 偏移。字符串表是 `StringTableEntry` 数组，每条含 `offset` 与长度，字符串数据是 UTF-16 或 ASCII（`isUTF16` 位）。
+
+工具链：`hbctool disasm app.hbc out_dir` 输出 `metadata.json` + 每个函数的 `.asm`（`LoadConstUInt8`、`GetGlobalObject`、`Call2` 等 Hermes 指令）；改完后 `hbctool asm` 回编译。`hermes-dec` 把 `.asm` 还原成伪 JS，适合读逻辑；`hbctool` 适合精确改一条指令（比如把比较改成恒真）。
+
+Hermes 的指令是「字节 + 操作数」的变长编码，操作数按需 1/2/4 字节，`hbctool` 已处理；手工解析时要先读 opcode 再按 `OperandType` 取长度。注意 `version < 90` 的字节码与 `>= 90` 的头部布局不同（老版本没有 `stringKindCount`）。
+
+`hbctool disasm` 的产物值得拆开看：`metadata.json` 记录 `version`/`globalCodeIndex`/函数列表与每个函数的 `bytecodeOffset`；每个函数的 `.asm` 是「指令名 + 操作数」的文本，操作数里的 `String`/`Function`/`Object` 引用会写成 `#<id>` 并附注释。改 `.asm` 后 `hbctool asm` 会用同一份 metadata 回编译，所以**不要手改 metadata.json**——偏移是算出来的，改了会和字节码对不上。
+
+字符串表在 `.hbc` 里是「偏移 + 长度 + Kind」的数组，`Kind` 区分 ASCII/UTF-16/符号；字符串内容与 JS 源码里的字面量一一对应，`strings` 只能捞到 ASCII 部分，UTF-16（中文提示语）要按表解析。这也是为什么很多 `.hbc` 题的中文字符串 `strings` 看不见——它们以 UTF-16 存着。
+
+异常处理信息（`exceptionHandlerInfo`）在函数头里以偏移给出，每条是 `(start, end, target)` 三元组，对应 `try` 区间与 `catch` 落点；`.asm` 里表现为 `Catch`/`Throw` 指令附近的行号注释。只看 `Call` 不看异常表，会漏掉「校验失败后走进 catch 里继续解谜」的题。
+
+### 4. QuickJS 的 atom 表与字节码
+
+QuickJS（以及 quickjs-ng）把 JS 编译成字节码，`qjsc -c` 输出 C 数组；字节码里所有名字都是 **atom 下标**：
+
+| 概念 | 说明 |
+| --- | --- |
+| atom | 全局字符串池，`JS_ATOM_*` 是预定义（`length`、`toString` 等） |
+| `atom_count` | 头部字段，原子总数 |
+| `atom_array` | 每个 atom 指向 `JSString` 或序号 |
+| `OP_*` | 操作码，定义在 `quickjs-opcode.h` |
+| `js_dump_function_bytecode` | 源码里的反汇编函数（Debug 或 `--dump`） |
+| 栈式执行 | 所有指令操作 `sp` 指向的栈，`OP_get_loc`/`OP_put_loc` 访问局部变量 |
+
+恢复逻辑：拿到 `atom_count` 与 `atom_array` 后，把 `OP_get_field`/`OP_get_loc` 的操作数当下标查表，就能还原属性名与变量名；字符串常量在 `OP_push_const` 的常量池里，形态是 `JSString`（前 4 字节是长度与标志，字符数据紧随）。
+
+**工具现状**：QuickJS 没有官方反汇编器，`qjsc` 也不直接输出反汇编；可行路线是 ① 在 Debug 构建里调用 `js_dump_function_bytecode`（断点或 `--dump` 变体）；② 用 `qjs` 加载后 `std.dump`（quickjs-ng 提供）；③ 自写解析器按 `quickjs-opcode.h` 的 `OP_` 表读。quickjs-ng 与上游的 opcode 编号在少数指令上不同，混用会错位。
+
+字节码容器的头部字段（`qjsc` 写出的 C 数组开头）大致是：`version`、`atom_count`、`atom_array`（每个 atom 一个 `u32` 偏移）、`function_count`、函数体。`atom` 的 id 分两段：`< JS_ATOM_END` 是预定义（`length`、`name`、`toString`、`Symbol.*` 等），`>= JS_ATOM_END` 是脚本自定义的字符串，按出现顺序编号——所以同一个字符串在不同文件里的 atom id 可能不同，跨文件比对没有意义。
+
+**`OP_` 的读法**：`js_dump_function_bytecode` 的输出形如 `get_loc 0`、`push_const 3`、`call 1`；`push_const` 的操作数是常量池下标，池里若是 `JS_TAG_STRING` 就是字符串；`get_field`/`put_field` 的操作数是 atom id。用 `qjsc -c` 生成的 C 数组中，常量池以 `JS_NewString` 的形式在初始化函数里可见，直接读那段 C 也能拿到字面量。
+
+**嵌入场景**：QuickJS 常被嵌进 C/C++ 程序（`JS_Eval`），此时字节码可能在 `.rodata` 里以数组形式存在，也可能在运行时由 `JS_Eval` 编译。后者要用 gdb 断 `JS_Eval`，入参是源码字符串，直接 dump 即可——比解析字节码简单得多。判断方法：`strings` 里能看到 `function`、`var ` 等 JS 关键字就说明源码还在，先 dump 源码。
+
+### 5. JavaScriptCore 的 LLInt 字节码
+
+JSC 的字节码叫 LLInt（Low Level Interpreter），opcode 定义在 `LowLevelInterpreter64.asm`，由 `opcode` 生成器生成 C 头：
+
+| 概念 | 说明 |
+| --- | --- |
+| `OpcodeID` | 0x00–0xFF 的枚举，`op_enter`/`op_get_scope`/`op_get_by_id` 等 |
+| 指令宽度 | 1 字节 opcode + 变长操作数（`int8`/`int32`/`operand`） |
+| `CodeBlock` | 字节码容器，含 `instructions`、`constantPool`、`metadata` |
+| `--dumpBytecode` | Debug 构建的 `jsc` 选项，输出反汇编 |
+| `LLInt` 大小写 | `op_get_by_id` 的分支有 `op_get_by_id_direct`/`op_get_by_id_self` 等特化 |
+
+**JSC 的难点在「特化」**：同一条源码在不同类型的调用点会编译成不同的 `op_get_by_id_*`，逆向时要按「拿到什么类型的对象」推断，而不是按 opcode 名字硬读。`op_call` 系列带 `eval`/`varargs` 变体，参数个数编码在操作数里。
+
+`CodeBlock` 的 `constantPool` 与 V8 类似：`op_get_by_id` 的 `ident` 是常量池下标，取出的 `UniquedStringImpl` 是属性名，字符串数据在 `StringImpl` 的 `m_data` 偏移（8 字节对齐）。
+
+**LLInt 的操作数编码**是「按 opcode 声明顺序拼接」的：`LowLevelInterpreter64.asm` 里每条 `op` 用 `.macro` 声明宽度，例如 `op_enter` 带 `m_virtualRegister` 的 `int32` 帧大小，`op_get_by_id` 带 `int32` 的 `ident` 与 `int8` 的 `getPutInfo`。要手工解析，必须从目标版本的源码生成「opcode → 操作数类型」表；JSC 仓库里 `generate-bytecode-files` 生成 `BytecodeList.h` 与 `OpcodeID.h`，两者就是权威。
+
+**`JSValue` 的 NaN-boxing** 会影响常量读取：JSC 的 64 位值是「双精度浮点」或「编码后的指针/整数」，`JSValue::encode` 的标记位在 `0x0000_0000_0000_0000`–`0x0000_FFFF_FFFF_FFFF` 区间（`JSValue::NumberTag` 之外）。`op_push_const` 的常量若是字符串，同样走 `StringImpl`；若是数字，可能直接内联在操作数里（`op_mov` 的立即数）。按「先判类型再取值」的顺序读，才不会把指针当浮点。
+
+**JSC 的 `.jsc` 缓存**（Safari 的 `Cache.db` 或 `jsc` 序列化）头部含 magic 与版本，随后是 `CodeBlock` 的序列化，`metadata` 部分记录 `opcode` 偏移；跨 Safari 版本直接读会错位，优先用同版本 `jsc --dumpBytecode`。
+
+**`--dumpBytecode` 的输出结构**：每个函数一段，列出 `CodeBlock` 的 `instructions`（偏移 + opcode + 操作数）、`constant pool`（字符串/数字）、`metadata`（`op_get_by_id` 的 inline cache）。看到 `op_get_by_id_self` 说明该调用点被特化为「自身属性」，逆向时对应 `obj.prop` 而非动态取值——这个区别在还原对象结构时很关键。
+
+### 6. 从容器到源码：还原策略
+
+| 策略 | 适用 | 优点 | 缺点 |
+| --- | --- | --- | --- |
+| 引擎自带反汇编 | V8/JSC/Hermes | 语义准确 | 需要匹配版本 |
+| 第三方反编译器 | Hermes（hermes-dec） | 出伪 JS | 版本落后就崩 |
+| 运行时 dump | QuickJS/pyarmor 类 | 拿到还原后字节码 | 需要能跑 |
+| hook 编译器入口 | 全引擎 | 拿到所有函数 | 要定位函数 |
+| 快照解析 | V8 snapshot | 无源码也能读 | 偏移随版本变 |
+
+**V8 snapshot 的读法**：snapshot 是「堆的序列化」，`snapshot_blob.bin` 里包含 `BytecodeArray` 对象与字符串；`v8dasm`/`v8-snapshot` 类工具能按版本解析，但更稳的是「用同版本 Node 加载 snapshot 后 `%DebugPrint`」。`node --snapshot-blob` 需要 `--build-snapshot` 生成的兼容版本，版本不匹配直接拒绝。
+
+**Frida 拦截 `eval`**：如果是「源码运行时才解密」的题，hook `eval`/`new Function`/`WebAssembly.instantiate`，在入参是字符串时 dump。V8 里 `eval` 走 `%_Call`，Frida 用 `Module.findExportByName(null, "v8::internal::Builtins::Generate_...")` 不稳，改用 `Interceptor.attach` 在 `v8::internal::Compiler::GetSharedFunctionInfoForScript`（符号依赖构建类型）或直接 hook JS 层的全局 `eval`。
+
+**从字节码还原算法的通用顺序**：① 找比较点（`StrictEqual`/`LdaConstant` + `TestEqual`）；② 找常量池里的数组（`FixedArray` 元素是 `Smi`）；③ 找循环（`JumpLoop`/`JumpIfFalse` 回边）；④ 把「逐字符运算」翻译成 Python。CTF 里 JS 字节码题的 flag 常在常量数组 + 异或里，不需要完整反编译。
+
+**伪 JS 的边界**：`hermes-dec` 之类工具输出的是「结构化伪代码」，不是可运行的源码；它能还原控制流与大部分表达式，但对 `try/catch`、生成器、`async` 的还原经常丢语义。遇到这些结构，回到 `.asm` 手工读，比在伪代码里猜快。
+
+**字节码与 native 的交界**：RN 的 `libhermes.so` 里 `hermes::vm::Interpreter::interpretFunction` 是主循环，断在这里能看到每条指令的 `CodePointer`；如果题目把关键校验放进 native（`JSI` 绑定），字节码里只是一次 `Call`，要顺着绑定函数名去 `libhermes.so`/`libapp.so` 里找实现。
+
+### 7. 时效性：版本窗口与失效分层
+
+- **Hermes 版本（2023–2025）**：HBC 版本 91–96 对应 0.12–0.14，头部字段随版本增减（96 起 `stringKindCount` 之后有 `regExpCount`）；`hbctool` 对 96 支持最好，老版本要降级。
+- **V8 13.x（2024–2025）**：Ignition 指令集趋于稳定，但 `Maglev` 默认开启后热点函数走机器码，`--print-bytecode` 仍可用；指针压缩默认开启，手写解析要按 4 字节指针。
+- **QuickJS 与 quickjs-ng（2023 起分叉）**：opcode 编号在少数指令不同，解析器要标明目标；quickjs-ng 提供 `--dump` 类选项，上游没有。
+- **JSC（Safari 17–18）**：`--dumpBytecode` 仍可用，但 LLInt 特化指令增加；`.jsc` 缓存格式随版本变，跨版本不可读。
+- **已失效的旧结论**：①「V8 字节码就是 JS 源码的直译」——有常量池、handler 表、特化；②「Hermes 是 V8 的包装」——完全不同的指令集；③「QuickJS 字节码可以用 V8 工具」——opcode 不通用；④「snapshot 只能整体加载」——可以按版本解析出对象图。
+- **当前 CTF 主流**：Hermes `.hbc`（移动端）、V8 `.jsc`（bytenode 桌面）、QuickJS（嵌入式）、偶尔 JSC（Safari 缓存）。
 
 ## 攻击链与解题流程
 
-### Step 1 定位载体：源码、快照还是字节码
+### Step 1：识别引擎与容器
 
-**前提**：拿到 APK / ELF / `.jsc` / `.bundle`。
+**前置条件**：拿到文件（`.bundle`/`.hbc`/`.jsc`/`.so`/snapshot）。
 
-```bash
-binwalk -e target.apk 2>/dev/null
-find . \( -name '*.bundle' -o -name '*.hbc' -o -name '*.jsc' -o -name '*.bin' \)
-xxd -l 16 assets/index.android.bundle
-```
-
-**失败分支**：首 16 字节高熵且不匹配任何魔数 → 先找解密（常见 xxtea / AES-CBC，key 硬编码在 `libhermes.so` 字符串里）。
-
-### Step 2 选对应引擎的反汇编器
+**命令**：
 
 ```bash
-hbctool disasm assets/index.android.bundle out.hasm          # Hermes
-qjs -d out.bin | head -100                                   # QuickJS
-node --print-bytecode --print-bytecode-filter='decrypt*' app.js
-JSC_dumpBytecode=1 ./jsc app.js 2>&1 | head -200             # JSC
+xxd -l 32 app.hbc
+strings -a app.hbc | grep -m5 -E "Hermes|V8|QuickJS|JavaScriptCore"
+python3 -c "d=open('app.hbc','rb').read(8); print(d.hex(), int.from_bytes(d[:4],'little'))"
 ```
 
-**前提**：工具版本与文件里的 `version` 字段一致。
+**预期输出**：`f7bb1fc6 5f000000` → magic + 版本 95；或 `V8 version 12.4` 字符串。
 
-**失败分支**：版本不匹配时改 `hbctool` 的 `HBC_VERSION` 常量，或用 `lief` 手写 header 解析。
+**失败分支**：① 头被加密 → 找解密函数（`strings` 里的可疑常量）；② 是 `.so` 且无字符串 → native 逆向，转 Step 5；③ 文件是 zip/apk → 先解包。
 
-### Step 3 全量导出字符串与常量
+### Step 2：提取字节码与元数据
+
+**前置条件**：确定是 Hermes 或 V8。
+
+**命令**：
+
+```bash
+# Hermes
+hbctool disasm app.hbc out_hbc
+ls out_hbc | head
+# V8（bytenode）
+node --version
+node -e "require('bytenode'); require('./app.jsc')" 2>&1 | head
+```
+
+**预期输出**：`out_hbc/metadata.json` + 各函数 `.asm`；V8 侧能加载并执行，或用 `--print-bytecode` 打印。
+
+**失败分支**：① `hbctool` 报版本不支持 → 降/升 hbctool 或换 `hermes-dec`；② V8 版本不匹配 → 装同版本 Node（`nvm install 12`）；③ bytenode 有 `--no-lazy` 校验 → 补 `--no-lazy`。
+
+### Step 3：反汇编并定位校验逻辑
+
+**前置条件**：拿到 `.asm` 或 `--print-bytecode` 输出。
+
+**命令**：
+
+```bash
+grep -rn "StrictEqual\|TestEqual\|JStrictEqual" out_hbc | head
+grep -rn "Call2\|Call" out_hbc | head
+```
+
+**预期输出**：定位到比较函数与其调用的解密函数；常量数组在 `LoadConstUInt8`/`LdaConstant` 附近。
+
+**失败分支**：① 全是 `Call` 没有比较 → 逻辑在 native 或字符串加密；② 函数太多 → 从 `globalCodeIndex` 入口顺着调用图看；③ 伪 JS 反编译失败 → 直接读 `.asm`；④ `.asm` 里字符串是 `#123` 形式 → 用 metadata 的字符串表回填，不要按 id 猜。
+
+`.asm` 的 grep 还有两个有用模式：`NewArray`/`PutByIndex` 定位常量数组的构造点，`GetById` 后面紧跟 `Call` 定位「取属性后立即调用」的方法调用（如 `str.charCodeAt`）。用 `grep -n -B2 -A6` 看上下文，比逐行读快得多。
+
+### Step 4：还原算法并求输入
+
+**前置条件**：确定「输入 → 变换 → 比较」的路径。
+
+**命令**：
 
 ```python
-import struct, re
-d = open('index.android.bundle','rb').read()
-assert d[:4] == b'\x6b\xbb\x1f\xc6'
-ver, src_hash, flen, gidx, fcnt = struct.unpack_from('<IIIII', d, 4)
-print('version', ver, 'funcs', fcnt, 'filelen', flen)
-for m in re.finditer(rb'[ -~]{6,}', d):        # 粗筛可打印串
-    print(hex(m.start()), m.group().decode())
+# 示例：把 .asm 里的逐字符异或翻译成 Python
+target = [0x12, 0x34, 0x56]
+flag = "".join(chr(b ^ 0x23) for b in target)
+print(flag)
 ```
 
-**前提**：已知 header 布局。
+**预期输出**：可打印字符串，形如 `flag{...}`。
 
-**失败分支**：字符串走 16 位长度（`overflowStringCount>0`）导致粗筛缺失 → 用 `.hasm` 的 `string` 段交叉验证；全空则说明是加密壳，回 Step 1。
+**失败分支**：① 输出不可打印 → 运算顺序反了（先加后异或）；② 长度不符 → 常量数组有多个，合并错；③ 有 hash → 改为 hook 入参而非求逆；④ 结果像 flag 但校验不过 → 注意 JS 的 `%` 对负数取余为负，Python 的 `%` 恒为非负，跨语言移植时要补 `((x % m) + m) % m`。
 
-### Step 4 建调用图，锁定校验函数
+另外，JS 的位运算是 32 位有符号（`|0` 截断），Python 是任意精度；`<<`/`>>>` 混用时若没在 JS 侧 `>>> 0`，移植到 Python 必须手动 `& 0xffffffff`，否则高位会让结果跑偏。
+
+### Step 5：动态验证
+
+**前置条件**：能运行目标；有输入通道。
+
+**命令**：
 
 ```bash
-grep -n 'Call\|CreateClosure\|Global' out.hasm | head -60
-grep -n 'flag\|wrong\|invalid' out.hasm
+hermes app.hbc "test" 2>&1 | head
+# 或
+frida -U -f com.example.app -l hook_eval.js --no-pause
 ```
 
-**前提**：`.hasm` 已生成。
+**预期输出**：程序输出 `Correct`/flag；Frida 打印出解密后的源码或字节码。
 
-**失败分支**：函数名被 mangle 成 `_anonymous` → 靠字符串引用反查（搜 flag 前缀/错误提示，找引用它的函数）。
-
-### Step 5 模拟执行或 patch 验证
-
-```bash
-hbctool asm out.hasm patched.bundle
-adb push patched.bundle /data/local/tmp/
+```javascript
+// hook_eval.js：拦截字符串式 eval 与 Function 构造
+const origEval = globalThis.eval;
+globalThis.eval = function (s) {
+  if (typeof s === "string") console.log("[eval]", s.slice(0, 400));
+  return origEval.call(this, s);
+};
 ```
 
-```python
-# 需要跑逻辑时用 Unicorn 只实现 add / loadconst / call 三类指令即可覆盖多数校验函数
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_64, UC_HOOK_CODE
-```
-
-**前提**：有可运行宿主（模拟器/真机）。
-
-**失败分支**：签名校验挡住 patch 后的 bundle → 同时 patch 校验函数，或用 Frida 直接改字符串比较结果。
-
----
+**失败分支**：① 真机需要 root → 用模拟器或 `objection`；② 反调试 → hook 检测函数；③ 输出被混淆 → 看 `console.log` 是否被重写；④ Frida 注入后闪退 → 引擎在独立进程（RN 的 `libhermes` 在 app 进程内，WebView 在沙箱进程），改 `-f` 目标包名再试。
 
 ## 常见变体与绕过
 
-| 变体 | 表现 | 应对 |
-|---|---|---|
-| HBC 加密（xxtea，魔数被抹） | 文件头非 `c61fbb6b` | hook `libhermes.so` 解密函数 dump 明文 |
-| 多 segment 分包 | `segmentID` 递增，单段无主逻辑 | 合并全部 segment 再 disasm |
-| bytecode 校验和 | `sourceHash` 不符装载失败 | patch header 的 hash 字段 |
-| V8 snapshot 剥源码 | `--print-bytecode` 无输出 | 从内存 dump `BytecodeArray` 再符号化 |
-| QuickJS opcode 重映射 | 自定义 VM 外壳 | 找编译期宏重建 opcode 表 |
-| 标识符混淆 | 名称不可读、结构完整 | 按字符串引用聚类后批量重命名 |
-
-- 反调试（`debugger` 死循环、`Date.now()` 差值、`Function.prototype.toString` 校验）在字节码层不触发，直接在 `.hasm` 里 nop 掉。
-- 完整性校验常见于 RN 热更包（CRC32 比对），改 `cmp` 立即数或改期望 CRC。
-
----
+- **HBC 头加密**：找解密函数，或运行时 dump 解密后的 buffer。
+- **V8 版本不匹配**：装对应 Node，或用 v8dasm 指定版本。
+- **bytenode 的 `--no-lazy`**：加载时校验，补参数或 patch 校验。
+- **Hermes 字符串表加密**：字符串在运行时解密，hook `StringTableEntry` 读取。
+- **QuickJS 嵌入 native**：gdb 断 `js_dump_function_bytecode` 或 `JS_Eval`。
+- **JSC 缓存跨版本**：无法直接读，改为运行时 dump。
+- **snapshot 解析偏移变**：按版本找 `BytecodeArray` map，或整体加载后 `%DebugPrint`。
+- **多引擎混合**（RN + WebView）：分别处理，注意 WebView 里是 V8。
+- **WASM 混入**：JS 字节码只做调度，逻辑在 WASM，转 WASM 逆向。
+- **自研 VM**：opcode 表在 `.rodata`，先 dump 表再解析。
+- **字节码校验和**：改完重算 checksum，或 patch 校验函数。
+- **控制流平坦化**：按 `JumpLoop` 回边还原循环结构。
 
 ## 工具与脚本模板
 
-### 模板 1：HBC 头解析 + 函数表 + 字符串粗提
+- **hbctool**：Hermes HBC 反汇编/汇编。
+- **hermes-dec**：HBC 到伪 JS 的反编译器。
+- **v8dasm / v8-snapshot**：V8 snapshot 解析。
+- **bytenode**：`.jsc` 加载与生成。
+- **node**：`--print-bytecode`/`--trace-ignition`/`--no-lazy`。
+- **jsc**：`--dumpBytecode`（Debug 构建）。
+- **qjsc / qjs**：QuickJS 编译与运行。
+- **Frida**：hook `eval`/`Function`/`JS_Eval`。
+- **Ghidra/IDA**：native 侧（`libhermes.so`、`libjsc.so`）。
+- **xxd / strings / binwalk**：容器识别。
+- **python `struct`**：手写解析器。
+- **objection**：移动端快速 hook。
 
 ```python
 #!/usr/bin/env python3
-import struct, re, sys
+"""只读解析 Hermes HBC 头部与函数表，输出每个函数的偏移与大小。
+用法: python hbc_info.py app.hbc
+"""
+import struct
+import sys
 
-d = open(sys.argv[1], 'rb').read()
-assert d[:4] == b'\x6b\xbb\x1f\xc6', 'not hermes bytecode'
-ver, src_hash, flen, gidx, fcnt = struct.unpack_from('<IIIII', d, 4)
-print(f'version={ver} file_len={flen} global_code_idx={gidx} functions={fcnt}')
+MAGIC = 0xC61FBBF7
 
-off = 0x40
-for i in range(min(fcnt, 8)):                      # 旧格式 FunctionHeader 为 32 字节
-    foff, pcount, fsize, envsize, bcsize = struct.unpack_from('<IIIII', d, off)
-    print(f'  fn[{i}] offset={foff:#x} params={pcount} frame={fsize} bytes={bcsize}')
-    off += 32
 
-strs = [(m.start(), m.group().decode()) for m in re.finditer(rb'[ -~]{5,}', d)]
-print(f'-- {len(strs)} printable runs --')
-for addr, s in strs[:80]:
-    print(f'{addr:#08x}  {s}')
+def main(path):
+    data = open(path, "rb").read()
+    magic, version, source_hash, file_len = struct.unpack_from("<IIII", data, 0)
+    if magic != MAGIC:
+        raise SystemExit(f"not hermes hbc: {magic:#x}")
+    global_code, fn_count = struct.unpack_from("<II", data, 0x10)
+    print(f"version={version} file_len={file_len} functions={fn_count} global={global_code}")
+    off = 0x18
+    kinds, idents = struct.unpack_from("<II", data, off)
+    print(f"stringKinds={kinds} identifiers={idents}")
+    off += 8
+    for i in range(min(fn_count, 8)):
+        # FunctionHeader 变长，这里只演示读取前两个字段
+        bytecode_off, bytecode_size = struct.unpack_from("<II", data, off)
+        print(f"fn[{i}] bytecode@{bytecode_off:#x} size={bytecode_size}")
+        off += 16
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
 ```
-
-### 模板 2：V8 字节码提取与常量统计
-
-```bash
-node --print-bytecode --print-bytecode-filter='*' --no-opt app.js > bc.txt 2>&1
-grep -oP '\[String: [^\]]+\]' bc.txt | sort -u              # 字符串常量
-grep -oP 'LdaConstant \[[0-9]+\]' bc.txt | sort | uniq -c | sort -rn | head
-```
-
----
 
 ## 易错点与验证
 
-| 现象 | 原因 | 验证方法 |
-|---|---|---|
-| `hbctool` 报 version mismatch | 工具硬编码版本与文件不符 | `xxd -s 4 -l 4` 看版本号后改常量 |
-| 字符串导出为空 | 走了 16 位长度分支 | 用 `.hasm` 的 `string` 段交叉验证 |
-| `--print-bytecode` 无输出 | 走了 snapshot / jitless | 加 `--no-snapshot` 重跑 |
-| 函数顺序与源码不一致 | 按解析顺序而非执行顺序生成 | 用 `globalCodeIndex` 或函数名定位 |
-| patch 后闪退 | 字节码长度变化使跳转偏移失效 | 只做等长替换（`LdaConst`→`LdaConst`） |
-| QuickJS 反汇编乱码 | opcode 表与版本错位 | 用同版本 `qjs` 重新生成 |
-
----
+| 易错点 | 现象 | 修正 |
+| --- | --- | --- |
+| 硬编码 V8 字段偏移 | 换版本全错 | 用 `--print-bytecode` 对照 |
+| 把常量池下标当立即数 | 字符串乱码 | 按下标取堆对象 |
+| 忽略 handler 表 | 看不到 catch 分支 | 打印函数末尾异常表 |
+| Hermes 版本混用 | 反汇编错位 | 按 version 选工具 |
+| QuickJS 与 ng 混用 | 少数 opcode 错 | 标明目标分支 |
+| JSC 特化当通用 | 分支多读错 | 按类型推断 |
+| 忘 `--no-lazy` | 只看到部分函数 | 加参数重跑 |
+| snapshot 版本不符 | 直接拒绝加载 | 装同版本 |
+| 改字节码不重算校验 | 加载失败 | patch 校验或重算 |
 
 ## 进阶方向
 
-- Hermes `SerializedLiteral` 解码（对象/数组字面量紧凑编码）。
-- 用 `SourcePositionTable` 还原行号，从单行压缩代码反推原始结构。
-- `d8 --trace-ignition` 生成执行轨迹做污点分析。
-- QuickJS `OP_TEMP` 模板指令展开（`call` 的 argc 变体）。
-- JSC `UnlinkedCodeBlock` 与 `LinkedCodeBlock` 差异，理解 baseline JIT 形态。
-- 把 HBC 反汇编接到 LLM 做半自动语义摘要。
-
----
+- V8 Maglev/TurboFan 的 IR 还原（优化后的逻辑）。
+- Hermes 的 `ExceptionHandlerInfo` 与控制流重建。
+- QuickJS 的闭包与 `OP_closure` 还原。
+- JSC 的 `CodeBlock` 元数据与 `UnlinkedCodeBlock`。
+- 自研 JS 引擎的 opcode 表提取。
+- 字节码级去混淆（平坦化、常量加密）。
 
 ## 参考来源
 
-- [V8 Ignition 设计文档](https://v8.dev/docs/ignition)（访问于 2026-12-04）
-- [V8 字节码列表](https://v8.dev/docs/bytecode)（访问于 2026-12-04）
-- [Hermes 官方仓库](https://github.com/facebook/hermes)（访问于 2026-12-04）
-- [hbctool：Hermes 字节码反汇编/汇编](https://github.com/PetterS/hbctool)（访问于 2026-12-04）
-- [QuickJS 官方主页（Bellard）](https://bellard.org/quickjs/)（访问于 2026-12-04）
-- [WebKit / JavaScriptCore 文档](https://docs.webkit.org/)（访问于 2026-12-04）
-- [JavaScript engine（维基百科）](https://en.wikipedia.org/wiki/JavaScript_engine)（访问于 2026-12-04）
+- [V8 字节码与 Ignition](https://v8.dev/blog/ignition-interpreter) — 访问于 2026-12-14
+- [V8 文档：字节码](https://v8.dev/docs) — 访问于 2026-12-14
+- [Hermes 引擎](https://hermesengine.dev/) — 访问于 2026-12-14
+- [hbctool](https://github.com/bongtrop/hbctool) — 访问于 2026-12-14
+- [hermes-dec](https://github.com/P1sec/hermes-dec) — 访问于 2026-12-14
+- [QuickJS](https://bellard.org/quickjs/) — 访问于 2026-12-14
+- [quickjs-ng](https://github.com/quickjs-ng/quickjs) — 访问于 2026-12-14
+- [JavaScriptCore 源码](https://github.com/WebKit/WebKit/tree/main/Source/JavaScriptCore) — 访问于 2026-12-14
+- [bytenode](https://github.com/bytenode/bytenode) — 访问于 2026-12-14
+- [Frida](https://frida.re/) — 访问于 2026-12-14

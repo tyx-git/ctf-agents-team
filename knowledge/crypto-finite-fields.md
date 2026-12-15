@@ -23,32 +23,24 @@ load_when: 题目出现 GF(2^n)、多项式、模平方根、CRT 组合或 GF(2)
 
 # CTF Crypto - 有限域与模运算
 
-> **适用版本**: SageMath 10.x，Python 3.12（sympy 1.12），pari/gp 2.15
-> **最后更新**: 2026-11-28
-> **覆盖**: 模运算与 CRT、二次剩余/Tonelli-Shanks、GF(p)/GF(2^n) 运算、多项式、GF(2) 线性代数、AES 域
-> **参考**: ctf-wiki 基础, 有限域百科, Tonelli–Shanks, CRT, 二次剩余
+> **适用版本**: SageMath 10.x、sympy 1.12、Pari/GP 2.15、Python 3.12（2026）
+> **最后更新**: 2026-12-14
+> **覆盖**: 模运算与 CRT 非互素合并、Tonelli-Shanks 开方、Hensel 提升、GF(2^n) 多项式基/正规基、AES S-box 仿射变换、BSGS
+> **参考**: ctf-wiki 密码学基础、有限域百科、Tonelli–Shanks、BSGS、AES 规范
+> **边界**: 椭圆曲线上的群运算见 `knowledge/crypto-ecc.md`，格上的线性代数见 `knowledge/crypto-lattice-basics.md`
 
 ---
 
 ## Table of Contents
+
 - [识别与 Triage](#识别与-triage)
 - [核心知识点](#核心知识点)
-  - [模运算基础](#模运算基础)
-  - [CRT 与中国剩余](#crt-与中国剩余)
-  - [二次剩余与开方](#二次剩余与开方)
-  - [GF(p) 与生成元](#gfp-与生成元)
-  - [GF(2^n) 与多项式](#gf2n-与多项式)
-  - [GF(2) 线性代数](#gf2-线性代数)
-  - [AES 域与 S 盒](#aes-域与-s-盒)
-  - [常见协议缺陷](#常见协议缺陷)
 - [攻击链与解题流程](#攻击链与解题流程)
 - [常见变体与绕过](#常见变体与绕过)
 - [工具与脚本模板](#工具与脚本模板)
 - [易错点与验证](#易错点与验证)
 - [进阶方向](#进阶方向)
 - [参考来源](#参考来源)
-
----
 
 ## 识别与 Triage
 
@@ -190,40 +182,163 @@ AES 的 `GF(2^8)` 用 `x^8+x^4+x^3+x+1`。S 盒 = 逆元 + 仿射变换。
 
 ## 攻击链与解题流程
 
-### Step 1：确定代数结构
+### Step 1：确定代数结构与元素表示
 
-域、模数、元素表示、运算定义。
+**前置条件**：题目给同余式、多项式、矩阵或「GF(2^n) 上的乘法」，先确认在哪个代数结构里算。
 
-### Step 2：把问题写成方程
+**命令**：
 
-同余、多项式、矩阵、开方。
+```python
+from sage.all import *
+p = 2**8
+F.<x> = GF(2^8, modulus=x^8 + x^4 + x^3 + x + 1)   # AES 域
+a = F.fetch_int(0x57)
+print(a, a.integer_representation(), a.polynomial())
+print(a.multiplicative_order())                      # 生成元判据
+```
 
-### Step 3：选工具
+四件事定档：① 模数是素数还是合数（`is_prime`），合数就不是域；② 元素是整数还是多项式（`fetch_int` 与 `polynomial()` 互转）；③ 不可约多项式是否给定（GF(2^n) 的乘法结果完全依赖它）；④ 元素编码（小端/大端、字节序），AES 里 `0x57` 与 `x^6+x^4+x^2+x+1` 是同一元素的不同写法。结构选错，后面所有计算都白做。
 
-Sage 优先；小规模手写；GF(2) 用矩阵。
+**预期输出**：域类型、模数、元素表示、乘法规则、生成元。
 
-### Step 4：求解
+**失败分支**：① 模数非素数 → 换 `Zmod` 或先分解；② 不可约多项式未知 → 从乘法表反推（见变体）；③ 编码不统一 → 先用小例子对齐 `integer_representation`。
 
-CRT/开方/高斯消元/多项式 gcd。
+### Step 2：CRT 与非互素合并
 
-### Step 5：还原明文
+**前置条件**：多组同余式 `x ≡ a_i (mod m_i)`，模数可能不互素。
 
-代入协议，解出密钥/明文。
+**命令**：
 
-### Step 6：验证
+```python
+from sympy.ntheory.modular import crt
+print(crt([3, 5, 7], [17, 13, 19]))          # 互素：直接出唯一解
+from math import gcd
+def crt2(a1, m1, a2, m2):
+    g = gcd(m1, m2)
+    if (a2 - a1) % g: return None            # 不一致 -> 无解
+    l = m1 // g * m2
+    # x = a1 + m1 * t，解 (m1/g) t ≡ (a2-a1)/g (mod m2/g)
+    t = ((a2 - a1) // g * pow(m1 // g, -1, m2 // g)) % (m2 // g)
+    return (a1 + m1 * t) % l, l
+```
 
-回代方程；检查范围。
+两个模数不互素时，解存在的充要条件是 `a1 ≡ a2 (mod gcd(m1,m2))`；满足时解在模 `lcm` 下唯一。逐对合并即可处理任意多组。CTF 里常见「模数共享因子」的 RSA 共模攻击（`gcd(n1,n2)>1` 直接分解），以及「flag 分段同余」需要先合并再转字节。注意负数取模统一到 `[0, m)`。
+
+**预期输出**：合并后的 `(x, M)`，或「无解」判定。
+
+**失败分支**：① 判无解但题面说可解 → 同余式抄错或模数顺序反；② 解不唯一 → 模数实际不互素且约束不足，需要更多方程；③ 结果超范围 → 取模后再转字节。
+
+### Step 3：模开方：Tonelli-Shanks 与 Hensel 提升
+
+**前置条件**：需要解 `x^2 ≡ a (mod p)` 或 `(mod p^k)`。
+
+**命令**：
+
+```python
+from sage.all import *
+p = ...
+a = ...
+print(legendre_symbol(a, p))          # 1 有解，-1 无解，0 整除
+x = sqrt(Mod(a, p))                   # Sage 内部即 Tonelli-Shanks
+assert (x*x - a) % p == 0
+```
+
+Tonelli-Shanks 的步骤（`p` 为奇素数，`p-1 = Q·2^S`，`Q` 奇）：① 若 `p ≡ 3 (mod 4)`，直接 `x = a^((p+1)/4)`；② 否则找非二次剩余 `z`（`legendre_symbol(z,p) == -1`）；③ 置 `c = z^Q`、`x = a^((Q+1)/2)`、`t = a^Q`、`m = S`；④ 当 `t ≠ 1`，找最小 `i` 使 `t^(2^i) = 1`，令 `b = c^(2^(m-i-1))`，更新 `x = x·b`、`t = t·b²`、`c = b²`、`m = i`；⑤ 返回 `x`（另一个解是 `p-x`）。模 `p^k` 用 Hensel：先解模 `p`，再按 `x_{n+1} = x_n - f(x_n)/f'(x_n)` 逐次提升，`f'(x) = 2x` 在 `p` 奇時可逆。
+
+**预期输出**：两个平方根，回代验证。
+
+**失败分支**：① Legendre 为 -1 → 无解，检查 `a` 是否被改；② `p` 是 2 的幂 → TS 不适用，用 Hensel 或直接枚举低位；③ 模合数 → 先分解再 CRT 合并。
+
+### Step 4：GF(2^n) 多项式基、正规基与 AES S-box
+
+**前置条件**：题目在 `GF(2^8)`/`GF(2^128)` 上做乘法，或要求实现 AES 的 S-box。
+
+**命令**：
+
+```python
+def xtime(a):                      # GF(2^8) 乘 x，模 0x11B
+    a <<= 1
+    return (a ^ 0x11B) & 0xFF if a & 0x100 else a
+
+def gmul(a, b):                    # 俄农乘法
+    r = 0
+    while b:
+        if b & 1: r ^= a
+        a = xtime(a); b >>= 1
+    return r
+
+def sbox(a):
+    inv = pow_gf(a)                # a^-1（0 映射到 0）
+    return inv ^ rotl8(inv,1) ^ rotl8(inv,2) ^ rotl8(inv,3) ^ rotl8(inv,4) ^ 0x63
+```
+
+AES 的 S-box 是「GF(2^8) 求逆 + 仿射变换」：`s = b ⊕ rotl(b,1) ⊕ rotl(b,2) ⊕ rotl(b,3) ⊕ rotl(b,4) ⊕ 0x63`，其中 `b = a^{-1}`（`a=0` 时 `b=0`）。多项式基把元素写成 `Σ a_i x^i`，乘法后对不可约多项式取模（AES 用 `x^8+x^4+x^3+x+1`，即 `0x11B`）；正规基把元素写成 `Σ a_i α^{2^i}`，平方变成循环移位，适合硬件但和整数表示不对应。两者转换靠基变换矩阵，题目混用时要先统一。
+
+**预期输出**：乘法/求逆结果、S-box 表项、与标准实现一致。
+
+**失败分支**：① 结果与标准表差一位 → 不可约多项式或字节序错；② `a=0` 求逆崩 → 显式映射到 0；③ 正规基下乘法错 → 先转多项式基再算。
+
+### Step 5：GF(2) 线性代数、BSGS 与验证
+
+**前置条件**：方程可写成 `A x = b`（GF(2) 或 GF(p)），或需要在群里求离散对数。
+
+**命令**：
+
+```python
+from sage.all import *
+A = Matrix(GF(2), [[1,0,1],[0,1,1],[1,1,0]])
+b = vector(GF(2), [1,0,1])
+try:
+    x = A.solve_right(b)
+except ValueError:
+    print('no solution; kernel =', A.right_kernel())
+# BSGS：g^x = h (mod p)
+import math
+def bsgs(g, h, p, n):
+    m = math.isqrt(n) + 1
+    table = {pow(g, j, p): j for j in range(m)}
+    factor = pow(g, -m, p)
+    gamma = h
+    for i in range(m):
+        if gamma in table:
+            return i * m + table[gamma]
+        gamma = gamma * factor % p
+```
+
+GF(2) 上先看秩：`A.rank()` 与增广矩阵秩比较，判无解/唯一/多解；多解时通解 = 特解 + 核空间。BSGS 的复杂度 `O(√n)`，`m = ceil(√n)`，婴儿步存 `g^j`，巨人步乘 `g^{-m}`；群阶未知时先用 `n = p-1` 或曲线阶，太大就换 Pollard rho。验证三件套：回代方程、检查结果落在域内、与独立实现（sympy/Pari）对拍。
+
+**预期输出**：解向量或离散对数、核空间、对拍一致。
+
+**失败分支**：① 矩阵奇异且无解 → 检查方程是否抄错；② BSGS 内存爆 → 换 Pollard rho 或分块；③ 群阶未知 → 先 `factor` 或 `E.order()`。
 
 ## 常见变体与绕过
+
 
 - **非互素 CRT**：合并检查。
 - **模 p^k 开方**：Hensel 提升。
 - **不可约多项式未知**：从乘法表反推。
 - **GF(2^n) 表示混淆**：整数 vs 多项式。
 - **矩阵奇异**：多解/无解分析。
+- **非互素 CRT**：先 `gcd` 判一致性，再按 `lcm` 合并。
+- **模 p^k 开方**：Hensel 逐次提升，`f'(x)` 需可逆。
+- **不可约多项式未知**：用乘法表反推（候选多项式逐个试到结合律成立）。
+- **GF(2^n) 表示混淆**：整数与多项式互转用 `fetch_int`/`integer_representation`。
+- **矩阵奇异**：区分「无解」与「多解」，后者给核空间。
 
 ## 工具与脚本模板
 
+- **SageMath**：`GF`/`sqrt`/`Matrix`/`discrete_log`。
+- **sympy**：`crt`、`ntheory` 小规模对照。
+- **Pari/GP**：`ffgen`/`sqrt` 交叉验证。
+- **Python pow**：模逆与快速幂基线。
+- **gmpy2**：大数加速。
+- **numpy**：GF(2) 矩阵批量运算。
+- **z3**：小参数约束求解。
+- **openssl**：AES S-box 对拍。
+- **xxd**：字节序检查。
+- **pytest**：回归每条脚本。
+- **CyberChef**：AES 域运算可视化。
+- **pari/gp 脚本**：大域元素打印。
 ```python
 # 1. CRT
 from sympy.ntheory.modular import crt
@@ -270,6 +385,9 @@ except ValueError:
 | 逆元不存在 | gcd≠1 | 分解/换元素 |
 | 矩阵无解 | 方程矛盾 | 检查构造 |
 | AES 结果错 | 字节序/域表示 | 对齐 integer_representation |
+| CRT 不判互素 | 解出错误值 | 先 `gcd` 再合并 |
+| TS 用在 p=2^k | 算法不适用 | 改 Hensel 或枚举 |
+| AES 字节序反 | S-box 表错位 | 对齐 `integer_representation` |
 
 验证：回代方程；乘法表一致；结果在域内。
 
@@ -283,11 +401,13 @@ except ValueError:
 
 ## 参考来源
 
-- [ctf-wiki 密码学基础](https://ctf-wiki.org/crypto/basic/introduction/) — 访问于 2026-11-28
-- [有限域百科](https://en.wikipedia.org/wiki/Finite_field) — 访问于 2026-11-28
-- [Tonelli–Shanks](https://en.wikipedia.org/wiki/Tonelli%E2%80%93Shanks_algorithm) — 访问于 2026-11-28
-- [中国剩余定理](https://en.wikipedia.org/wiki/Chinese_remainder_theorem) — 访问于 2026-11-28
-- [二次剩余](https://en.wikipedia.org/wiki/Quadratic_residue) — 访问于 2026-11-28
-- [有限域算术](https://en.wikipedia.org/wiki/Finite_field_arithmetic) — 访问于 2026-11-28
-- [SageMath](https://www.sagemath.org/) — 访问于 2026-11-28
-- [CryptoHack 入门](https://cryptohack.org/courses/intro/) — 访问于 2026-11-28
+- [ctf-wiki 密码学基础](https://ctf-wiki.org/crypto/basic/introduction/) — 访问于 2026-12-14
+- [有限域百科](https://en.wikipedia.org/wiki/Finite_field) — 访问于 2026-12-14
+- [Tonelli–Shanks](https://en.wikipedia.org/wiki/Tonelli%E2%80%93Shanks_algorithm) — 访问于 2026-12-14
+- [中国剩余定理](https://en.wikipedia.org/wiki/Chinese_remainder_theorem) — 访问于 2026-12-14
+- [二次剩余](https://en.wikipedia.org/wiki/Quadratic_residue) — 访问于 2026-12-14
+- [Hensel 提升](https://en.wikipedia.org/wiki/Hensel%27s_lemma) — 访问于 2026-12-14
+- [BSGS](https://en.wikipedia.org/wiki/Baby-step_giant-step) — 访问于 2026-12-14
+- [AES 规范（FIPS 197）](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.197-upd1.pdf) — 访问于 2026-12-14
+- [SageMath](https://www.sagemath.org/) — 访问于 2026-12-14
+- [CryptoHack 入门](https://cryptohack.org/courses/intro/) — 访问于 2026-12-14

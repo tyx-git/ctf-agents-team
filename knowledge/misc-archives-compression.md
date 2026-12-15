@@ -25,23 +25,16 @@ load_when: 题目给加密/损坏/嵌套压缩包，需要口令恢复、明文�
 # CTF Misc - 压缩包与归档格式
 
 > **适用版本**: 7-Zip 23，unzip 6.0，bkcrack 1.7，hashcat 6.2，Python 3.12（zipfile/pyzipper）
-> **最后更新**: 2026-11-28
-> **覆盖**: ZIP 结构、伪加密、明文攻击、CRC 爆破、ZIP64、RAR/7z/tar、嵌套/炸弹/路径穿越
-> **参考**: ctf-wiki 归档, bkcrack, ZIP 格式, 7-Zip, RAR 技术说明
+> **最后更新**: 2026-12-14
+> **覆盖**: ZIP 结构、伪加密、已知明文攻击、CRC 爆破、ZIP64、RAR/7z/tar、嵌套/炸弹/路径穿越
+> **参考**: ctf-wiki 归档, bkcrack, ZIP APPNOTE, 7-Zip, RAR 技术说明
+> **边界**: ZIP 上传后的解析差异见 `knowledge/pwn-archive-parser-libarchive.md`，Zip Slip 的 Web 侧利用见 `knowledge/web-zip-slip.md`
 
 ---
 
 ## Table of Contents
 - [识别与 Triage](#识别与-triage)
 - [核心知识点](#核心知识点)
-  - [ZIP 结构](#zip-结构)
-  - [伪加密与标志位](#伪加密与标志位)
-  - [口令与明文攻击](#口令与明文攻击)
-  - [CRC32 与已知明文](#crc32-与已知明文)
-  - [ZIP64 与异常](#zip64-与异常)
-  - [RAR 与 7z](#rar-与-7z)
-  - [tar 与嵌套](#tar-与嵌套)
-  - [炸弹与路径穿越](#炸弹与路径穿越)
 - [攻击链与解题流程](#攻击链与解题流程)
 - [常见变体与绕过](#常见变体与绕过)
 - [工具与脚本模板](#工具与脚本模板)
@@ -173,29 +166,105 @@ CTF 里可能要求“不解压读出内容”或“构造穿越包”。
 
 ## 攻击链与解题流程
 
-### Step 1：识别格式
+### Step 1：识别格式并核对结构
 
-`file`、魔数、`zipinfo -v`、`7z l -slt`。
+**前置条件**：拿到一个怀疑加密/损坏/嵌套的归档文件。
 
-### Step 2：看加密
+**命令**：
 
-标志位、加密头、口令提示。
+```bash
+file target.*; binwalk target.*
+zipinfo -v target.zip | head -60
+7z l -slt target.7z | head -40
+xxd -l 64 target.zip
+```
 
-### Step 3：选攻击
+**预期输出**：`file` 给出 ZIP/RAR/7z/gzip 类型；`zipinfo -v` 逐条列出 `compression method`、`general purpose bit flag`、`CRC`、`compressed size`、`extra field`；`7z l -slt` 显示 `Encrypted = +` 与 `Method = LZMA2:24`。
 
-伪加密→改位；已知明文→bkcrack；小文件→CRC；弱口令→字典。
+**失败分支**：① `file` 只说 `data` → 用 `xxd` 看魔数（`PK\x03\x04`、`Rar!\x1a\x07`、`7z\xbc\xaf\x27\x1c`、`\x1f\x8b`），必要时 `binwalk -e` 拆嵌套；② `zipinfo` 报 `End-of-central-directory signature not found` → 中央目录被截断，转 Step 5 修复；③ 大小字段是 `0xFFFFFFFF` / `0xFFFF` → 走 ZIP64 分支（见核心「ZIP64 与异常」）。
 
-### Step 4：修复/解压
+### Step 2：判定加密类型与真实攻击面
 
-手工改字节；`zip -FF` 修复；`7z x`。
+**前置条件**：结构可读，且条目显示加密。
 
-### Step 5：取 flag
+**命令**：
 
-解压后文件；注意隐藏文件/注释。
+```bash
+unzip -Z -v target.zip | grep -E "file security status|extended local header"
+python - <<'PY'
+data = open('target.zip','rb').read()
+i = data.find(b'PK\x03\x04')
+print('local flag  =', int.from_bytes(data[i+6:i+8], 'little'))
+j = data.find(b'PK\x01\x02')
+print('central flag=', int.from_bytes(data[j+8:j+10], 'little'))
+print('method      =', int.from_bytes(data[j+10:j+12], 'little'))
+PY
+```
 
-### Step 6：验证
+**预期输出**：两条 flag 都含 bit0（`0x0001`）说明真加密；只有中央目录含 bit0、本地头为 0 则是**伪加密**，清掉即可；`method=99` 表示 AES（WinZip AES），`method=8` 是 deflate + 传统 ZipCrypto。
 
-CRC 校验；文件可读；flag 格式。
+**失败分支**：① 本地/中央标志不一致但不是 bit0 → 可能是 bit3（data descriptor），按长度字段解析而非流式解压；② `7z l` 列出文件但要求口令 → 7z 头加密（`-mhe=on`），无口令无法列目录，只能爆破；③ RAR5 的 `-hp` 头加密同理，`rar2john` 提取的是头哈希。
+
+### Step 3：已知明文攻击（bkcrack）
+
+**前置条件**：ZIP 使用传统 ZipCrypto（method 8），且你能拿到**至少 12 字节连续的明文**（同一文件、同一压缩参数）。
+
+**命令**：
+
+```bash
+bkcrack -L target.zip                          # 列出条目与压缩方法
+bkcrack -C target.zip -c flag.txt -p known.png # 已知明文攻击
+bkcrack -C target.zip -k 1a2b3c4d-5e6f7081-92a3b4c5 -U out.zip newpass
+```
+
+**预期输出**：第一阶段打印 `Keys: <24 hex>`（三段 8 位十六进制）；第二阶段用这三段 key 解出 `out.zip` 并可设新口令；解出的 ZIP 用 `unzip -t` 校验。
+
+**失败分支**：① `plaintext length` 不足 12 → 找更长已知内容（图片头/固定模板/同目录 README），或从已知文件里截取靠前 12 字节；② 偏移不对 → 用 `-o <offset>` 指定明文在压缩流中的偏移，先 `bkcrack -L` 看 `compressed size` 与 `offset`；③ 报 `not a deflate stream` → 条目用的是 store（method 0）或 AES，bkcrack 不适用，改走口令爆破或结构修复。
+
+### Step 4：CRC、口令与结构修复
+
+**前置条件**：没有足够明文，但文件很小、或口令弱、或结构损坏。
+
+**命令**：
+
+```bash
+# 小文件 CRC 爆破（≤4 字节内容）
+python - <<'PY'
+import zlib, itertools
+target = 0x1234ABCD
+for n in range(1, 5):
+    for cand in itertools.product(range(32, 127), repeat=n):
+        b = bytes(cand)
+        if zlib.crc32(b) == target:
+            print(n, b); raise SystemExit
+PY
+# 口令爆破：先转 hashcat 格式
+zip2john target.zip > z.h && hashcat -m 17200 z.h rockyou.txt
+# 结构修复：重建中央目录
+zip -FF broken.zip --out fixed.zip
+```
+
+**预期输出**：CRC 脚本打印 `4 b'flag'` 一类候选；`hashcat --show` 给出 `$pkzip2$...:password`；`zip -FF` 输出 `Fix archive` 并生成可解压的 `fixed.zip`。
+
+**失败分支**：① CRC 爆破超过 4 字节 → 组合空间爆炸，改用已知明文或口令；② `zip2john` 对 AES ZIP 输出的是 `$zip2$` 而非 `$pkzip2$` → 用对应模式（13600/17200 系列按 hashcat 版本确认）；③ `zip -FF` 仍报错 → EOCD 被删，手工按 `PK\x01\x02` 扫描重建中央目录（保留原始偏移）。
+
+### Step 5：验证、嵌套展开与取 flag
+
+**前置条件**：已解出至少一层内容。
+
+**命令**：
+
+```bash
+unzip -t fixed.zip
+unzip -o fixed.zip -d out/ && find out -type f | head
+7z x -y nested.7z -onested_out
+unzip -z target.zip            # 看注释里是否藏 flag
+tar --no-same-owner -xvf pax.tar -C out/ && tar -tvf pax.tar | head
+```
+
+**预期输出**：`unzip -t` 全部 `No errors detected`；解出目录里有 `flag`/`flag.txt`；注释、`.DS_Store`、`__MACOSX` 里可能出现提示。
+
+**失败分支**：① 嵌套层数很多 → 写循环脚本按魔数逐层解，限制深度防炸弹；② tar 解出文件名异常 → PAX 扩展头（`typeflag x/g`）里的 `path=` 覆盖了原始名，用 Python `tarfile` 读 `pax_headers`；③ Zip Slip 样题要求写到上级目录 → 内容其实是路径穿越，检查 `../` 文件名而非解压结果。
 
 ## 常见变体与绕过
 
@@ -205,8 +274,27 @@ CRC 校验；文件可读；flag 格式。
 - **文件名编码**：GBK/UTF-8。
 - **数据描述符**：流式 ZIP。
 - **密码在图片**：OCR/隐写。
+- **ZIP64 伪装**：小文件却写 ZIP64 extra（id 0x0001），手工读 `field_size` 后取 8 字节尺寸。
+- **7z 头加密**：`-mhe=on` 时连文件名都加密，`7z l` 直接要口令，无法先看目录。
+- **tar PAX 覆盖**：`typeflag 'x'` 的 `path=` 能改写真实文件名，`tar` 列表与实际落盘名可能不同。
+- **CRC32 线性攻击**：内容部分已知时用 `crc32` 的线性性解剩余字节，不必全空间爆破。
+- **AES ZIP**：`method=99` + `extra 0x9901`，bkcrack 无效，只能口令或绕过。
+- **压缩炸弹**：42.zip 类多层嵌套，先 `unzip -l` 看压缩比再决定是否解。
 
 ## 工具与脚本模板
+
+- **zipinfo / unzip -Z**：结构、标志位、注释。
+- **bkcrack**：ZipCrypto 已知明文攻击。
+- **7z**：跨格式解压与 `-slt` 详细列表。
+- **binwalk**：嵌套与固件里的归档。
+- **zip2john / rar2john / 7z2john**：转 hashcat/john 格式。
+- **hashcat -m 17200/13600/11600**：ZIP/RAR/7z 口令。
+- **zip -FF**：重建中央目录。
+- **pyzipper**：AES ZIP 的 Python 读写。
+- **crc32 爆破脚本**：≤4 字节内容反推。
+- **tar / bsdtar**：PAX 扩展头与特殊成员。
+- **libarchive（bsdtar）**：解析异常归档的对照组。
+- **xxd / hexdump**：手工改字节前的定位。
 
 ```bash
 # 1. 查看结构
@@ -248,6 +336,10 @@ open('fixed.zip','wb').write(data)
 | CRC 不匹配 | 数据损坏 | 修复/重下 |
 | 嵌套解不完 | 深度 | 脚本递归 |
 | 大小超限 | ZIP64 | 手工解析 |
+| `unzip` 报 `bad CRC` 但能列出 | 中央目录 CRC 与实际数据不符 | 以本地头为准，或 `unzip -FF` 重建 |
+| `7z l` 要求口令 | 7z 头加密 | `7z2john` 提哈希后爆破 |
+| bkcrack 第二阶段无效 | key 抄错/偏移错 | 用 `-k` 完整三段，核对 `-o` |
+| 解压出文件名带 `../` | Zip Slip | 用 `bsdtar --safe-writes` 或隔离目录 |
 
 验证：`unzip -t`；CRC 正确；内容可读。
 
@@ -261,11 +353,13 @@ open('fixed.zip','wb').write(data)
 
 ## 参考来源
 
-- [ctf-wiki 归档](https://ctf-wiki.org/misc/archive/zip/) — 访问于 2026-11-28
-- [bkcrack](https://github.com/kimci86/bkcrack) — 访问于 2026-11-28
-- [ZIP 格式](https://en.wikipedia.org/wiki/ZIP_%28file_format%29) — 访问于 2026-11-28
-- [7-Zip](https://www.7-zip.org/) — 访问于 2026-11-28
-- [RAR 技术说明](https://www.rarlab.com/technote.htm) — 访问于 2026-11-28
-- [hashcat](https://hashcat.net/hashcat/) — 访问于 2026-11-28
-- [John the Ripper](https://www.openwall.com/john/) — 访问于 2026-11-28
-- [pyzipper](https://github.com/danifus/pyzipper) — 访问于 2026-11-28
+- [ctf-wiki 归档](https://ctf-wiki.org/misc/archive/zip/) — 访问于 2026-12-14
+- [bkcrack](https://github.com/kimci86/bkcrack) — 访问于 2026-12-14
+- [ZIP APPNOTE](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT) — 访问于 2026-12-14
+- [7-Zip](https://www.7-zip.org/) — 访问于 2026-12-14
+- [RAR 技术说明](https://www.rarlab.com/technote.htm) — 访问于 2026-12-14
+- [hashcat](https://hashcat.net/hashcat/) — 访问于 2026-12-14
+- [John the Ripper](https://www.openwall.com/john/) — 访问于 2026-12-14
+- [pyzipper](https://github.com/danifus/pyzipper) — 访问于 2026-12-14
+- [libarchive](https://github.com/libarchive/libarchive) — 访问于 2026-12-14
+- [ZIP64 格式说明](https://en.wikipedia.org/wiki/ZIP_(file_format)#ZIP64) — 访问于 2026-12-14

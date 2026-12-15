@@ -23,31 +23,24 @@ load_when: 题目给出签名/验签接口、RSA 签名、DSA/ECDSA 参数或 no
 
 # CTF Crypto - 数字签名：RSA、DSA 与 ECDSA
 
-> **适用版本**: OpenSSL 3.x，Python 3.12（pycryptodome 3.19，ecdsa 0.18），SageMath 10.x
-> **最后更新**: 2026-11-28
-> **覆盖**: 教科书 RSA 伪造、e=3/Bleichenbacher、PKCS#1 v1.5、DSA/ECDSA nonce 重用与偏置、CRT 故障、哈希可延展
-> **参考**: RFC 8017, ctf-wiki 签名, CryptoHack RSA, Boneh–Venkatesan, LLL 攻击
+> **适用版本**: OpenSSL 3.x、pycryptodome 3.19、ecdsa 0.18、SageMath 10.x（2026）
+> **最后更新**: 2026-12-14
+> **覆盖**: PKCS#1 v1.5 的 `00 01 FF…` 编码、e=3 的 Bleichenbacher 立方根伪造、DSA k 泄露、ECDSA nonce 重用、Bellcore 故障攻击
+> **参考**: RFC 8017、Bleichenbacher 2006、Boneh–Venkatesan、CryptoHack 签名课
+> **边界**: ECDSA 的 HNP 格与偏置 nonce 见 `knowledge/crypto-hnp-ecdsa.md`，门限/BLS 签名见 `knowledge/crypto-threshold-signatures.md` 与 `knowledge/crypto-bls-signature.md`，Schnorr/EdDSA 见 `knowledge/crypto-schnorr-eddsa.md`
 
 ---
 
 ## Table of Contents
+
 - [识别与 Triage](#识别与-triage)
 - [核心知识点](#核心知识点)
-  - [签名模型](#签名模型)
-  - [教科书 RSA 签名伪造](#教科书-rsa-签名伪造)
-  - [e=3 与 Bleichenbacher](#e3-与-bleichenbacher)
-  - [PKCS#1 v1.5 细节](#pkcs1-v15-细节)
-  - [DSA 与 nonce](#dsa-与-nonce)
-  - [ECDSA 与 nonce](#ecdsa-与-nonce)
-  - [故障与实现缺陷](#故障与实现缺陷)
 - [攻击链与解题流程](#攻击链与解题流程)
 - [常见变体与绕过](#常见变体与绕过)
 - [工具与脚本模板](#工具与脚本模板)
 - [易错点与验证](#易错点与验证)
 - [进阶方向](#进阶方向)
 - [参考来源](#参考来源)
-
----
 
 ## 识别与 Triage
 
@@ -175,42 +168,151 @@ s = k^{-1}(H(m) + x*r) mod n
 
 ## 攻击链与解题流程
 
-### Step 1：读验签代码
+### Step 1：读验签代码与参数
 
-确认签名方案、编码、hash、比较方式。
+**前置条件**：给签名/验签接口或一段验签源码，目标是伪造签名或恢复私钥。
 
-### Step 2：判断类型
+**命令**：
 
-- 无 hash/填充 → 教科书伪造；
-- e=3 → 立方根/Bleichenbacher；
-- DSA/ECDSA → 找 nonce 问题。
+```python
+from Crypto.PublicKey import RSA
+key = RSA.import_key(open('pub.pem').read())
+print(key.n.bit_length(), key.e)      # e=3 是重点信号
+# 从源码确认：hash 函数、DigestInfo、是否严格解析 EM、比较方式
+```
 
-### Step 3：收集样本
+定档四件事：① 方案（RSA PKCS#1 v1.5 / PSS / DSA / ECDSA / EdDSA）；② `e` 的值（`e=3` 才有小指数伪造空间）；③ 编码是否严格（是否检查 `00 01 FF…FF 00 DigestInfo` 的每个字节，还是只取尾部哈希比较）；④ 参数与接口（能不能拿到多条签名、能不能选择消息）。`e=3` 加「宽松验签」是 CTF 最常见的组合。
 
-两条以上签名、对应消息、公钥参数。nonce 重用需要 `r` 相同。
+**预期输出**：方案、`n/e`、`q/曲线参数`、哈希与编码规则、可用的签名样本。
 
-### Step 4：恢复/伪造
+**失败分支**：① 方案是 PSS/EdDSA → 无确定性编码，转 nonce/实现漏洞；② 拿不到公钥 → 从两条签名反推 `n`（`gcd(s1^e - m1, s2^e - m2)`）；③ 接口只回布尔 → 转逐字节/时序侧信道。
 
-按方案解方程或 LLL；RSA 用同态/开方。
+### Step 2：PKCS#1 v1.5 编码与教科书 RSA 伪造
 
-### Step 5：提交
+**前置条件**：验签把签名做 `s^e mod n` 后按 PKCS#1 v1.5 解析，`e` 较小或验签宽松。
 
-把伪造签名发给验签接口拿 flag。
+**命令**：
 
-### Step 6：验证
+```python
+from Crypto.Hash import SHA256
+from Crypto.Util.asn1 import DerSequence
+h = SHA256.new(b'msg').digest()
+digest_info = bytes.fromhex('3031300d060960864801650304020105000420') + h
+n, e = ...
+k = (n.bit_length() + 7) // 8
+em = b'\x00\x01' + b'\xff' * (k - len(digest_info) - 3) + b'\x00' + digest_info
+print(em[:4].hex(), em[-len(digest_info):].hex())
+```
 
-本地 `verify` 通过；数学上 `s^e ≡ H(m)`。
+`EM = 0x00 || 0x01 || PS(0xFF 至少 8 字节) || 0x00 || DigestInfo`，`DigestInfo` 是 DER 编码的 `SEQUENCE{ AlgorithmIdentifier, OCTET STRING(hash) }`，SHA-256 的前缀固定为 `3031300d060960864801650304020105000420`。教科书 RSA 是乘性的：`s = s1·s2 mod n` 对应 `m = m1·m2`，所以若能拿到两条消息的签名，就能伪造它们乘积的签名（若验签不校验语义）。`e=3` 且消息短到 `m^3 < n` 时，直接对 `m` 开立方就是签名，不需要私钥。
+
+**预期输出**：合法的 `EM` 字节串、乘积签名、或直接立方根签名。
+
+**失败分支**：① 验签严格检查全串 → 乘积伪造失效；② `m^3 ≥ n` → 走 Step 3 的 Bleichenbacher；③ DigestInfo 前缀不匹配 → 按实际哈希换 DER 前缀。
+
+### Step 3：e=3 的 Bleichenbacher 立方根伪造
+
+**前置条件**：`e=3`，验签只比较 `EM` 尾部哈希、忽略 `FF` 填充长度或 `00` 分隔。
+
+**命令**：
+
+```python
+from gmpy2 import iroot
+n = ...
+digest_info = bytes.fromhex('3031300d...0420') + h
+k = (n.bit_length() + 7) // 8
+# 目标：s^3 mod n 的前缀是 00 01 FF...，尾部是 digest_info
+target_prefix = b'\x00\x01' + b'\xff' * 8
+for pad_len in range(8, 64):
+    em = b'\x00\x01' + b'\xff' * pad_len + b'\x00' + digest_info
+    m = int.from_bytes(em + b'\x00' * (k - len(em)), 'big')
+    s, exact = iroot(m, 3)
+    for delta in range(-4, 5):
+        cand = int(s) + delta
+        if cand <= 0: continue
+        got = pow(cand, 3, n).to_bytes(k, 'big')
+        if got.startswith(b'\x00\x01\xff') and got.endswith(digest_info):
+            print('forged s =', cand); break
+```
+
+原理：找整数 `s` 使 `s^3` 在最高字节上形如 `00 01 FF…FF 00 || DigestInfo`，低位的垃圾字节被宽松验签忽略。做法是把「带任意低位」的目标 `m` 直接开立方取整，再在附近微调（`s±1..4`），逐个检查 `s^3 mod n` 的前缀与后缀。`e=3` 时 `s ≈ m^{1/3} ≈ 2^{8k/3}`，搜索空间很小；`e` 越大越难，通常只在 `e=3` 可行。
+
+**预期输出**：一个通过验签的伪造签名 `s`。
+
+**失败分支**：① 前缀检查过严（`FF` 长度必须精确）→ 调整 `pad_len` 枚举；② 后缀必须精确匹配 → 用 Step 2 的构造或转哈希碰撞；③ `e` 不是 3 → 放弃小指数路线。
+
+### Step 4：DSA/ECDSA 的 nonce 与故障攻击
+
+**前置条件**：有多条 `(r, s, H(m))` 签名，`r` 重复或 `k` 有偏置/泄露。
+
+**命令**：
+
+```python
+q = ...
+# k 重用：两条签名 r 相同
+k = (h1 - h2) * pow(s1 - s2, -1, q) % q
+x = (s1 * k - h1) * pow(r, -1, q) % q
+# 验证：pow(g, k, p) % q == r
+print(x)
+# Bellcore 故障：同一条消息签两次，其中一次 CRT 出错
+from math import gcd
+p = gcd(sig_good - sig_fault, n)     # RSA-CRT 场景
+```
+
+DSA/ECDSA 的方程是 `s = k^{-1}(H(m) + x·r) mod q`，`r = (g^k mod p) mod q`。两条签名 `r` 相同说明 `k` 复用，直接解出 `x`；`k` 只泄露部分位时用 HNP 格（见边界篇）。Bellcore 故障攻击针对 CRT 实现：同一条消息在故障下签两次，正确与错误的签名之差是 `q` 的倍数，`gcd(σ - σ', n)` 直接分解 `n`；DSA 的对应版本是「`k` 计算受故障影响」，两条签名相减可消去 `x` 解出 `k`。
+
+**预期输出**：私钥 `x`、或分解出的 `p/q`。
+
+**失败分支**：① `r` 都不同且 `k` 无偏置 → 放弃，转实现漏洞（随机源可预测）；② 分母为 0 → `s1 == s2`，说明消息/签名重复；③ 故障样本不触发 → 需要能重复触发同一错误（电压/时钟/行注入）。
+
+### Step 5：提交与验证
+
+**前置条件**：已得到伪造签名或私钥。
+
+**命令**：
+
+```python
+from Crypto.Signature import pkcs1_15
+from Crypto.Hash import SHA256
+from Crypto.PublicKey import RSA
+key = RSA.import_key(open('pub.pem').read())
+pkcs1_15.new(key).verify(SHA256.new(b'msg'), sig)   # 本地先过
+```
+
+验证顺序：本地用同一套库验签 → 检查 `pow(s, e, n)` 的完整字节串是否等于构造的 `EM` → 提交远程 → flag 到手后再复算一次。远程失败时优先怀疑三处：`DigestInfo` 前缀（密码学库版本差异）、哈希是否先做截断（DSA 取 `q` 位）、签名编码（DER 的 `r/s` 是否带前导零、是否被 base64 再包一层）。
+
+**预期输出**：远程返回 flag；本地验签通过。
+
+**失败分支**：① 本地过、远程不过 → 远程库版本/编码不同，按它用的库重算；② 两边都不过 → 回到 Step 1 确认参数；③ 只回「invalid」→ 用差分试出它到底检查了哪些字节。
 
 ## 常见变体与绕过
+
 
 - **PSS 随机化**：难伪造，找 nonce/实现问题。
 - **EdDSA**：`k` 由 `H(seed||m)` 确定，重用无直接泄露（但可找实现 bug）。
 - **多签名聚合**：BLS 等，找 rogue key。
 - **证书链**：自签/弱校验。
 - **阈值签名**：份额泄露。
+- **PSS 随机化**：无确定性编码，转 nonce/实现问题。
+- **EdDSA**：`k` 由 `H(seed||m)` 确定，重用不直接泄露，但可找实现 bug。
+- **多签名聚合**：BLS 等，找 rogue key 或聚合系数缺陷。
+- **证书链**：自签/弱校验/名字约束缺失。
+- **阈值签名**：份额泄露或签名者集合可伪造。
 
 ## 工具与脚本模板
 
+- **pycryptodome**：签名/验签与 DER 编码。
+- **ecdsa**：纯 Python ECDSA 复现。
+- **gmpy2**：`iroot` 立方根与加速。
+- **SageMath**：LLL 与模方程。
+- **RsaCtfTool**：常见 RSA 攻击批量试。
+- **openssl**：标准实现对拍。
+- **crypto-attacks**：现成攻击脚本。
+- **pwntools**：远程签名接口交互。
+- **asn1crypto**：DigestInfo 解析。
+- **hashcat**：口令/密钥派生（配套）。
+- **z3**：小参数约束。
+- **pytest**：回归验签脚本。
 ```python
 # 1. RSA 教科书伪造（e=3 完全立方）
 from gmpy2 import iroot
@@ -253,6 +355,9 @@ M.LLL()
 | 验签仍失败 | 编码不符 | 对齐 DigestInfo |
 | gcd 为 1 | 非 CRT 故障 | 换样本 |
 | `inverse` 报错 | 分母为 0 | 说明 k 相同/参数错 |
+| DigestInfo 前缀写错 | 验签失败 | 按哈希查 DER 前缀 |
+| 哈希未截断到 q 位 | DSA 解出错误 x | 先 `int(H) % q` |
+| 故障攻击拿错样本 | gcd 为 1 | 确认是同一消息的故障签名 |
 
 验证：本地验签通过；恢复的 `x` 能重现 `r`。
 
@@ -266,11 +371,13 @@ M.LLL()
 
 ## 参考来源
 
-- [RFC 8017 PKCS#1](https://www.rfc-editor.org/rfc/rfc8017) — 访问于 2026-11-28
-- [ctf-wiki RSA 签名](https://ctf-wiki.org/crypto/signature/rsa/) — 访问于 2026-11-28
-- [CryptoHack RSA](https://cryptohack.org/challenges/rsa/) — 访问于 2026-11-28
-- [DSA 百科](https://en.wikipedia.org/wiki/Digital_Signature_Algorithm) — 访问于 2026-11-28
-- [ECDSA 百科](https://en.wikipedia.org/wiki/Elliptic_Curve_Digital_Signature_Algorithm) — 访问于 2026-11-28
-- [RSA-and-LLL-attacks](https://github.com/mimoo/RSA-and-LLL-attacks) — 访问于 2026-11-28
-- [Biased nonce 论文](https://eprint.iacr.org/2019/023) — 访问于 2026-11-28
-- [crypto-attacks](https://github.com/jvdsn/crypto-attacks) — 访问于 2026-11-28
+- [RFC 8017 PKCS#1](https://www.rfc-editor.org/rfc/rfc8017) — 访问于 2026-12-14
+- [Bleichenbacher 2006（e=3 伪造）](https://www.rfc-editor.org/rfc/rfc8017) — 访问于 2026-12-14
+- [ctf-wiki RSA 签名](https://ctf-wiki.org/crypto/signature/rsa/) — 访问于 2026-12-14
+- [CryptoHack RSA](https://cryptohack.org/challenges/rsa/) — 访问于 2026-12-14
+- [DSA 百科](https://en.wikipedia.org/wiki/Digital_Signature_Algorithm) — 访问于 2026-12-14
+- [ECDSA 百科](https://en.wikipedia.org/wiki/Elliptic_Curve_Digital_Signature_Algorithm) — 访问于 2026-12-14
+- [RSA-and-LLL-attacks](https://github.com/mimoo/RSA-and-LLL-attacks) — 访问于 2026-12-14
+- [Biased nonce 论文](https://eprint.iacr.org/2019/023) — 访问于 2026-12-14
+- [crypto-attacks](https://github.com/jvdsn/crypto-attacks) — 访问于 2026-12-14
+- [Bellcore 故障攻击](https://en.wikipedia.org/wiki/Bellcore_attack) — 访问于 2026-12-14

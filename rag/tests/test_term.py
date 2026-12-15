@@ -47,6 +47,25 @@ def test_unknown_token_is_left_plain() -> None:
     assert console.paint("raw", "not-a-token") == "raw"
 
 
+def test_palette_is_bright_warm_and_has_no_cyan() -> None:
+    console = term.Console(io.StringIO(), enabled=True)
+
+    # 标签用 #ffaf00（xterm 214），路径 #cccccc，警告正文 #626161（均为真彩色）。
+    assert "\033[1;38;5;214m" in console.paint("x", "accent")
+    assert "\033[38;5;214m" in console.paint("x", "label")
+    assert "\033[38;2;204;204;204m" in console.paint("x", "path")
+    assert "\033[38;2;98;97;97m" in console.paint("x", "warning")
+    codes = set()
+    for token in term._TOKENS:
+        painted = console.paint("x", token)
+        if painted != "x":
+            codes.add(painted.removeprefix("\033[").split("m", 1)[0])
+    flat = ";".join(codes)
+    assert "36" not in flat
+    # 不再出现 31/32/33 这类暗色前景。
+    assert not any(code in {"31", "32", "33"} for code in flat.split(";"))
+
+
 def test_paint_count_dims_zero_and_colours_non_zero(capsys: pytest.CaptureFixture[str]) -> None:
     console = term.Console(io.StringIO(), enabled=True)
 
@@ -55,9 +74,9 @@ def test_paint_count_dims_zero_and_colours_non_zero(capsys: pytest.CaptureFixtur
 
     assert term.strip_ansi(zero) == "+0"
     assert term.strip_ansi(changed) == "-7"
-    # 零值走 dim，非零值走删除色（红）。
+    # 零值走 dim，非零值走亮红删除色。
     assert "\033[2m" in zero
-    assert "\033[31m" in changed
+    assert "\033[91m" in changed
 
 
 def test_supports_color_follows_isatty(monkeypatch: pytest.MonkeyPatch) -> None:

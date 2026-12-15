@@ -6,12 +6,12 @@ signals: ["price 参数", "quantity", "coupon", "order/complete", "ids[]", "bala
 load_when: 目标存在下单/支付/优惠券/积分/审批/批量接口，且请求体里出现金额、数量、状态或资源 id 等可被客户端影响的业务字段时，加载本文做少量请求的业务逻辑判读。
 ---
 
-# Web 业务逻辑滥用
+# Web 业务逻辑漏洞滥用
 
 > **适用版本**：任意电商/票务/订阅/积分/SaaS 计费类业务，不限框架；PHP/Java/Node 的 `req.body` 直传 ORM、前端计算 total、状态存隐藏域的实现最易命中
 > **最后更新**：2026-12-06
 > **覆盖**：金额与数量面（负数/0/小数/溢出/客户端传价）、优惠券叠加与互斥绕过、订单状态机跳步与重放、批量接口混入他人资源、令牌里的余额、CSV 注入、少量请求确认法
-> **边界**：越权本身（IDOR/mass assignment）见 `knowledge/web-idor-mass-assignment.md`，并发与单包竞态见 `knowledge/web-race-cache-host.md`、`knowledge/web-single-packet-race.md`，限流绕过见 `knowledge/web-api-rate-limit-bypass.md`，本文只讲业务规则本身的失效
+> **边界**：越权本身（IDOR/mass assignment）见 `knowledge/web-idor-mass-assignment.md`，并发与单包竞态见 `knowledge/web-single-packet-race.md`，限流绕过见 `knowledge/web-api-rate-limit-bypass.md`，本文只讲业务规则本身的失效
 > **参考**：见文末「参考来源」
 
 ## 识别与 Triage
@@ -80,7 +80,7 @@ done
 
 - **叠加**：两张互斥券本应二选一，但接口允许分两次 `POST /coupon/apply`，每次只校验券自身有效、不校验与已用券互斥 → 两个 50% off 叠成 75% off，超过 100% 时总额为负（平台倒贴）。
 - **互斥绕过**：互斥规则常只写在前端（选了 A 就禁用 B）；直接用 API 提交两张即可。变体是同一张券用不同大小写 `SAVE10` vs `save10` 被当成两张。
-- **重复核销**：券的核销是「先查未使用，再 UPDATE 为已使用」，两步之间没有事务/唯一约束 → 顺序重放两次即可用多次（并发细节见 `knowledge/web-race-cache-host.md`、`knowledge/web-single-packet-race.md`）。
+- **重复核销**：券的核销是「先查未使用，再 UPDATE 为已使用」，两步之间没有事务/唯一约束 → 顺序重放两次即可用多次（并发细节见 `knowledge/web-single-packet-race.md`）。
 - **退款不回收 / 越权用券**：下单用券 → 退款 → 券未退回（或退回了但优惠仍生效）；或 `coupon_id` 属于别人而服务端只查券有效性不查归属（本质是 IDOR）。
 
 **判读信号**：`coupon`/`coupon_id`/`promo`/`voucher` 字段；响应里有 `discount` 与 `total` 两个数；券列表接口返回 `status`。

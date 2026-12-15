@@ -119,9 +119,8 @@ def _snippet(text: str, width: int = 120) -> str:
     return flat if len(flat) <= width else flat[: width - 1] + "…"
 
 
-# 警告字符串通常是 ``path[:line]: message``；解析出位置前缀，只给它上色。
+# 警告字符串通常是 ``path[:line]: message``；只给位置前缀上色。
 _WARNING_LOC_RE = re.compile(r"^(?P<loc>[^\s:]+?(?::\d+)?):(?P<rest>\s.*)$")
-_QUOTED_RE = re.compile(r"'[^']*'")
 
 
 def _console(console: term.Console | None) -> term.Console:
@@ -130,16 +129,10 @@ def _console(console: term.Console | None) -> term.Console:
     return term.make_console(sys.stdout) if console is None else console
 
 
-def _paint_quoted(text: str, console: term.Console) -> str:
-    """把消息里成对的单引号内容（如 title 与 H1）提亮，方便对比差异。"""
-
-    return _QUOTED_RE.sub(lambda match: console.paint(match.group(0), "accent"), text)
-
-
 def _print_warnings(
     warnings: Sequence[str], console: term.Console, marker: str = "!"
 ) -> None:
-    """``!`` 只染标记，位置压暗，正文默认色；无位置前缀的整行才用警告色。"""
+    """``!`` 用警告色、位置用路径色、消息体压成 ``#626161``；无位置前缀的整行才用警告色。"""
 
     for warning in warnings:
         match = _WARNING_LOC_RE.match(warning)
@@ -147,7 +140,7 @@ def _print_warnings(
             console.write_line(
                 f"{console.paint(marker, 'warn')} "
                 f"{console.paint(match.group('loc'), 'path')}:"
-                f"{_paint_quoted(match.group('rest'), console)}"
+                f"{console.paint(match.group('rest'), 'warning')}"
             )
         else:
             console.write_line(
@@ -159,6 +152,13 @@ def _diff(console: term.Console, symbol: str, value: int, token: str) -> str:
     """``+N ~N -N =N``：零值统一暗色，真实变化才成为视觉重点。"""
 
     return console.paint_count(symbol, value, token)
+
+
+def _chunk_mark(console: term.Console, kind: str) -> str:
+    """``[fail]`` 用亮黄提醒，其余 chunk 标签保持终端默认色。"""
+
+    text = f"[{kind}]"
+    return console.paint(text, "warn") if kind == "fail" else text
 
 
 def _print_status(payload: dict[str, Any], console: term.Console | None = None) -> None:
@@ -178,14 +178,14 @@ def _print_status(payload: dict[str, Any], console: term.Console | None = None) 
         f"  {console.paint('目录', 'label')} {console.paint(index['index_dir'], 'path')}"
     )
     console.write_line(
-        f"  {console.paint('模型', 'label')} {console.paint(index['embedding']['model'], 'title')} "
+        f"  {console.paint('模型', 'label')} {index['embedding']['model']} "
         f"{console.paint('dim', 'label')}={console.paint(str(index['embedding']['dim']), 'number')} "
         f"{console.paint('present', 'label')}="
         f"{console.paint(str(payload['model']['present']), 'ok' if payload['model']['present'] else 'error')}"
     )
     if index.get("fts"):
         console.write_line(
-            f"  {console.paint('FTS', 'label')}  {console.paint(index['fts']['index_name'], 'title')} "
+            f"  {console.paint('FTS', 'label')}  {index['fts']['index_name']} "
             f"{console.paint('tokenizer', 'label')}={console.paint(index['fts']['tokenizer'], 'muted')}"
         )
     freshness = payload["freshness"]
@@ -250,7 +250,7 @@ def _print_search(payload: dict[str, Any], console: term.Console | None = None) 
         label = f"[{record['source_type']}/{record['challenge']}]"
         location = f"{record['source_path']}:{record['source_line']}"
         console.write_line(
-            f"{console.paint(f'{number}.', 'accent')} {console.paint(record['name'], 'title')} "
+            f"{console.paint(f'{number}.', 'accent')} {record['name']} "
             f"{console.paint(label, 'path')}{confidence_text}"
         )
         console.write_line(f"   {console.paint(location, 'path')}")
@@ -261,8 +261,7 @@ def _print_search(payload: dict[str, Any], console: term.Console | None = None) 
                 )
         else:
             for chunk in record["chunks"]:
-                kind_token = "warn" if chunk["kind"] == "fail" else "accent"
-                mark = console.paint(f"[{chunk['kind']}]", kind_token)
+                mark = _chunk_mark(console, chunk["kind"])
                 console.write_line(
                     f"   {console.paint('-', 'muted')} {mark} {_snippet(chunk['content'])}"
                 )
@@ -275,8 +274,7 @@ def _print_record(payload: dict[str, Any], console: term.Console | None = None) 
         _print_warnings(payload["warnings"], console)
         for candidate in payload.get("candidates", []):
             console.write_line(
-                f"  {console.paint(candidate['record_id'], 'muted')}  "
-                f"{console.paint(candidate['name'], 'title')}"
+                f"  {console.paint(candidate['record_id'], 'muted')}  {candidate['name']}"
             )
         return
     record = payload["record"]
@@ -286,7 +284,7 @@ def _print_record(payload: dict[str, Any], console: term.Console | None = None) 
     location = f"{record['source_path']}:{record['source_line']}"
     record_id = f"({record['record_id']})"
     console.write_line(
-        f"{console.paint(record['name'], 'title')} "
+        f"{record['name']} "
         f"{console.paint(record_id, 'muted')} "
         f"{console.paint(label, 'path')} "
         f"{console.paint(status or '-', status_token)}"
@@ -295,8 +293,7 @@ def _print_record(payload: dict[str, Any], console: term.Console | None = None) 
     if record["technique"]:
         console.write_line(f"{console.paint('technique', 'label')}: {record['technique']}")
     for chunk in record["chunks"]:
-        kind_token = "warn" if chunk["kind"] == "fail" else "accent"
-        mark = console.paint(f"[{chunk['kind']}]", kind_token)
+        mark = _chunk_mark(console, chunk["kind"])
         console.write_line(
             f"{console.paint('-', 'muted')} {mark} {_snippet(chunk['content'], 160)}"
         )

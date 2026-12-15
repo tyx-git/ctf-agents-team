@@ -22,32 +22,24 @@ load_when: 题目给图片/社交账号/地点/人物线索，需要元数据、
 
 # CTF Misc - OSINT 与信息搜集
 
-> **适用版本**: exiftool 12.7，Python 3.12（Pillow 10），浏览器（Google/Bing/Yandex），Archive.org
-> **最后更新**: 2026-11-28
-> **覆盖**: EXIF/元数据、反向搜图、地理定位、账号枚举、Google dorks、DNS/WHOIS、时间线
-> **参考**: ctf-wiki misc, exiftool, OSINT Framework, GHD, Sherlock
+> **适用版本**: exiftool 12.x、whatsmyname 2.x、Sherlock 0.15+、Google/Bing/Yandex 现行检索语法（2026）
+> **最后更新**: 2026-12-14
+> **覆盖**: EXIF 与 GPS 换算、反向搜图平台差异、SunCalc 阴影定角、Google Dorks、CDX 归档、用户名枚举与时间线交叉验证
+> **参考**: exiftool 文档、SunCalc、Google 搜索语法、Internet Archive CDX API、whatsmyname
+> **边界**: 图片本身的隐写与像素级篡改见 `knowledge/forensics-mobile-exif-timestamp.md`，域名与证书资产测绘见 `knowledge/forensics-cloud.md`
 
 ---
 
 ## Table of Contents
+
 - [识别与 Triage](#识别与-triage)
 - [核心知识点](#核心知识点)
-  - [元数据与 EXIF](#元数据与-exif)
-  - [反向搜图](#反向搜图)
-  - [地理定位](#地理定位)
-  - [账号与用户名枚举](#账号与用户名枚举)
-  - [Google Dorks](#google-dorks)
-  - [DNS 与 WHOIS](#dns-与-whois)
-  - [时间线与归档](#时间线与归档)
-  - [文件与文档线索](#文件与文档线索)
 - [攻击链与解题流程](#攻击链与解题流程)
 - [常见变体与绕过](#常见变体与绕过)
 - [工具与脚本模板](#工具与脚本模板)
 - [易错点与验证](#易错点与验证)
 - [进阶方向](#进阶方向)
 - [参考来源](#参考来源)
-
----
 
 ## 识别与 Triage
 
@@ -180,29 +172,119 @@ dig +short TXT example.com
 
 ## 攻击链与解题流程
 
-### Step 1：收集线索
+### Step 1：元数据、时间与 GPS 换算
 
-元数据、图片内容、题目文字、附件。
+**前置条件**：题目给出一张照片、一段视频或一个文档，要求定位时间/地点/设备。
 
-### Step 2：分类
+**命令**：
 
-地点/人物/账号/文件/时间。
+```bash
+exiftool -a -u -g1 photo.jpg | head -60
+exiftool -n -GPSLatitude -GPSLongitude -GPSAltitude -DateTimeOriginal photo.jpg
+exiftool -p '$GPSLatitude, $GPSLongitude, $GPSPosition' photo.jpg
+python - <<'PY'
+from PIL import Image
+from PIL.ExifTags import TAGS, GPSTAGS
+im = Image.open('photo.jpg')
+ex = im.getexif()
+for k, v in ex.items():
+    print(TAGS.get(k, k), v)
+PY
+```
 
-### Step 3：验证
+GPS 的 DMS 是三个 rational（度/分/秒），十进制度 = `d + m/60 + s/3600`，南纬/西经取负；`exiftool -n` 直接输出十进制。时间要看三处：`DateTimeOriginal`（拍摄）、`GPSDateStamp`+`GPSTimeStamp`（UTC）、`OffsetTimeOriginal`（时区）；三者不一致时以 GPS 的 UTC 为准再按时区回推。
 
-每条线索至少两个独立来源；地图/搜图/账号交叉。
+**预期输出**：得到十进制坐标（可粘进地图）、拍摄时刻与时区、相机型号/序列号、软件版本。
 
-### Step 4：收敛
+**失败分支**：① 所有 EXIF 被剥（社交平台常见）→ 改看 `XMP`/`IPTC`、缩略图 EXIF、文件尾附加数据；② 只有 `DateTime` 没有 `Original` → 是修改时间，不可信，需与阴影/天气交叉验证；③ 坐标全 0 或越界 → 手写字段或占位，按「无 GPS」处理走 Step 3。
 
-排除矛盾线索；确定候选。
+### Step 2：反向搜图与平台差异
 
-### Step 5：提交
+**前置条件**：需要确认图片出处、找到原图或识别地标/文字。
 
-按题目要求格式（坐标/地名/用户名/flag）。
+**命令**：
 
-### Step 6：复盘
+```bash
+# 先做可用性预处理：裁掉水印、放大、转 PNG
+python -c "from PIL import Image; im=Image.open('p.jpg'); im.crop((0,0,im.width//2,im.height)).resize((1024,1024)).save('crop.png')"
+# 四个平台分别上传（无 API，手工或脚本化浏览器）
+# Yandex: https://yandex.com/images/     Bing: https://www.bing.com/visualsearch
+# Google Lens: https://lens.google.com/  TinEye: https://tineye.com/
+```
 
-记录有效线索与工具，便于同类题。
+平台差异是解题关键：Yandex 对「被裁切/翻转/加滤镜」的容忍度最高，擅长人脸与东欧/中亚场景；Bing Visual Search 对地标、商品与图中文字 OCR 更强；Google Lens 的 OCR 与「视觉相似」最全，但对同图变体容易只给原图；TinEye 只做精确/近似哈希匹配，用来判断「这张图是否早在网上出现」。同一张图四家结果不同时，以「能给出最早时间戳」的那家为准（通常是 TinEye 或 Yandex 的存档页）。
+
+**预期输出**：原图链接、拍摄地点候选、图中文字（路牌/店招/车牌）、相同图片的更早出现记录。
+
+**失败分支**：① 四家都无结果 → 图是自制的/合成的，转向 EXIF 与图像内部线索（Step 3）；② 只匹配到壁纸站 → 用 `-site:` 排除图库域名再搜；③ 文字是外语 → 先 OCR（`tesseract`）再按文字搜，别按图搜。
+
+### Step 3：地理定位：GPS、阴影与地标三路互证
+
+**前置条件**：有坐标、或有太阳阴影/地标细节但无坐标。
+
+**命令**：
+
+```bash
+# 有 GPS：直接反查
+curl -s "https://nominatim.openstreetmap.org/reverse?lat=48.8584&lon=2.2945&format=json" \
+  -H 'User-Agent: ctf-osint/1.0'
+# 无 GPS：用阴影方向与长度反推太阳方位/高度，再定时刻
+python - <<'PY'
+from astral import LocationInfo
+from astral.sun import azimuth, elevation
+from datetime import datetime, timezone
+loc = LocationInfo(latitude=48.8584, longitude=2.2945)
+t = datetime(2024, 6, 1, 12, 0, tzinfo=timezone.utc)
+print('azimuth', azimuth(loc.observer, t), 'elevation', elevation(loc.observer, t))
+PY
+```
+
+阴影法的物理：已知物体高度 `h` 与影长 `L`，太阳高度角 `atan(h/L)`；影子的方位角与太阳方位角相差 180°。把「高度角 + 方位角」代入 SunCalc/astral，反解出「日期 + 时刻 + 纬度」的组合；同一地点不同季节的太阳轨迹不同，这是区分「同城不同时间」的关键。地标侧用路牌文字、车牌制式、电线杆样式、植被类型做交叉验证，不要只凭一张照片下结论。
+
+**预期输出**：坐标或「城市级」范围、拍摄时段的可能区间、朝向（由影子/光照面推）。
+
+**失败分支**：① 阴影被裁掉 → 用建筑立面光照面代替；② 反查坐标落在海里 → 检查 N/S、E/W 符号与 DMS 换算；③ 太阳解不唯一 → 用第二个线索（店招语言、车牌）先锁国家，再解时间。
+
+### Step 4：账号、Dorks 与文档线索
+
+**前置条件**：拿到用户名、邮箱、域名或一句独特文本。
+
+**命令**：
+
+```bash
+whatsmyname -u targetuser
+sherlock targetuser --timeout 10
+# Google Dorks：site/inurl/intitle/filetype/intext + 精确短语 + 排除
+# site:example.com inurl:admin intitle:"index of" -intext:login
+# filetype:pdf "internal use only" site:example.com
+# "flag{" site:pastebin.com after:2024-01-01
+```
+
+Dorks 的语法要点：`site:` 限定域、`inurl:`/`intitle:` 限定位置、`filetype:` 限定类型、`intext:` 限定正文、引号做精确短语、`-` 排除、`AROUND(n)` 邻近、`before:`/`after:` 限定日期（Google 已弃用 `cache:`/`link:`）。多个条件叠加时用空格即 AND；命中数骤降说明某个条件是错的，逐个回退。
+
+文档侧：`docx` 的 `docProps/core.xml` 有作者/最后修改者，`pdf` 的 `Producer`/`Creator` 暴露生成工具，`xlsx` 的 `docProps/app.xml` 有公司名；这些字段常被用来关联「同一作者的其他文件」。
+
+**预期输出**：用户名在哪些平台存在、站点内敏感文件、文档作者与组织线索。
+
+**失败分支**：① whatsmyname 大面积误报 → 用 `--verbose` 看 HTTP 状态，只信 200 且页面含用户名的；② Dorks 无结果 → 换 Bing/Yandex 语法，Google 对 `filetype:` 的限制在收紧；③ 文档元数据为空 → 看修订记录/批注/隐藏工作表。
+
+### Step 5：归档回溯与结论交叉验证
+
+**前置条件**：需要「历史版本/删除内容/最早出现时间」。
+
+**命令**：
+
+```bash
+curl -s "http://web.archive.org/cdx/search/cdx?url=example.com&output=json&limit=50&filter=statuscode:200&collapse=urlkey"
+curl -s "http://web.archive.org/cdx/search/cdx?url=example.com/*&output=json&from=2015&to=2018&fl=timestamp,original,statuscode"
+curl -s "https://crt.sh/?q=%25.example.com&output=json" | head
+```
+
+CDX API 的参数：`url=` 支持 `*` 通配、`from`/`to` 限定时间、`filter=statuscode:200` 过滤、`collapse=urlkey` 去重、`fl=` 选字段。拿到 timestamp 后拼 `https://web.archive.org/web/<timestamp>/<url>` 取快照。`crt.sh` 用证书透明日志补「子域曾经存在」的证据。
+
+**预期输出**：历史 URL 列表、快照时间线、证书里的子域集合。
+
+**失败分支**：① CDX 返回空 → 该站从未被归档，改查 `archive.today` 或 Common Crawl；② 快照 404 → timestamp 对应的是重定向，用 `filter=statuscode:301` 单独看；③ 结论冲突 → 以「原始文件元数据 + 独立第二来源」为准，单一平台结果不算证据。
 
 ## 常见变体与绕过
 
@@ -212,9 +294,25 @@ dig +short TXT example.com
 - **账号私有**：看缓存/第三方聚合。
 - **域名隐私保护**：查历史 WHOIS/证书。
 - **时间混淆**：时区/夏令时。
+- **EXIF 被剥但有缩略图**：缩略图里常保留原始 EXIF，`exiftool -b -ThumbnailImage` 导出后单独读。
+- **HEIC/AVIF**：`exiftool` 支持，但部分字段名不同，先 `-a -u` 看全部。
+- **视频**：`ffprobe -show_format -show_streams` 看 creation_time 与 handler_name。
+- **合成图（AI 生成）**：看 `Software`/`Comment` 字段、频率域伪影，别硬套地理定位。
 
 ## 工具与脚本模板
 
+- **exiftool**：元数据全量与 GPS 十进制输出。
+- **PIL/piexif**：脚本化读写 EXIF。
+- **astral / SunCalc**：太阳方位与高度角反解。
+- **tesseract**：图中文字 OCR。
+- **whatsmyname / sherlock**：用户名跨平台枚举。
+- **CDX API / archive.today**：历史快照。
+- **crt.sh**：证书透明日志里的子域。
+- **crop/upscale 预处理**：反搜前的裁剪与放大。
+- **Google Earth / Sentinel Hub**：历史影像与地形。
+- **ffprobe**：视频时间与编码信息。
+- **nominatim**：坐标反查地名。
+- **mat2 / exiv2**：对照工具，验证字段是否被改写。
 ```bash
 # 1. 元数据
 exiftool -a -u -g1 target.jpg
@@ -258,6 +356,9 @@ print(h)
 | 账号不是同一人 | 同名巧合 | 交叉头像/简介 |
 | 时间对不上 | 时区 | 统一 UTC |
 | 归档缺失 | 未被抓取 | 换 archive.today |
+| 只看 `DateTime` | 修改时间不等于拍摄时间 | 优先 `DateTimeOriginal` 与 GPS UTC |
+| 坐标符号搞反 | 定位到对角半球 | 南纬/西经为负，DMS 分别换算 |
+| 反搜只用一个平台 | 漏掉变体/更早来源 | Yandex + Bing + Lens + TinEye 四家都试 |
 
 验证：两个独立来源；地图街景一致；时间线自洽。
 
@@ -271,11 +372,13 @@ print(h)
 
 ## 参考来源
 
-- [ctf-wiki Misc](https://ctf-wiki.org/misc/introduction/) — 访问于 2026-11-28
-- [ExifTool](https://exiftool.org/) — 访问于 2026-11-28
-- [OSINT Framework](https://osintframework.com/) — 访问于 2026-11-28
-- [Google Hacking Database](https://www.exploit-db.com/google-hacking-database) — 访问于 2026-11-28
-- [Sherlock](https://github.com/sherlock-project/sherlock) — 访问于 2026-11-28
-- [Wayback Machine](https://archive.org/web/) — 访问于 2026-11-28
-- [crt.sh](https://crt.sh/) — 访问于 2026-11-28
-- [imagehash](https://github.com/JohannesBuchner/imagehash) — 访问于 2026-11-28
+- [exiftool 文档](https://exiftool.org/) — 访问于 2026-12-14
+- [SunCalc](https://www.suncalc.org/) — 访问于 2026-12-14
+- [astral 文档](https://astral.readthedocs.io/) — 访问于 2026-12-14
+- [Google 搜索语法](https://support.google.com/websearch/answer/2466433) — 访问于 2026-12-14
+- [Internet Archive CDX API](https://github.com/internetarchive/wayback/tree/master/wayback-cdx-server) — 访问于 2026-12-14
+- [whatsmyname](https://github.com/webbreacher/whatsmyname) — 访问于 2026-12-14
+- [Sherlock](https://github.com/sherlock-project/sherlock) — 访问于 2026-12-14
+- [crt.sh](https://crt.sh/) — 访问于 2026-12-14
+- [ctf-wiki OSINT](https://ctf-wiki.org/misc/osint/) — 访问于 2026-12-14
+- [Nominatim](https://nominatim.org/) — 访问于 2026-12-14

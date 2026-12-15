@@ -98,10 +98,20 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | patch/CRC 修复/keygen/angr/z3 | knowledge/reverse-patching-keygen.md |
 | XSS/CSP/DOM clobbering/原型污染 | knowledge/web-client-side-xss.md |
 | LFI/RFI/php://filter/日志注入/phar | knowledge/web-file-inclusion-rce.md |
-| Spring/SpEL/OGNL/log4j2/fastjson/Shiro | knowledge/web-java-spring.md |
+| Android 取证：数据获取、SQLite 恢复与时间线 | knowledge/forensics-android-forensics.md |
+| iOS 取证：备份解密、Manifest 与时间线 | knowledge/forensics-ios-forensics.md |
+| ThinkPHP 版本矩阵与 RCE/SQLi 利用链 | knowledge/web-thinkphp.md |
+| Laravel 利用链：APP_KEY、Ignition 与反序列化 | knowledge/web-laravel.md |
+| PHP 无文件落地原语：filter chain / pearcmd / CGI / session | knowledge/web-php-fileless-rce.md |
+| NoSQL / LDAP / XPath 注入 | knowledge/web-nosql-ldap-injection.md |
+| GraphQL 攻击面：内省、字段恢复与批量 | knowledge/web-api-graphql.md |
+| REST API 攻击面与授权绕过 | knowledge/web-api-authz.md |
+| Java/Spring 表达式、反序列化与利用链选型 | knowledge/web-java-spring.md |
 | Node/Flask/Django/EJS/pickle | knowledge/web-node-python-rce.md |
-| 竞态/缓存投毒/Host/CORS/走私 | knowledge/web-race-cache-host.md |
-| GraphQL 内省/IDOR/批量赋值 | knowledge/web-api-graphql.md |
+| 单包竞态/limit overrun/幂等键 | knowledge/web-single-packet-race.md |
+| 缓存投毒/缓存键/未键化 header | knowledge/web-cache-poisoning.md |
+| CORS 配置错误/反射 Origin/预检绕过 | knowledge/web-cors-misconfig.md |
+| Host 头注入/vhost/绝对 URI/链接投毒 | knowledge/web-host-header-injection.md |
 | DH/DLP/Pohlig-Hellman/小子群 | knowledge/crypto-dh-dlp.md |
 | RSA/DSA/ECDSA 签名伪造/Bleichenbacher | knowledge/crypto-signatures.md |
 | 流密码/密钥流复用/LFSR/RC4/ChaCha20 | knowledge/crypto-stream-ciphers.md |
@@ -152,10 +162,9 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Dart/Flutter/libapp.so/blutter | knowledge/reverse-dart-flutter.md |
 | C++ mangling/vtable/SSO/std::string | knowledge/reverse-cpp-templates.md |
 | 文件上传/解析漏洞/.user.ini/PHAR | knowledge/web-file-upload.md |
-| NoSQL/LDAP/XPath 注入 | knowledge/web-nosql-ldap-injection.md |
-| CSRF/CORS/XS-Leak/postMessage | knowledge/web-csrf-cors-xsleak.md |
+| CSRF/SameSite/token/Origin 校验 | knowledge/web-csrf.md |
+| XS-Leak/跨站侧信道/逐字符读取 | knowledge/web-xs-leak.md |
 | HTTP/2 走私/CL.TE/h2c/HPACK | knowledge/web-http2-desync.md |
-| ThinkPHP/Laravel/PHP filter chain/pearcmd | knowledge/web-php-frameworks.md |
 | SageMath/LLL/small_roots/discrete_log | knowledge/crypto-sage-toolbox.md |
 | 对称密码分析/ECB/CBC/GCM/Square | knowledge/crypto-symmetric-cryptanalysis.md |
 | 哈希碰撞/长度扩展/生日/截断 | knowledge/crypto-hash-collision.md |
@@ -167,7 +176,6 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 密码破解/hashcat/规则/掩码/*2john | knowledge/misc-password-cracking.md |
 | 网络渗透/隧道/横向/AD 侦察 | knowledge/misc-network-pentest.md |
 | macOS/APFS/统一日志/keychain | knowledge/forensics-macos.md |
-| 移动取证/ADB/iTunes/SQLite | knowledge/forensics-mobile.md |
 | 云日志/CloudTrail/S3/VPC Flow | knowledge/forensics-cloud.md |
 | 2.35–2.42 堆/FSOP/无 hook | knowledge/pwn-glibc-242-heap-fsop.md |
 | 内核 SLUB/cross-cache/msg_msg | knowledge/pwn-kernel-heap-cross-cache.md |
@@ -341,7 +349,6 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | 文件上传深挖 | knowledge/web-file-upload-deep.md |
 | Zip Slip | knowledge/web-zip-slip.md |
 | WordPress 插件/主题 | knowledge/web-wordpress.md |
-| Laravel APP_KEY 反序列化 | knowledge/web-laravel.md |
 | IIS 短文件名 | knowledge/web-iis-misconfig.md |
 | HTTP 请求走私 CL.TE/TE.CL/TE.TE | knowledge/web-request-smuggling-classic.md |
 | 邮件伪造 SPF/DKIM/DMARC | knowledge/web-email-spoofing.md |
@@ -446,7 +453,6 @@ Knowledge 文件是深度技术参考（数百行），**不要一次全部加�
 | Servlet 容器路由与 Filter 绕过 | knowledge/web-servlet-container-filter-bypass.md |
 | 裸 RMI 与 JMX 远程攻击面 | knowledge/web-java-rmi-jmx-attack.md |
 | ActiveMQ 与 Artemis 攻击面 | knowledge/web-activemq-artemis.md |
-| ThinkPHP 5.0/5.1/6.x RCE 与 SQL 注入 | knowledge/web-thinkphp.md |
 | CodeIgniter 4 / Yii2 / Slim 路由与注入 | knowledge/web-codeigniter-yii-slim.md |
 | ASP.NET Core 密钥环与配置泄露 | knowledge/web-aspnet-core.md |
 | Nuxt 3 / Remix / SvelteKit 服务端数据流 | knowledge/web-nuxt-remix-sveltekit.md |

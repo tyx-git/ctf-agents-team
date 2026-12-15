@@ -70,9 +70,9 @@ def test_retrieval_summary_colour_only_decorates() -> None:
 def test_retrieval_leakage_uses_error_style() -> None:
     coloured = _render(retrieval._print_summary, _REPORT, True)
 
-    assert "\033[1;31m0.020\033[0m" in coloured
+    assert "\033[1;91m0.020\033[0m" in coloured
     # 零泄漏不上错误色。
-    assert "\033[1;31m0.000\033[0m" not in coloured
+    assert "\033[1;91m0.000\033[0m" not in coloured
 
 
 def test_structural_summary_colour_only_decorates() -> None:
@@ -89,4 +89,4 @@ def test_structural_problems_use_error_style() -> None:
 
     coloured = _render(structural._print_summary, stats, True)
 
-    assert "\033[1;31m3\033[0m" in coloured
+    assert "\033[1;91m3\033[0m" in coloured

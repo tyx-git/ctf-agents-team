@@ -2437,6 +2437,31 @@
     "load_when": "拿到 Android bugreport/dumpsys 输出、需要还原应用行为与崩溃时间线时加载本文"
   },
   {
+    "file": "forensics-android-forensics.md",
+    "title": "CTF Forensics - Android 取证：数据获取、SQLite 恢复与时间线",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "adb backup 失效后的三条数据获取路径",
+      "/data/data 与 SELinux untrusted_app 权限模型",
+      "WhatsApp msgstore.db / wa.db 的表结构与 join",
+      "usagestats、batterystats 与 packages.xml 系统痕迹",
+      "tombstone 崩溃回溯与模块内偏移符号化",
+      "SQLite 删除恢复、WAL 合并与四种 epoch 换算"
+    ],
+    "signals": [
+      "取证包内出现 /data/data/<pkg>/databases/msgstore.db 及同名 -wal/-shm",
+      "出现 /data/system/packages.xml、packages.list 或 appops.xml",
+      "出现 /data/tombstones/tombstone_00 与 signal 11 (SIGSEGV)",
+      "dumpsys usagestats 段出现 In-memory daily stats 与 package= 行",
+      "batterystats 段出现成对的 +screen / -screen 事件",
+      "时间列出现 13 位毫秒、16 位微秒或 2001/1601 起点的偏移值",
+      "备份产物头部为 ANDROID BACKUP 但 apps 段为空"
+    ],
+    "load_when": "拿到 Android 设备、物理镜像或 bugreport 备份，需要恢复应用数据库、解释 adb backup 为何失效、或把多源时间字段合并成一条 UTC 时间线时加载本文"
+  },
+  {
     "file": "forensics-android-logcat-cleanup.md",
     "title": "CTF Forensics - Android logcat/dropbox 清理",
     "categories": [
@@ -3675,6 +3700,31 @@
     "load_when": "题面给出 iTunes/Finder 本地备份目录或其中单个文件，需要判断备份是否被裁剪、Keychain 条目为何缺失、以及删除后还能从哪些残留里恢复时加载本文"
   },
   {
+    "file": "forensics-ios-forensics.md",
+    "title": "CTF Forensics - iOS 取证：备份解密、Manifest 与时间线",
+    "categories": [
+      "forensics"
+    ],
+    "topics": [
+      "Manifest.plist / Manifest.db / keybag 构成的三层解密链",
+      "Files 表的 fileID 派生与 NSKeyedArchiver blob 解包",
+      "sms.db 与 AddressBook 的号码归一化 join",
+      "DataUsage.sqlite 的 ZPROCESS 与 ZLIVEUSAGE 关联",
+      "已删短信的 freelist / WAL 恢复与多源时间线合并"
+    ],
+    "signals": [
+      "备份目录里有 `Manifest.plist`、`Manifest.db` 与两位十六进制子目录",
+      "`Manifest.db` 头部不是 `SQLite format 3`，或 `IsEncrypted` 为 true",
+      "`Manifest.plist` 里存在数百字节的 `BackupKeyBag` 与 40 字节的 `ManifestKey`",
+      "题面只给 `sms.db`、`AddressBook.sqlitedb`、`DataUsage.sqlite` 中的一个库",
+      "时间列是 9 位、13 位、16 位或 18 位数字，换算后落在 1970、1992 或 2055 年",
+      "`chat_message_join`、`ZLIVEUSAGE`、`MBFile`、`attributedBody` 等表名或类名出现",
+      "`-wal`、`-shm` 与主库一起给出，删除行只存在于未 checkpoint 的帧里",
+      "备份被裁剪成只剩清单，或行数与磁盘 blob 数明显对不上"
+    ],
+    "load_when": "题面给出 iOS 本地备份目录、单独一份 Manifest.db/Manifest.plist、keybag 二进制，或单个 sms.db/AddressBook/DataUsage 库时加载；用于判定备份是否加密并解出密钥链、从清单定位目标库与附件、把号码与联系人 join 起来、把多源时间戳并成一条可证伪的时间线"
+  },
+  {
     "file": "forensics-ios-sysdiagnose.md",
     "title": "CTF Forensics - iOS sysdiagnose 日志包分析（logarchive/tracev3/panic/analytics）",
     "categories": [
@@ -4025,29 +4075,6 @@
       "XMP 的 xmp:CreateDate 与 EXIF DateTimeDigitized 冲突，或 Software 标签被清空"
     ],
     "load_when": "遇到手机拍摄的图片/视频时间戳互相矛盾，需要判断是相机时钟漂移、编辑工具重写还是人为改 EXIF 造成时加载本文"
-  },
-  {
-    "file": "forensics-mobile.md",
-    "title": "CTF Forensics - 移动取证（Android / iOS）",
-    "categories": [
-      "forensics"
-    ],
-    "topics": [
-      "Android",
-      "iOS",
-      "ADB",
-      "iTunes 备份",
-      "SQLite",
-      "Manifest.db"
-    ],
-    "signals": [
-      "Android",
-      "iOS",
-      "APK",
-      "adb backup",
-      "iTunes"
-    ],
-    "load_when": "题目给手机镜像/备份/APK/IPA，需要还原聊天、位置、账号等数据。"
   },
   {
     "file": "forensics-netflow-sampling-evasion.md",
@@ -11237,7 +11264,7 @@
   },
   {
     "file": "pwn-browser-jsc.md",
-    "title": "CTF Pwn - JavaScriptCore 浏览器漏洞利用",
+    "title": "CTF Pwn - JavaScriptCore 漏洞利用：对象模型与利用原语",
     "categories": [
       "pwn",
       "browser"
@@ -11245,21 +11272,23 @@
     "topics": [
       "JavaScriptCore",
       "JSC",
+      "StructureID",
+      "Butterfly",
       "addrof",
       "fakeobj",
-      "butterfly",
       "DFG",
-      "wasm"
-    ],
-    "signals": [
-      "附件 .js + jsc",
-      "WebKit",
-      "Safari",
-      "%DebugPrint 不可用",
-      "类型混淆",
       "JIT"
     ],
-    "load_when": "题目给出 jsc/JavaScriptCore 二进制与 JS 脚本，要求通过引擎漏洞实现任意读写并执行命令。"
+    "signals": [
+      "jsc",
+      "JavaScriptCore",
+      "WebKit",
+      "Safari",
+      "butterfly",
+      "addrof",
+      "类型混淆"
+    ],
+    "load_when": "题目给出 jsc（JavaScriptCore）二进制、WebKit 构建或 Safari 漏洞环境，要求从 JS 层构造 addrof/fakeobj、任意读写或代码执行时加载。"
   },
   {
     "file": "pwn-browser-v8.md",
@@ -18453,7 +18482,7 @@
   },
   {
     "file": "reverse-dart-flutter.md",
-    "title": "CTF Reverse - Dart / Flutter 逆向",
+    "title": "CTF Reverse - Dart / Flutter 逆向：AOT snapshot、ObjectPool 与 blutter",
     "categories": [
       "reverse"
     ],
@@ -18463,7 +18492,8 @@
       "libapp.so",
       "blutter",
       "reFlutter",
-      "kernel_blob"
+      "kernel_blob",
+      "ObjectPool"
     ],
     "signals": [
       "libapp.so",
@@ -18472,7 +18502,7 @@
       "kernel_blob.bin",
       "Dart snapshot"
     ],
-    "load_when": "题目是 Flutter/Dart 应用，或需要在 libapp.so 中定位 Dart 函数与字符串。"
+    "load_when": "题目是 Flutter/Dart 应用，或需要在 libapp.so 中定位 Dart 函数、对象池与字符串。"
   },
   {
     "file": "reverse-dbi-dynamorio.md",
@@ -19240,27 +19270,27 @@
   },
   {
     "file": "reverse-electron-js.md",
-    "title": "CTF Reverse - Electron 应用逆向与 JS 解混淆",
+    "title": "CTF Reverse - Electron 应用逆向：asar、fuses 与运行时开关",
     "categories": [
       "reverse"
     ],
     "topics": [
       "Electron",
-      "asar",
+      "asar 容器",
       "electron fuses",
       "NODE_OPTIONS",
-      "javascript obfuscation",
-      "devtools"
+      "ASAR integrity",
+      "contextIsolation"
     ],
     "signals": [
       "app.asar",
       "resources/app",
       "Electron",
       "package.json",
-      "nodeIntegration",
-      "桌面应用"
+      "fuses",
+      "nodeIntegration"
     ],
-    "load_when": "题目给出 Electron 桌面程序、resources/app.asar 或大量混淆的 JS，需要提取源码、绕过校验或利用渲染进程。"
+    "load_when": "题目给出 Electron 桌面程序、resources/app.asar 或打包后的前端资源，需要解包、判断 fuses 限制、绕过运行时校验或定位主进程校验逻辑时加载。"
   },
   {
     "file": "reverse-elf-relocations.md",
@@ -19943,31 +19973,28 @@
   },
   {
     "file": "reverse-go-rust.md",
-    "title": "CTF Reverse - Go 与 Rust 二进制",
+    "title": "CTF Reverse - Go 与 Rust 二进制：判定、符号恢复与入口定位",
     "categories": [
       "reverse"
     ],
     "topics": [
-      "Go",
-      "Rust",
+      "Go 逆向",
+      "Rust 逆向",
       "gopclntab",
       "moduledata",
-      "GoReSym",
-      "rustc",
-      "mangling",
-      "panic"
+      "itab",
+      "Rust mangling",
+      "入口定位"
     ],
     "signals": [
       "Go build ID",
       "gopclntab",
-      "moduledata",
       "go1.",
       "rustc",
-      "cargo",
-      "panic",
-      "std::"
+      "core::panicking",
+      "itablink"
     ],
-    "load_when": "附件是 Go 或 Rust 编译的二进制，符号被裁剪/混淆，需要恢复函数名、类型信息或定位 main 逻辑。"
+    "load_when": "附件是 Go 或 Rust 编译产物（含 CGO/Tauri 混编），符号被 strip、需要恢复函数名并定位 main 与校验逻辑时加载。"
   },
   {
     "file": "reverse-godot-pck.md",
@@ -20252,7 +20279,7 @@
   },
   {
     "file": "reverse-ida-ghidra-automation.md",
-    "title": "CTF Reverse - IDA 与 Ghidra 自动化",
+    "title": "CTF Reverse - IDA 与 Ghidra 自动化：idalib、Hex-Rays 与 headless 流水线",
     "categories": [
       "reverse"
     ],
@@ -20589,18 +20616,17 @@
   },
   {
     "file": "reverse-jvm-bytecode.md",
-    "title": "CTF Reverse - JVM 字节码与 Java 程序",
+    "title": "CTF Reverse - JVM 字节码：class 结构、反编译与 Spring Boot 分层",
     "categories": [
       "reverse"
     ],
     "topics": [
       "Java",
-      "class file",
-      "CAFEBABE",
-      "JVM bytecode",
+      "class 文件",
+      "常量池",
+      "StackMapTable",
       "jadx",
       "CFR",
-      "ProGuard",
       "Spring Boot",
       "JNI"
     ],
@@ -20608,13 +20634,12 @@
       "CAFEBABE",
       ".class",
       ".jar",
-      ".war",
       "BOOT-INF",
-      "jadx",
-      "ProGuard",
-      "javap"
+      "常量池",
+      "javap",
+      "jadx"
     ],
-    "load_when": "附件是 .class/.jar/.war、Spring Boot fat jar 或 Android dex，需要反编译 JVM 字节码、去混淆或分析 JNI 调用。"
+    "load_when": "附件是 .class/.jar/.war、Spring Boot fat jar，或需要核对字节码版本、常量池、反编译失败原因、JNI 调用与重打包时加载。"
   },
   {
     "file": "reverse-jvm-languages.md",
@@ -22063,18 +22088,18 @@
   },
   {
     "file": "reverse-patching-keygen.md",
-    "title": "CTF Reverse - Patch、Keygen 与符号执行",
+    "title": "CTF Reverse - Patch 与 Keygen：符号执行、校验和修复与反调试绕过",
     "categories": [
       "reverse"
     ],
     "topics": [
-      "patching",
-      "keygen",
       "angr",
       "z3",
-      "constraint solving",
-      "anti-debug",
-      "integrity check"
+      "patch",
+      "keygen",
+      "checksum",
+      "反调试",
+      "frida"
     ],
     "signals": [
       "keygen",
@@ -22083,10 +22108,10 @@
       "z3",
       "checksum",
       "crc",
-      "anti-debug",
-      "license"
+      "IsDebuggerPresent",
+      "ptrace"
     ],
-    "load_when": "题目要求绕过校验、生成注册码/key、修复被篡改的二进制，或需要从校验逻辑提取约束求解输入。"
+    "load_when": "需要绕过输入校验、生成注册码、patch 二进制或修复校验和时加载，含 angr/z3 建模、反调试绕过与重打包流程。"
   },
   {
     "file": "reverse-pattern-matching.md",
@@ -24251,30 +24276,28 @@
   },
   {
     "file": "reverse-wasm-js.md",
-    "title": "CTF Reverse - WebAssembly 与 JavaScript 逆向",
+    "title": "CTF Reverse - WebAssembly 与 JavaScript：段结构、Emscripten 与字节码",
     "categories": [
       "reverse"
     ],
     "topics": [
       "WebAssembly",
-      "wasm",
-      "JavaScript",
-      "obfuscator.io",
-      "bytenode",
+      "wasm 段结构",
       "Emscripten",
-      "deobfuscation"
+      "WASI",
+      "bytenode",
+      "JS 混淆"
     ],
     "signals": [
       "\u0000asm",
       ".wasm",
       "wasm2wat",
-      "obfuscator.io",
-      "javascript-obfuscator",
+      "emscripten",
       "bytenode",
       ".jsc",
-      "emscripten"
+      "obfuscator.io"
     ],
-    "load_when": "附件是 .wasm、obfuscator.io 混淆的 JS、bytenode 的 .jsc，或网页题核心逻辑在前端，需要还原 WebAssembly/JavaScript 逻辑。"
+    "load_when": "附件是 .wasm、Emscripten 产物、WASI 模块或 bytenode 的 .jsc，需要还原段结构、定位导出函数、解混淆或跨版本加载字节码时加载。"
   },
   {
     "file": "reverse-wechat-miniprogram.md",
@@ -24746,6 +24769,30 @@
     "load_when": "目标出现上述信号、需要判断利用路线时加载本文"
   },
   {
+    "file": "web-api-authz.md",
+    "title": "CTF Web - REST API 攻击面与授权绕过",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "OpenAPI/Swagger 面发现",
+      "BOLA 与 BFLA 差分测试",
+      "批量赋值与绑定器差异",
+      "代理头与路径规范化绕过",
+      "授权矩阵对账"
+    ],
+    "signals": [
+      "swagger-ui",
+      "/v2/api-docs",
+      "openapi.json",
+      "X-HTTP-Method-Override",
+      "X-Forwarded-For",
+      "tenant_id",
+      "403 与 200 差分"
+    ],
+    "load_when": "题目出现 /api/ 前缀的 REST 接口、swagger/openapi 文档、多身份越权、PATCH 后角色变化或 401/403 行为不一致时加载。"
+  },
+  {
     "file": "web-api-gateway-kong-apisix.md",
     "title": "CTF Web - API 网关攻击面（Kong / APISIX / Envoy）",
     "categories": [
@@ -24767,30 +24814,28 @@
   },
   {
     "file": "web-api-graphql.md",
-    "title": "CTF Web - API、GraphQL 与批量赋值",
+    "title": "CTF Web - GraphQL 攻击面：内省、字段恢复与批量",
     "categories": [
       "web"
     ],
     "topics": [
-      "GraphQL",
-      "introspection",
-      "batching",
-      "IDOR",
-      "mass assignment",
-      "REST",
-      "Swagger"
+      "内省关闭后的字段恢复",
+      "别名批量与复杂度阈值",
+      "APQ 持久化查询绕过",
+      "graphql-ws 订阅与通道复用",
+      "指令与片段走私"
     ],
     "signals": [
-      "graphql",
-      "introspection",
       "/graphql",
-      "swagger",
-      "openapi",
-      "api/v1",
-      "mass assignment",
-      "idor"
+      "__schema",
+      "__typename",
+      "Cannot query field",
+      "PersistedQueryNotFound",
+      "connection_init",
+      "graphql-transport-ws",
+      "Did you mean"
     ],
-    "load_when": "题目是 API 服务（REST/GraphQL），有 schema 暴露、批量查询、隐藏参数或对象引用，需要未授权访问/越权/批量赋值。"
+    "load_when": "目标是单端点 JSON API，响应里出现 data 与 errors 两个顶层键，或题面提到 GraphQL、内省被关闭、需要按字段恢复 schema、用别名或批量放大请求次数、构造 APQ 持久化查询、连接 WebSocket 订阅时载入。"
   },
   {
     "file": "web-api-rate-limit-bypass.md",
@@ -25200,25 +25245,26 @@
   },
   {
     "file": "web-cache-poisoning.md",
-    "title": "Web 缓存投毒与缓存欺骗",
+    "title": "CTF Web - 缓存投毒：未键化输入、键归一化与缓存欺骗",
     "categories": [
       "web"
     ],
     "topics": [
       "缓存投毒",
-      "未键化输入",
-      "参数 cloaking",
-      "Fat GET",
-      "缓存欺骗"
+      "Web Cache Poisoning",
+      "未键化 header",
+      "缓存键归一化",
+      "缓存欺骗",
+      "CDN"
     ],
     "signals": [
-      "X-Forwarded-Host",
-      "X-Cache",
-      "cache key",
-      "cache poisoning",
-      "fat GET"
+      "响应头出现 X-Cache HIT 或 MISS",
+      "响应头出现 CF-Cache-Status 或 Age",
+      "静态资源响应带 Age 头",
+      "同一 URL 第二次请求变快",
+      "页面反射请求头内容"
     ],
-    "load_when": "目标前置 CDN/反向代理且响应头出现缓存命中标志，而请求头或参数会回显进响应时加载"
+    "load_when": "题目出现 CDN 缓存（X-Cache/Age/CF-Cache-Status）、页面反射 Host 或 X-Forwarded 头、或需要让「别人也收到被污染的响应」时，用本卡确认缓存键、找未键化输入并投毒。"
   },
   {
     "file": "web-cakephp.md",
@@ -25478,18 +25524,19 @@
   },
   {
     "file": "web-client-side-xss.md",
-    "title": "CTF Web - 客户端 XSS、CSP 与 DOM 攻击",
+    "title": "CTF Web - 客户端 XSS：CSP 绕过、DOM clobbering 与 mXSS",
     "categories": [
       "web"
     ],
     "topics": [
       "XSS",
       "CSP",
+      "strict-dynamic",
       "DOM clobbering",
-      "prototype pollution",
+      "原型链污染",
       "DOMPurify",
-      "Trusted Types",
-      "sandbox escape"
+      "mXSS",
+      "Trusted Types"
     ],
     "signals": [
       "xss",
@@ -25501,7 +25548,7 @@
       "postMessage",
       "trusted-types"
     ],
-    "load_when": "题目有用户输入回显、admin bot 访问、CSP 头或前端 HTML 渲染，需要 XSS/CSP 绕过/DOM clobbering/prototype pollution 拿 flag。"
+    "load_when": "题目有用户输入回显、admin bot 访问、CSP 头或前端 HTML 渲染，需要 XSS/CSP 绕过/DOM clobbering/原型链污染/mXSS 拿 flag 时加载。"
   },
   {
     "file": "web-cloud-doc-delivery.md",
@@ -25812,11 +25859,12 @@
   },
   {
     "file": "web-cors-misconfig.md",
-    "title": "CORS 配置错误利用",
+    "title": "CTF Web - CORS 配置错误：反射、null Origin 与缓存串号",
     "categories": [
       "web"
     ],
     "topics": [
+      "CORS",
       "Origin 反射",
       "null origin",
       "预检缓存",
@@ -25830,7 +25878,7 @@
       "预检请求",
       "Origin"
     ],
-    "load_when": "响应头出现 Access-Control-Allow-Origin 或需要跨域窃取带凭据的数据时"
+    "load_when": "响应头出现 Access-Control-Allow-Origin，或需要跨域读取带凭据的数据时。"
   },
   {
     "file": "web-crlf-injection.md",
@@ -25906,27 +25954,27 @@
     "load_when": "响应头出现 Content-Security-Policy、注入 HTML 后脚本不执行、题目给 nonce 或 report-uri 时。"
   },
   {
-    "file": "web-csrf-cors-xsleak.md",
-    "title": "CTF Web - CSRF / CORS / XS-Leak",
+    "file": "web-csrf.md",
+    "title": "CTF Web - CSRF：SameSite、Token 与 Origin 校验的失效面",
     "categories": [
       "web"
     ],
     "topics": [
       "CSRF",
-      "CORS",
-      "XS-Leak",
       "SameSite",
-      "postMessage",
-      "跨源侧信道"
+      "双提交 token",
+      "Origin 校验",
+      "登录 CSRF",
+      "JSON CSRF"
     ],
     "signals": [
-      "状态变更接口",
-      "Access-Control-Allow-Origin",
+      "CSRF",
+      "SameSite",
       "跨站请求",
-      "window.length",
-      "缓存探测"
+      "token",
+      "Origin"
     ],
-    "load_when": "题目有状态变更接口、CORS 配置、跨源读取，或需要用侧信道泄露跨站信息。"
+    "load_when": "题目存在状态变更接口（改密码/转账/绑定邮箱），且需要判断跨站请求能否携带凭据。"
   },
   {
     "file": "web-css-injection-exfil.md",
@@ -26583,7 +26631,7 @@
   },
   {
     "file": "web-file-inclusion-rce.md",
-    "title": "CTF Web - 文件包含与上传 RCE",
+    "title": "CTF Web - 文件包含到 RCE：filter chain、pearcmd 与日志投毒",
     "categories": [
       "web"
     ],
@@ -26591,10 +26639,11 @@
       "LFI",
       "RFI",
       "php://filter",
-      "log poisoning",
-      "upload bypass",
+      "filter chain",
+      "pearcmd",
+      "session.upload_progress",
       "phar",
-      "session"
+      "日志投毒"
     ],
     "signals": [
       "?file=",
@@ -26603,9 +26652,10 @@
       "require",
       "php://",
       "phar://",
-      "upload"
+      "pearcmd",
+      "access.log"
     ],
-    "load_when": "题目有 include/require 参数、文件上传、路径拼接，需要 LFI→RCE、filter chain、日志/session 注入或上传绕过。"
+    "load_when": "题目有 include/require 参数或路径拼接，需要 LFI→RCE、filter chain 无文件写 shell、pearcmd/session/日志注入或 phar 反序列化时加载。"
   },
   {
     "file": "web-file-upload-deep.md",
@@ -26635,19 +26685,20 @@
       "web"
     ],
     "topics": [
-      "文件上传",
-      "解析漏洞",
-      "PHAR",
-      ".htaccess",
-      "二次渲染",
-      "条件竞争"
+      "file upload",
+      "content-type bypass",
+      "extension blacklist",
+      "image polyglot",
+      "htaccess",
+      "phar"
     ],
     "signals": [
-      "upload",
-      "multipart",
-      "文件上传",
-      "图片马",
-      ".user.ini"
+      "上传点",
+      "头像上传",
+      "附件功能",
+      "白名单/黑名单",
+      "二次渲染",
+      "图片马"
     ],
     "load_when": "题目有上传点、头像/附件功能，或需要把上传文件变成 RCE/任意文件读取。"
   },
@@ -27119,6 +27170,29 @@
     "load_when": "在 JDK 15 以上的 Java Web 容器里遇到无法用 Class.forName 解释的驻留行为，需要在堆转储、类直方图与栈帧中辨认隐藏类承载的内存马时加载。"
   },
   {
+    "file": "web-host-header-injection.md",
+    "title": "CTF Web - Host 头注入：虚拟主机、绝对 URI 与链接投毒",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "Host 头",
+      "虚拟主机",
+      "密码重置投毒",
+      "X-Forwarded-Host",
+      "缓存投毒",
+      "绝对 URI"
+    ],
+    "signals": [
+      "Host",
+      "X-Forwarded-Host",
+      "虚拟主机",
+      "密码重置",
+      "绝对 URI"
+    ],
+    "load_when": "题目出现重置链接、重定向、虚拟主机路由或 CDN 回源，需要判断 Host/X-Forwarded-Host 是否被信任。"
+  },
+  {
     "file": "web-http-method-override.md",
     "title": "HTTP 方法覆盖与动词篡改",
     "categories": [
@@ -27508,33 +27582,28 @@
   },
   {
     "file": "web-java-spring.md",
-    "title": "CTF Web - Java/Spring 表达式与反序列化",
+    "title": "CTF Web - Java/Spring 表达式、反序列化与利用链选型",
     "categories": [
       "web"
     ],
     "topics": [
-      "Spring Boot",
-      "SpEL",
-      "OGNL",
-      "log4j2",
-      "fastjson",
-      "Jackson",
-      "Shiro",
-      "JNDI",
-      "内存马"
+      "Spring4Shell 与 DataBinder 属性路径",
+      "SpEL 注入与 Spring Cloud 路由表达式",
+      "Actuator 写入口与配置劫持",
+      "Shiro rememberMe 与 fastjson autoType 门槛",
+      "ysoserial 链选择与 JDK 版本上限"
     ],
     "signals": [
-      "spring",
-      "actuator",
-      "spel",
-      "ognl",
-      "log4j",
-      "fastjson",
-      "jackson",
-      "shiro",
-      "rememberMe"
+      "Whitelabel Error Page",
+      "/actuator/env",
+      "class.module.classLoader",
+      "rememberMe=deleteMe",
+      "spring.cloud.function.routing-expression",
+      "autoType is not support",
+      "${jndi:ldap",
+      "aced0005"
     ],
-    "load_when": "题目是 Spring Boot/Java Web、有 Actuator/SpEL/OGNL 参数、Cookie 有 rememberMe、JSON 反序列化或日志注入，需要 RCE/读文件。"
+    "load_when": "题目响应头出现 Apache-Coyote 或 Whitelabel Error Page、能访问 /actuator、Cookie 带 rememberMe、JSON 接口报 autoType、日志行里出现 ${jndi: 时加载：按版本与运行时在 SpEL、绑定、反序列化、JNDI 四条面之间选型，并判断哪条链真能落地。"
   },
   {
     "file": "web-java-webflux-memshell.md",
@@ -27970,26 +28039,27 @@
   },
   {
     "file": "web-laravel.md",
-    "title": "Laravel 渗透与 CTF 利用",
+    "title": "CTF Web - Laravel 利用链：APP_KEY、Ignition 与反序列化",
     "categories": [
       "web"
     ],
     "topics": [
-      "APP_KEY 与反序列化",
-      "Ignition debug",
-      "env 泄露",
-      "签名 URL",
-      "队列与命令执行面"
+      "APP_KEY 与 Crypt 载荷格式",
+      "CVE-2021-3129 Ignition debug RCE",
+      ".env 泄露与配置面",
+      "session 伪造与签名 URL",
+      "phpggc 链选型与队列反序列化"
     ],
     "signals": [
       "laravel_session",
       "XSRF-TOKEN",
-      "_ignition",
-      "APP_KEY",
-      "storage/logs",
-      "artisan"
+      "_ignition/health-check",
+      "APP_KEY=base64:",
+      "storage/logs/laravel.log",
+      "Whoops",
+      "phpggc"
     ],
-    "load_when": "目标出现 laravel_session cookie、XSRF-TOKEN、Ignition 报错页或 .env 泄露迹象，需要评估反序列化、debug 模式与签名 URL 利用面时使用。"
+    "load_when": "目标出现 laravel_session/XSRF-TOKEN cookie、Ignition 报错页、_ignition 路由或 .env 泄露迹象，需要判断能否用 APP_KEY 重加密 cookie、伪造服务端 session、生成签名 URL，或评估 CVE-2021-3129、队列 payload 反序列化与 phpggc 链选型时加载。"
   },
   {
     "file": "web-legit-hosting-abuse.md",
@@ -28507,18 +28577,18 @@
   },
   {
     "file": "web-node-python-rce.md",
-    "title": "CTF Web - Node 与 Python 服务端 RCE",
+    "title": "CTF Web - Node 与 Python 服务端 RCE：vm 逃逸、模板注入与反序列化",
     "categories": [
       "web"
     ],
     "topics": [
-      "Node.js",
-      "prototype pollution",
+      "Node.js vm",
+      "原型链污染",
       "EJS",
       "Pug",
-      "Flask",
-      "Werkzeug",
-      "Django",
+      "Flask session",
+      "Werkzeug PIN",
+      "Jinja2 SSTI",
       "pickle",
       "PyYAML"
     ],
@@ -28590,20 +28660,22 @@
       "web"
     ],
     "topics": [
-      "NoSQL 注入",
-      "MongoDB",
-      "LDAP 注入",
-      "XPath 注入",
-      "盲注"
+      "MongoDB 操作符注入与四类 payload",
+      "$where 的 JS 上下文与时间盲注",
+      "LDAP RFC 4515 过滤器注入与 AD 属性",
+      "XPath 谓词闭合与位置谓词",
+      "与 SQL 注入的检测差异"
     ],
     "signals": [
-      "MongoDB",
-      "$ne",
-      "LDAP",
-      "XPath",
-      "登录绕过"
+      "{\"$ne\":null} 被当成对象接受",
+      "?id[$ne]=1 结果集变化",
+      "$where 报错或延迟",
+      "LDAPException / invalid filter",
+      "XPathException / XPST0003",
+      "登录判定等于「查到文档」",
+      "单引号不报错但引号报错"
     ],
-    "load_when": "题目使用 MongoDB/LDAP/XPath，或 SQL 注入无效但输入被拼进查询时。"
+    "load_when": "目标是 MongoDB/Express/Mongoose、LDAP 目录登录或 XPath 拼接查询，出现 `$` 操作符、方括号参数名、目录服务报错，或 SQL 注入打不动但输入明显被拼进查询结构时加载。"
   },
   {
     "file": "web-nuxt-remix-sveltekit.md",
@@ -28993,6 +29065,32 @@
     "load_when": "目标为 Windows + PHP-CGI/XAMPP 环境，出现 php-cgi.exe 暴露、?%ADd+allow_url_include 类怪 URL，或需要在 Web 题中构造 PHP 配置注入 RCE 时。"
   },
   {
+    "file": "web-php-fileless-rce.md",
+    "title": "CTF Web - PHP 无文件落地原语：filter chain / pearcmd / CGI / session",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "php://filter chain 的逐字符构造原理与可用编码对",
+      "filter chain 长度预算：目标串字节数到 URL 长度的换算",
+      "pearcmd.php 的 argv 注入、加号切分与失败分支",
+      "Windows PHP-CGI CVE-2024-4577 的 best-fit 三重门",
+      "session.upload_progress 落盘、sess_ 前缀与 GC 窗口",
+      "php://input、日志投毒与临时文件竞争的兜底选型"
+    ],
+    "signals": [
+      "存在 include/require 且参数可控，但没有任何上传点与写文件能力",
+      "phpinfo 里 allow_url_include=Off 而 include 点仍然存在",
+      "报错暴露 Failed opening '/usr/local/lib/php/pearcmd.php' 之类 pear 路径",
+      "响应头 Server 为 Apache/2.4.x (Win64) 且 PHP 版本在 8.3.7 及以下",
+      "phpinfo 中 register_argc_argv 为 On，或 session.upload_progress.enabled 为 On",
+      "include 参数被自动追加 .php 后缀，或前面拼了固定目录前缀",
+      "上传接口没有回显，但 Set-Cookie 带 PHPSESSID 且响应明显变慢",
+      "WAF 拦截 php://filter、convert. 或 base64 等关键字"
+    ],
+    "load_when": "目标是 PHP 的 include 点、又没有可写的落地路径时加载：要在 filter chain、pearcmd、Windows CGI 与 session.upload_progress 之间做选型与长度/时序预算，或需要判断某条原语为什么失败、报错落在哪一层时"
+  },
+  {
     "file": "web-php-fpm-fastcgi.md",
     "title": "CTF Web - PHP-FPM 与 FastCGI 攻击",
     "categories": [
@@ -29017,29 +29115,6 @@
       "?file="
     ],
     "load_when": "题目是 Nginx + PHP-FPM、出现 LFI/上传/SSRF，或内网有 9000/php-fpm socket 时加载。"
-  },
-  {
-    "file": "web-php-frameworks.md",
-    "title": "CTF Web - PHP 框架与语言特性利用",
-    "categories": [
-      "web"
-    ],
-    "topics": [
-      "ThinkPHP",
-      "Laravel",
-      "PHP filter chain",
-      "pearcmd",
-      "PHP-CGI",
-      "反序列化"
-    ],
-    "signals": [
-      "ThinkPHP",
-      "Laravel",
-      "APP_KEY",
-      "pearcmd.php",
-      "php://filter"
-    ],
-    "load_when": "题目是 PHP 框架/CMS，或已有 LFI 需要升级为 RCE，或需要框架反序列化链。"
   },
   {
     "file": "web-php-session-upload-progress.md",
@@ -29389,33 +29464,6 @@
       "8088 /ksql"
     ],
     "load_when": "目标暴露 15672 管理台、8083 Kafka Connect、8088 ksqlDB，或响应含 RabbitMQ/Kafka 特征时加载"
-  },
-  {
-    "file": "web-race-cache-host.md",
-    "title": "CTF Web - 竞态、缓存与 Host 头",
-    "categories": [
-      "web"
-    ],
-    "topics": [
-      "race condition",
-      "TOCTOU",
-      "cache poisoning",
-      "host header",
-      "CORS",
-      "request smuggling",
-      "session fixation"
-    ],
-    "signals": [
-      "race",
-      "coupon",
-      "balance",
-      "cache",
-      "X-Forwarded-Host",
-      "Host",
-      "CORS",
-      "Transfer-Encoding"
-    ],
-    "load_when": "题目有优惠券/余额/限次、CDN 缓存、密码重置、跨域配置或反向代理，需要竞态、缓存投毒、Host 注入或请求走私。"
   },
   {
     "file": "web-rasp-memshell-bypass.md",
@@ -29953,7 +30001,7 @@
   },
   {
     "file": "web-single-packet-race.md",
-    "title": "单包竞态（limit overrun）：last-byte sync 与 HTTP/2 单包并发",
+    "title": "CTF Web - 单包竞态：last-byte sync 与 HTTP/2 单包并发",
     "categories": [
       "web"
     ],
@@ -29962,7 +30010,8 @@
       "单包攻击",
       "HTTP/2 并发 stream",
       "Turbo Intruder",
-      "TOCTOU"
+      "TOCTOU",
+      "last-byte sync"
     ],
     "signals": [
       "同一毫秒内出现多个等价响应",
@@ -29971,7 +30020,7 @@
       "写接口响应时间极短（无锁、无事务）",
       "并发请求中部分返回业务错误"
     ],
-    "load_when": "题目出现\"只能兑换一次/余额不足/只能领一次\"的限制，且目标是单台服务器（无代理层）时，用本卡把请求压进同一个 TCP 包打穿竞态窗口。"
+    "load_when": "题目出现「只能兑换一次/余额不足/只能领一次」的限制，且目标是单台服务器（无代理层）时，用本卡把请求压进同一个 TCP 包打穿竞态窗口。"
   },
   {
     "file": "web-slow-chunked-bypass.md",
@@ -31408,27 +31457,28 @@
   },
   {
     "file": "web-thinkphp.md",
-    "title": "CTF Web - ThinkPHP 5.0/5.1/6.x RCE 与 SQL 注入",
+    "title": "CTF Web - ThinkPHP 版本矩阵与 RCE/SQLi 利用链",
     "categories": [
       "web"
     ],
     "topics": [
-      "ThinkPHP 指纹与定版",
+      "ThinkPHP 版本定版与入口探测",
       "5.0.x 变量覆盖 RCE",
-      "兼容模式任意方法调用",
-      "ThinkPHP SQL 注入",
-      "6.x 多语言文件包含",
+      "5.x 兼容模式任意方法调用",
+      "5.1.x SQL 注入（parseWhere/parseOrder/parseField）",
+      "6.0.x 多语言 lang 文件包含",
       "runtime 日志与调试泄露"
     ],
     "signals": [
       "X-Powered-By: ThinkPHP",
-      "?s=/index/index",
-      "/index.php?s=captcha",
-      "invokefunction",
-      "think_lang",
-      "runtime/log"
+      "?s=/index/index 兼容模式可用",
+      "/index.php?s=captcha 返回验证码图片",
+      "invokefunction 报控制器不存在",
+      "think_lang cookie 或 ?lang= 改变页面语言",
+      "runtime/log 目录可直读",
+      "异常页出现 [ SQL ] 或 [ TRACE ] 段"
     ],
-    "load_when": "目标出现 `?s=` 兼容模式路由、`X-Powered-By` 含 ThinkPHP 或 ThinkPHP 风格错误页，需要定版本并选 RCE、SQL 注入或文件包含路线时。"
+    "load_when": "目标出现 ?s= 兼容模式路由、X-Powered-By 含 ThinkPHP 或 ThinkPHP 风格异常页，需要先钉版本再选 RCE、SQL 注入或 lang 文件包含路线时。"
   },
   {
     "file": "web-tls-mtls-sni.md",
@@ -32362,6 +32412,29 @@
       "wp-config"
     ],
     "load_when": "目标出现 wp-content/wp-json/wp-login.php 等 WordPress 特征，需要枚举版本、插件或找上传/爆破/配置泄露入口时使用。"
+  },
+  {
+    "file": "web-xs-leak.md",
+    "title": "CTF Web - XS-Leak：跨站侧信道与逐字符读取",
+    "categories": [
+      "web"
+    ],
+    "topics": [
+      "XS-Leak",
+      "跨站侧信道",
+      "frame counting",
+      "缓存探测",
+      "CORB",
+      "ORB"
+    ],
+    "signals": [
+      "XS-Leak",
+      "侧信道",
+      "frame counting",
+      "缓存",
+      "onload"
+    ],
+    "load_when": "目标有跨站不可读的敏感状态（token、搜索结果、登录态），需要通过事件/计时/缓存差异逐字符推断。"
   },
   {
     "file": "web-xslt-injection.md",

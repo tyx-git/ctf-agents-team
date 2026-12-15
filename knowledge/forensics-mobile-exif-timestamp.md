@@ -25,7 +25,7 @@ load_when: "遇到手机拍摄的图片/视频时间戳互相矛盾，需要判�
 > **最后更新**：2026-12-14
 > **覆盖**：EXIF 四个时间字段与子秒/时区扩展、IFD 序列化破绽、缩略图与 MakerNote 的独立证据面、文件系统与 MediaStore 及云端的三方对账、重编码检测。
 > **参考**：CIPA Exif 规范、ExifTool 标签字典、Android MediaStore 与 MediaProvider 文档、XMP 规范，链接见文末。
-> **边界**：本文只写「媒体时间戳如何被改、改完在哪里露馅、如何反推编辑顺序」；音视频容器内的 pts/时长异常见 `knowledge/misc-audio-video-forensics`，移动端整体取证面与镜像层级见 `knowledge/forensics-mobile`。
+> **边界**：本文只写「媒体时间戳如何被改、改完在哪里露馅、如何反推编辑顺序」；音视频容器内的 pts/时长异常见 `knowledge/misc-audio-video-forensics`，移动端整体取证面与镜像层级见 `knowledge/forensics-android-forensics` 与 `knowledge/forensics-ios-forensics`。
 
 **目录**
 

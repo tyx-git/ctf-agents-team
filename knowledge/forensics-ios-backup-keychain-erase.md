@@ -25,7 +25,7 @@ load_when: "题面给出 iTunes/Finder 本地备份目录或其中单个文件�
 > **最后更新**：2026-12-14
 > **覆盖**：备份目录结构、行/blob 对账、Keychain 边界、删除后的恢复面、iCloud 侧缺口
 > **参考**：Apple 平台安全文档的 Keychain 与备份章节、备份解密工具实现、SQLite 取证方法
-> **边界**：与 `forensics-ios-sysdiagnose` 分工——那篇读设备侧诊断归档，本篇只读宿主上的备份目录；与 `forensics-mobile` 分工——那篇做移动端通用时间线与跨源取证
+> **边界**：与 `forensics-ios-sysdiagnose` 分工——那篇读设备侧诊断归档，本篇只读宿主上的备份目录；与 `forensics-ios-forensics` 分工——那篇做 iOS 全量取证面、跨库时间线与镜像层级
 
 **目录**
 

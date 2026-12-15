@@ -20,10 +20,11 @@ load_when: 题目比较哈希/MAC、要求两个不同输入同哈希，或存�
 
 # CTF Crypto - 哈希碰撞与长度扩展
 
-> **适用版本**: MD5、SHA-1、SHA-256、CRC32、PHP 弱比较
-> **最后更新**: 2026-11-29
-> **覆盖**: MD5/SHA-1 碰撞、长度扩展攻击、HMAC 误用、生日/截断碰撞、魔术哈希、工具链
-> **参考**: corkami/collisions、fastcoll、hashpump/hlextend
+> **适用版本**: fastcoll、hashclash、hlextend、hashpump、Python 3.12（2026）
+> **最后更新**: 2026-12-14
+> **覆盖**: MD5 选择前缀碰撞、SHA-1 SHAttered、secret||msg 长度扩展、HMAC 误用、PHP 0e 魔术哈希、CRC32 线性伪造
+> **参考**: corkami/collisions、fastcoll、SHAttered、hlextend、PHP 弱比较文档
+> **边界**: 碰撞的构造原理与分组密码结构见 `knowledge/crypto-block-ciphers.md`，口令爆破与 hashcat 模式见 `knowledge/misc-password-cracking.md`
 
 ## Table of Contents
 
@@ -179,31 +180,126 @@ CRC32 线性，可构造同 CRC 不同内容（用于 ZIP/PNG 校验）：
 
 ## 攻击链与解题流程
 
-### Step 1：确认算法与用法
+### Step 1：确认算法与 MAC 构造
 
-源码/响应/长度。
+**前置条件**：题目比较两个哈希/MAC，或服务端用 `hash(secret + msg)` 做签名。
 
-### Step 2：判断攻击类型
+**命令**：
 
-| 条件 | 攻击 |
-| --- | --- |
-| 两输入同哈希 | 碰撞 |
-| `hash(secret+msg)` | 长度扩展 |
-| 截断比较 | 生日 |
-| PHP `==` | 魔术哈希/数组 |
-| 文件校验 | 格式碰撞 |
+```python
+import hashlib
+print(hashlib.md5(b'a').hexdigest())
+print(len(hashlib.md5(b'').digest()))        # 16 字节 / 32 hex
+# 判定构造：拿到源码或从长度反推
+# md5(secret+msg)  -> 长度扩展（Merkle–Damgård）
+# md5(msg+secret)  -> 长度扩展失效，改碰撞或截断
+# hmac(key,msg)    -> 实现正确则不可扩展
+```
 
-### Step 3：构造 payload
+先分清三件事：算法（MD5/SHA-1/SHA-256/CRC32）、拼接顺序（`secret||msg` 才能扩展）、比较方式（`==`/`===`/`substr`/二进制比较）。`==` 在 PHP 里会把 `0e` 开头的字符串当科学计数法，是魔术哈希的入口；`hash_equals` 才是安全比较。若响应里直接回显哈希，可用来验证每条 payload 是否按预期生效，先本地复现再打远程。
 
-- 碰撞：fastcoll/corkami。
-- 长度扩展：hashpump/hlextend。
-- 魔术哈希：现成字符串。
+**预期输出**：算法与拼接顺序、可扩展性判定、已知哈希值。
 
-### Step 4：验证
+**失败分支**：① 是 HMAC 正确实现 → 放弃扩展，转密钥长度/弱密钥；② `secret` 在末尾 → 扩展无效，转选择前缀碰撞；③ 哈希被截断到 8 位 → 转生日攻击。
 
-本地先跑通，再打远程（注意 URL 编码/二进制传输）。
+### Step 2：长度扩展：补齐 glue padding 再追加
+
+**前置条件**：`hash(secret || msg)` 且已知 `secret` 长度（或可爆破 1–64）。
+
+**命令**：
+
+```bash
+hashpump -s <原签名hex> -d 'user=guest' -a '&admin=1' -k 16
+```
+
+```python
+import hlextend
+h = hlextend.new('sha1')
+sig = bytes.fromhex('...')                 # 原签名
+msg = b'user=guest'
+new = h.extend(b'&admin=1', msg, 16, sig)  # secret 长度 16
+print(new)                                  # 含 glue padding 的新消息
+print(h.hexdigest())                        # 新消息的签名
+```
+
+原理：MD5/SHA-1/SHA-256 都是 Merkle–Damgård 结构，内部状态就是哈希值本身。给定 `H(secret||msg)`，把该哈希当作初始状态、从 `len(secret)+len(msg)` 的位置继续压缩 `append`，中间必须补上原始消息的 glue padding（`0x80` + 若干 `0x00` + 64 位长度），服务端重新计算 `hash(secret || msg || glue || append)` 时正好得到同一个签名。关键细节：`secret` 长度未知就爆破 1–64，每个长度对应不同的 glue 长度，逐个试；glue padding 里有 `\x00`，HTTP 传输要走 `--data-binary`/URL 编码，否则被截断。
+
+**预期输出**：带 glue 的新消息 + 对应签名，服务端校验通过。
+
+**失败分支**：① 所有 secret 长度都失败 → 构造不是 `secret||msg`，回 Step 1；② 服务端拒绝二进制 → 改 base64 通道或换碰撞路线；③ 签名仍不对 → padding 长度位算错（按比特数而非字节数）。
+
+### Step 3：MD5 选择前缀碰撞与 SHA-1 SHAttered
+
+**前置条件**：要求「两段不同内容、同一哈希」，且能控制消息前缀。
+
+**命令**：
+
+```bash
+# 选择前缀碰撞：两个文件共享 prefix，碰撞块不同
+fastcoll -p prefix.bin -o a.bin b.bin
+md5sum a.bin b.bin
+# 需要「内容不同但都合法」时用 hashclash 的 UniColl（同前缀不同后缀）
+```
+
+```python
+from binascii import hexlify
+data = open('a.bin','rb').read()
+print(len(data), data[:32].hex())
+```
+
+fastcoll 生成的是 128 字节的碰撞块，两个文件在第 19 字节附近不同但 MD5 相同；`-p` 把任意前缀拼进两个文件，所以「同一前缀 + 不同后文」可以做到。若题目比较的是「上传的 PDF 与展示的 PDF」，用 SHAttered 的两个 PDF（同 SHA-1 不同内容）；若比较的是文件后缀/格式，用 corkami 的格式碰撞（同 MD5 的 PNG/ZIP 对）。传输二进制时全程用 base64 或 `--data-binary`，`curl -d` 会在 `\x00` 处截断。
+
+**预期输出**：两个哈希相同、内容不同的文件；服务端接受。
+
+**失败分支**：① 前缀受限 → 用 UniColl 的同前缀变体；② SHA-256 要求碰撞 → 现实不可行，转长度扩展或逻辑漏洞；③ 上传被内容检测 → 用格式碰撞（polyglot）让两边都能解析。
+
+### Step 4：魔术哈希、弱比较与 CRC32 线性
+
+**前置条件**：PHP `==` 比较、截断比较，或 CRC32 校验可被改写。
+
+**命令**：
+
+```php
+var_dump('0e462097431906509019562988736854' == '0e830400451993494058024219903391'); // true
+var_dump(md5('240610708'));   // 0e462097431906509019562988736854
+```
+
+```python
+# CRC32 线性：crc(x) 是 GF(2) 上的线性映射，可解出 4 字节修正量
+import zlib, itertools
+def crc32(b): return zlib.crc32(b) & 0xffffffff
+target = 0xdeadbeef
+base = b'A' * 16
+# 对 32 个比特位分别翻转，构造 32x32 影响矩阵，解线性方程组
+```
+
+PHP 的 `==` 对「数字字符串」做数值比较：两个 `0e` 开头的 MD5 都等于 0，`240610708` 与 `QNKCDZO` 是经典组合；PHP 8 收紧了「字符串 vs 数字」但两个纯数字字符串之间仍是数值比较，所以 `0e` 对 `0e` 仍成立。数组绕过（`md5([]) === null`）、`hash_equals` 的时序侧信道是相邻题型。CRC32 是线性的：`crc(a⊕b) = crc(a)⊕crc(b)`（等长、同初值），所以能通过解 32×32 的 GF(2) 方程组把任意 4 字节改成目标 CRC，常用于「改文件内容但保留校验值」。
+
+**预期输出**：`true` 的比较结果、CRC 匹配的伪造文件。
+
+**失败分支**：① `===` 严格比较 → 魔术哈希失效，转碰撞；② CRC 带初值/长度参与 → 线性关系破坏，回到暴力 4 字节；③ `hash_equals` → 无侧信道，放弃。
+
+### Step 5：本地验证与远程交付
+
+**前置条件**：payload 已构造，准备打远程。
+
+**命令**：
+
+```bash
+# 本地先按服务端逻辑复算
+python -c "import hashlib;print(hashlib.md5(b'secret'+open('new.bin','rb').read()).hexdigest())"
+# 二进制安全传输
+curl -s --data-binary @new.bin http://target/api -H 'Content-Type: application/octet-stream'
+```
+
+验证清单：本地复算的哈希与预期一致；glue padding 长度按比特算（`len*8`）；远程传输后服务端收到的字节数等于本地文件大小；比较函数确认是 `==` 而非 `===`。远程失败时优先怀疑编码（URL/base64/表单）与截断（`\x00`、`&`、`=`），其次才是碰撞本身。
+
+**预期输出**：远程返回 flag 或「认证通过」。
+
+**失败分支**：① 字节数不符 → 传输层截断，改 base64；② 哈希不符 → secret 长度猜错，重跑 1–64；③ 被 WAF 拦 → 拆分请求或换字段。
 
 ## 常见变体与绕过
+
 
 - **secret 长度未知**：爆破 1–64。
 - **append 需 URL 编码**：注意 `&`/`=`。
@@ -211,9 +307,25 @@ CRC32 线性，可构造同 CRC 不同内容（用于 ZIP/PNG 校验）：
 - **双重哈希**：`md5(md5(x))` 仍可用碰撞。
 - **加盐**：盐在末尾时长度扩展失效。
 - **HMAC 正确实现**：转攻密钥长度/弱密钥。
+- **secret 长度未知**：1–64 全爆破，每条对应不同 glue。
+- **append 含特殊字符**：`&`/`=`/`\x00` 必须 URL 编码或 base64。
+- **二进制安全**：`--data-binary`、`files=` 上传，别用 `-d`。
+- **双重哈希**：`md5(md5(x))` 仍可用同一碰撞块。
 
 ## 工具与脚本模板
 
+- **fastcoll**：MD5 选择前缀碰撞。
+- **hashclash**：UniColl/生日碰撞变体。
+- **hlextend / hashpump**：长度扩展。
+- **corkami/collisions**：格式碰撞 polyglot。
+- **SHAttered 样本**：SHA-1 碰撞 PDF。
+- **hashcat**：口令类哈希（配套 `misc-password-cracking`）。
+- **PHP CLI**：本地验证弱比较。
+- **zlib.crc32**：CRC32 线性伪造。
+- **SageMath**：GF(2) 线性方程求解。
+- **xxd/binwalk**：碰撞块字节对比。
+- **Burp**：二进制请求改包。
+- **Python hashlib**：复算与回归。
 ### fastcoll
 
 ```bash
@@ -262,6 +374,9 @@ QNKCDZO    -> 0e830400451993494058024219903391
 | 碰撞文件被检测 | 内容校验 | 用选择前缀碰撞 |
 | PHP 版本差异 | 魔术哈希失效 | PHP 8 `==` 仍对数字字符串 |
 | 忽略 HMAC | 扩展无效 | 确认不是 HMAC |
+| 忘了 glue padding | 扩展签名不对 | 补 `0x80`+零+64 位长度 |
+| 用 `curl -d` 传二进制 | 在 `\x00` 截断 | 改 `--data-binary` |
+| 把 HMAC 当 `secret||msg` | 扩展无效 | 先确认实现 |
 
 ## 进阶方向
 
@@ -272,9 +387,13 @@ QNKCDZO    -> 0e830400451993494058024219903391
 
 ## 参考来源
 
-- [corkami/collisions](https://github.com/corkami/collisions) — 访问于 2026-11-29
-- [fastcoll](https://github.com/brimstone/fastcoll) — 访问于 2026-11-29
-- [hlextend](https://github.com/stephenbradshaw/hlextend) — 访问于 2026-11-29
-- [hlextend（长度扩展）](https://github.com/stephenbradshaw/hlextend) — 访问于 2026-11-29
-- [SHAttered](https://shattered.io/) — 访问于 2026-11-29
-- [MD5 碰撞维基](https://en.wikipedia.org/wiki/MD5#Collision_vulnerabilities) — 访问于 2026-11-29
+- [corkami/collisions](https://github.com/corkami/collisions) — 访问于 2026-12-14
+- [fastcoll](https://github.com/brimstone/fastcoll) — 访问于 2026-12-14
+- [hashclash](https://github.com/cr-marcstevens/hashclash) — 访问于 2026-12-14
+- [hlextend](https://github.com/stephenbradshaw/hlextend) — 访问于 2026-12-14
+- [SHAttered](https://shattered.io/) — 访问于 2026-12-14
+- [MD5 碰撞维基](https://en.wikipedia.org/wiki/MD5#Collision_vulnerabilities) — 访问于 2026-12-14
+- [Length extension 百科](https://en.wikipedia.org/wiki/Length_extension_attack) — 访问于 2026-12-14
+- [PHP 类型比较表](https://www.php.net/manual/en/types.comparisons.php) — 访问于 2026-12-14
+- [CRC32 线性](https://en.wikipedia.org/wiki/Cyclic_redundancy_check) — 访问于 2026-12-14
+- [ctf-wiki 哈希](https://ctf-wiki.org/crypto/hash/) — 访问于 2026-12-14
