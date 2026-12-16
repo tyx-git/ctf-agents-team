@@ -170,6 +170,38 @@ def test_evaluate_generation_query_reruns_sampled_faithfulness(
     assert client.calls == 5
 
 
+def test_repeat_sampling_uses_same_normalized_answer(tmp_path: Path) -> None:
+    retriever = _retriever(tmp_path)
+    markdown_answer = "**ROP 链可用 `one_gadget` 收紧** [1]，canary 先泄露 [2]。"
+    client = AnsweringClient({prompts.ANSWER_SYSTEM: markdown_answer})
+    query_id = next(
+        f"q{index}" for index in range(100) if metrics_module._repeat_target(f"q{index}")
+    )
+
+    outcome = evaluate_generation_query(
+        _row(query_id),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        metrics=("faithfulness",),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    claim_payloads = [
+        payload
+        for payload in client.payloads
+        if payload[0]["content"] == prompts.CLAIM_SYSTEM
+    ]
+    assert len(claim_payloads) == 2
+    assert claim_payloads[0] == claim_payloads[1]
+    user_text = claim_payloads[0][1]["content"]
+    assert "**" not in user_text
+    assert "`" not in user_text
+    # 只改判分输入：报告里的答案仍是模型原文。
+    assert outcome.answer == markdown_answer
+
+
 def test_evaluate_generation_query_skips_repeat_for_other_queries(
     tmp_path: Path,
 ) -> None:

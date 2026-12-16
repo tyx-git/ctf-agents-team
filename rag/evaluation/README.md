@@ -365,7 +365,8 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 - **context_precision 是排序敏感 AP**：同样 2 条有用证据，排在第 1、2 位与第 9、10
   位得分不同（旧口径的 `useful / 证据数` 对位置不敏感）。
 - **重复一致性**：按 `sha1(query_id)` 确定性抽取 10% 的可回答题，对 faithfulness 用
-  `use_cache=False` 再判一次，报告 `faithfulness_gap_mean/max`；抽样是确定性的，
+  `use_cache=False` 再判一次，报告 `faithfulness_gap_mean/max`；两次判定使用同一份
+  `plain_text` 归一化输入，gap 只反映 judge 抖动，不含 Markdown 格式差异。抽样是确定性的，
   重跑结果可复现，且不会因缓存掩盖 judge 抖动。
 - 拒答率附 **Wilson 95% 区间**：30 条样本下 0.933 的区间约 0.79–0.99，避免把
   小样本比例当成精确值。

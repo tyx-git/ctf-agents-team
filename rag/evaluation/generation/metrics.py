@@ -607,7 +607,7 @@ def evaluate_generation_query(
                         "faithfulness-repeat",
                         lambda: judge_faithfulness(
                             judge,
-                            generated.answer,
+                            answer_plain,
                             bundle.text,
                             use_cache=False,
                         ),
