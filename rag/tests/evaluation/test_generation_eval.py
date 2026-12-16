@@ -455,6 +455,35 @@ def test_judge_prompts_receive_plain_answer_text(tmp_path: Path) -> None:
     assert "one_gadget" in by_system[prompts.CLAIM_SYSTEM]
 
 
+def test_correctness_reference_keeps_angle_brackets(tmp_path: Path) -> None:
+    """参考答案里的 <abi>/<pkg> 是技术占位符，归一化不能掉词。"""
+
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient()
+    row = {
+        **_row(),
+        "reference_answer": "类文件位于 lib/<abi>/ 下，导出名是 <pkg>。",
+    }
+
+    evaluate_generation_query(
+        row,
+        retriever,
+        client,
+        judge=Judge(client=client),
+        metrics=("correctness",),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    correctness_user = next(
+        messages[-1]["content"]
+        for messages in client.payloads
+        if messages[0]["content"] == prompts.CORRECTNESS_SYSTEM
+    )
+    assert "lib/<abi>/" in correctness_user
+    assert "<pkg>" in correctness_user
+
+
 class _FailingClient:
     """生成阶段直接抛错，用来验证“失败”不被当成拒答。"""
 

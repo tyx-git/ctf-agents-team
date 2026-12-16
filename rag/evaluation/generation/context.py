@@ -21,7 +21,14 @@ _BOLD_STAR = re.compile(r"\*\*(.+?)\*\*")
 _BOLD_UNDER = re.compile(r"__(.+?)__")
 _IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
 _LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
-_HTML_TAG = re.compile(r"</?[A-Za-z][^>\n]*>")
+# 只折叠成对的格式标签（<b>x</b>、<code>x</code>），其他尖括号一律保留：
+# List<String>、if (a<b>c)、<flag>、<pkg>、<img src=x onerror=...> 都是技术内容，
+# 按“HTML 标签”删掉会让参考答案与答案掉词，直接污染 correctness/faithfulness。
+_HTML_PAIR = re.compile(
+    r"<(b|i|u|s|em|strong|code|kbd|span|mark|small|sub|sup|del|ins)>"
+    r"(.+?)</\1>",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -76,6 +83,16 @@ def _strip_code(text: str) -> str:
     return "\n".join(lines)
 
 
+def _fold_html_pairs(text: str) -> str:
+    """反复折叠嵌套的成对格式标签，直到不再变化。"""
+
+    previous = None
+    while previous != text:
+        previous = text
+        text = _HTML_PAIR.sub(r"\2", text)
+    return text
+
+
 def plain_text(text: str) -> str:
     """把答案里的 Markdown 标记折叠成纯文本，供 judge 与拒答判断使用。
 
@@ -83,6 +100,8 @@ def plain_text(text: str) -> str:
     代码块外才去掉标题/引用/列表符号、表格分隔行、行内代码反引号、加粗与链接外壳。
     单个 ``*``、单个 ``_`` 与 ``|`` 一律不动，避免破坏 ``p*q==n``、``pop_rdi``、
     ``(flags7 & 0xF0) | (flags6 >> 4)`` 这类技术写法。
+    尖括号只折叠成对的格式标签（``<b>x</b>``、``<code>x</code>``）；
+    ``List<String>``、``<abi>``、``<pkg>`` 这类技术写法原样保留。
     """
 
     if not text:
@@ -109,7 +128,7 @@ def plain_text(text: str) -> str:
         line = _BOLD_STAR.sub(r"\1", line)
         line = _BOLD_UNDER.sub(r"\1", line)
         line = _INLINE_CODE.sub(r"\1", line)
-        line = _HTML_TAG.sub("", line)
+        line = _fold_html_pairs(line)
         lines.append(line)
     return "\n".join(lines).strip()
 

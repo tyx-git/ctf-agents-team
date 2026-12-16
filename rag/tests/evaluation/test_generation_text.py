@@ -40,6 +40,46 @@ def test_plain_text_folds_markdown_without_touching_code(
 
 
 @pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("List<String> 作为参数", "List<String> 作为参数"),
+        (
+            "HashMap<String, Integer> map = new HashMap<>()",
+            "HashMap<String, Integer> map = new HashMap<>()",
+        ),
+        ("if (a<b>c) 三元表达式", "if (a<b>c) 三元表达式"),
+        ("echo <flag> > /tmp/x", "echo <flag> > /tmp/x"),
+        # 反引号按既有规则折掉，但标签内容必须保留。
+        (
+            "payload `<img src=x onerror=alert(1)>` 触发",
+            "payload <img src=x onerror=alert(1)> 触发",
+        ),
+        ("lib/<abi>/assets 是 native 库目录", "lib/<abi>/assets 是 native 库目录"),
+        ("adb shell run-as <pkg> 才能读写", "adb shell run-as <pkg> 才能读写"),
+    ],
+)
+def test_plain_text_preserves_angle_brackets_in_technical_text(
+    raw: str, expected: str
+) -> None:
+    assert plain_text(raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("<b>重点</b>", "重点"),
+        ("<code>buf[8]</code> 越界", "buf[8] 越界"),
+        ("<b><i>嵌套</i></b>", "嵌套"),
+        ("<script>alert(1)</script>", "<script>alert(1)</script>"),
+    ],
+)
+def test_plain_text_folds_only_paired_format_tags(
+    raw: str, expected: str
+) -> None:
+    assert plain_text(raw) == expected
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "**NO_ANSWER**",

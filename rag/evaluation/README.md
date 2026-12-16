@@ -361,7 +361,9 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
   “证据不足时先确认 libc 版本 [1]”“证据不足，建议检查 /proc/self/maps”这类
   正常回答清空。
 - **Markdown 归一化**：判 judge 前先把答案折叠成纯文本（去标题/列表/加粗/反引号/
-  链接外壳），围栏代码块正文原样保留；拒答识别同样先归一化，所以 `**NO_ANSWER**`、
+  链接外壳），围栏代码块正文原样保留；尖括号只折叠成对的格式标签（`<b>…</b>`、
+  `<code>…</code>`），`List<String>`、`<abi>`、`<pkg>` 这类技术写法原样保留，避免
+  参考答案掉词。拒答识别同样先归一化，所以 `**NO_ANSWER**`、
   反引号包裹的 `NO_ANSWER`、`- 证据不足` 都能识别。引用解析先屏蔽围栏与行内代码，
   `buf[8]` 不会被当成第 8 条引用。报告里的 `answer` 仍是模型原文，便于回看。
 - **context_precision 是排序敏感 AP**：同样 2 条有用证据，排在第 1、2 位与第 9、10
