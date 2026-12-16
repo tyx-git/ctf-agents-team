@@ -852,6 +852,24 @@ def _print_summary(report: Mapping[str, Any], console: Any) -> None:
     def line(label: str, value: str, *, token: str = "muted") -> None:
         console.write_line(f"{label:<26}{console.paint(value, token)}")
 
+    def slice_section(
+        title: str,
+        table: Mapping[str, Mapping[str, Any]],
+        *,
+        prefix: str = "",
+        name_width: int = 14,
+    ) -> None:
+        """分切片小节：三节统一打 faith / correct / complete，避免各写一套列。"""
+
+        console.write_line(console.paint(title, "label"))
+        for name, group in table.items():
+            console.write_line(
+                f"  {prefix}{name:<{name_width}}{group['queries']:>3} 条  "
+                f"faith={_format_metric(group['faithfulness'])}  "
+                f"correct={_format_metric(group['answer_correctness'])}  "
+                f"complete={_format_metric(group['completeness'])}"
+            )
+
     console.write_line(console.paint("生成层评测（L3）", "accent"))
     line("模型", str(config["model"]))
     line("题目数", str(summary["queries"]))
@@ -920,21 +938,9 @@ def _print_summary(report: Mapping[str, Any], console: Any) -> None:
             token="error",
         )
     console.write_line("")
-    console.write_line(console.paint("按题型", "label"))
-    for name, group in summary["by_question_type"].items():
-        console.write_line(
-            f"  {name:<14}{group['queries']:>3} 条  "
-            f"faith={_format_metric(group['faithfulness'])}  "
-            f"correct={_format_metric(group['answer_correctness'])}  "
-            f"complete={_format_metric(group['completeness'])}"
-        )
-    console.write_line(console.paint("按推理跳数", "label"))
-    for name, group in summary["by_hops"].items():
-        console.write_line(
-            f"  hops={name:<8}{group['queries']:>3} 条  "
-            f"faith={_format_metric(group['faithfulness'])}  "
-            f"complete={_format_metric(group['completeness'])}"
-        )
+    slice_section("按题型", summary.get("by_question_type") or {})
+    slice_section("按证据跨度", summary.get("by_evidence_span") or {})
+    slice_section("按推理跳数", summary.get("by_hops") or {}, prefix="hops=", name_width=8)
     if summary["failed_queries"]:
         console.write_line("")
         console.write_line(console.paint("judge 失败的 query", "warn"))

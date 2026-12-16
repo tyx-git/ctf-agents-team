@@ -208,10 +208,55 @@ def test_generation_undefined_metric_stays_muted() -> None:
     assert "\033[1;92mn/a\033[0m" not in coloured
 
 
+def _slice(queries: int, **values: object) -> dict:
+    return {
+        "queries": queries,
+        "faithfulness": values.get("faithfulness", 0.5),
+        "answer_correctness": values.get("answer_correctness", 0.4),
+        "completeness": values.get("completeness", 0.3),
+    }
+
+
 def test_generation_summary_colour_only_decorates() -> None:
-    plain = _render(generation_summary, _GENERATION_REPORT, False)
-    coloured = _render(generation_summary, _GENERATION_REPORT, True)
+    report = _generation_report(
+        by_question_type={"single_hop": _slice(3)},
+        by_evidence_span={"multi_chunk": _slice(2), "cross_document": _slice(1)},
+        by_hops={"1": _slice(3)},
+    )
+    plain = _render(generation_summary, report, False)
+    coloured = _render(generation_summary, report, True)
 
     assert "\x1b[" not in plain
     assert "\x1b[" in coloured
     assert term.strip_ansi(coloured) == plain
+
+
+def test_generation_summary_prints_evidence_span_slice() -> None:
+    report = _generation_report(
+        by_question_type={"single_hop": _slice(1)},
+        by_evidence_span={
+            "multi_chunk": _slice(3),
+            "cross_document": _slice(1),
+        },
+        by_hops={"1": _slice(4)},
+    )
+    plain = _render(generation_summary, report, False)
+
+    assert "按证据跨度" in plain
+    assert "multi_chunk     3 条  faith=0.500  correct=0.400  complete=0.300" in plain
+    # 顺序与 L2 的 type → span → hops 一致。
+    assert plain.index("按题型") < plain.index("按证据跨度") < plain.index("按推理跳数")
+
+
+def test_generation_summary_tolerates_missing_slices() -> None:
+    aggregate = dict(_GENERATION_REPORT["aggregate"])
+    for key in ("by_question_type", "by_hops", "by_evidence_span"):
+        del aggregate[key]
+
+    buffer = io.StringIO()
+    generation_summary(
+        {"config": _GENERATION_REPORT["config"], "aggregate": aggregate},
+        term.Console(buffer, enabled=False),
+    )
+
+    assert "按证据跨度" in buffer.getvalue()
