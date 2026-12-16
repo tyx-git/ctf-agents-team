@@ -432,7 +432,7 @@ def test_evaluate_generation_query_records_generate_failure(tmp_path: Path) -> N
 def test_parser_defaults_point_at_llm_and_embedding_models() -> None:
     args = _build_parser().parse_args([])
 
-    assert args.model == DEFAULT_MODEL == "deepseek-v4.1-flash-1214"
+    assert args.model == DEFAULT_MODEL
     assert args.wire_api == "auto"
     assert str(args.embedding_model).endswith("bge-m3")
     assert args.no_stream is False
@@ -442,5 +442,5 @@ def test_model_env_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CTFRAG_LLM_MODEL", "other-model")
     monkeypatch.setenv("API_KEY", "k")
 
-    assert LlmConfig.from_env().model == "deepseek-v4.1-flash-1214"
+    assert LlmConfig.from_env().model == DEFAULT_MODEL
 

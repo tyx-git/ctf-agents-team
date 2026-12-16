@@ -82,7 +82,7 @@ def test_chat_complete_body_matches_deepseek_contract() -> None:
     assert calls[0]["url"].endswith("/chat/completions")
     body = calls[0]["body"]
     assert body["messages"] == [{"role": "user", "content": "q"}]
-    assert body["max_tokens"] == 2048
+    assert body["max_tokens"] == 65536
     assert body["reasoning_effort"] == "high"
     assert body["thinking"] == {"type": "enabled"}
     assert "input" not in body and "reasoning" not in body
@@ -103,6 +103,7 @@ def test_chat_complete_effort_none_disables_thinking() -> None:
 
     assert calls[0]["reasoning_effort"] == "none"
     assert "thinking" not in calls[0]
+    assert calls[0]["max_tokens"] == 2048
 
 
 def test_chat_complete_requires_content() -> None:

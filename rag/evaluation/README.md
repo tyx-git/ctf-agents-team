@@ -461,6 +461,9 @@ python -m evaluation.generation --max-output-tokens 4096 --limit 3
 - `--wire-api` 选线协议（默认 `auto`）：`deepseek*` 走 Chat Completions
   （`POST {base_url}/chat/completions`，`messages`/`max_tokens`/顶层 `reasoning_effort`，
   DeepSeek 再带 `thinking.type=enabled`，流式加 `stream_options.include_usage`）；
+  思考模式的 `max_tokens` 固定 64K（DeepSeek 默认值）：`reasoning_tokens` 计入
+  `completion_tokens`，上限太小会让思维链吃满配额、正文为空（`finish_reason=length`）；
+  非思考模式仍用 `max_output_tokens`（2048）。
   其他模型走 Responses（`input`/`reasoning.effort`/`max_output_tokens`）。可用
   `--wire-api chat|responses` 强制。之所以按模型名而非探测选择：没有 key 时网关
   对所有端点都回 401，探测无法区分。

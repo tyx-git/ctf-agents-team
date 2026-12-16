@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 DEFAULT_BASE_URL = "https://a6api666.top/v1"
-DEFAULT_MODEL = "deepseek-v4.1-flash-1214"
+DEFAULT_MODEL = "deepseek-v4.1-flash-1017"
 DEFAULT_EFFORT = "high"
 DEFAULT_WIRE_API = "auto"
 API_KEY_ENV = "API_KEY"
@@ -464,21 +464,26 @@ class ResponsesClient:
 
         effective_effort = effort or self.config.reasoning_effort
         if self.config.resolved_wire_api == "chat":
+            thinking = (
+                self.config.model.strip().lower().startswith("deepseek")
+                and effective_effort != "none"
+            )
             body: dict[str, Any] = {
                 "model": self.config.model,
                 "messages": [
                     {"role": message["role"], "content": message["content"]}
                     for message in messages
                 ],
-                "max_tokens": self.config.max_output_tokens,
                 "reasoning_effort": effective_effort,
             }
-            # 思考模式显式打开；effort=none 时不能同时传 thinking，否则会覆盖关闭语义。
-            if (
-                self.config.model.strip().lower().startswith("deepseek")
-                and effective_effort != "none"
-            ):
+            # 思考模式的 max_tokens 用 DeepSeek 默认值 64K：reasoning_tokens 计入
+            # completion_tokens，上限太小会让思维链吃满配额、正文为空
+            # （finish_reason=length）。显式写出而不省略，避免中转站套用更小的默认值。
+            if thinking:
                 body["thinking"] = {"type": "enabled"}
+                body["max_tokens"] = 65536
+            else:
+                body["max_tokens"] = self.config.max_output_tokens
             if stream:
                 body["stream"] = True
                 body["stream_options"] = {"include_usage": True}
