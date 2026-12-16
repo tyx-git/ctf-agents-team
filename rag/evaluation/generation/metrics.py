@@ -719,13 +719,8 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
     answerable_base = [
         item for item in answerable if not item.generation_failed
     ]
-
-    def _refused(item: GenerationOutcome) -> bool:
-        """明确拒答，或检索判 insufficient（灰区不硬答），都算“该拒答时拒答了”。"""
-
-        return item.abstained or item.state == "insufficient_evidence"
-
-    refusal_hits = sum(1 for item in refusal_base if _refused(item))
+    # 只认模型明确拒答；insufficient_evidence 是检索层灰区，不是生成行为。
+    refusal_hits = sum(1 for item in refusal_base if item.abstained)
     false_hits = sum(1 for item in answerable_base if item.abstained)
     claims = sum(item.claim_count for item in judged)
     supported = sum(item.supported_claims for item in judged)

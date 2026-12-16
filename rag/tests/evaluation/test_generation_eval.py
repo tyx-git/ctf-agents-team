@@ -639,18 +639,20 @@ def _outcome(
     )
 
 
-def test_refusal_recall_counts_insufficient_state() -> None:
-    """insufficient 是灰区，模型没硬答也算“该拒答时拒答了”。"""
+def test_refusal_recall_ignores_insufficient_state() -> None:
+    """insufficient 是检索层灰区，不算模型拒答；只看显式 abstain。"""
 
     insufficient = _outcome(
         "n1", requires_no_answer=True, state="insufficient_evidence"
     )
-    grounded = _outcome("n2", requires_no_answer=True, state="grounded")
+    abstained = _outcome(
+        "n2", requires_no_answer=True, state="no_answer", abstained=True
+    )
 
-    summary = aggregate_generation([insufficient, grounded])
+    summary = aggregate_generation([insufficient, abstained])
 
     assert summary["refusal_recall"] == 0.5
-    # 误拒率只看明确的 abstained，不含灰区。
+    # 误拒率同样只看明确的 abstained。
     assert summary["false_abstention_rate"] is None
 
 

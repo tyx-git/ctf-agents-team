@@ -348,7 +348,7 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 | completeness | `key_points` 是否都被答案覆盖（只提关键词算未覆盖） | covered / points |
 | context_recall | `key_points` 是否能由检索上下文支持（衡量检索层） | 0–1 |
 | context_precision | 逐条证据判“对回答有用”，按排序算 AP：`Σ(命中位的 precision@k) / 有用证据数` | 0–1 |
-| refusal_recall | 30 条 no-answer 中被拒答**或**判 insufficient 的比例（附 Wilson 95% 区间） | 0–1 |
+| refusal_recall | 30 条 no-answer 中由模型明确拒答的比例（附 Wilson 95% 区间）；检索层判 insufficient 但模型仍作答的不算拒答 | 0–1 |
 | false_abstention_rate | 62 条 answerable 中拒答的比例（附 Wilson 95% 区间） | 0–1 |
 | hallucination_rate | `1 − faithfulness` | 0–1 |
 | contradiction_rate | `contradicted` 陈述 / 总陈述数 | 0–1 |
