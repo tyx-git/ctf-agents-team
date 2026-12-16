@@ -363,15 +363,19 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 - **Markdown 归一化**：判 judge 前先把答案折叠成纯文本（去标题/列表/加粗/反引号/
   链接外壳），围栏代码块正文原样保留；尖括号只折叠成对的格式标签（`<b>…</b>`、
   `<code>…</code>`），`List<String>`、`<abi>`、`<pkg>` 这类技术写法原样保留，避免
-  参考答案掉词。拒答识别同样先归一化，所以 `**NO_ANSWER**`、
-  反引号包裹的 `NO_ANSWER`、`- 证据不足` 都能识别。引用解析先屏蔽围栏与行内代码，
-  `buf[8]` 不会被当成第 8 条引用。报告里的 `answer` 仍是模型原文，便于回看。
+  参考答案掉词。判分输入与 `_fact_key` 还会剥掉 `[n]` 引用编号（`matched` 与
+  `missing` 才能对齐同一事实），但紧贴标识符的 `buf[8]`、`chunks[0]`、`header[4]`
+  属于数组下标，原样保留；证据块的 `[n]` 是索引，不剥。拒答识别只做 Markdown
+  归一化、**不剥** `[n]`，因为它正是“证据不足 [1]”与纯拒答的区分依据，所以
+  `**NO_ANSWER**`、反引号包裹的 `NO_ANSWER`、`- 证据不足` 都能识别。引用解析先屏蔽
+  围栏与行内代码，`buf[8]` 不会被当成第 8 条引用。报告里的 `answer` 仍是模型原文，
+  便于回看。
 - **context_precision 是排序敏感 AP**：同样 2 条有用证据，排在第 1、2 位与第 9、10
   位得分不同（旧口径的 `useful / 证据数` 对位置不敏感）。
 - **重复一致性**：按 `sha1(query_id)` 确定性抽取 10% 的可回答题，对 faithfulness 用
   `use_cache=False` 再判一次，报告 `faithfulness_gap_mean/max`；两次判定使用同一份
-  `plain_text` 归一化输入，gap 只反映 judge 抖动，不含 Markdown 格式差异。抽样是确定性的，
-  重跑结果可复现，且不会因缓存掩盖 judge 抖动。
+  `judge_text` 归一化输入（Markdown 折叠 + 去引用编号），gap 只反映 judge 抖动，
+  不含格式差异。抽样是确定性的，重跑结果可复现，且不会因缓存掩盖 judge 抖动。
 - 拒答率附 **Wilson 95% 区间**：30 条样本下 0.933 的区间约 0.79–0.99，避免把
   小样本比例当成精确值。
 

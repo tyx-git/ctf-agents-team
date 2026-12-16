@@ -455,6 +455,42 @@ def test_judge_prompts_receive_plain_answer_text(tmp_path: Path) -> None:
     assert "one_gadget" in by_system[prompts.CLAIM_SYSTEM]
 
 
+def test_judge_inputs_drop_citation_markers(tmp_path: Path) -> None:
+    """judge 看不到 [n]，但参考答案里的数组下标原样保留。"""
+
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient(
+        {prompts.ANSWER_SYSTEM: "ROP 链可用 one_gadget 收紧 [1]，canary 先泄露 [2]。"}
+    )
+    row = {
+        **_row(),
+        "reference_answer": "用 one_gadget 收紧，canary 先泄露；unlink 后 chunks[0] 被改写。",
+    }
+
+    evaluate_generation_query(
+        row,
+        retriever,
+        client,
+        judge=Judge(client=client),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    by_system = {
+        messages[0]["content"]: messages[-1]["content"] for messages in client.payloads
+    }
+    for system in (
+        prompts.CLAIM_SYSTEM,
+        prompts.CORRECTNESS_SYSTEM,
+        prompts.COMPLETENESS_SYSTEM,
+    ):
+        content = by_system[system]
+        assert "[1]" not in content
+        assert "[2]" not in content
+        assert "one_gadget" in content
+    assert "chunks[0]" in by_system[prompts.CORRECTNESS_SYSTEM]
+
+
 def test_correctness_reference_keeps_angle_brackets(tmp_path: Path) -> None:
     """参考答案里的 <abi>/<pkg> 是技术占位符，归一化不能掉词。"""
 

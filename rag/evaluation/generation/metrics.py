@@ -47,7 +47,7 @@ from term import make_console, reconfigure_utf8
 from . import prompts
 from .answer import GeneratedAnswer, generate_answer
 from .cache import ResponseCache
-from .context import ContextBundle, plain_text
+from .context import ContextBundle, judge_text, strip_citations
 from .llm import (
     DEFAULT_MODEL as DEFAULT_LLM_MODEL,
     WIRE_API_CHOICES,
@@ -355,12 +355,17 @@ def judge_answer_relevance(judge: Judge, query: str, answer: str) -> float | Non
 
 
 def _fact_key(text: str) -> str:
-    """事实去重键：judge 输出仍带 Markdown 时先剥格式，再压空白与尾标点。"""
+    """事实去重键：先展开 Markdown 外壳，再剥引用编号，最后压空白与尾标点。
 
-    cleaned = re.sub(r"`([^`]*)`", r"\1", text)
+    顺序很重要：链接 ``[1](url)`` 要先展开成文本，否则引用编号正则会把它
+    误当成 ``[1]`` 删掉、留下孤立的 ``(url)``。
+    """
+
+    cleaned = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    cleaned = re.sub(r"`([^`]*)`", r"\1", cleaned)
     cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned)
     cleaned = re.sub(r"__(.+?)__", r"\1", cleaned)
-    cleaned = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", cleaned)
+    cleaned = strip_citations(cleaned)
     return re.sub(r"\s+", " ", cleaned).strip().lower().rstrip("。．.!！?？,，;；")
 
 
@@ -582,9 +587,9 @@ def evaluate_generation_query(
     if judge is not None and not requires_no_answer and generated.abstained is False:
         key_points = [str(point) for point in (row.get("key_points") or [])]
         reference = row.get("reference_answer")
-        # judge 统一看折叠掉 Markdown 的答案：证据引用与语义不变，只去掉格式，
-        # 避免反引号/加粗让 matched 与 missing 的同一事实无法去重。
-        answer_plain = plain_text(generated.answer)
+        # judge 统一看折叠掉 Markdown、去掉 [n] 引用编号的答案：语义与证据引用编号
+        # 无关，但 buf[8]、chunks[0] 这类数组下标要保留。
+        answer_plain = judge_text(generated.answer)
 
         def _attempt(name: str, func: Callable[[], Any]) -> Any:
             try:
@@ -630,7 +635,7 @@ def evaluate_generation_query(
             correctness = _attempt(
                 "correctness",
                 lambda: judge_answer_correctness(
-                    judge, query, plain_text(str(reference)), answer_plain
+                    judge, query, judge_text(str(reference)), answer_plain
                 ),
             )
         if "completeness" in metrics and key_points:

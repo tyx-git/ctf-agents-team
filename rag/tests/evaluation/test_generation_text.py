@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from evaluation.generation import is_abstention, parse_citations, plain_text
+from evaluation.generation import judge_text, strip_citations
 from evaluation.generation.metrics import _fact_key
 
 
@@ -155,3 +156,39 @@ def test_fact_key_ignores_markdown_formatting() -> None:
         "sendline() 自动追加 \\n"
     )
     assert _fact_key("[文档](https://x) 说可以") == _fact_key("文档 说可以")
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("canary 先泄露 [1]。", "canary 先泄露。"),
+        ("ROP 链 [1][2]，x86_64 调 system。", "ROP 链，x86_64 调 system。"),
+        ("结论 [3]。", "结论。"),
+    ],
+)
+def test_strip_citations_removes_reference_markers(raw: str, expected: str) -> None:
+    assert strip_citations(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "用 buf[8] 越界",
+        "chunks[0] 改成 chunks-0x18",
+        "header[4]*16384",
+        "adb shell run-as <pkg>",
+        "fd/bk 指向取 chunks-0x18 与 chunks-0x10，unlink 后 chunks[0] 改写",
+    ],
+)
+def test_strip_citations_keeps_array_subscripts(raw: str) -> None:
+    assert strip_citations(raw) == raw
+
+
+def test_judge_text_folds_markdown_and_citations() -> None:
+    assert judge_text("`arr[3]` 越界，见 [2]") == "arr[3] 越界，见"
+    assert judge_text("**canary** 先泄露 [1]。") == "canary 先泄露。"
+
+
+def test_fact_key_ignores_citations_but_keeps_subscripts() -> None:
+    assert _fact_key("canary 先泄露 [1]") == _fact_key("canary 先泄露")
+    assert _fact_key("chunks[0] 改成") != _fact_key("chunks 改成")

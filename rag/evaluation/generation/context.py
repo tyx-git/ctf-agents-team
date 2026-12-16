@@ -147,6 +147,32 @@ def parse_citations(text: str) -> list[int]:
     return seen
 
 
+# 引用编号：独立出现的 [n] 或连续串 [1][2]；紧贴标识符的 buf[8]、chunks[0]、
+# header[4] 是数组下标，不能剥——用后顾断言保护。
+_CITATION_RUN = re.compile(r"(?<![\w`\]\)])(?:\[\d+\])+")
+
+
+def strip_citations(text: str) -> str:
+    """去掉 ``[n]`` 引用编号，保留 ``buf[8]`` 这类下标；顺手压缩多余空格。
+
+    只用于 judge 输入与事实去重键：证据块里的 ``[n]`` 是索引，必须保留；
+    拒答识别要用 ``[n]`` 判断“正在作答”，也不经过本函数。
+    """
+
+    if not text:
+        return ""
+    cleaned = _CITATION_RUN.sub("", text)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"[ \t]+(?=[，。；：、！？])", "", cleaned)
+    return re.sub(r"[ \t]+$", "", cleaned, flags=re.MULTILINE)
+
+
+def judge_text(text: str) -> str:
+    """judge 判分输入：折叠 Markdown 后去掉引用编号（保留技术下标）。"""
+
+    return strip_citations(plain_text(text))
+
+
 def build_context(
     result: Any,
     *,
@@ -204,4 +230,12 @@ def build_context(
     )
 
 
-__all__ = ["ContextBundle", "Evidence", "build_context", "parse_citations", "plain_text"]
+__all__ = [
+    "ContextBundle",
+    "Evidence",
+    "build_context",
+    "judge_text",
+    "parse_citations",
+    "plain_text",
+    "strip_citations",
+]
