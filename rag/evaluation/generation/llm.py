@@ -663,8 +663,20 @@ class ResponsesClient:
                     elif kind == "response.completed":
                         payload = event.get("response")
                         if isinstance(payload, Mapping):
+                            failure = _failure_from_payload(
+                                payload, prefix="上游返回失败"
+                            )
+                            if failure is not None:
+                                raise failure
                             model = str(payload.get("model") or model)
                             usage = extract_usage(payload)
+                            # 网关忽略 stream 时回退成整包 JSON，事件里是完整响应；
+                            # 正常 SSE 已经通过 delta 累积过正文，不能再拼一次。
+                            if not parts:
+                                piece = extract_text(payload)
+                                parts.append(piece)
+                                if on_delta is not None:
+                                    on_delta(piece)
                     elif kind in ("response.failed", "error"):
                         raise _failure_from_event(event)
                 break

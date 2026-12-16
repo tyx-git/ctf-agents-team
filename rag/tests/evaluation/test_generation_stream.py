@@ -217,6 +217,98 @@ def test_stream_cache_hit_replays_full_text_once(tmp_path: Path) -> None:
     assert second.text == "缓存"
 
 
+def test_stream_responses_wire_accepts_gateway_json_fallback() -> None:
+    """网关忽略 stream 回整包 JSON 时，responses 线也要取到正文。"""
+
+    def transport(url, headers, body, timeout):
+        yield {
+            "type": "response.completed",
+            "response": {
+                "model": "gpt-6.1-sol",
+                "output_text": "整包答案 [1]",
+                "usage": {"output_tokens": 3},
+            },
+        }
+
+    seen: list[str] = []
+    client = ResponsesClient(
+        LlmConfig(api_key="k", model="gpt-6.1-sol", wire_api="responses"),
+        stream_transport=transport,
+    )
+
+    response = client.stream([{"role": "user", "content": "q"}], on_delta=seen.append)
+
+    assert seen == ["整包答案 [1]"]
+    assert response.text == "整包答案 [1]"
+    assert response.usage == {"output_tokens": 3}
+
+
+def test_stream_responses_wire_json_fallback_extracts_output_array() -> None:
+    def transport(url, headers, body, timeout):
+        yield {
+            "type": "response.completed",
+            "response": {
+                "model": "gpt-6.1-sol",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": "来自 output[]"}],
+                    }
+                ],
+            },
+        }
+
+    client = ResponsesClient(
+        LlmConfig(api_key="k", model="gpt-6.1-sol", wire_api="responses"),
+        stream_transport=transport,
+    )
+
+    assert client.stream([{"role": "user", "content": "q"}]).text == "来自 output[]"
+
+
+def test_stream_responses_wire_json_fallback_reports_failure() -> None:
+    def transport(url, headers, body, timeout):
+        yield {
+            "type": "response.completed",
+            "response": {
+                "status": "failed",
+                "error": {"code": "content_filter", "message": "被拦"},
+            },
+        }
+
+    client = ResponsesClient(
+        LlmConfig(api_key="k", model="gpt-6.1-sol", wire_api="responses"),
+        stream_transport=transport,
+        sleep=lambda _: None,
+    )
+
+    with pytest.raises(LlmRequestError) as excinfo:
+        client.stream([{"role": "user", "content": "q"}])
+
+    assert "上游返回失败" in str(excinfo.value)
+    assert "被拦" in str(excinfo.value)
+
+
+def test_stream_responses_wire_does_not_duplicate_text_after_deltas() -> None:
+    def transport(url, headers, body, timeout):
+        yield {"type": "response.output_text.delta", "delta": "你好"}
+        yield {
+            "type": "response.completed",
+            "response": {"model": "gpt-6.1-sol", "output_text": "你好"},
+        }
+
+    seen: list[str] = []
+    client = ResponsesClient(
+        LlmConfig(api_key="k", model="gpt-6.1-sol", wire_api="responses"),
+        stream_transport=transport,
+    )
+
+    response = client.stream([{"role": "user", "content": "q"}], on_delta=seen.append)
+
+    assert seen == ["你好"]
+    assert response.text == "你好"
+
+
 # ---------------------------------------------------------------------------
 # generate_answer 与 evaluate_generation_query
 # ---------------------------------------------------------------------------
