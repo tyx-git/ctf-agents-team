@@ -432,8 +432,8 @@ $env:CTFRAG_LLM_BASE_URL="https://a6api666.top/v1"   # 可选，默认就是它
 # 先小样本验证连通性与解析（3 条，约 20–30 次调用）
 python -m evaluation.generation --limit 3
 
-# 全量：92 条 × (1 次作答 + 约 8 次 judge) ≈ 800 次调用
-python -m evaluation.generation --effort high --threads 16 --sleep 0.2
+# 全量：92 条 × (1 次作答 + 约 8 次 judge) ≈ 800 次调用；默认并发 5
+python -m evaluation.generation --effort high --concurrency 8
 
 # 只跑某几条
 python -m evaluation.generation --only knowledge-ccsds,exp-rsa-exact
@@ -443,7 +443,7 @@ python -m evaluation.generation --thresholds evaluation/thresholds.json --limit 
 python -m evaluation.generation --answer-threshold 0.62 --weak-threshold 0.57 --limit 3
 
 # 换 judge 强度或换模型（模型名只能由 --model 指定）
-python -m evaluation.generation --effort max --out data/generation-max.json
+python -m evaluation.generation --effort max --limit 3 --out data/generation-max.json
 
 # 调单次请求超时（默认 600 秒；max 思考下单次 judge 可能超过 2 分钟）
 python -m evaluation.generation --effort max --timeout 900 --limit 3
@@ -452,38 +452,45 @@ python -m evaluation.generation --model other-model --limit 3
 # 强制线协议（默认 auto：deepseek* 走 chat，其余走 responses）
 python -m evaluation.generation --wire-api responses --limit 3
 
-# 关闭逐 token 流式（CI/重定向用；--json 自动关闭）
+# 关闭逐 token 流式（CI/重定向用；--json 或并发 >1 自动关闭）
 python -m evaluation.generation --limit 3 --no-stream
 
-# 答案较长/推理开销大时调高输出上限，避免被 max_output_tokens 截断
+# 非思考模式输出上限（思考模式用 --reasoning-max-output-tokens，默认 65536）
 python -m evaluation.generation --max-output-tokens 4096 --limit 3
 ```
 
-- `--model` 是 **LLM 模型名**（默认 `deepseek-v4.1-flash-1214`），不再从环境变量读取；
+- `--model` 是 **LLM 模型名**（默认 `step-5-preview`），不再从环境变量读取；
   `--embedding-model` 是**嵌入模型目录**（默认 `rag/bge-m3`），两者不要混用。
 - `--wire-api` 选线协议（默认 `auto`）：`deepseek*` 走 Chat Completions
   （`POST {base_url}/chat/completions`，`messages`/`max_tokens`/顶层 `reasoning_effort`，
   DeepSeek 再带 `thinking.type=enabled`，流式加 `stream_options.include_usage`）；
-  思考模式的 `max_tokens` 固定 64K（DeepSeek 默认值）：`reasoning_tokens` 计入
-  `completion_tokens`，上限太小会让思维链吃满配额、正文为空（`finish_reason=length`）；
-  非思考模式仍用 `max_output_tokens`（2048）。
   其他模型走 Responses（`input`/`reasoning.effort`/`max_output_tokens`）。可用
   `--wire-api chat|responses` 强制。之所以按模型名而非探测选择：没有 key 时网关
   对所有端点都回 401，探测无法区分。
+- **思考模式的输出上限**：`reasoning_tokens` 计入输出上限，上限太小会让思维链吃满
+  配额、正文为空（`status=incomplete` / `finish_reason=length`）。`effort != none`
+  时两种线协议都用 `--reasoning-max-output-tokens`（默认 65536），`effort=none` 才用
+  `--max-output-tokens`（2048）。只有思考、没有正文的截断响应会报
+  `code=truncated` 的「响应被输出上限截断且没有正文」，不再只回一段原始 JSON。
 - 两种协议都用 stdlib `urllib`，不引入 `openai` 依赖；Chat 只读
   `choices[].message.content`，`reasoning_content` 不参与判分。
-- 默认逐条流式：先打印 `[i/N] query_id`，答案逐 token 实时输出，最后打印指标行；
-  终端/管道都能看到进度。`--json` 或 `--no-stream` 关闭流式。
+- **并发**：`--concurrency N`（默认 5）按 query 并发调用 LLM；并发时关闭逐 token
+  流式，每条完成由主线程打印 `[done/N] query_id` 与指标行，结果仍按输入顺序聚合。
+  `--concurrency 1` 恢复逐条流式与 `--sleep`。检索调用用锁串行化（约 1s/条）；
+  `--threads` 只控制 bge-m3 的 ONNX 线程数，与 LLM 并发无关。
+- 默认（`--concurrency 1`）逐条流式：先打印 `[i/N] query_id`，答案逐 token 实时输出，
+  最后打印指标行；终端/管道都能看到进度。`--json` 或 `--no-stream` 关闭流式。
 - 网关若忽略 `stream` 直接回整包 JSON，客户端会把它合成一个 `response.completed`
   事件，文本照常输出，不报错（chat 与 responses 两种线协议行为一致）。
 - **输出截断会被标记而不是静默吞掉**：Responses 的 `status=incomplete` 与 Chat 的
   `finish_reason=length` 都置 `LlmResponse.truncated`，一路传到
   `GenerationOutcome.truncated` 与报告的 `truncated_queries`；摘要多一行「输出截断 N 条」，
   逐条行尾标 `truncated`。截断不算失败（答案照常判分、不进 `failed_queries`），
-  调大 `--max-output-tokens`（默认 2048，推理 token 也计入）即可避免。
-- 上游错误自动重试 5 次，间隔依次为 1、2、4、8、16 秒（HTTP 408/429/5xx、超时、
-  连接中断、`status=failed` 响应）；流式响应一旦已经输出增量就不再重试，避免重复打印。
-  重试耗尽后只记该条 `errors`，整轮继续。
+  调大 `--reasoning-max-output-tokens` 即可避免。
+- 上游错误自动重试 5 次，间隔依次为 1、2、4、8、16 秒（HTTP 408/429/5xx、
+  连接中断、`status=failed` 响应）；**超时最多再试 1 次**（单次已等满 timeout，
+  重试 5 次会把一条挂起放大成小时级）；流式响应一旦已经输出增量就不再重试，避免
+  重复打印。重试耗尽后只记该条 `errors`，整轮继续。
 - 单次请求超时由 `--timeout` 控制（默认 600 秒）。judge 是非流式调用，要等完整响应；
   `max` 思考经常超过 2 分钟，旧默认 120 秒会让每次 judge 超时后静默退避重试，
   整条 query 看起来像卡死。

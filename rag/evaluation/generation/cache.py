@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -32,12 +33,16 @@ def cache_key(model: str, effort: str, messages: Sequence[Mapping[str, str]]) ->
 
 @dataclass
 class ResponseCache:
-    """目录式缓存；一个键一个文件，写入用临时文件 + 替换避免半截 JSON。"""
+    """目录式缓存；一个键一个文件，写入用临时文件 + 替换避免半截 JSON。
+
+    多线程并发评测时同一个键可能被同时写入：临时文件名带线程号，计数加锁。
+    """
 
     directory: Path
     hits: int = 0
     misses: int = 0
     _enabled: bool = field(default=True, repr=False)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         self.directory = Path(self.directory)
@@ -60,26 +65,30 @@ class ResponseCache:
         if not self._enabled:
             return None
         path = self.path_for(key)
-        if not path.is_file():
-            self.misses += 1
-            return None
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            self.misses += 1
-            return None
-        self.hits += 1
+        # 读也与写共用锁：Windows 上 os.replace 遇到别处正在读的目标文件会报
+        # PermissionError（拒绝访问）。
+        with self._lock:
+            if not path.is_file():
+                self.misses += 1
+                return None
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                self.misses += 1
+                return None
+            self.hits += 1
         return data
 
     def put(self, key: str, value: Mapping[str, Any]) -> None:
         if not self._enabled:
             return
         path = self.path_for(key)
-        temporary = path.with_suffix(".json.tmp")
-        temporary.write_text(
-            json.dumps(dict(value), ensure_ascii=False), encoding="utf-8"
-        )
-        os.replace(temporary, path)
+        temporary = path.with_suffix(f".{threading.get_ident()}.json.tmp")
+        with self._lock:
+            temporary.write_text(
+                json.dumps(dict(value), ensure_ascii=False), encoding="utf-8"
+            )
+            os.replace(temporary, path)
 
     def stats(self) -> dict[str, int]:
         return {

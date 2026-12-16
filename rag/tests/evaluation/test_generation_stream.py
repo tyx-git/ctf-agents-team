@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -436,6 +437,57 @@ def test_parser_defaults_point_at_llm_and_embedding_models() -> None:
     assert args.wire_api == "auto"
     assert str(args.embedding_model).endswith("bge-m3")
     assert args.no_stream is False
+    assert args.concurrency == 5
+
+
+def test_run_concurrent_keeps_input_order() -> None:
+    from evaluation.generation.metrics import _run_concurrent
+
+    rows = [{"query_id": f"q{i}"} for i in range(6)]
+    done_order: list[str] = []
+
+    def worker(row):
+        # 后面的先完成，验证结果仍按输入顺序
+        index = int(row["query_id"][1:])
+        time.sleep(0.01 * (5 - index))
+        return SimpleNamespace(query_id=row["query_id"])
+
+    outcomes = _run_concurrent(
+        rows,
+        worker,
+        max_workers=3,
+        on_done=lambda done, total, outcome: done_order.append(outcome.query_id),
+    )
+
+    assert [item.query_id for item in outcomes] == [f"q{i}" for i in range(6)]
+    assert sorted(done_order) == [f"q{i}" for i in range(6)]
+
+
+def test_response_cache_concurrent_puts_do_not_collide(tmp_path: Path) -> None:
+    import threading as _threading
+
+    from evaluation.generation.cache import ResponseCache
+
+    cache = ResponseCache(tmp_path / "cache")
+    key = "same-key"
+    errors: list[BaseException] = []
+
+    def writer(index: int) -> None:
+        try:
+            for _ in range(20):
+                cache.put(key, {"text": f"v{index}", "model": "m", "usage": {}})
+        except BaseException as exc:  # pragma: no cover - 失败时带出
+            errors.append(exc)
+
+    threads = [_threading.Thread(target=writer, args=(i,)) for i in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert errors == []
+    hit = cache.get(key)
+    assert hit is not None and hit["text"].startswith("v")
 
 
 def test_model_env_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:

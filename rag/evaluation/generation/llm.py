@@ -27,12 +27,15 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 DEFAULT_BASE_URL = "https://a6api666.top/v1"
-DEFAULT_MODEL = "deepseek-v4.1-flash-1017"
+DEFAULT_MODEL = "step-5-preview"
 DEFAULT_EFFORT = "high"
 DEFAULT_TIMEOUT = 600.0
+DEFAULT_REASONING_MAX_OUTPUT_TOKENS = 65536
 DEFAULT_WIRE_API = "auto"
 API_KEY_ENV = "API_KEY"
 WIRE_API_CHOICES = ("auto", "chat", "responses")
+# 超时最多再试一次：单次已等满 timeout，重试 5 次会把一条挂起放大成小时级。
+MAX_TIMEOUT_RETRIES = 1
 
 # 上游失败响应里值得重试的错误码；不在表里的（如 content_filter）重试也没用。
 _RETRYABLE_FAILURE_CODES = frozenset(
@@ -92,9 +95,26 @@ class LlmRequestError(LlmError):
 
     code = "llm_request"
 
-    def __init__(self, message: str, *, retryable: bool = False) -> None:
-        super().__init__(message)
+    def __init__(
+        self,
+        message: str,
+        *,
+        retryable: bool = False,
+        timeout: bool = False,
+        code: str | None = None,
+    ) -> None:
+        super().__init__(message, code=code)
         self.retryable = retryable
+        self.timeout = timeout
+
+
+def _is_timeout(exc: BaseException) -> bool:
+    """超时单独识别：urllib 把 socket 超时包在 URLError.reason 里。"""
+
+    if isinstance(exc, TimeoutError):
+        return True
+    reason = getattr(exc, "reason", None)
+    return isinstance(reason, TimeoutError) or "timed out" in str(exc).lower()
 
 
 @dataclass(frozen=True)
@@ -107,6 +127,7 @@ class LlmConfig:
     reasoning_effort: str = DEFAULT_EFFORT
     timeout: float = DEFAULT_TIMEOUT
     max_output_tokens: int = 2048
+    reasoning_max_output_tokens: int = DEFAULT_REASONING_MAX_OUTPUT_TOKENS
     wire_api: str = DEFAULT_WIRE_API
 
     @classmethod
@@ -184,7 +205,9 @@ def _http_post(
             f"HTTP {exc.code}: {detail}", retryable=retryable
         ) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise LlmRequestError(f"请求失败: {exc}", retryable=True) from exc
+        raise LlmRequestError(
+            f"请求失败: {exc}", retryable=True, timeout=_is_timeout(exc)
+        ) from exc
 
     try:
         payload = json.loads(raw)
@@ -260,7 +283,9 @@ def _http_post_stream(
             f"HTTP {exc.code}: {detail}", retryable=retryable
         ) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise LlmRequestError(f"请求失败: {exc}", retryable=True) from exc
+        raise LlmRequestError(
+            f"请求失败: {exc}", retryable=True, timeout=_is_timeout(exc)
+        ) from exc
 
     try:
         content_type = str(response.headers.get("Content-Type", "")).lower()
@@ -278,12 +303,26 @@ def _http_post_stream(
             return
         yield from parse_sse(response)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise LlmRequestError(f"读取流失败: {exc}", retryable=True) from exc
+        raise LlmRequestError(
+            f"读取流失败: {exc}", retryable=True, timeout=_is_timeout(exc)
+        ) from exc
     finally:
         response.close()
 
 
-def extract_text(payload: Mapping[str, Any]) -> str:
+def _missing_text_error(payload: Mapping[str, Any], *, truncated: bool) -> LlmRequestError:
+    """没有正文时的错误；被输出上限截断时给出可诊断的提示。"""
+
+    if truncated:
+        return LlmRequestError(
+            "响应被输出上限截断且没有正文（思考 token 吃满 max_output_tokens；"
+            "调大 reasoning_max_output_tokens 或降低 effort）",
+            code="truncated",
+        )
+    return LlmRequestError(f"响应里没有文本: {json.dumps(payload, ensure_ascii=False)[:300]}")
+
+
+def extract_text(payload: Mapping[str, Any], *, truncated: bool | None = None) -> str:
     """从 Responses 响应里取正文；兼容聚合字段与 ``output[]`` 两种形态。"""
 
     aggregated = payload.get("output_text")
@@ -304,11 +343,13 @@ def extract_text(payload: Mapping[str, Any]) -> str:
                 parts.append(text)
     text = "".join(parts).strip()
     if not text:
-        raise LlmRequestError(f"响应里没有文本: {json.dumps(payload)[:300]}")
+        raise _missing_text_error(
+            payload, truncated=_is_truncated(payload) if truncated is None else truncated
+        )
     return text
 
 
-def extract_chat_text(payload: Mapping[str, Any]) -> str:
+def extract_chat_text(payload: Mapping[str, Any], *, truncated: bool | None = None) -> str:
     """从 Chat Completions 响应里取正文；忽略 ``reasoning_content``。"""
 
     choices = payload.get("choices")
@@ -328,7 +369,9 @@ def extract_chat_text(payload: Mapping[str, Any]) -> str:
             joined = "".join(parts).strip()
             if joined:
                 return joined
-    raise LlmRequestError(f"响应里没有文本: {json.dumps(payload, ensure_ascii=False)[:300]}")
+    raise _missing_text_error(
+        payload, truncated=_is_truncated(payload) if truncated is None else truncated
+    )
 
 
 def extract_usage(payload: Mapping[str, Any]) -> dict[str, int]:
@@ -428,11 +471,24 @@ def _is_truncated(payload: Mapping[str, Any]) -> bool:
     return False
 
 
+def _should_retry(
+    exc: LlmRequestError, retry: int, max_retries: int, timeout_retries: int
+) -> bool:
+    """是否再试一次：普通 retryable 错误最多 max_retries 次，超时单独限次。"""
+
+    if not exc.retryable or retry >= max_retries:
+        return False
+    if exc.timeout and timeout_retries >= MAX_TIMEOUT_RETRIES:
+        return False
+    return True
+
+
 class ResponsesClient:
     """OpenAI 兼容客户端；``transport`` / ``stream_transport`` 可注入，测试不需要网络。
 
-    上游 429/5xx、超时、连接中断与 ``status=failed`` 响应默认重试 5 次，间隔依次
-    为 1、2、4、8、16 秒；流式响应在已经输出增量后不再重试，避免重复打印。
+    上游 429/5xx、连接中断与 ``status=failed`` 响应默认重试 5 次，间隔依次为
+    1、2、4、8、16 秒；超时最多再试 1 次（单次已等满 timeout）；流式响应在已经
+    输出增量后不再重试，避免重复打印。
     """
 
     def __init__(
@@ -464,11 +520,16 @@ class ResponsesClient:
         """按当前线协议组装请求体；流式只多 ``stream`` 与用量开关。"""
 
         effective_effort = effort or self.config.reasoning_effort
+        thinking = effective_effort != "none"
+        # 思考模式下 reasoning token 计入输出上限：上限太小会让思维链吃满配额、
+        # 正文为空（status=incomplete / finish_reason=length）。两种线协议统一用
+        # reasoning_max_output_tokens 显式写出，避免中转站套用更小的默认值。
+        output_limit = (
+            self.config.reasoning_max_output_tokens
+            if thinking
+            else self.config.max_output_tokens
+        )
         if self.config.resolved_wire_api == "chat":
-            thinking = (
-                self.config.model.strip().lower().startswith("deepseek")
-                and effective_effort != "none"
-            )
             body: dict[str, Any] = {
                 "model": self.config.model,
                 "messages": [
@@ -476,15 +537,10 @@ class ResponsesClient:
                     for message in messages
                 ],
                 "reasoning_effort": effective_effort,
+                "max_tokens": output_limit,
             }
-            # 思考模式的 max_tokens 用 DeepSeek 默认值 64K：reasoning_tokens 计入
-            # completion_tokens，上限太小会让思维链吃满配额、正文为空
-            # （finish_reason=length）。显式写出而不省略，避免中转站套用更小的默认值。
-            if thinking:
+            if thinking and self.config.model.strip().lower().startswith("deepseek"):
                 body["thinking"] = {"type": "enabled"}
-                body["max_tokens"] = 65536
-            else:
-                body["max_tokens"] = self.config.max_output_tokens
             if stream:
                 body["stream"] = True
                 body["stream_options"] = {"include_usage": True}
@@ -500,7 +556,7 @@ class ResponsesClient:
                 for message in messages
             ],
             "reasoning": {"effort": effective_effort},
-            "max_output_tokens": self.config.max_output_tokens,
+            "max_output_tokens": output_limit,
             "store": False,
         }
         if stream:
@@ -530,6 +586,7 @@ class ResponsesClient:
         wire = self.config.resolved_wire_api
 
         retry = 0
+        timeout_retries = 0
         while True:
             started = time.monotonic()
             try:
@@ -540,7 +597,9 @@ class ResponsesClient:
                 if failure is not None:
                     raise failure
             except LlmRequestError as exc:
-                if exc.retryable and retry < self.max_retries:
+                if _should_retry(exc, retry, self.max_retries, timeout_retries):
+                    if exc.timeout:
+                        timeout_retries += 1
                     # 退避 1、2、4、8、16 秒；上游抖动通常几秒内恢复。
                     self._sleep(2**retry)
                     retry += 1
@@ -636,6 +695,7 @@ class ResponsesClient:
         headers = self._headers
 
         retry = 0
+        timeout_retries = 0
         parts: list[str] = []
         model = self.config.model
         usage: dict[str, int] = {}
@@ -661,10 +721,11 @@ class ResponsesClient:
                                     raise failure
                                 model = str(payload.get("model") or model)
                                 usage = extract_usage(payload)
-                                if _is_truncated(payload):
-                                    truncated = True
+                                truncated = truncated or _is_truncated(payload)
                                 if not parts:
-                                    piece = extract_chat_text(payload)
+                                    piece = extract_chat_text(
+                                        payload, truncated=truncated
+                                    )
                                     parts.append(piece)
                                     if on_delta is not None:
                                         on_delta(piece)
@@ -703,12 +764,11 @@ class ResponsesClient:
                                 raise failure
                             model = str(payload.get("model") or model)
                             usage = extract_usage(payload)
-                            if _is_truncated(payload):
-                                truncated = True
+                            truncated = truncated or _is_truncated(payload)
                             # 网关忽略 stream 时回退成整包 JSON，事件里是完整响应；
                             # 正常 SSE 已经通过 delta 累积过正文，不能再拼一次。
                             if not parts:
-                                piece = extract_text(payload)
+                                piece = extract_text(payload, truncated=truncated)
                                 parts.append(piece)
                                 if on_delta is not None:
                                     on_delta(piece)
@@ -717,7 +777,11 @@ class ResponsesClient:
                 break
             except LlmRequestError as exc:
                 # 已经吐过增量就不再重试，否则终端会出现重复答案。
-                if exc.retryable and retry < self.max_retries and not parts:
+                if not parts and _should_retry(
+                    exc, retry, self.max_retries, timeout_retries
+                ):
+                    if exc.timeout:
+                        timeout_retries += 1
                     self._sleep(2**retry)
                     retry += 1
                     continue
@@ -725,6 +789,8 @@ class ResponsesClient:
 
         text = "".join(parts).strip()
         if not text:
+            if truncated:
+                raise _missing_text_error({}, truncated=True)
             raise LlmRequestError("流式响应里没有文本", retryable=False)
         response = LlmResponse(
             text=text,
@@ -751,6 +817,7 @@ __all__ = [
     "DEFAULT_BASE_URL",
     "DEFAULT_EFFORT",
     "DEFAULT_MODEL",
+    "DEFAULT_REASONING_MAX_OUTPUT_TOKENS",
     "DEFAULT_TIMEOUT",
     "DEFAULT_WIRE_API",
     "LlmConfig",

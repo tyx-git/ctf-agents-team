@@ -24,7 +24,9 @@ import json
 import math
 import re
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
@@ -47,6 +49,7 @@ from .cache import ResponseCache
 from .context import ContextBundle, judge_text
 from .llm import (
     DEFAULT_MODEL as DEFAULT_LLM_MODEL,
+    DEFAULT_REASONING_MAX_OUTPUT_TOKENS,
     DEFAULT_TIMEOUT,
     WIRE_API_CHOICES,
     LlmConfig,
@@ -81,11 +84,13 @@ class Judge:
     effort: str | None = None
     calls: int = 0
     failures: int = 0
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def ask(
         self, messages: Sequence[Mapping[str, str]], *, use_cache: bool = True
     ) -> str:
-        self.calls += 1
+        with self._lock:
+            self.calls += 1
         try:
             if self.cache is not None and use_cache:
                 response = self.client.complete_cached(
@@ -94,7 +99,8 @@ class Judge:
             else:
                 response = self.client.complete(messages, effort=self.effort)
         except LlmError:
-            self.failures += 1
+            with self._lock:
+                self.failures += 1
             raise
         return response.text
 
@@ -105,7 +111,8 @@ class Judge:
         try:
             return parse_json(text)
         except (LlmRequestError, ValueError, TypeError) as exc:
-            self.failures += 1
+            with self._lock:
+                self.failures += 1
             raise JudgeParseError(f"judge 输出不是 JSON：{text[:200]!r}") from exc
 
 
@@ -1091,21 +1098,57 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-records", type=int, default=5)
     parser.add_argument("--max-chunks", type=int, default=2)
     parser.add_argument("--max-chars", type=int, default=6000)
-    parser.add_argument("--sleep", type=float, default=0.0, help="每条 query 之间的间隔秒数")
+    parser.add_argument(
+        "--concurrency",
+        type=int,
+        default=5,
+        help="并发的 query 数（默认 5）；>1 时关闭逐 token 流式，每条完成即打印",
+    )
+    parser.add_argument("--sleep", type=float, default=0.0, help="每条 query 之间的间隔秒数（仅 --concurrency 1 生效）")
     parser.add_argument(
         "--no-stream",
         action="store_true",
-        help="不逐 token 打印答案（--json 下自动关闭）",
+        help="不逐 token 打印答案（--json 或并发 >1 时自动关闭）",
     )
     parser.add_argument(
         "--max-output-tokens",
         type=int,
         default=2048,
-        help="单次回复的输出上限；推理 token 也计入，答案长时调大以免被截断",
+        help="非思考模式的输出上限",
+    )
+    parser.add_argument(
+        "--reasoning-max-output-tokens",
+        type=int,
+        default=DEFAULT_REASONING_MAX_OUTPUT_TOKENS,
+        help="思考模式的输出上限（reasoning token 也计入），默认 65536",
     )
     parser.add_argument("--out", default=DEFAULT_OUT, help="写 JSON 报告；给空串则不写")
     parser.add_argument("--json", action="store_true")
     return parser
+
+
+def _run_concurrent(
+    queries: Sequence[Mapping[str, Any]],
+    worker: Callable[[Mapping[str, Any]], GenerationOutcome],
+    *,
+    max_workers: int,
+    on_done: Callable[[int, int, GenerationOutcome], None] | None = None,
+) -> list[GenerationOutcome]:
+    """并发跑一批 query；返回值按输入顺序排列，``on_done`` 在完成时回调。"""
+
+    results: list[GenerationOutcome | None] = [None] * len(queries)
+    total = len(queries)
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        futures = {
+            pool.submit(worker, row): index for index, row in enumerate(queries)
+        }
+        for done, future in enumerate(as_completed(futures), start=1):
+            index = futures[future]
+            outcome = future.result()
+            results[index] = outcome
+            if on_done is not None:
+                on_done(done, total, outcome)
+    return [item for item in results if item is not None]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1133,6 +1176,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         console.write_line(console.paint("没有可跑的 query", "error"))
         return 2
 
+    if args.concurrency < 1:
+        console.write_line(console.paint("--concurrency 必须 >= 1", "error"))
+        return 2
+
     # 先建 client：缺 API_KEY 时立刻失败，不必先加载 4G 模型。
     try:
         config = replace(
@@ -1140,6 +1187,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             model=args.model,
             wire_api=args.wire_api,
             max_output_tokens=args.max_output_tokens,
+            reasoning_max_output_tokens=args.reasoning_max_output_tokens,
             timeout=args.timeout,
         )
         config.validate()
@@ -1163,30 +1211,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         provider,
         thresholds=thresholds,
     )
+    if args.concurrency > 1:
+        # 检索约 1s/条，串行化即可：避免 LanceDB/ONNX 在并发线程里的不确定性。
+        retriever_lock = threading.Lock()
+        raw_retriever = retriever
+
+        class _LockedRetriever:
+            def retrieve(self, *positional: Any, **kwargs: Any) -> Any:
+                with retriever_lock:
+                    return raw_retriever.retrieve(*positional, **kwargs)
+
+        retriever = _LockedRetriever()  # type: ignore[assignment]
 
     outcomes: list[GenerationOutcome] = []
     started = time.monotonic()
-    stream = not args.json and not args.no_stream
-    for position, row in enumerate(queries, start=1):
-        if not args.json:
-            # 每条开始前先落标题并刷新：管道/重定向下也能实时看到进度。
-            console.write_line(
-                f"[{position}/{len(queries)}] "
-                f"{console.paint(str(row['query_id']), 'accent')}",
-                flush=True,
-            )
+    concurrent = args.concurrency > 1
+    stream = not args.json and not args.no_stream and not concurrent
 
-        printed = [False]
-
-        def on_delta(chunk: str) -> None:
-            if not stream or not chunk:
-                return
-            if not printed[0]:
-                console.write("  ", flush=True)
-                printed[0] = True
-            console.write(chunk, flush=True)
-
-        outcome = evaluate_generation_query(
+    def run_one(
+        row: Mapping[str, Any],
+        on_delta: Callable[[str], None] | None,
+    ) -> GenerationOutcome:
+        return evaluate_generation_query(
             row,
             retriever,
             client,
@@ -1198,50 +1244,96 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_records=args.max_records,
             max_chunks=args.max_chunks,
             max_chars=args.max_chars,
-            on_answer_delta=on_delta if stream else None,
+            on_answer_delta=on_delta,
         )
-        outcomes.append(outcome)
-        if not args.json:
-            if printed[0]:
-                console.write_line("")
-            elif outcome.errors:
-                console.write_line(console.paint("  生成失败", "error"))
-            latency = (
-                "n/a"
-                if outcome.latency_ms is None
-                else f"{outcome.latency_ms / 1000:.1f}s"
+
+    def report_outcome(
+        position: int, outcome: GenerationOutcome, *, printed: bool
+    ) -> None:
+        if args.json:
+            return
+        if printed:
+            console.write_line("")
+        elif outcome.errors:
+            console.write_line(console.paint("  生成失败", "error"))
+        latency = (
+            "n/a"
+            if outcome.latency_ms is None
+            else f"{outcome.latency_ms / 1000:.1f}s"
+        )
+        mark = (
+            "generate-failed"
+            if outcome.generation_failed
+            else ("abstain" if outcome.abstained else outcome.state)
+        )
+        console.write_line(
+            f"  {console.paint(mark, 'muted')} "
+            f"faith={_format_metric(outcome.faithfulness)} "
+            f"correct={_format_metric(outcome.answer_correctness)} "
+            f"complete={_format_metric(outcome.completeness)} "
+            f"ctx={_format_metric(outcome.context_recall)}"
+            f"/{_format_metric(outcome.context_precision)} "
+            f"cites={len(outcome.citations)} {latency}"
+            + (
+                console.paint(f"  errors={len(outcome.errors)}", "warn")
+                if outcome.errors
+                else ""
             )
-            mark = (
-                "generate-failed"
-                if outcome.generation_failed
-                else ("abstain" if outcome.abstained else outcome.state)
-            )
+            + (
+                console.paint("  truncated", "warn")
+                if outcome.truncated
+                else ""
+            ),
+            flush=True,
+        )
+        for error in outcome.errors:
             console.write_line(
-                f"  {console.paint(mark, 'muted')} "
-                f"faith={_format_metric(outcome.faithfulness)} "
-                f"correct={_format_metric(outcome.answer_correctness)} "
-                f"complete={_format_metric(outcome.completeness)} "
-                f"ctx={_format_metric(outcome.context_recall)}"
-                f"/{_format_metric(outcome.context_precision)} "
-                f"cites={len(outcome.citations)} {latency}"
-                + (
-                    console.paint(f"  errors={len(outcome.errors)}", "warn")
-                    if outcome.errors
-                    else ""
-                )
-                + (
-                    console.paint("  truncated", "warn")
-                    if outcome.truncated
-                    else ""
-                ),
+                console.paint(f"    ! {error}", "warn"), flush=True
+            )
+
+    if concurrent:
+        # 并发时逐条流式交错没法读：每条完成由主线程整行打印，结果按输入顺序聚合。
+        def _on_done(
+            done: int, total: int, outcome: GenerationOutcome
+        ) -> None:
+            console.write_line(
+                f"[{done}/{total}] "
+                f"{console.paint(str(outcome.query_id), 'accent')}",
                 flush=True,
             )
-            for error in outcome.errors:
+            report_outcome(done, outcome, printed=False)
+
+        outcomes = _run_concurrent(
+            queries,
+            lambda row: run_one(row, None),
+            max_workers=args.concurrency,
+            on_done=None if args.json else _on_done,
+        )
+    else:
+        for position, row in enumerate(queries, start=1):
+            if not args.json:
+                # 每条开始前先落标题并刷新：管道/重定向下也能实时看到进度。
                 console.write_line(
-                    console.paint(f"    ! {error}", "warn"), flush=True
+                    f"[{position}/{len(queries)}] "
+                    f"{console.paint(str(row['query_id']), 'accent')}",
+                    flush=True,
                 )
-        if args.sleep > 0 and position < len(queries):
-            time.sleep(args.sleep)
+
+            printed = [False]
+
+            def on_delta(chunk: str) -> None:
+                if not stream or not chunk:
+                    return
+                if not printed[0]:
+                    console.write("  ", flush=True)
+                    printed[0] = True
+                console.write(chunk, flush=True)
+
+            outcome = run_one(row, on_delta if stream else None)
+            outcomes.append(outcome)
+            report_outcome(position, outcome, printed=printed[0])
+            if args.sleep > 0 and position < len(queries):
+                time.sleep(args.sleep)
 
     report = {
         "config": {
@@ -1255,7 +1347,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             "manifest": str(args.manifest),
             "metrics": list(metrics),
             "k": args.k,
+            "concurrency": args.concurrency,
             "max_output_tokens": config.max_output_tokens,
+            "reasoning_max_output_tokens": config.reasoning_max_output_tokens,
             "timeout": config.timeout,
             "thresholds": {
                 "answer": thresholds.answer,

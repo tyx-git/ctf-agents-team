@@ -76,6 +76,62 @@ def test_complete_gives_up_after_five_retries() -> None:
     assert delays.values == [1.0, 2.0, 4.0, 8.0, 16.0]
 
 
+def test_timeout_is_retried_at_most_once() -> None:
+    delays = _Delays()
+    calls = {"count": 0}
+
+    def transport(
+        url: str, headers: Mapping[str, str], body: Mapping[str, Any], timeout: float
+    ) -> dict[str, Any]:
+        calls["count"] += 1
+        raise LlmRequestError("请求失败: timed out", retryable=True, timeout=True)
+
+    client = ResponsesClient(_config(), transport=transport, sleep=delays)
+
+    with pytest.raises(LlmRequestError, match="timed out"):
+        client.complete(MESSAGES)
+
+    assert calls["count"] == 2
+    assert delays.values == [1.0]
+
+
+def test_timeout_recovers_on_single_retry() -> None:
+    delays = _Delays()
+    calls = {"count": 0}
+
+    def transport(
+        url: str, headers: Mapping[str, str], body: Mapping[str, Any], timeout: float
+    ) -> dict[str, Any]:
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise LlmRequestError("请求失败: timed out", retryable=True, timeout=True)
+        return _ok_payload("recovered")
+
+    client = ResponsesClient(_config(), transport=transport, sleep=delays)
+
+    assert client.complete(MESSAGES).text == "recovered"
+    assert calls["count"] == 2
+    assert delays.values == [1.0]
+
+
+def test_non_timeout_errors_still_get_five_retries() -> None:
+    delays = _Delays()
+    calls = {"count": 0}
+
+    def transport(
+        url: str, headers: Mapping[str, str], body: Mapping[str, Any], timeout: float
+    ) -> dict[str, Any]:
+        calls["count"] += 1
+        raise LlmRequestError("请求失败: connection reset", retryable=True)
+
+    client = ResponsesClient(_config(), transport=transport, sleep=delays)
+
+    with pytest.raises(LlmRequestError):
+        client.complete(MESSAGES)
+
+    assert calls["count"] == 6
+
+
 def test_complete_does_not_retry_non_retryable_error() -> None:
     delays = _Delays()
     calls = {"count": 0}

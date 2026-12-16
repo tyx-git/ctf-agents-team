@@ -108,6 +108,66 @@ def test_chat_complete_effort_none_disables_thinking() -> None:
     assert calls[0]["max_tokens"] == 2048
 
 
+def test_responses_wire_uses_reasoning_budget_when_thinking() -> None:
+    calls: list[dict[str, Any]] = []
+
+    def transport(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float):
+        calls.append(body)
+        return {"output_text": "ok", "model": "step-5-preview"}
+
+    client = ResponsesClient(LlmConfig(api_key="k", model="step-5-preview"), transport=transport)
+    client.complete(MESSAGES)
+    client.complete(MESSAGES, effort="none")
+
+    assert calls[0]["max_output_tokens"] == 65536
+    assert calls[1]["max_output_tokens"] == 2048
+
+
+def test_responses_wire_reasoning_budget_is_configurable() -> None:
+    calls: list[dict[str, Any]] = []
+
+    def transport(url: str, headers: dict[str, str], body: dict[str, Any], timeout: float):
+        calls.append(body)
+        return {"output_text": "ok", "model": "step-5-preview"}
+
+    config = LlmConfig(
+        api_key="k", model="step-5-preview", reasoning_max_output_tokens=32768
+    )
+    ResponsesClient(config, transport=transport).complete(MESSAGES)
+
+    assert calls[0]["max_output_tokens"] == 32768
+
+
+def test_complete_reports_truncated_empty_text_diagnostically() -> None:
+    payload = {
+        "status": "incomplete",
+        "incomplete_details": {"reason": "max_output_tokens"},
+        "output": [{"type": "reasoning", "summary": []}],
+        "model": "step-5-preview",
+    }
+
+    with pytest.raises(LlmRequestError, match="思考 token 吃满") as excinfo:
+        ResponsesClient(
+            LlmConfig(api_key="k", model="step-5-preview"), transport=lambda *a: payload
+        ).complete(MESSAGES)
+
+    assert excinfo.value.code == "truncated"
+    assert excinfo.value.retryable is False
+
+
+def test_chat_complete_reports_truncated_empty_text_diagnostically() -> None:
+    payload = {
+        "choices": [
+            {"message": {"content": "", "reasoning_content": "只有思考"}, "finish_reason": "length"}
+        ],
+    }
+
+    with pytest.raises(LlmRequestError, match="思考 token 吃满"):
+        ResponsesClient(
+            LlmConfig(api_key="k", model=CHAT_MODEL), transport=lambda *a: payload
+        ).complete(MESSAGES)
+
+
 def test_chat_complete_requires_content() -> None:
     empty = {"choices": [{"message": {"reasoning_content": "只有思考"}}]}
 
@@ -227,6 +287,27 @@ def test_stream_flags_chat_finish_reason_length() -> None:
 
     assert response.text == "半截"
     assert response.truncated is True
+
+
+def test_stream_reports_truncated_empty_text_diagnostically() -> None:
+    events = [
+        {
+            "type": "response.completed",
+            "response": {
+                "status": "incomplete",
+                "incomplete_details": {"reason": "max_output_tokens"},
+                "output": [{"type": "reasoning", "summary": []}],
+                "model": "step-5-preview",
+            },
+        }
+    ]
+    transport, _ = _collect_stream(events)
+
+    with pytest.raises(LlmRequestError, match="思考 token 吃满"):
+        ResponsesClient(
+            LlmConfig(api_key="k", model="step-5-preview", wire_api="responses"),
+            stream_transport=transport,
+        ).stream(MESSAGES)
 
 
 def test_truncated_flag_survives_cache_roundtrip(tmp_path) -> None:
