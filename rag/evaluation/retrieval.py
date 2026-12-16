@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import statistics
@@ -18,7 +17,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 import term
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
 from evaluation.thresholds import DEFAULT_REPORT as DEFAULT_THRESHOLDS
-from evaluation.thresholds import load_threshold_report
+from evaluation.thresholds import load_threshold_report, queries_sha256
 from log import configure_logging, get_logger, log_operation
 from retrieval.dense import DenseRetriever, RetrievedChunk
 from retrieval.hybrid import HybridRetriever, Thresholds
@@ -154,18 +153,6 @@ def _citation_valid(chunk: RetrievedChunk, repo_root: Path) -> bool:
 def _mean(values: Iterable[float | None]) -> float | None:
     present = [value for value in values if value is not None]
     return statistics.fmean(present) if present else None
-
-
-def _queries_fingerprint(queries: Iterable[Mapping[str, Any]]) -> str:
-    """查询集内容指纹：跨索引比较指标前，先确认两次跑的是同一批 query。"""
-
-    digest = hashlib.sha256()
-    for query in queries:
-        digest.update(
-            json.dumps(query, ensure_ascii=False, sort_keys=True).encode("utf-8")
-        )
-        digest.update(b"\n")
-    return digest.hexdigest()
 
 
 def _retriever_manifest(retriever: object) -> object:
@@ -416,8 +403,13 @@ def evaluate_queries(
     candidate_limit: int = 100,
     no_answer_threshold: float | None = None,
     repo_root: Path = REPO_ROOT,
+    queries_path: Path | None = None,
 ) -> dict[str, Any]:
-    """跑完整评测集，返回逐条结果与聚合指标。"""
+    """跑完整评测集，返回逐条结果与聚合指标。
+
+    ``queries_path`` 给出时用它算标注集指纹（与 ``thresholds`` 共用同一算法）；
+    只看解析后的列表无法复现文件哈希，所以不猜路径。
+    """
 
     outcomes = [
         evaluate_query(
@@ -455,7 +447,9 @@ def evaluate_queries(
         "no_answer_count": len(no_answer),
         "no_answer_threshold": no_answer_threshold,
         "index_hash": getattr(_retriever_manifest(retriever), "index_hash", None),
-        "queries_sha256": _queries_fingerprint(queries),
+        "queries_sha256": (
+            queries_sha256(queries_path) if queries_path is not None else None
+        ),
         "aggregate": aggregate,
         "by_question_type": _group_metrics(
             outcomes, lambda outcome: outcome.diagnostics.get("question_type")
@@ -621,6 +615,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         k=args.k,
         candidate_limit=args.candidate_limit,
         no_answer_threshold=args.no_answer_threshold,
+        queries_path=Path(args.queries),
     )
 
     calibrated: dict[str, Any] | None = None
@@ -638,6 +633,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             k=args.k,
             candidate_limit=args.candidate_limit,
             no_answer_threshold=best["answer"],
+            queries_path=Path(args.queries),
         )
 
     if args.json:

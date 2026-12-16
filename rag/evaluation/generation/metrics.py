@@ -37,10 +37,7 @@ from evaluation.retrieval import (
     DEFAULT_QUERIES,
     load_queries,
 )
-from evaluation.thresholds import (
-    DEFAULT_REPORT as DEFAULT_THRESHOLD_REPORT,
-    load_threshold_report,
-)
+from evaluation.thresholds import load_threshold_report
 from retrieval.hybrid import HybridRetriever, Thresholds
 from term import make_console, reconfigure_utf8
 
@@ -722,9 +719,13 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
     answerable_base = [
         item for item in answerable if not item.generation_failed
     ]
-    refusal_hits = sum(
-        1 for item in refusal_base if item.abstained
-    )
+
+    def _refused(item: GenerationOutcome) -> bool:
+        """明确拒答，或检索判 insufficient（灰区不硬答），都算“该拒答时拒答了”。"""
+
+        return item.abstained or item.state == "insufficient_evidence"
+
+    refusal_hits = sum(1 for item in refusal_base if _refused(item))
     false_hits = sum(1 for item in answerable_base if item.abstained)
     claims = sum(item.claim_count for item in judged)
     supported = sum(item.supported_claims for item in judged)
@@ -907,6 +908,14 @@ def _print_summary(report: Mapping[str, Any], console: Any) -> None:
 
     console.write_line(console.paint("生成层评测（L3）", "accent"))
     line("模型", str(config["model"]))
+    thresholds_info = config.get("thresholds")
+    if thresholds_info:
+        line(
+            "三态阈值",
+            f"{float(thresholds_info['answer']):.4f} / "
+            f"{float(thresholds_info['weak']):.4f}"
+            f"（{thresholds_info['source']}）",
+        )
     line("题目数", str(summary["queries"]))
     line(
         "可回答 / 不可回答",
@@ -995,14 +1004,43 @@ def _print_summary(report: Mapping[str, Any], console: Any) -> None:
             console.write_line(f"  {query_id}")
 
 
-def _load_thresholds(path: Path) -> Thresholds:
-    if not path.exists():
-        return Thresholds()
-    report = load_threshold_report(path)
-    best = report.get("best") or {}
-    if "answer" not in best or "weak" not in best:
-        return Thresholds()
-    return Thresholds(answer=float(best["answer"]), weak=float(best["weak"]))
+def _resolve_thresholds(args: argparse.Namespace) -> tuple[Thresholds, str]:
+    """三态阈值来源：CLI 显式 > 校准报告 > 运行时默认（与 L2 保持一致）。
+
+    ``--thresholds`` 默认不再指向校准报告：集内校准值只用于对比实验（README 已
+    注明不能当线上值），默认走 ``Thresholds()`` 才能与 ``evaluation.retrieval``
+    的报告横向比较。实际取值与来源写进报告 ``config.thresholds``。
+    """
+
+    defaults = Thresholds()
+    if args.answer_threshold is not None or args.weak_threshold is not None:
+        return (
+            Thresholds(
+                answer=(
+                    defaults.answer
+                    if args.answer_threshold is None
+                    else args.answer_threshold
+                ),
+                weak=(
+                    defaults.weak
+                    if args.weak_threshold is None
+                    else args.weak_threshold
+                ),
+            ),
+            "cli",
+        )
+    if args.thresholds:
+        path = Path(args.thresholds)
+        if path.exists():
+            best = load_threshold_report(path).get("best") or {}
+            if "answer" in best and "weak" in best:
+                return (
+                    Thresholds(
+                        answer=float(best["answer"]), weak=float(best["weak"])
+                    ),
+                    "calibrated",
+                )
+    return defaults, "default"
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -1028,7 +1066,23 @@ def _build_parser() -> argparse.ArgumentParser:
         default=str(DEFAULT_EMBEDDING_MODEL),
         help="本地 bge-m3 模型目录",
     )
-    parser.add_argument("--thresholds", default=str(DEFAULT_THRESHOLD_REPORT))
+    parser.add_argument(
+        "--thresholds",
+        default="",
+        help="校准报告路径；给了且含 best 才用集内校准阈值，否则用运行时默认",
+    )
+    parser.add_argument(
+        "--answer-threshold",
+        type=float,
+        default=None,
+        help="显式指定 grounded 阈值（优先于 --thresholds）",
+    )
+    parser.add_argument(
+        "--weak-threshold",
+        type=float,
+        default=None,
+        help="显式指定 weak 阈值（优先于 --thresholds）",
+    )
     parser.add_argument("--k", type=int, default=10)
     parser.add_argument("--max-length", type=int, default=2048)
     parser.add_argument("--threads", type=int, default=8)
@@ -1103,6 +1157,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     cache = None if args.no_cache else ResponseCache(Path(args.cache))
     judge = Judge(client=client, cache=cache, effort=args.effort)
+    thresholds, threshold_source = _resolve_thresholds(args)
 
     provider = BgeM3EmbeddingProvider(
         Path(args.embedding_model),
@@ -1113,7 +1168,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.index_dir,
         args.manifest,
         provider,
-        thresholds=_load_thresholds(Path(args.thresholds)),
+        thresholds=thresholds,
     )
 
     outcomes: list[GenerationOutcome] = []
@@ -1212,6 +1267,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             "metrics": list(metrics),
             "k": args.k,
             "max_output_tokens": config.max_output_tokens,
+            "thresholds": {
+                "answer": thresholds.answer,
+                "weak": thresholds.weak,
+                "source": threshold_source,
+            },
             "cache": None if cache is None else str(cache.directory),
             "elapsed_s": round(time.monotonic() - started, 1),
             "judge_calls": judge.calls,

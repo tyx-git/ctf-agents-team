@@ -21,6 +21,8 @@ _BOLD_STAR = re.compile(r"\*\*(.+?)\*\*")
 _BOLD_UNDER = re.compile(r"__(.+?)__")
 _IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
 _LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+# 引用解析用：链接先折成文本，避免 [1](url) 被当成第 1 条引用。
+_LINK_TEXT = _LINK
 # 只折叠成对的格式标签（<b>x</b>、<code>x</code>），其他尖括号一律保留：
 # List<String>、if (a<b>c)、<flag>、<pkg>、<img src=x onerror=...> 都是技术内容，
 # 按“HTML 标签”删掉会让参考答案与答案掉词，直接污染 correctness/faithfulness。
@@ -29,6 +31,8 @@ _HTML_PAIR = re.compile(
     r"(.+?)</\1>",
     re.IGNORECASE,
 )
+# 证据正文截断时追加的标记；它也算进 max_chars 预算。
+_TRUNCATION_SUFFIX = "\n…（已截断）"
 
 
 @dataclass(frozen=True)
@@ -69,7 +73,8 @@ def _strip_code(text: str) -> str:
     """屏蔽围栏代码块与行内代码，只给引用解析用。
 
     代码里的 ``buf[8]``、``arr[3]`` 是数组下标，不是证据引用；替换成空格而不是
-    删除，避免前后文粘连后拼出新的 ``[n]``。
+    删除，避免前后文粘连后拼出新的 ``[n]``。Markdown 链接 ``[1](url)`` 先折成
+    文本 ``1``，否则会被误认成第 1 条引用（与 :func:`plain_text` 的判断保持一致）。
     """
 
     lines: list[str] = []
@@ -79,7 +84,9 @@ def _strip_code(text: str) -> str:
             in_fence = not in_fence
             lines.append("")
             continue
-        lines.append("" if in_fence else _INLINE_CODE.sub(" ", line))
+        lines.append(
+            "" if in_fence else _INLINE_CODE.sub(" ", _LINK_TEXT.sub(r"\1", line))
+        )
     return "\n".join(lines)
 
 
@@ -201,7 +208,13 @@ def build_context(
             chunk = fused.chunk
             content = chunk.content
             if len(content) > remaining:
-                content = content[:remaining].rstrip() + "\n…（已截断）"
+                # 后缀也计入预算，否则总长会超出 max_chars；预算比后缀还小时
+                # 不加标记、按剩余长度硬截，保证不越界。
+                if remaining > len(_TRUNCATION_SUFFIX):
+                    keep = remaining - len(_TRUNCATION_SUFFIX)
+                    content = content[:keep].rstrip() + _TRUNCATION_SUFFIX
+                else:
+                    content = content[:remaining]
             evidence.append(
                 Evidence(
                     index=len(evidence) + 1,

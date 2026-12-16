@@ -145,3 +145,41 @@ def test_aggregate_forbidden_leakage_ignores_queries_without_forbidden() -> None
     )
 
     assert report["aggregate"]["forbidden_leakage"] == 0.5
+
+
+def test_queries_sha256_normalizes_line_endings(tmp_path) -> None:
+    from evaluation.thresholds import queries_sha256
+
+    lf = tmp_path / "lf.jsonl"
+    crlf = tmp_path / "crlf.jsonl"
+    lf.write_bytes(b'{"query_id": "q1"}\n{"query_id": "q2"}\n')
+    crlf.write_bytes(b'{"query_id": "q1"}\r\n{"query_id": "q2"}\r\n')
+
+    assert queries_sha256(lf) == queries_sha256(crlf)
+    assert queries_sha256(tmp_path / "missing.jsonl") is None
+
+
+def test_evaluate_queries_records_file_fingerprint(tmp_path) -> None:
+    from evaluation.thresholds import queries_sha256
+
+    retriever = _FakeRetriever(
+        [_chunk("exp:crypto:maybeeasyrsa", "exp:crypto:maybeeasyrsa:access-0", 0.9)]
+    )
+    queries_path = tmp_path / "queries.jsonl"
+    queries_path.write_bytes(b'{"query_id": "q1"}\n')
+    query = {
+        "query_id": "q1",
+        "query": "demo",
+        "filters": {},
+        "expected_record_ids": ["exp:crypto:maybeeasyrsa"],
+        "expected_chunk_ids": [],
+        "expected_kinds": ["access"],
+        "forbidden_record_ids": [],
+        "requires_no_answer": False,
+    }
+
+    report = evaluate_queries(
+        retriever, [query], k=2, candidate_limit=2, queries_path=queries_path
+    )
+
+    assert report["queries_sha256"] == queries_sha256(queries_path)

@@ -306,8 +306,13 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
   （`no-answer-wireguard`），重叠 0.1222，**不可分**。
 - `thresholds.json` 记录的最优解：`answer=0.6280`、`weak=0.5780`，
   balanced accuracy 0.8860（对比 0.6374 的 0.8780）；假阳仍是那 2 条，假阴从 11 条降到 10 条。
-- 该值是**集内校准**，只能用于对比实验，不能当线上阈值；L3 评测会读它跑三态。
-- 校准报告带 `index_hash` 与 `queries_sha256` 双指纹，索引或标注集变了就该重扫。
+- 该值是**集内校准**，只能用于对比实验，不能当线上阈值。L3 默认改用与 L2 相同的
+  运行时阈值（`0.6374 / 0.5900`），只有显式 `--thresholds <报告>` 才用校准值，
+  也可以用 `--answer-threshold/--weak-threshold` 覆盖。实际取值与来源写进报告
+  `config.thresholds`（`source` 为 `default` / `calibrated` / `cli`），跨报告比较前先核对。
+- 校准报告带 `index_hash` 与 `queries_sha256` 双指纹，索引或标注集变了就该重扫；
+  `queries_sha256` 是标注集文件的 sha256（CRLF 先折成 LF），与 `evaluation.retrieval`
+  的报告同算法。
 
 ### 诊断字段
 
@@ -343,7 +348,7 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 | completeness | `key_points` 是否都被答案覆盖（只提关键词算未覆盖） | covered / points |
 | context_recall | `key_points` 是否能由检索上下文支持（衡量检索层） | 0–1 |
 | context_precision | 逐条证据判“对回答有用”，按排序算 AP：`Σ(命中位的 precision@k) / 有用证据数` | 0–1 |
-| refusal_recall | 30 条 no-answer 中被拒答或判 insufficient 的比例（附 Wilson 95% 区间） | 0–1 |
+| refusal_recall | 30 条 no-answer 中被拒答**或**判 insufficient 的比例（附 Wilson 95% 区间） | 0–1 |
 | false_abstention_rate | 62 条 answerable 中拒答的比例（附 Wilson 95% 区间） | 0–1 |
 | hallucination_rate | `1 − faithfulness` | 0–1 |
 | contradiction_rate | `contradicted` 陈述 / 总陈述数 | 0–1 |
@@ -407,6 +412,10 @@ python -m evaluation.generation --effort high --threads 16 --sleep 0.2
 
 # 只跑某几条
 python -m evaluation.generation --only knowledge-ccsds,exp-rsa-exact
+
+# 用校准阈值（默认用与 L2 一致的运行时阈值 0.6374/0.59）
+python -m evaluation.generation --thresholds evaluation/thresholds.json --limit 3
+python -m evaluation.generation --answer-threshold 0.62 --weak-threshold 0.57 --limit 3
 
 # 换 judge 强度或换模型（模型名只能由 --model 指定）
 python -m evaluation.generation --effort max --out data/generation-max.json

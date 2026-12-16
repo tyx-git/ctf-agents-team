@@ -110,7 +110,10 @@ def test_structural_problems_use_error_style() -> None:
 
 
 _GENERATION_REPORT = {
-    "config": {"model": "fake-model"},
+    "config": {
+        "model": "fake-model",
+        "thresholds": {"answer": 0.6374, "weak": 0.59, "source": "default"},
+    },
     "aggregate": {
         "queries": 3,
         "answerable": 3,
@@ -229,6 +232,8 @@ def test_generation_summary_colour_only_decorates() -> None:
     assert "\x1b[" not in plain
     assert "\x1b[" in coloured
     assert term.strip_ansi(coloured) == plain
+    assert "三态阈值" in plain
+    assert "0.6374 / 0.5900（default）" in plain
 
 
 def test_generation_summary_prints_evidence_span_slice() -> None:

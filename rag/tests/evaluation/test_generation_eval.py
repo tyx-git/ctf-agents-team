@@ -6,10 +6,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import json
+
 import pytest
 
 from evaluation.generation import (
     DEFAULT_METRICS,
+    GenerationOutcome,
     Judge,
     aggregate_generation,
     evaluate_generation_query,
@@ -601,3 +604,85 @@ def test_failure_only_batch_reports_undefined_refusal_rate(tmp_path: Path) -> No
     assert summary["refusal_recall"] is None
     assert summary["false_abstention_rate"] is None
     assert summary["abstained"] == 0
+
+
+def _outcome(
+    query_id: str,
+    *,
+    requires_no_answer: bool,
+    state: str = "grounded",
+    abstained: bool = False,
+) -> GenerationOutcome:
+    return GenerationOutcome(
+        query_id=query_id,
+        query="q",
+        question_type="unanswerable" if requires_no_answer else "single_hop",
+        difficulty={},
+        requires_no_answer=requires_no_answer,
+        state=state,
+        abstained=abstained,
+        early_abstain=False,
+        answer="" if abstained else "a",
+        citations=(),
+        evidence_count=0,
+        citation_validity=None,
+        faithfulness=None,
+        claim_count=0,
+        supported_claims=0,
+        answer_relevance=None,
+        answer_correctness=None,
+        completeness=None,
+        context_recall=None,
+        context_precision=None,
+        reference_answer=None,
+        latency_ms=1,
+    )
+
+
+def test_refusal_recall_counts_insufficient_state() -> None:
+    """insufficient 是灰区，模型没硬答也算“该拒答时拒答了”。"""
+
+    insufficient = _outcome(
+        "n1", requires_no_answer=True, state="insufficient_evidence"
+    )
+    grounded = _outcome("n2", requires_no_answer=True, state="grounded")
+
+    summary = aggregate_generation([insufficient, grounded])
+
+    assert summary["refusal_recall"] == 0.5
+    # 误拒率只看明确的 abstained，不含灰区。
+    assert summary["false_abstention_rate"] is None
+
+
+def test_resolve_thresholds_prefers_cli_then_calibration(
+    tmp_path: Path,
+) -> None:
+    from argparse import Namespace
+    from evaluation.generation.metrics import _resolve_thresholds
+
+    calibrated_path = tmp_path / "thresholds.json"
+    calibrated_path.write_text(
+        json.dumps({"best": {"answer": 0.62, "weak": 0.57}, "overlap": {}}),
+        encoding="utf-8",
+    )
+
+    cli, source = _resolve_thresholds(
+        Namespace(answer_threshold=0.7, weak_threshold=None, thresholds=str(calibrated_path))
+    )
+    assert source == "cli"
+    assert (cli.answer, cli.weak) == (0.7, Thresholds().weak)
+
+    calibrated, source = _resolve_thresholds(
+        Namespace(answer_threshold=None, weak_threshold=None, thresholds=str(calibrated_path))
+    )
+    assert source == "calibrated"
+    assert (calibrated.answer, calibrated.weak) == (0.62, 0.57)
+
+    default, source = _resolve_thresholds(
+        Namespace(answer_threshold=None, weak_threshold=None, thresholds="")
+    )
+    assert source == "default"
+    assert (default.answer, default.weak) == (
+        Thresholds().answer,
+        Thresholds().weak,
+    )

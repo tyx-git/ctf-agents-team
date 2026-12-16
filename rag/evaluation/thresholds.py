@@ -38,13 +38,19 @@ def _exact_name(item: Mapping[str, Any]) -> bool:
     return bool(diagnostics.get("top_exact_name"))
 
 
-def _sha256_file(path: Path) -> str | None:
+def queries_sha256(path: str | Path) -> str | None:
+    """标注集指纹：文件字节的 sha256，先把 CRLF 折成 LF。
+
+    以前 ``retrieval.py`` 用“逐行 json.dumps”的算法，``thresholds.main`` 在报告
+    缺该字段时回退到原始字节，同一字段存在两种值；现在统一成文件哈希。先折行尾，
+    避免 Windows 检出（CRLF）与 Linux CI（LF）得出不同指纹。
+    """
+
     try:
-        digest = hashlib.sha256()
-        digest.update(path.read_bytes())
+        raw = Path(path).read_bytes().replace(b"\r\n", b"\n")
     except OSError:
         return None
-    return digest.hexdigest()
+    return hashlib.sha256(raw).hexdigest()
 
 
 def sweep(
@@ -219,7 +225,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     report = json.loads(source.read_text(encoding="utf-8"))
-    report.setdefault("queries_sha256", _sha256_file(Path(args.queries)))
+    report["queries_sha256"] = queries_sha256(Path(args.queries))
     result = sweep(report, margin=args.margin, step=args.step)
 
     if args.write:

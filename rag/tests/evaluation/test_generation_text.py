@@ -146,8 +146,10 @@ def test_parse_citations_ignores_inline_code() -> None:
     assert parse_citations("用 `arr[3]` 越界，见 [2]") == [2]
 
 
-def test_parse_citations_keeps_markdown_link_citation() -> None:
-    assert parse_citations("[1](https://example.com) 的结论") == [1]
+def test_parse_citations_ignores_markdown_link() -> None:
+    """``[1](url)`` 是链接文本，不是第 1 条引用；与 plain_text 的判断一致。"""
+
+    assert parse_citations("[1](https://example.com) 的结论") == []
 
 
 def test_fact_key_ignores_markdown_formatting() -> None:
@@ -192,3 +194,35 @@ def test_judge_text_folds_markdown_and_citations() -> None:
 def test_fact_key_ignores_citations_but_keeps_subscripts() -> None:
     assert _fact_key("canary 先泄露 [1]") == _fact_key("canary 先泄露")
     assert _fact_key("chunks[0] 改成") != _fact_key("chunks 改成")
+
+
+def test_build_context_respects_max_chars() -> None:
+    from types import SimpleNamespace
+
+    from evaluation.generation.context import build_context
+
+    chunk = SimpleNamespace(
+        chunk_id="c1",
+        record_id="r1",
+        source_type="exp",
+        source_path="exp/x",
+        source_line=1,
+        kind="record",
+        evidence_role="positive",
+        name="n",
+        content="x" * 100,
+    )
+    record = SimpleNamespace(
+        record_id="r1", chunks=(SimpleNamespace(chunk=chunk, score=1.0),)
+    )
+    result = SimpleNamespace(
+        query="q",
+        records=(record,),
+        chunks=(SimpleNamespace(chunk=chunk, score=1.0),),
+        state="grounded",
+    )
+
+    bundle = build_context(result, max_chars=20)
+
+    assert sum(len(item.content) for item in bundle.evidence) <= 20
+    assert "已截断" in bundle.evidence[0].content

@@ -177,7 +177,7 @@
   ],
   "provenance": {
     "index_hash": "2cf27ba4a68ebe3bbcc6021d466cd923102f61a7cbb57c17a37d5e910372d695",
-    "queries_sha256": "caae4ac5530e01aa4034616838535da354a53ef4baf2d455336f56fd76fad82b",
+    "queries_sha256": "83a315694f85b645913cc97f91954f041c195ae4282d7a65f5d3ea8fc39a5a36",
     "k": 10,
     "candidate_limit": 50
   }
