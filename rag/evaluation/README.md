@@ -205,10 +205,15 @@ no-answer 分三类：11 条 exp-only、14 条 knowledge-only、5 条不限来�
 | forbidden_leakage | 硬负例被召回的比例（无 forbidden 时为 null） | 相近错误记录是否混入 |
 | citation_validity | `source_path/source_line/content` 可回溯比例 | 证据能否引用 |
 | same_record_rate | top-k 中来自同一记录的比例 | 结果多样性 |
-| no_answer_accuracy | 该拒答时真的拒答 | 拒答能力 |
+| no_answer_accuracy | no-answer 题中检索器**未判 grounded** 的比例（三态闸门，不是模型行为） | 检索闸门的拒答能力 |
 | grounded_recall | answerable 中被判 grounded 的比例 | 三态是否偏保守 |
 | insufficient_rate | answerable 中进入 insufficient 的比例 | 灰区占比 |
 | false_grounded_rate | no-answer 中被判 grounded 的比例 | 硬答风险 |
+
+> L2 的全部指标只来自检索器的三态输出（`grounded` / `insufficient_evidence` /
+> `no_answer`），不涉及任何生成模型。`no_answer_accuracy` 衡量的是"检索闸门有没有
+> 把无证据问题挡在 grounded 之外"，不是模型拒答；模型会不会说"不知道"由 L3 的
+> `refusal_recall` 负责。
 
 口径说明：
 
@@ -340,6 +345,19 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 
 ### 指标
 
+想回答"这个 RAG 到底有没有用"，看这几组：
+
+| 工程问题 | 看哪些指标 |
+|---|---|
+| 模型会不会瞎编 | `faithfulness`、`hallucination_rate`、`contradiction_rate` |
+| 模型会不会说"不知道" | `refusal_recall`（无证据题）、`false_abstention_rate`（有证据题误拒） |
+| 检索给的证据是否真补上了模型需要的知识 | `context_recall`（要点在证据里吗）、`completeness`（要点进答案了吗） |
+| 答案对不对 | `answer_correctness`（F0.5，说错比少说惩罚重） |
+| 证据引用是否可回溯 | `citation_validity`、`answered_with_citation` |
+
+`context_recall` 与 `completeness` 要一起看：前者高、后者低说明证据里有但模型没
+用上（提示词或模型能力问题）；两者都低说明检索没找对（回到 L2）。
+
 | 指标 | 判定方式 | 取值 |
 |---|---|---|
 | faithfulness | 答案拆成原子陈述，逐条判 `supported` / `partial` / `unsupported` / `contradicted`，按 1 / 0.5 / 0 / 0 加权，除以陈述数 | 0–1 |
@@ -360,6 +378,12 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
   `"maybe"` 这类值直接抛 `JudgeParseError`；未知 `verdict` 标签同样抛错，不再静默按
   0 分。缺失或越界的 `index` 计入 `missing`，在报告的 `missing_judgements` /
   `missing_verdict_rate` 里显式上报，而不是悄悄扣分。
+- **生成层总是调用模型**：L3 不设检索早拒闸门（`generate_answer(force=True)`）。
+  检索判 `no_answer` 时证据为空、提示词里写"（无可用证据）"，模型照样作答。这样
+  L3 只回答生成层本身的问题——会不会编、会不会说不知道、RAG 给的证据有没有补上
+  答案——而检索闸门的好坏留给 L2 的 `no_answer_accuracy` / `grounded_recall`。
+  早期版本会在 `no_answer` 时跳过模型调用（`early_abstain`），导致 L3 的拒答率
+  实际上混入了检索阈值的效果，已移除。
 - **拒答识别收紧**：只有文本以“无法回答 / 无法确定 / 证据不足 / 没有足够证据 /
   未找到相关”开头、长度不超过 40 字、且不含条件词（时/如果/若/当/则/先/…）、
   `[n]` 引用或可执行建议（建议/改用/可以尝试…）时才判拒答，避免把
@@ -386,8 +410,9 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 
 规则：
 
-- no-answer 态**先拒答再调模型**（`early_abstain`），不浪费调用；拒答项不打 judge，
-  `citation_validity` 记 `null` 而不是 0，避免把“没答”算成“引用错误”。
+- no-answer 题同样调用模型（生成层不设检索闸门），由模型自己决定是否拒答；
+  拒答项不打 judge，`citation_validity` 记 `null` 而不是 0，避免把“没答”算成
+  “引用错误”。
 - 生成失败（网络/协议错误）记 `errors` 与 `generation_failed_*`，既不算拒答也不算回答：
   **不进入**拒答/误拒率的分母与 `abstained` 计数，也不计入 `judge_failures`；
   拒答率的 Wilson 区间同样只按“可判定的题”计算。整批都失败时拒答率返回 `null`

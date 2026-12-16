@@ -82,9 +82,10 @@ def generate_answer(
 ) -> GeneratedAnswer:
     """生成一条答案。
 
-    检索层已判 ``no_answer`` 时默认直接拒答、不花 token；``force=True`` 会强行让模型
-    带着证据作答，用于测量“检索错了时模型会不会跟着编”。``on_delta`` 非空时走流式
-    请求，模型每产生一段文本就回调一次。
+    默认在检索判 ``no_answer`` 时直接拒答、不花 token；``force=True`` 会无视检索
+    闸门、总是让模型带着证据（或"（无可用证据）"）作答。评测层固定用 ``force=True``：
+    检索闸门属于 L2，L3 只测生成层会不会编、会不会说不知道。
+    ``on_delta`` 非空时走流式请求，模型每产生一段文本就回调一次。
     """
 
     context = build_context(

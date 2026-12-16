@@ -501,6 +501,10 @@ def evaluate_generation_query(
 ) -> GenerationOutcome:
     """跑一条 query：检索 → 生成 → 逐项打 judge，单个度量失败只记错误不中断。
 
+    生成阶段**总是**调用模型（``force=True``）：检索闸门属于 L2，这里要测的是
+    生成层本身——有没有证据都让模型作答，才能量出“会不会编”“会不会说不知道”
+    这类工程指标。检索判 no_answer 时证据为空，提示词里给“（无可用证据）”。
+
     ``on_answer_delta`` 非空时答案边生成边回调（终端流式显示）；生成阶段的
     网络/协议错误只记到 ``errors``，不让一条失败毁掉整批评测。
     """
@@ -521,6 +525,7 @@ def evaluate_generation_query(
             max_chunks=max_chunks,
             max_chars=max_chars,
             effort=effort,
+            force=True,
             on_delta=on_answer_delta,
         )
     except LlmError as exc:

@@ -343,11 +343,11 @@ def test_truncated_answer_is_marked_and_still_scored(tmp_path: Path) -> None:
     assert summary["failed_queries"] == []
 
 
-def test_evaluate_generation_query_abstains_early_on_no_answer_state(
-    tmp_path: Path,
-) -> None:
+def test_evaluate_generation_query_always_calls_model(tmp_path: Path) -> None:
+    """检索判 no_answer 也照样调模型：拒答与否由生成层自己决定。"""
+
     retriever = _retriever(tmp_path, thresholds=Thresholds(answer=1.2, weak=1.1))
-    client = AnsweringClient()
+    client = AnsweringClient({prompts.ANSWER_SYSTEM: "NO_ANSWER"})
 
     outcome = evaluate_generation_query(
         _row(requires_no_answer=True), retriever, client, judge=Judge(client=client)
@@ -355,11 +355,12 @@ def test_evaluate_generation_query_abstains_early_on_no_answer_state(
 
     assert outcome.state == "no_answer"
     assert outcome.abstained is True
-    assert outcome.early_abstain is True
+    # 模型自己拒答，不是检索层早拒。
+    assert outcome.early_abstain is False
     assert outcome.answer == ""
     assert outcome.faithfulness is None
     assert outcome.citation_validity is None
-    assert client.calls == 0
+    assert client.calls == 1
 
 
 def test_metrics_selection_limits_judge_calls(tmp_path: Path) -> None:
@@ -388,6 +389,7 @@ def test_aggregate_generation_reports_refusal_and_slices(tmp_path: Path) -> None
         tmp_path / "abstain", thresholds=Thresholds(answer=1.2, weak=1.1)
     )
     client = AnsweringClient()
+    refusing = AnsweringClient({prompts.ANSWER_SYSTEM: "NO_ANSWER"})
 
     outcomes = [
         evaluate_generation_query(
@@ -396,8 +398,8 @@ def test_aggregate_generation_reports_refusal_and_slices(tmp_path: Path) -> None
         evaluate_generation_query(
             _row("q-refuse", requires_no_answer=True),
             abstaining,
-            client,
-            judge=Judge(client=client),
+            refusing,
+            judge=Judge(client=refusing),
         ),
     ]
     summary = aggregate_generation(outcomes)
@@ -559,10 +561,11 @@ def test_generation_failure_is_excluded_from_refusal_rates(tmp_path: Path) -> No
             max_records=1,
             max_chunks=1,
         ),
+        # 检索判 no_answer 不再早拒，拒答必须由模型自己给出。
         evaluate_generation_query(
             _row("q-refuse", requires_no_answer=True),
             abstaining,
-            AnsweringClient(),
+            AnsweringClient({prompts.ANSWER_SYSTEM: "NO_ANSWER"}),
             metrics=(),
         ),
         evaluate_generation_query(
