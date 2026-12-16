@@ -165,6 +165,7 @@ class GenerationOutcome:
     missing_judgements: Mapping[str, int] = field(default_factory=dict)
     faithfulness_repeat: float | None = None
     faithfulness_gap: float | None = None
+    truncated: bool = False
     errors: tuple[str, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict[str, Any]:
@@ -197,6 +198,7 @@ class GenerationOutcome:
             "missing_judgements": dict(self.missing_judgements),
             "faithfulness_repeat": self.faithfulness_repeat,
             "faithfulness_gap": self.faithfulness_gap,
+            "truncated": self.truncated,
             "errors": list(self.errors),
         }
         return data
@@ -685,6 +687,7 @@ def evaluate_generation_query(
         missing_judgements=missing_judgements,
         faithfulness_repeat=faithfulness_repeat,
         faithfulness_gap=faithfulness_gap,
+        truncated=generated.truncated,
         errors=tuple(errors),
     )
 
@@ -774,6 +777,11 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
             else None
         ),
         "judge_failures": sum(len(item.errors) for item in outcomes),
+        # 截断不算 judge/generate 失败：答案已参与判分，只是不完整，单独计数。
+        "truncated_queries": [
+            item.query_id for item in outcomes if item.truncated
+        ],
+        "truncated_count": sum(1 for item in outcomes if item.truncated),
         "failed_queries": [item.query_id for item in outcomes if item.errors],
         "mean_latency_ms": _mean(
             [float(item.latency_ms) for item in outcomes if item.latency_ms is not None]
@@ -937,6 +945,12 @@ def _print_summary(report: Mapping[str, Any], console: Any) -> None:
             str(summary["judge_failures"]),
             token="error",
         )
+    if summary.get("truncated_count"):
+        line(
+            "输出截断",
+            f"{summary['truncated_count']} 条（max_output_tokens）",
+            token="warn",
+        )
     console.write_line("")
     slice_section("按题型", summary.get("by_question_type") or {})
     slice_section("按证据跨度", summary.get("by_evidence_span") or {})
@@ -1004,6 +1018,12 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="不逐 token 打印答案（--json 下自动关闭）",
     )
+    parser.add_argument(
+        "--max-output-tokens",
+        type=int,
+        default=2048,
+        help="单次回复的输出上限；推理 token 也计入，答案长时调大以免被截断",
+    )
     parser.add_argument("--out", default=DEFAULT_OUT, help="写 JSON 报告；给空串则不写")
     parser.add_argument("--json", action="store_true")
     return parser
@@ -1037,7 +1057,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     # 先建 client：缺 API_KEY 时立刻失败，不必先加载 4G 模型。
     try:
         config = replace(
-            LlmConfig.from_env(), model=args.model, wire_api=args.wire_api
+            LlmConfig.from_env(),
+            model=args.model,
+            wire_api=args.wire_api,
+            max_output_tokens=args.max_output_tokens,
         )
         config.validate()
         client = ResponsesClient(config)
@@ -1124,6 +1147,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                     console.paint(f"  errors={len(outcome.errors)}", "warn")
                     if outcome.errors
                     else ""
+                )
+                + (
+                    console.paint("  truncated", "warn")
+                    if outcome.truncated
+                    else ""
                 ),
                 flush=True,
             )
@@ -1146,6 +1174,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "manifest": str(args.manifest),
             "metrics": list(metrics),
             "k": args.k,
+            "max_output_tokens": config.max_output_tokens,
             "cache": None if cache is None else str(cache.directory),
             "elapsed_s": round(time.monotonic() - started, 1),
             "judge_calls": judge.calls,

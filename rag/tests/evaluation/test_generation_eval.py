@@ -276,6 +276,46 @@ def test_evaluate_generation_query_records_judge_failure(tmp_path: Path) -> None
     assert outcome.errors[0].startswith("completeness:")
 
 
+def test_truncated_answer_is_marked_and_still_scored(tmp_path: Path) -> None:
+    """截断不是失败：照常判分，但 outcome/summary 都要能认出来。"""
+
+    from types import SimpleNamespace
+
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient()
+
+    original = client.complete_cached
+
+    def truncated_complete_cached(messages, *, cache=None, effort=None):
+        response = original(messages, cache=cache, effort=effort)
+        return SimpleNamespace(
+            text=response.text,
+            usage=response.usage,
+            latency_ms=response.latency_ms,
+            model=response.model,
+            truncated=True,
+        )
+
+    client.complete_cached = truncated_complete_cached
+
+    outcome = evaluate_generation_query(
+        _row(),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    assert outcome.truncated is True
+    assert outcome.errors == ()
+    assert outcome.faithfulness == 0.5
+    summary = aggregate_generation([outcome])
+    assert summary["truncated_count"] == 1
+    assert summary["truncated_queries"] == ["q-rop"]
+    assert summary["failed_queries"] == []
+
+
 def test_evaluate_generation_query_abstains_early_on_no_answer_state(
     tmp_path: Path,
 ) -> None:

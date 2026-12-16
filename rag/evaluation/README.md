@@ -405,6 +405,9 @@ python -m evaluation.generation --wire-api responses --limit 3
 
 # 关闭逐 token 流式（CI/重定向用；--json 自动关闭）
 python -m evaluation.generation --limit 3 --no-stream
+
+# 答案较长/推理开销大时调高输出上限，避免被 max_output_tokens 截断
+python -m evaluation.generation --max-output-tokens 4096 --limit 3
 ```
 
 - `--model` 是 **LLM 模型名**（默认 `deepseek-v4.1-flash-1214`），不再从环境变量读取；
@@ -420,7 +423,12 @@ python -m evaluation.generation --limit 3 --no-stream
 - 默认逐条流式：先打印 `[i/N] query_id`，答案逐 token 实时输出，最后打印指标行；
   终端/管道都能看到进度。`--json` 或 `--no-stream` 关闭流式。
 - 网关若忽略 `stream` 直接回整包 JSON，客户端会把它合成一个 `response.completed`
-  事件，文本照常输出，不报错。
+  事件，文本照常输出，不报错（chat 与 responses 两种线协议行为一致）。
+- **输出截断会被标记而不是静默吞掉**：Responses 的 `status=incomplete` 与 Chat 的
+  `finish_reason=length` 都置 `LlmResponse.truncated`，一路传到
+  `GenerationOutcome.truncated` 与报告的 `truncated_queries`；摘要多一行「输出截断 N 条」，
+  逐条行尾标 `truncated`。截断不算失败（答案照常判分、不进 `failed_queries`），
+  调大 `--max-output-tokens`（默认 2048，推理 token 也计入）即可避免。
 - 上游错误自动重试 5 次，间隔依次为 1、2、4、8、16 秒（HTTP 408/429/5xx、超时、
   连接中断、`status=failed` 响应）；流式响应一旦已经输出增量就不再重试，避免重复打印。
   重试耗尽后只记该条 `errors`，整轮继续。

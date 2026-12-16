@@ -33,6 +33,7 @@ class GeneratedAnswer:
     usage: dict[str, int]
     latency_ms: int
     model: str = ""
+    truncated: bool = False
 
 
 def is_abstention(text: str) -> bool:
@@ -128,6 +129,8 @@ def generate_answer(
         usage=dict(response.usage),
         latency_ms=response.latency_ms,
         model=response.model,
+        # 截断时答案仍是半截，但必须让评测层知道，否则会当成完整答案判分。
+        truncated=bool(getattr(response, "truncated", False)),
     )
 
 

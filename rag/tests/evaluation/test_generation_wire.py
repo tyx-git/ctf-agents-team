@@ -148,6 +148,111 @@ def test_responses_wire_keeps_input_shape() -> None:
 
 
 # ---------------------------------------------------------------------------
+# 输出截断
+# ---------------------------------------------------------------------------
+
+
+def test_complete_flags_incomplete_responses_as_truncated() -> None:
+    payload = {
+        "status": "incomplete",
+        "incomplete_details": {"reason": "max_output_tokens"},
+        "output_text": "半截答案",
+        "model": "gpt-6.1-sol",
+    }
+
+    response = ResponsesClient(
+        LlmConfig(api_key="k", model="gpt-6.1-sol"), transport=lambda *a: payload
+    ).complete(MESSAGES)
+
+    assert response.text == "半截答案"
+    assert response.truncated is True
+
+
+def test_complete_flags_chat_finish_reason_length() -> None:
+    payload = {
+        "choices": [{"message": {"content": "半截"}, "finish_reason": "length"}],
+    }
+
+    response = ResponsesClient(
+        LlmConfig(api_key="k"), transport=lambda *a: payload
+    ).complete(MESSAGES)
+
+    assert response.text == "半截"
+    assert response.truncated is True
+
+
+def test_complete_marks_normal_answers_as_not_truncated() -> None:
+    response = ResponsesClient(
+        LlmConfig(api_key="k"), transport=lambda *a: _chat_payload("完整")
+    ).complete(MESSAGES)
+
+    assert response.truncated is False
+
+
+def test_stream_flags_incomplete_event() -> None:
+    events = [
+        {"type": "response.output_text.delta", "delta": "半截答案"},
+        {
+            "type": "response.completed",
+            "response": {
+                "status": "incomplete",
+                "incomplete_details": {"reason": "max_output_tokens"},
+                "model": "gpt-6.1-sol",
+            },
+        },
+    ]
+    transport, _ = _collect_stream(events)
+
+    response = ResponsesClient(
+        LlmConfig(api_key="k", model="gpt-6.1-sol", wire_api="responses"),
+        stream_transport=transport,
+    ).stream(MESSAGES)
+
+    assert response.text == "半截答案"
+    assert response.truncated is True
+
+
+def test_stream_flags_chat_finish_reason_length() -> None:
+    events = [
+        {"choices": [{"delta": {"content": "半截"}, "finish_reason": "length"}]},
+    ]
+    transport, _ = _collect_stream(events)
+
+    response = ResponsesClient(
+        LlmConfig(api_key="k"), stream_transport=transport
+    ).stream(MESSAGES)
+
+    assert response.text == "半截"
+    assert response.truncated is True
+
+
+def test_truncated_flag_survives_cache_roundtrip(tmp_path) -> None:
+    from evaluation.generation.cache import ResponseCache
+
+    calls: list[int] = []
+
+    def transport(url, headers, body, timeout):
+        calls.append(1)
+        return {
+            "status": "incomplete",
+            "output_text": "半截",
+            "choices": [{"message": {"content": "半截"}}],
+        }
+
+    cache = ResponseCache(tmp_path / "cache")
+    client = ResponsesClient(
+        LlmConfig(api_key="k", model="gpt-6.1-sol"), transport=transport
+    )
+
+    first = client.complete_cached(MESSAGES, cache=cache)
+    second = client.complete_cached(MESSAGES, cache=cache)
+
+    assert len(calls) == 1
+    assert first.truncated is True
+    assert second.cached is True and second.truncated is True
+
+
+# ---------------------------------------------------------------------------
 # Chat 流式
 # ---------------------------------------------------------------------------
 

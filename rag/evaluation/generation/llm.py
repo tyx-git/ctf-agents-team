@@ -149,13 +149,14 @@ class LlmConfig:
 
 @dataclass(frozen=True)
 class LlmResponse:
-    """一次调用的文本、用量与耗时。"""
+    """一次调用的文本、用量与耗时；``truncated`` 表示被输出上限截断。"""
 
     text: str
     model: str
     usage: dict[str, int] = field(default_factory=dict)
     latency_ms: int = 0
     cached: bool = False
+    truncated: bool = False
 
 
 def _http_post(
@@ -410,6 +411,22 @@ def _failure_from_event(event: Mapping[str, Any]) -> LlmRequestError:
     return LlmRequestError(f"流式响应失败: {message}", retryable=retryable)
 
 
+def _is_truncated(payload: Mapping[str, Any]) -> bool:
+    """响应是否被输出上限截断（``status=incomplete`` 或 finish_reason=length）。
+
+    截断不是错误：文本照常返回，但要打上标记，否则半截答案会被当成完整答案
+    参与完整性/正确性判分，报告也无法区分。
+    """
+
+    status = payload.get("status")
+    if isinstance(status, str) and status.strip().lower() == "incomplete":
+        return True
+    for choice in payload.get("choices") or []:
+        if isinstance(choice, Mapping) and choice.get("finish_reason") == "length":
+            return True
+    return False
+
+
 class ResponsesClient:
     """OpenAI 兼容客户端；``transport`` / ``stream_transport`` 可注入，测试不需要网络。
 
@@ -534,6 +551,7 @@ class ResponsesClient:
                 model=str(payload.get("model") or self.config.model),
                 usage=extract_usage(payload),
                 latency_ms=latency_ms,
+                truncated=_is_truncated(payload),
             )
 
     def complete_cached(
@@ -558,6 +576,7 @@ class ResponsesClient:
                 usage=hit.get("usage", {}),
                 latency_ms=0,
                 cached=True,
+                truncated=bool(hit.get("truncated")),
             )
 
         response = self.complete(messages, effort=effort)
@@ -567,6 +586,7 @@ class ResponsesClient:
                 "text": response.text,
                 "model": response.model,
                 "usage": response.usage,
+                "truncated": response.truncated,
             },
         )
         return response
@@ -603,6 +623,7 @@ class ResponsesClient:
                     usage=hit.get("usage", {}),
                     latency_ms=0,
                     cached=True,
+                    truncated=bool(hit.get("truncated")),
                 )
 
         body = self._request_body(messages, effort, stream=True)
@@ -612,6 +633,7 @@ class ResponsesClient:
         parts: list[str] = []
         model = self.config.model
         usage: dict[str, int] = {}
+        truncated = False
         wire = self.config.resolved_wire_api
         started = time.monotonic()
         while True:
@@ -633,6 +655,8 @@ class ResponsesClient:
                                     raise failure
                                 model = str(payload.get("model") or model)
                                 usage = extract_usage(payload)
+                                if _is_truncated(payload):
+                                    truncated = True
                                 if not parts:
                                     piece = extract_chat_text(payload)
                                     parts.append(piece)
@@ -648,6 +672,9 @@ class ResponsesClient:
                                 parts.append(piece)
                                 if on_delta is not None:
                                     on_delta(piece)
+                            # finish_reason=length 表示被 max_tokens 截断，文本照收但要标记。
+                            if choice.get("finish_reason") == "length":
+                                truncated = True
                         model = str(event.get("model") or model)
                         if isinstance(event.get("usage"), Mapping):
                             usage = extract_usage(event)
@@ -670,6 +697,8 @@ class ResponsesClient:
                                 raise failure
                             model = str(payload.get("model") or model)
                             usage = extract_usage(payload)
+                            if _is_truncated(payload):
+                                truncated = True
                             # 网关忽略 stream 时回退成整包 JSON，事件里是完整响应；
                             # 正常 SSE 已经通过 delta 累积过正文，不能再拼一次。
                             if not parts:
@@ -696,6 +725,7 @@ class ResponsesClient:
             model=model,
             usage=usage,
             latency_ms=int((time.monotonic() - started) * 1000),
+            truncated=truncated,
         )
         if cache is not None and key is not None:
             cache.put(
@@ -704,6 +734,7 @@ class ResponsesClient:
                     "text": response.text,
                     "model": response.model,
                     "usage": response.usage,
+                    "truncated": response.truncated,
                 },
             )
         return response
