@@ -8,8 +8,8 @@ import term
 from evaluation import retrieval, structural
 
 _REPORT = {
-    "query_count": 55,
-    "answerable_count": 25,
+    "query_count": 92,
+    "answerable_count": 62,
     "no_answer_count": 30,
     "k": 10,
     "aggregate": {
@@ -17,6 +17,8 @@ _REPORT = {
         "mrr": 0.845,
         "ndcg_at_k": 0.878,
         "precision_at_k": 0.412,
+        "hit_rate_at_k": 0.983,
+        "primary_hit": 0.951,
         "kind_recall": 0.9,
         "chunk_recall": 0.88,
         "negative_leakage": 0.02,
@@ -27,6 +29,16 @@ _REPORT = {
         "grounded_recall": 0.9,
         "insufficient_rate": 0.05,
         "false_grounded_rate": 0.01,
+    },
+    "by_question_type": {
+        "conditional": {"queries": 24, "recall_at_k": 1.0, "mrr": 0.787, "ndcg_at_k": 0.839},
+        "unanswerable": {"queries": 30, "recall_at_k": None, "mrr": None, "ndcg_at_k": None},
+    },
+    "by_difficulty": {
+        "evidence_span": {
+            "multi_chunk": {"queries": 44, "recall_at_k": 0.992, "mrr": 0.831, "ndcg_at_k": 0.855}
+        },
+        "hops": {"2": {"queries": 20, "recall_at_k": 0.958, "mrr": 0.917, "ndcg_at_k": 0.875}},
     },
 }
 
@@ -62,9 +74,13 @@ def test_retrieval_summary_colour_only_decorates() -> None:
     assert "\x1b[" not in plain
     assert "\x1b[" in coloured
     assert term.strip_ansi(coloured) == plain
-    # 文案与旧版一致。
-    assert "queries=55 answerable=25 no_answer=30 k=10" in plain
+    assert "queries=92 answerable=62 no_answer=30 k=10" in plain
     assert "Recall@k=0.912 MRR=0.845 nDCG@k=0.878 P@k=0.412" in plain
+    assert "HitRate@k=0.983 primary_hit=0.951" in plain
+    # 切片里没有指标时输出 n/a，而不是崩掉。
+    assert "切片 type=unanswerable n=30 Recall=n/a MRR=n/a nDCG=n/a" in plain
+    assert "切片 span=multi_chunk n=44 Recall=0.992 MRR=0.831 nDCG=0.855" in plain
+    assert "切片 hops=2 n=20 Recall=0.958 MRR=0.917 nDCG=0.875" in plain
 
 
 def test_retrieval_leakage_uses_error_style() -> None:

@@ -1,0 +1,132 @@
+"""在检索证据的约束下生成答案：拼上下文、调模型、解析引用与拒答。"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from .context import ContextBundle, build_context, parse_citations
+from .prompts import ABSTAIN_TOKEN, answer_messages
+
+_ABSTAIN_PREFIX = re.compile(
+    r"^(?:无法回答|无法确定|证据不足|没有足够的?(?:证据|信息)|未找到相关|找不到相关)"
+)
+# 带条件词或引用编号的短句通常是在“继续作答”，不是拒答。
+# 例如“证据不足时先确认 libc 版本 [1]”是有效回答，不能当成 NO_ANSWER 清空。
+_CONDITIONAL_MARKER = re.compile(r"时|如果|若|当|则|先|的话")
+_CITATION_MARKER = re.compile(r"\[\d+\]")
+_TRIM_CHARS = " \t\r\n。．.!！?？,，;；:："
+
+
+@dataclass(frozen=True)
+class GeneratedAnswer:
+    """一次生成的产物；``early_abstain`` 表示检索层已判无答案，未调用模型。"""
+
+    query: str
+    answer: str
+    citations: tuple[int, ...]
+    state: str
+    abstained: bool
+    early_abstain: bool
+    context: ContextBundle
+    usage: dict[str, int]
+    latency_ms: int
+    model: str = ""
+
+
+def is_abstention(text: str) -> bool:
+    """判断模型输出是否为拒答。
+
+    只认三种情况：剥掉首尾标点后恰好是 ``NO_ANSWER``；很短的纯拒答句；
+    或以拒答短语开头且不含引用编号/条件词的短句。长度阈值与条件词/引用检查
+    一起用来避免把“证据不足时先确认 libc 版本 [1]”这类正常回答误判成拒答。
+    """
+
+    stripped = (text or "").strip(_TRIM_CHARS)
+    if not stripped:
+        return False
+    if stripped.upper() == ABSTAIN_TOKEN:
+        return True
+    if len(stripped) > 40:
+        return False
+    if _CITATION_MARKER.search(stripped) or _CONDITIONAL_MARKER.search(stripped):
+        return False
+    return bool(_ABSTAIN_PREFIX.match(stripped))
+
+
+def generate_answer(
+    query: str,
+    result: Any,
+    client: Any,
+    *,
+    cache: Any | None = None,
+    max_records: int = 5,
+    max_chunks: int = 2,
+    max_chars: int = 6000,
+    effort: str | None = None,
+    force: bool = False,
+    on_delta: Callable[[str], None] | None = None,
+) -> GeneratedAnswer:
+    """生成一条答案。
+
+    检索层已判 ``no_answer`` 时默认直接拒答、不花 token；``force=True`` 会强行让模型
+    带着证据作答，用于测量“检索错了时模型会不会跟着编”。``on_delta`` 非空时走流式
+    请求，模型每产生一段文本就回调一次。
+    """
+
+    context = build_context(
+        result, max_records=max_records, max_chunks=max_chunks, max_chars=max_chars
+    )
+    state = context.state
+
+    if state == "no_answer" and not force:
+        return GeneratedAnswer(
+            query=query,
+            answer="",
+            citations=(),
+            state=state,
+            abstained=True,
+            early_abstain=True,
+            context=context,
+            usage={},
+            latency_ms=0,
+        )
+
+    if not context.evidence and not force:
+        return GeneratedAnswer(
+            query=query,
+            answer="",
+            citations=(),
+            state=state,
+            abstained=True,
+            early_abstain=True,
+            context=context,
+            usage={},
+            latency_ms=0,
+        )
+
+    messages = answer_messages(query, context.text or "（无可用证据）")
+    if on_delta is not None:
+        response = client.stream(
+            messages, cache=cache, effort=effort, on_delta=on_delta
+        )
+    else:
+        response = client.complete_cached(messages, cache=cache, effort=effort)
+    text = response.text.strip()
+    abstained = is_abstention(text)
+    return GeneratedAnswer(
+        query=query,
+        answer="" if abstained else text,
+        citations=() if abstained else tuple(parse_citations(text)),
+        state=state,
+        abstained=abstained,
+        early_abstain=False,
+        context=context,
+        usage=dict(response.usage),
+        latency_ms=response.latency_ms,
+        model=response.model,
+    )
+
+
+__all__ = ["GeneratedAnswer", "generate_answer", "is_abstention"]

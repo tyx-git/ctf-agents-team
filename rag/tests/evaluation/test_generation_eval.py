@@ -1,0 +1,328 @@
+"""生成层评测的端到端测试：小索引 + 脚本化假 LLM，不加载模型、不发网络请求。"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from evaluation.generation import (
+    DEFAULT_METRICS,
+    Judge,
+    aggregate_generation,
+    evaluate_generation_query,
+)
+from evaluation.generation import prompts
+from evaluation.generation import metrics as metrics_module
+from retrieval.hybrid import HybridRetriever, Thresholds
+from support import build_tiny_index
+
+ANSWER_TEXT = "ROP 链可用 one_gadget 收紧 [1]，canary 先泄露 [2]。"
+
+
+class AnsweringClient:
+    """对 ANSWER 与各类 judge 提示词给出固定回复，并记录实际发过的 system 提示词。"""
+
+    def __init__(self, overrides: dict[str, str] | None = None) -> None:
+        base = {
+            prompts.ANSWER_SYSTEM: ANSWER_TEXT,
+            prompts.CLAIM_SYSTEM: '["ROP 链可用 one_gadget 收紧", "canary 先泄露"]',
+            prompts.VERDICT_SYSTEM: (
+                '[{"index": 0, "verdict": "supported"}, '
+                '{"index": 1, "verdict": "unsupported"}]'
+            ),
+            prompts.RELEVANCE_SYSTEM: '["问题A", "问题B", "问题C"]',
+            prompts.QUESTION_MATCH_SYSTEM: (
+                '[{"index": 0, "same": true}, {"index": 1, "same": false}, '
+                '{"index": 2, "same": true}]'
+            ),
+            prompts.CORRECTNESS_SYSTEM: (
+                '{"matched": ["a", "b"], "missing": ["c"], "incorrect": ["d"]}'
+            ),
+            prompts.COMPLETENESS_SYSTEM: (
+                '[{"index": 0, "covered": true}, {"index": 1, "covered": false}]'
+            ),
+            prompts.COVERAGE_SYSTEM: (
+                '[{"index": 0, "covered": true}, {"index": 1, "covered": true}]'
+            ),
+            prompts.EVIDENCE_USEFULNESS_SYSTEM: '{"useful": true}',
+        }
+        if overrides:
+            base.update(overrides)
+        self.responses = base
+        self.sent: list[str] = []
+
+    def _reply(self, messages: list[dict[str, str]]) -> SimpleNamespace:
+        system = messages[0]["content"]
+        self.sent.append(system)
+        if system not in self.responses:
+            raise AssertionError(f"未预期的 system 提示词: {system[:40]}")
+        return SimpleNamespace(
+            text=self.responses[system],
+            usage={"output_tokens": 12},
+            latency_ms=5,
+            model="fake-llm",
+        )
+
+    def complete(self, messages: list[dict[str, str]], *, effort: str | None = None):
+        return self._reply(messages)
+
+    def complete_cached(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        cache: Any | None = None,
+        effort: str | None = None,
+    ):
+        return self._reply(messages)
+
+    @property
+    def calls(self) -> int:
+        return len(self.sent)
+
+
+def _retriever(
+    tmp_path: Path, *, thresholds: Thresholds = Thresholds(answer=0.0, weak=0.0)
+) -> HybridRetriever:
+    index_dir, manifest_path, provider = build_tiny_index(tmp_path)
+    return HybridRetriever(
+        index_dir, manifest_path, provider, thresholds=thresholds
+    )
+
+
+def _row(query_id: str = "q-rop", *, requires_no_answer: bool = False) -> dict[str, Any]:
+    return {
+        "query_id": query_id,
+        "query": "ROP 怎么利用",
+        "question_type": "single_hop" if not requires_no_answer else "unanswerable",
+        "difficulty": {
+            "evidence_span": "none" if requires_no_answer else "single_chunk",
+            "hops": 0 if requires_no_answer else 1,
+            "ambiguity": "clear",
+            "distractor_density": "low",
+        },
+        "requires_no_answer": requires_no_answer,
+        "expected_record_ids": ["exp:pwn:demo"],
+        "key_points": ["要点一", "要点二"],
+        "reference_answer": "参考答案：先用 canary 泄露，再 one_gadget 收紧。",
+    }
+
+
+def test_evaluate_generation_query_scores_every_metric(tmp_path: Path) -> None:
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient()
+
+    outcome = evaluate_generation_query(
+        _row(),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    assert outcome.state == "grounded"
+    assert outcome.abstained is False
+    assert outcome.early_abstain is False
+    assert outcome.evidence_count == 1
+    assert outcome.citations == (1, 2)
+    assert outcome.citation_validity == 0.5
+    assert outcome.faithfulness == 0.5
+    assert (outcome.claim_count, outcome.supported_claims) == (2, 1)
+    assert outcome.answer_relevance == pytest.approx(2 / 3)
+    assert outcome.answer_correctness == pytest.approx(2 / 3)
+    assert outcome.completeness == 0.5
+    assert outcome.context_recall == 1.0
+    assert outcome.context_precision == 1.0
+    assert outcome.errors == ()
+    assert (outcome.partial_claims, outcome.contradicted_claims) == (0, 0)
+    assert outcome.missing_verdicts == 0
+    assert client.calls == 9  # 1 次作答 + 8 次 judge（忠实度 2 次）
+
+
+def test_evaluate_generation_query_reruns_sampled_faithfulness(
+    tmp_path: Path,
+) -> None:
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient()
+    query_id = next(
+        f"q{index}" for index in range(100) if metrics_module._repeat_target(f"q{index}")
+    )
+
+    outcome = evaluate_generation_query(
+        _row(query_id),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        metrics=("faithfulness",),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    assert outcome.faithfulness == 0.5
+    assert outcome.faithfulness_repeat == 0.5
+    assert outcome.faithfulness_gap == 0.0
+    # 1 次作答 + 初次判定 2 次 + 二次采样 2 次
+    assert client.calls == 5
+
+
+def test_evaluate_generation_query_skips_repeat_for_other_queries(
+    tmp_path: Path,
+) -> None:
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient()
+
+    outcome = evaluate_generation_query(
+        _row("q-rop"),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        metrics=("faithfulness",),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    assert outcome.faithfulness_repeat is None
+    assert outcome.faithfulness_gap is None
+    assert client.calls == 3
+
+
+def test_evaluate_generation_query_reports_missing_verdicts(tmp_path: Path) -> None:
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient(
+        {prompts.VERDICT_SYSTEM: '[{"index": 0, "verdict": "supported"}]'}
+    )
+
+    outcome = evaluate_generation_query(
+        _row(),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        metrics=("faithfulness",),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    assert outcome.faithfulness == 0.5
+    assert outcome.missing_verdicts == 1
+    assert outcome.missing_judgements == {"faithfulness": 1}
+
+
+def test_conditional_abstain_wording_is_not_treated_as_refusal(tmp_path: Path) -> None:
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient(
+        {prompts.ANSWER_SYSTEM: "证据不足时先确认 libc 版本 [1]。"}
+    )
+
+    outcome = evaluate_generation_query(
+        _row(),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        metrics=(),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    assert outcome.abstained is False
+    assert outcome.answer == "证据不足时先确认 libc 版本 [1]。"
+
+
+def test_evaluate_generation_query_records_judge_failure(tmp_path: Path) -> None:
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient({prompts.COMPLETENESS_SYSTEM: "抱歉，无法判断"})
+
+    outcome = evaluate_generation_query(_row(), retriever, client, judge=Judge(client=client))
+
+    assert outcome.completeness is None
+    assert outcome.faithfulness == 0.5
+    assert len(outcome.errors) == 1
+    assert outcome.errors[0].startswith("completeness:")
+
+
+def test_evaluate_generation_query_abstains_early_on_no_answer_state(
+    tmp_path: Path,
+) -> None:
+    retriever = _retriever(tmp_path, thresholds=Thresholds(answer=1.2, weak=1.1))
+    client = AnsweringClient()
+
+    outcome = evaluate_generation_query(
+        _row(requires_no_answer=True), retriever, client, judge=Judge(client=client)
+    )
+
+    assert outcome.state == "no_answer"
+    assert outcome.abstained is True
+    assert outcome.early_abstain is True
+    assert outcome.answer == ""
+    assert outcome.faithfulness is None
+    assert outcome.citation_validity is None
+    assert client.calls == 0
+
+
+def test_metrics_selection_limits_judge_calls(tmp_path: Path) -> None:
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient()
+
+    outcome = evaluate_generation_query(
+        _row(),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        metrics=("completeness",),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    assert outcome.completeness == 0.5
+    assert outcome.faithfulness is None
+    assert outcome.answer_correctness is None
+    assert client.calls == 2
+
+
+def test_aggregate_generation_reports_refusal_and_slices(tmp_path: Path) -> None:
+    grounded = _retriever(tmp_path / "indexed")
+    abstaining = _retriever(
+        tmp_path / "abstain", thresholds=Thresholds(answer=1.2, weak=1.1)
+    )
+    client = AnsweringClient()
+
+    outcomes = [
+        evaluate_generation_query(
+            _row(), grounded, client, judge=Judge(client=client), max_records=1, max_chunks=1
+        ),
+        evaluate_generation_query(
+            _row("q-refuse", requires_no_answer=True),
+            abstaining,
+            client,
+            judge=Judge(client=client),
+        ),
+    ]
+    summary = aggregate_generation(outcomes)
+
+    assert summary["queries"] == 2
+    assert (summary["answerable"], summary["no_answer"]) == (1, 1)
+    assert summary["refusal_recall"] == 1.0
+    assert summary["false_abstention_rate"] == 0.0
+    assert summary["faithfulness"] == 0.5
+    assert summary["hallucination_rate"] == 0.5
+    assert summary["answer_correctness"] == pytest.approx(2 / 3)
+    assert summary["completeness"] == 0.5
+    assert summary["citation_validity"] == 0.5
+    assert summary["grounded_rate"] == 1.0
+    assert summary["failed_queries"] == []
+    assert summary["partial_claims"] == 0
+    assert summary["contradicted_claims"] == 0
+    assert summary["missing_verdicts"] == 0
+    assert summary["missing_judgements_total"] == 0
+    assert summary["refusal_recall_ci"][0] < summary["refusal_recall_ci"][1]
+    assert summary["false_abstention_rate_ci"][1] < 1.0
+    assert summary["faithfulness_repeat_queries"] == 0
+    assert summary["by_question_type"]["single_hop"]["queries"] == 1
+    assert summary["by_question_type"]["unanswerable"]["queries"] == 1
+    assert summary["by_hops"]["1"]["queries"] == 1
+    assert summary["by_hops"]["0"]["queries"] == 1
+    assert summary["by_evidence_span"]["single_chunk"]["queries"] == 1
+    assert summary["by_evidence_span"]["none"]["queries"] == 1
+    assert DEFAULT_METRICS[0] == "faithfulness"

@@ -12,5 +12,6 @@ dependencies = [
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "tests"]
+# "." 让 evaluation 解析到 rag/evaluation（评测包不在 src 下）；src 仍供内部包使用
+pythonpath = ["src", ".", "tests"]
 testpaths = ["tests"]

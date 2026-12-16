@@ -1,0 +1,1131 @@
+"""生成层（L3）评测：RAGAS 式的忠实度、相关性、正确性、完整性与拒答能力。
+
+这里只做“度量 + 聚合”，不负责训练或调参。所有模型调用都经 :class:`Judge`，
+它统一负责计数、缓存与 JSON 解析；测试可以注入假 client，因此不需要网络与 API key。
+
+指标口径（全部按 0–1 计，越高越好）：
+
+- ``faithfulness``：答案拆成原子陈述后按四档判定加权，``supported=1``、``partial=0.5``、
+  ``unsupported/contradicted=0``；缺失判定按 0 计并单独上报（1 - 幻觉率）；
+- ``answer_relevance``：由答案反推 3 个问题，其中与原问题同义的比例；
+- ``answer_correctness``：与 ``reference_answer`` 比对后的 F0.5（惩罚“说错”重于“少说”）；
+- ``completeness``：``key_points`` 中被答案明确覆盖的比例；
+- ``context_recall``：``key_points`` 中被检索证据覆盖的比例（检索侧，RAGAS 同名指标）；
+- ``context_precision``：逐条证据判定是否有用后的 rank-aware AP（RAGAS 口径）；
+- 拒答：不可回答题是否拒答（``refusal_recall`` + Wilson 95% 区间），可回答题是否误拒
+  （``false_abstention_rate``）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import re
+import sys
+import time
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import Any, Callable, Mapping, Sequence
+
+from embeddings.bge_m3 import BgeM3EmbeddingProvider
+from evaluation.retrieval import (
+    DEFAULT_INDEX_DIR,
+    DEFAULT_MANIFEST,
+    DEFAULT_MODEL as DEFAULT_EMBEDDING_MODEL,
+    DEFAULT_QUERIES,
+    load_queries,
+)
+from evaluation.thresholds import (
+    DEFAULT_REPORT as DEFAULT_THRESHOLD_REPORT,
+    load_threshold_report,
+)
+from retrieval.hybrid import HybridRetriever, Thresholds
+from term import make_console, reconfigure_utf8
+
+from . import prompts
+from .answer import GeneratedAnswer, generate_answer
+from .cache import ResponseCache
+from .context import ContextBundle
+from .llm import (
+    DEFAULT_MODEL as DEFAULT_LLM_MODEL,
+    LlmConfig,
+    LlmError,
+    LlmRequestError,
+    ResponsesClient,
+    parse_json,
+)
+
+DEFAULT_CACHE_DIR = "data/gen-cache"
+DEFAULT_OUT = "data/generation.json"
+DEFAULT_METRICS: tuple[str, ...] = (
+    "faithfulness",
+    "relevance",
+    "correctness",
+    "completeness",
+    "context_recall",
+    "context_precision",
+)
+METRIC_CHOICES: tuple[str, ...] = DEFAULT_METRICS
+
+
+class JudgeParseError(RuntimeError):
+    """judge 的输出不是可解析的 JSON；按可重试的度量失败处理。"""
+
+
+@dataclass
+class Judge:
+    """统一的模型调用入口：只管“发出去 + 解析”，用量由 ``calls`` 统计。"""
+
+    client: Any
+    cache: ResponseCache | None = None
+    effort: str | None = None
+    calls: int = 0
+    failures: int = 0
+
+    def ask(
+        self, messages: Sequence[Mapping[str, str]], *, use_cache: bool = True
+    ) -> str:
+        self.calls += 1
+        try:
+            if self.cache is not None and use_cache:
+                response = self.client.complete_cached(
+                    messages, cache=self.cache, effort=self.effort
+                )
+            else:
+                response = self.client.complete(messages, effort=self.effort)
+        except LlmError:
+            self.failures += 1
+            raise
+        return response.text
+
+    def ask_json(
+        self, messages: Sequence[Mapping[str, str]], *, use_cache: bool = True
+    ) -> Any:
+        text = self.ask(messages, use_cache=use_cache)
+        try:
+            return parse_json(text)
+        except (LlmRequestError, ValueError, TypeError) as exc:
+            self.failures += 1
+            raise JudgeParseError(f"judge 输出不是 JSON：{text[:200]!r}") from exc
+
+
+@dataclass(frozen=True)
+class Faithfulness:
+    """忠实度明细：加权分数 + 四档判定计数；``missing`` 是没有拿到判定的陈述数。"""
+
+    score: float | None
+    claims: int
+    supported: int
+    partial: int
+    contradicted: int
+    missing: int
+
+
+@dataclass(frozen=True)
+class Coverage:
+    """覆盖类度量（完整性 / 上下文召回 / 上下文精度）的统一返回。"""
+
+    score: float | None
+    total: int
+    missing: int
+
+
+@dataclass(frozen=True)
+class GenerationOutcome:
+    """单条 query 的生成层结果；未被选中的度量保持 ``None``。"""
+
+    query_id: str
+    query: str
+    question_type: str
+    difficulty: Mapping[str, Any]
+    requires_no_answer: bool
+    state: str
+    abstained: bool
+    early_abstain: bool
+    answer: str
+    citations: tuple[int, ...]
+    evidence_count: int
+    citation_validity: float | None
+    faithfulness: float | None
+    claim_count: int
+    supported_claims: int
+    answer_relevance: float | None
+    answer_correctness: float | None
+    completeness: float | None
+    context_recall: float | None
+    context_precision: float | None
+    reference_answer: str | None
+    latency_ms: int | None
+    partial_claims: int = 0
+    contradicted_claims: int = 0
+    missing_verdicts: int = 0
+    missing_judgements: Mapping[str, int] = field(default_factory=dict)
+    faithfulness_repeat: float | None = None
+    faithfulness_gap: float | None = None
+    errors: tuple[str, ...] = field(default_factory=tuple)
+
+    def to_dict(self) -> dict[str, Any]:
+        data = {
+            "query_id": self.query_id,
+            "query": self.query,
+            "question_type": self.question_type,
+            "difficulty": dict(self.difficulty),
+            "requires_no_answer": self.requires_no_answer,
+            "state": self.state,
+            "abstained": self.abstained,
+            "early_abstain": self.early_abstain,
+            "answer": self.answer,
+            "citations": list(self.citations),
+            "evidence_count": self.evidence_count,
+            "citation_validity": self.citation_validity,
+            "faithfulness": self.faithfulness,
+            "claim_count": self.claim_count,
+            "supported_claims": self.supported_claims,
+            "answer_relevance": self.answer_relevance,
+            "answer_correctness": self.answer_correctness,
+            "completeness": self.completeness,
+            "context_recall": self.context_recall,
+            "context_precision": self.context_precision,
+            "reference_answer": self.reference_answer,
+            "latency_ms": self.latency_ms,
+            "partial_claims": self.partial_claims,
+            "contradicted_claims": self.contradicted_claims,
+            "missing_verdicts": self.missing_verdicts,
+            "missing_judgements": dict(self.missing_judgements),
+            "faithfulness_repeat": self.faithfulness_repeat,
+            "faithfulness_gap": self.faithfulness_gap,
+            "errors": list(self.errors),
+        }
+        return data
+
+
+_TRUE_TEXT = frozenset({"true", "t", "yes", "y", "1", "是"})
+_FALSE_TEXT = frozenset({"false", "f", "no", "n", "0", "否"})
+_VERDICT_SCORES = {
+    "supported": 1.0,
+    "partial": 0.5,
+    "unsupported": 0.0,
+    "contradicted": 0.0,
+}
+
+
+def _as_bool(value: Any, *, field_name: str) -> bool:
+    """严格布尔解析：judge 返回字符串 ``"false"`` 时不能被当成真。"""
+
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        token = value.strip().lower()
+        if token in _TRUE_TEXT:
+            return True
+        if token in _FALSE_TEXT:
+            return False
+    raise JudgeParseError(f"{field_name} 必须是布尔值，实际是 {value!r}")
+
+
+def _as_strings(value: Any) -> list[str]:
+    """严格字符串数组：非字符串或空串直接报错，不静默丢弃。"""
+
+    if not isinstance(value, (list, tuple)):
+        raise JudgeParseError(f"期望字符串数组，实际是 {type(value).__name__}")
+    items: list[str] = []
+    for index, item in enumerate(value):
+        if not isinstance(item, str):
+            raise JudgeParseError(f"第 {index} 项不是字符串：{item!r}")
+        text = item.strip()
+        if not text:
+            raise JudgeParseError(f"第 {index} 项是空字符串")
+        items.append(text)
+    return items
+
+
+def _index_of(item: Mapping[str, Any]) -> int | None:
+    raw = item.get("index")
+    if isinstance(raw, bool):
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def _verdict_flags(value: Any, total: int, *, key: str) -> tuple[list[bool], int]:
+    """把 ``[{"index": 0, "covered": true}]`` 摊平成定长布尔数组。
+
+    返回 ``(flags, missing)``：缺失或越界的条目按 False 计，并把缺失条数上报，
+    不再静默吞掉；判定值用 :func:`_as_bool` 严格解析。
+    """
+
+    if not isinstance(value, (list, tuple)):
+        raise JudgeParseError(f"期望判定数组，实际是 {type(value).__name__}")
+    flags = [False] * total
+    seen: set[int] = set()
+    for item in value:
+        if not isinstance(item, Mapping):
+            raise JudgeParseError(f"判定项必须是对象，实际是 {type(item).__name__}")
+        index = _index_of(item)
+        if index is None or not 0 <= index < total:
+            continue
+        flags[index] = _as_bool(
+            item.get(key), field_name=f"index={index} 的 {key}"
+        )
+        seen.add(index)
+    return flags, total - len(seen)
+
+
+def _verdict_scores(
+    value: Any, total: int
+) -> tuple[list[float | None], list[str], int]:
+    """四档 verdict → 分数与标签；未知标签直接报错，缺失单独计数。"""
+
+    if not isinstance(value, (list, tuple)):
+        raise JudgeParseError(f"期望判定数组，实际是 {type(value).__name__}")
+    scores: list[float | None] = [None] * total
+    labels: list[str] = [""] * total
+    seen: set[int] = set()
+    for item in value:
+        if not isinstance(item, Mapping):
+            raise JudgeParseError(f"判定项必须是对象，实际是 {type(item).__name__}")
+        index = _index_of(item)
+        if index is None or not 0 <= index < total:
+            continue
+        label = str(item.get("verdict", "")).strip().lower()
+        if label not in _VERDICT_SCORES:
+            raise JudgeParseError(f"index={index} 的 verdict 未知：{label!r}")
+        scores[index] = _VERDICT_SCORES[label]
+        labels[index] = label
+        seen.add(index)
+    return scores, labels, total - len(seen)
+
+
+def judge_faithfulness(
+    judge: Judge,
+    answer: str,
+    context_text: str,
+    *,
+    use_cache: bool = True,
+) -> Faithfulness:
+    """四档忠实度明细；``use_cache=False`` 用于重复抽样，避免命中同一份缓存。"""
+
+    claims = _as_strings(
+        judge.ask_json(prompts.claim_messages(answer), use_cache=use_cache)
+    )
+    if not claims:
+        return Faithfulness(None, 0, 0, 0, 0, 0)
+    verdicts = judge.ask_json(
+        prompts.verdict_messages(claims, context_text), use_cache=use_cache
+    )
+    scores, labels, missing = _verdict_scores(verdicts, len(claims))
+    weighted = sum(score for score in scores if score is not None)
+    return Faithfulness(
+        score=weighted / len(claims),
+        claims=len(claims),
+        supported=labels.count("supported"),
+        partial=labels.count("partial"),
+        contradicted=labels.count("contradicted"),
+        missing=missing,
+    )
+
+
+def judge_answer_relevance(judge: Judge, query: str, answer: str) -> float | None:
+    questions = _as_strings(judge.ask_json(prompts.relevance_messages(answer)))[:3]
+    if not questions:
+        return None
+    verdicts = judge.ask_json(prompts.question_match_messages(query, questions))
+    if not isinstance(verdicts, (list, tuple)):
+        raise JudgeParseError(f"期望判定数组，实际是 {type(verdicts).__name__}")
+    flags = [False] * len(questions)
+    for item in verdicts:
+        if not isinstance(item, Mapping):
+            raise JudgeParseError(f"判定项必须是对象，实际是 {type(item).__name__}")
+        index = _index_of(item)
+        if index is None or not 0 <= index < len(questions):
+            continue
+        flags[index] = _as_bool(item.get("same"), field_name="same")
+    return sum(flags) / len(questions)
+
+
+def _fact_key(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip().lower().rstrip("。．.!！?？,，;；")
+
+
+def judge_answer_correctness(
+    judge: Judge, query: str, reference: str, answer: str
+) -> float | None:
+    """参考答案 vs 候选答案的 F0.5（β=0.5，说错的惩罚重于漏说）。
+
+    先按归一化文本去重；``matched`` 与 ``incorrect`` 冲突时以 ``incorrect`` 为准，
+    与 ``missing`` 冲突时以 ``matched`` 为准。
+    """
+
+    data = judge.ask_json(prompts.correctness_messages(query, reference, answer))
+    if not isinstance(data, Mapping):
+        raise JudgeParseError("正确性输出必须是 JSON 对象")
+
+    def _facts(key: str) -> dict[str, str]:
+        items = data.get(key) or []
+        return {_fact_key(text): text for text in _as_strings(items)}
+
+    matched = _facts("matched")
+    missing = _facts("missing")
+    incorrect = _facts("incorrect")
+    for key in list(matched):
+        if key in incorrect:
+            del matched[key]
+        elif key in missing:
+            del missing[key]
+    m, n, i = len(matched), len(missing), len(incorrect)
+    if m + n + i == 0:
+        return None
+    precision = m / (m + i) if m + i else 0.0
+    recall = m / (m + n) if m + n else 0.0
+    beta2 = 0.25
+    denominator = beta2 * precision + recall
+    if denominator == 0:
+        return 0.0
+    return (1 + beta2) * precision * recall / denominator
+
+
+def judge_completeness(
+    judge: Judge, key_points: Sequence[str], answer: str
+) -> Coverage:
+    points = [str(point).strip() for point in key_points if str(point).strip()]
+    if not points:
+        return Coverage(None, 0, 0)
+    verdicts = judge.ask_json(prompts.completeness_messages(points, answer))
+    flags, missing = _verdict_flags(verdicts, len(points), key="covered")
+    return Coverage(sum(flags) / len(points), len(points), missing)
+
+
+def judge_context_recall(
+    judge: Judge, key_points: Sequence[str], context_text: str
+) -> Coverage:
+    points = [str(point).strip() for point in key_points if str(point).strip()]
+    if not points:
+        return Coverage(None, 0, 0)
+    verdicts = judge.ask_json(prompts.coverage_messages(points, context_text))
+    flags, missing = _verdict_flags(verdicts, len(points), key="covered")
+    return Coverage(sum(flags) / len(points), len(points), missing)
+
+
+def judge_context_precision(
+    judge: Judge, query: str, bundle: ContextBundle
+) -> Coverage:
+    """逐条证据判定是否有用，再算 rank-aware AP；无证据时返回 ``None``。
+
+    口径与 RAGAS ``context_precision`` 对齐：有用证据越靠前得分越高，
+    ``useful_total == 0`` 记 0 分，避免“检索全错但 AP 无定义”被当成通过。
+    """
+
+    if not bundle.evidence:
+        return Coverage(None, 0, 0)
+    useful: list[bool] = []
+    for evidence in bundle.evidence:
+        verdict = judge.ask_json(
+            prompts.evidence_usefulness_messages(query, evidence.render())
+        )
+        if not isinstance(verdict, Mapping):
+            raise JudgeParseError("单条证据判定必须是 JSON 对象")
+        useful.append(_as_bool(verdict.get("useful"), field_name="useful"))
+    hits = sum(useful)
+    if hits == 0:
+        return Coverage(0.0, len(useful), 0)
+    total = 0.0
+    for k, flag in enumerate(useful, start=1):
+        if flag:
+            total += sum(useful[:k]) / k
+    return Coverage(total / hits, len(useful), 0)
+
+
+def _citation_validity(citations: Sequence[int], evidence_count: int) -> float | None:
+    if evidence_count <= 0:
+        return None
+    if not citations:
+        return 0.0
+    valid = sum(1 for citation in citations if 1 <= citation <= evidence_count)
+    return valid / len(citations)
+
+
+def _repeat_target(query_id: str) -> bool:
+    """确定性抽取约 10% 的 query 做重复抽样（跨 --only/--limit 稳定）。"""
+
+    digest = hashlib.sha1(query_id.encode("utf-8")).hexdigest()
+    return int(digest[:8], 16) % 10 == 0
+
+
+def _wilson(successes: int, total: int, z: float = 1.96) -> tuple[float, float] | None:
+    """比例指标的 Wilson 95% 置信区间；小样本下比正态近似可靠。"""
+
+    if total <= 0:
+        return None
+    p = successes / total
+    denominator = 1 + z * z / total
+    center = (p + z * z / (2 * total)) / denominator
+    margin = (
+        z * math.sqrt(p * (1 - p) / total + z * z / (4 * total * total)) / denominator
+    )
+    return (max(0.0, center - margin), min(1.0, center + margin))
+
+
+def evaluate_generation_query(
+    row: Mapping[str, Any],
+    retriever: HybridRetriever,
+    client: Any,
+    *,
+    judge: Judge | None = None,
+    answer_cache: ResponseCache | None = None,
+    metrics: Sequence[str] = DEFAULT_METRICS,
+    k: int = 10,
+    effort: str | None = None,
+    max_records: int = 5,
+    max_chunks: int = 2,
+    max_chars: int = 6000,
+    on_answer_delta: Callable[[str], None] | None = None,
+) -> GenerationOutcome:
+    """跑一条 query：检索 → 生成 → 逐项打 judge，单个度量失败只记错误不中断。
+
+    ``on_answer_delta`` 非空时答案边生成边回调（终端流式显示）；生成阶段的
+    网络/协议错误只记到 ``errors``，不让一条失败毁掉整批评测。
+    """
+
+    query = str(row["query"])
+    requires_no_answer = bool(row.get("requires_no_answer"))
+    errors: list[str] = []
+
+    result = retriever.retrieve(query, limit=k, filters=row.get("filters"))
+    state = str(getattr(result.state, "value", result.state))
+    try:
+        generated: GeneratedAnswer = generate_answer(
+            query,
+            result,
+            client,
+            cache=answer_cache,
+            max_records=max_records,
+            max_chunks=max_chunks,
+            max_chars=max_chars,
+            effort=effort,
+            on_delta=on_answer_delta,
+        )
+    except LlmError as exc:
+        return GenerationOutcome(
+            query_id=str(row["query_id"]),
+            query=query,
+            question_type=str(row.get("question_type") or "unknown"),
+            difficulty=dict(row.get("difficulty") or {}),
+            requires_no_answer=requires_no_answer,
+            state=state,
+            abstained=True,
+            early_abstain=False,
+            answer="",
+            citations=(),
+            evidence_count=0,
+            citation_validity=None,
+            faithfulness=None,
+            claim_count=0,
+            supported_claims=0,
+            answer_relevance=None,
+            answer_correctness=None,
+            completeness=None,
+            context_recall=None,
+            context_precision=None,
+            reference_answer=(
+                None
+                if row.get("reference_answer") is None
+                else str(row["reference_answer"])
+            ),
+            latency_ms=None,
+            errors=(f"generate: {exc}",),
+        )
+
+    bundle = generated.context
+    evidence_count = len(bundle.evidence)
+    citations = tuple(generated.citations)
+
+    faithfulness: float | None = None
+    claim_count = 0
+    supported_claims = 0
+    partial_claims = 0
+    contradicted_claims = 0
+    missing_verdicts = 0
+    faithfulness_repeat: float | None = None
+    faithfulness_gap: float | None = None
+    missing_judgements: dict[str, int] = {}
+    relevance: float | None = None
+    correctness: float | None = None
+    completeness: float | None = None
+    context_recall: float | None = None
+    context_precision: float | None = None
+
+    def _record(name: str, coverage: Coverage | None) -> float | None:
+        if coverage is None:
+            return None
+        if coverage.missing:
+            missing_judgements[name] = coverage.missing
+        return coverage.score
+
+    if judge is not None and not requires_no_answer and generated.abstained is False:
+        key_points = [str(point) for point in (row.get("key_points") or [])]
+        reference = row.get("reference_answer")
+
+        def _attempt(name: str, func: Callable[[], Any]) -> Any:
+            try:
+                return func()
+            except (JudgeParseError, LlmError) as exc:
+                errors.append(f"{name}: {exc}")
+                return None
+
+        if "faithfulness" in metrics:
+            judged_faith = _attempt(
+                "faithfulness",
+                lambda: judge_faithfulness(judge, generated.answer, bundle.text),
+            )
+            if judged_faith is not None:
+                faithfulness = judged_faith.score
+                claim_count = judged_faith.claims
+                supported_claims = judged_faith.supported
+                partial_claims = judged_faith.partial
+                contradicted_claims = judged_faith.contradicted
+                missing_verdicts = judged_faith.missing
+                if missing_verdicts:
+                    missing_judgements["faithfulness"] = missing_verdicts
+                # 10% 子集二次采样：绕过缓存，测量 judge 自身的稳定性。
+                if _repeat_target(str(row["query_id"])) and faithfulness is not None:
+                    repeated = _attempt(
+                        "faithfulness-repeat",
+                        lambda: judge_faithfulness(
+                            judge,
+                            generated.answer,
+                            bundle.text,
+                            use_cache=False,
+                        ),
+                    )
+                    if repeated is not None and repeated.score is not None:
+                        faithfulness_repeat = repeated.score
+                        faithfulness_gap = abs(faithfulness - repeated.score)
+        if "relevance" in metrics:
+            relevance = _attempt(
+                "relevance",
+                lambda: judge_answer_relevance(judge, query, generated.answer),
+            )
+        if "correctness" in metrics and reference:
+            correctness = _attempt(
+                "correctness",
+                lambda: judge_answer_correctness(
+                    judge, query, str(reference), generated.answer
+                ),
+            )
+        if "completeness" in metrics and key_points:
+            completeness = _record(
+                "completeness",
+                _attempt(
+                    "completeness",
+                    lambda: judge_completeness(judge, key_points, generated.answer),
+                ),
+            )
+        if "context_recall" in metrics and key_points:
+            context_recall = _record(
+                "context_recall",
+                _attempt(
+                    "context_recall",
+                    lambda: judge_context_recall(judge, key_points, bundle.text),
+                ),
+            )
+        if "context_precision" in metrics:
+            context_precision = _record(
+                "context_precision",
+                _attempt(
+                    "context_precision",
+                    lambda: judge_context_precision(judge, query, bundle),
+                ),
+            )
+
+    return GenerationOutcome(
+        query_id=str(row["query_id"]),
+        query=query,
+        question_type=str(row.get("question_type") or "unknown"),
+        difficulty=dict(row.get("difficulty") or {}),
+        requires_no_answer=requires_no_answer,
+        state=state,
+        abstained=generated.abstained,
+        early_abstain=generated.early_abstain,
+        answer=generated.answer,
+        citations=citations,
+        evidence_count=evidence_count,
+        # 拒答不产出引用，按“不适用”处理，不把 0 分混进引用有效性均值。
+        citation_validity=(
+            None if generated.abstained else _citation_validity(citations, evidence_count)
+        ),
+        faithfulness=faithfulness,
+        claim_count=claim_count,
+        supported_claims=supported_claims,
+        answer_relevance=relevance,
+        answer_correctness=correctness,
+        completeness=completeness,
+        context_recall=context_recall,
+        context_precision=context_precision,
+        reference_answer=None if row.get("reference_answer") is None else str(row["reference_answer"]),
+        latency_ms=generated.latency_ms,
+        partial_claims=partial_claims,
+        contradicted_claims=contradicted_claims,
+        missing_verdicts=missing_verdicts,
+        missing_judgements=missing_judgements,
+        faithfulness_repeat=faithfulness_repeat,
+        faithfulness_gap=faithfulness_gap,
+        errors=tuple(errors),
+    )
+
+
+def _mean(values: Sequence[float]) -> float | None:
+    items = [value for value in values if value is not None]
+    if not items:
+        return None
+    return sum(items) / len(items)
+
+
+def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
+    answerable = [item for item in outcomes if not item.requires_no_answer]
+    no_answer = [item for item in outcomes if item.requires_no_answer]
+    judged = [
+        item
+        for item in answerable
+        if not item.abstained and item.faithfulness is not None
+    ]
+    refusal_hits = sum(1 for item in no_answer if item.abstained)
+    false_hits = sum(1 for item in answerable if item.abstained)
+    claims = sum(item.claim_count for item in judged)
+    supported = sum(item.supported_claims for item in judged)
+    partial = sum(item.partial_claims for item in judged)
+    contradicted = sum(item.contradicted_claims for item in judged)
+    missing_verdicts = sum(item.missing_verdicts for item in judged)
+    repeat_gaps = [
+        item.faithfulness_gap
+        for item in outcomes
+        if item.faithfulness_gap is not None
+    ]
+    missing_by_metric: dict[str, int] = {}
+    for item in outcomes:
+        for name, count in item.missing_judgements.items():
+            missing_by_metric[name] = missing_by_metric.get(name, 0) + count
+    return {
+        "queries": len(outcomes),
+        "answerable": len(answerable),
+        "no_answer": len(no_answer),
+        "abstained": sum(1 for item in outcomes if item.abstained),
+        "early_abstain": sum(1 for item in outcomes if item.early_abstain),
+        "refusal_recall": (
+            refusal_hits / len(no_answer) if no_answer else None
+        ),
+        "refusal_recall_ci": _wilson(refusal_hits, len(no_answer)),
+        "false_abstention_rate": (
+            false_hits / len(answerable) if answerable else None
+        ),
+        "false_abstention_rate_ci": _wilson(false_hits, len(answerable)),
+        "grounded_rate": (
+            sum(1 for item in answerable if item.state == "grounded" and not item.abstained)
+            / len(answerable)
+            if answerable
+            else None
+        ),
+        "faithfulness": _mean([item.faithfulness for item in outcomes]),
+        "claims": claims,
+        "supported_claims": supported,
+        "partial_claims": partial,
+        "contradicted_claims": contradicted,
+        "missing_verdicts": missing_verdicts,
+        "missing_verdict_rate": (missing_verdicts / claims if claims else None),
+        "contradiction_rate": (contradicted / claims if claims else None),
+        "faithfulness_repeat_queries": sum(
+            1 for item in outcomes if item.faithfulness_repeat is not None
+        ),
+        "faithfulness_gap_mean": _mean(repeat_gaps),
+        "faithfulness_gap_max": (max(repeat_gaps) if repeat_gaps else None),
+        "missing_judgements": missing_by_metric,
+        "missing_judgements_total": sum(missing_by_metric.values()),
+        "answer_relevance": _mean([item.answer_relevance for item in outcomes]),
+        "answer_correctness": _mean([item.answer_correctness for item in outcomes]),
+        "completeness": _mean([item.completeness for item in outcomes]),
+        "context_recall": _mean([item.context_recall for item in outcomes]),
+        "context_precision": _mean([item.context_precision for item in outcomes]),
+        "citation_validity": _mean(
+            [item.citation_validity for item in answerable if not item.abstained]
+        ),
+        "answered_with_citation": (
+            sum(
+                1
+                for item in answerable
+                if not item.abstained and item.citations
+            )
+            / len([item for item in answerable if not item.abstained])
+            if [item for item in answerable if not item.abstained]
+            else None
+        ),
+        "judge_failures": sum(len(item.errors) for item in outcomes),
+        "failed_queries": [item.query_id for item in outcomes if item.errors],
+        "mean_latency_ms": _mean(
+            [float(item.latency_ms) for item in outcomes if item.latency_ms is not None]
+        ),
+    }
+
+
+def _group_summary(
+    outcomes: Sequence[GenerationOutcome], key_of: Callable[[GenerationOutcome], str]
+) -> dict[str, dict[str, Any]]:
+    groups: dict[str, list[GenerationOutcome]] = {}
+    for item in outcomes:
+        groups.setdefault(key_of(item), []).append(item)
+    return {name: _summary(items) for name, items in sorted(groups.items())}
+
+
+def aggregate_generation(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
+    """整体聚合：均值、拒答能力，以及按题型 / 推理跳数的切片。"""
+
+    summary = _summary(outcomes)
+    summary["hallucination_rate"] = (
+        None if summary["faithfulness"] is None else 1.0 - summary["faithfulness"]
+    )
+    summary["by_question_type"] = _group_summary(
+        outcomes, lambda item: item.question_type
+    )
+    summary["by_hops"] = _group_summary(
+        outcomes,
+        lambda item: str(item.difficulty.get("hops", "unknown")),
+    )
+    summary["by_evidence_span"] = _group_summary(
+        outcomes,
+        lambda item: str(item.difficulty.get("evidence_span", "unknown")),
+    )
+    return summary
+
+
+def _format_metric(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.3f}"
+
+
+def _format_ci(
+    value: float | None, interval: tuple[float, float] | None
+) -> str:
+    if value is None:
+        return "n/a"
+    if interval is None:
+        return f"{value:.3f}"
+    low, high = interval
+    return f"{value:.3f} [{low:.2f}, {high:.2f}]"
+
+
+def _print_summary(report: Mapping[str, Any], console: Any) -> None:
+    summary = report["aggregate"]
+    config = report["config"]
+
+    def line(label: str, value: str, *, token: str = "muted") -> None:
+        console.write_line(f"{label:<26}{console.paint(value, token)}")
+
+    console.write_line(console.paint("生成层评测（L3）", "accent"))
+    line("模型", str(config["model"]))
+    line("题目数", str(summary["queries"]))
+    line(
+        "可回答 / 不可回答",
+        f"{summary['answerable']} / {summary['no_answer']}",
+    )
+    line(
+        "拒答召回",
+        _format_ci(summary["refusal_recall"], summary["refusal_recall_ci"]),
+        token="ok",
+    )
+    line(
+        "误拒率",
+        _format_ci(
+            summary["false_abstention_rate"], summary["false_abstention_rate_ci"]
+        ),
+        token="warn",
+    )
+    console.write_line("")
+    for label, value in (
+        ("忠实度 faithfulness", summary["faithfulness"]),
+        ("幻觉率", summary["hallucination_rate"]),
+        ("答案相关性", summary["answer_relevance"]),
+        ("答案正确性 F0.5", summary["answer_correctness"]),
+        ("完整性", summary["completeness"]),
+        ("上下文召回", summary["context_recall"]),
+        ("上下文精度 AP", summary["context_precision"]),
+        ("引用有效性", summary["citation_validity"]),
+    ):
+        token = "ok" if value is not None and value >= 0.8 else "warn"
+        if value is not None and value < 0.6:
+            token = "error"
+        line(label, _format_metric(value), token=token)
+    contradiction = summary["contradiction_rate"]
+    if contradiction is not None:
+        token = "ok" if contradiction == 0 else "warn"
+        if contradiction > 0.1:
+            token = "error"
+        line("矛盾陈述占比", _format_metric(contradiction), token=token)
+    if summary["missing_verdicts"]:
+        line(
+            "缺失 verdict",
+            f"{summary['missing_verdicts']} / {summary['claims']}"
+            f"（{_format_metric(summary['missing_verdict_rate'])}）",
+            token="warn",
+        )
+    if summary["missing_judgements_total"]:
+        line(
+            "覆盖类缺失判定",
+            f"{summary['missing_judgements_total']} 条",
+            token="warn",
+        )
+    if summary["faithfulness_repeat_queries"]:
+        line(
+            "重复抽样",
+            f"{summary['faithfulness_repeat_queries']} 条  "
+            f"gap mean={_format_metric(summary['faithfulness_gap_mean'])} "
+            f"max={_format_metric(summary['faithfulness_gap_max'])}",
+        )
+    if summary["judge_failures"]:
+        line(
+            "judge 失败项",
+            str(summary["judge_failures"]),
+            token="error",
+        )
+    console.write_line("")
+    console.write_line(console.paint("按题型", "label"))
+    for name, group in summary["by_question_type"].items():
+        console.write_line(
+            f"  {name:<14}{group['queries']:>3} 条  "
+            f"faith={_format_metric(group['faithfulness'])}  "
+            f"correct={_format_metric(group['answer_correctness'])}  "
+            f"complete={_format_metric(group['completeness'])}"
+        )
+    console.write_line(console.paint("按推理跳数", "label"))
+    for name, group in summary["by_hops"].items():
+        console.write_line(
+            f"  hops={name:<8}{group['queries']:>3} 条  "
+            f"faith={_format_metric(group['faithfulness'])}  "
+            f"complete={_format_metric(group['completeness'])}"
+        )
+    if summary["failed_queries"]:
+        console.write_line("")
+        console.write_line(console.paint("judge 失败的 query", "warn"))
+        for query_id in summary["failed_queries"]:
+            console.write_line(f"  {query_id}")
+
+
+def _load_thresholds(path: Path) -> Thresholds:
+    if not path.exists():
+        return Thresholds()
+    report = load_threshold_report(path)
+    best = report.get("best") or {}
+    if "answer" not in best or "weak" not in best:
+        return Thresholds()
+    return Thresholds(answer=float(best["answer"]), weak=float(best["weak"]))
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="生成层（L3）评测：RAGAS 式忠实度、相关性、正确性、完整性与拒答能力"
+    )
+    parser.add_argument("--queries", default=str(DEFAULT_QUERIES))
+    parser.add_argument("--index-dir", default=str(DEFAULT_INDEX_DIR))
+    parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    parser.add_argument(
+        "--model",
+        default=DEFAULT_LLM_MODEL,
+        help="LLM 模型名（生成与 judge 共用）",
+    )
+    parser.add_argument(
+        "--embedding-model",
+        default=str(DEFAULT_EMBEDDING_MODEL),
+        help="本地 bge-m3 模型目录",
+    )
+    parser.add_argument("--thresholds", default=str(DEFAULT_THRESHOLD_REPORT))
+    parser.add_argument("--k", type=int, default=10)
+    parser.add_argument("--max-length", type=int, default=2048)
+    parser.add_argument("--threads", type=int, default=8)
+    parser.add_argument(
+        "--metrics",
+        default=",".join(DEFAULT_METRICS),
+        help=f"逗号分隔，可选 {', '.join(METRIC_CHOICES)}",
+    )
+    parser.add_argument("--limit", type=int, default=0, help="只跑前 N 条（0 表示全跑）")
+    parser.add_argument("--only", default="", help="逗号分隔的 query_id，只跑这些")
+    parser.add_argument("--cache", default=DEFAULT_CACHE_DIR)
+    parser.add_argument("--no-cache", action="store_true")
+    parser.add_argument("--effort", default=None, help="覆盖 reasoning effort，如 high/max")
+    parser.add_argument("--max-records", type=int, default=5)
+    parser.add_argument("--max-chunks", type=int, default=2)
+    parser.add_argument("--max-chars", type=int, default=6000)
+    parser.add_argument("--sleep", type=float, default=0.0, help="每条 query 之间的间隔秒数")
+    parser.add_argument(
+        "--no-stream",
+        action="store_true",
+        help="不逐 token 打印答案（--json 下自动关闭）",
+    )
+    parser.add_argument("--out", default=DEFAULT_OUT, help="写 JSON 报告；给空串则不写")
+    parser.add_argument("--json", action="store_true")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    reconfigure_utf8(sys.stdout, sys.stderr)
+    console = make_console(sys.stdout, enabled=False if args.json else None)
+
+    metrics = tuple(
+        item.strip() for item in args.metrics.split(",") if item.strip()
+    )
+    unknown = [item for item in metrics if item not in METRIC_CHOICES]
+    if unknown:
+        console.write_line(
+            console.paint(f"未知度量: {', '.join(unknown)}", "error")
+        )
+        return 2
+
+    queries = load_queries(args.queries)
+    if args.only:
+        wanted = {item.strip() for item in args.only.split(",") if item.strip()}
+        queries = [row for row in queries if row["query_id"] in wanted]
+    if args.limit > 0:
+        queries = queries[: args.limit]
+    if not queries:
+        console.write_line(console.paint("没有可跑的 query", "error"))
+        return 2
+
+    # 先建 client：缺 API_KEY 时立刻失败，不必先加载 4G 模型。
+    try:
+        config = replace(LlmConfig.from_env(), model=args.model)
+        config.validate()
+        client = ResponsesClient(config)
+    except LlmError as exc:
+        console.write_line(console.paint(str(exc), "error"))
+        return 2
+
+    cache = None if args.no_cache else ResponseCache(Path(args.cache))
+    judge = Judge(client=client, cache=cache, effort=args.effort)
+
+    provider = BgeM3EmbeddingProvider(
+        Path(args.embedding_model),
+        max_length=args.max_length,
+        threads=args.threads,
+    )
+    retriever = HybridRetriever(
+        args.index_dir,
+        args.manifest,
+        provider,
+        thresholds=_load_thresholds(Path(args.thresholds)),
+    )
+
+    outcomes: list[GenerationOutcome] = []
+    started = time.monotonic()
+    stream = not args.json and not args.no_stream
+    for position, row in enumerate(queries, start=1):
+        if not args.json:
+            # 每条开始前先落标题并刷新：管道/重定向下也能实时看到进度。
+            console.write_line(
+                f"[{position}/{len(queries)}] "
+                f"{console.paint(str(row['query_id']), 'accent')}",
+                flush=True,
+            )
+
+        printed = [False]
+
+        def on_delta(chunk: str) -> None:
+            if not stream or not chunk:
+                return
+            if not printed[0]:
+                console.write("  ", flush=True)
+                printed[0] = True
+            console.write(chunk, flush=True)
+
+        outcome = evaluate_generation_query(
+            row,
+            retriever,
+            client,
+            judge=judge,
+            answer_cache=cache,
+            metrics=metrics,
+            k=args.k,
+            effort=args.effort,
+            max_records=args.max_records,
+            max_chunks=args.max_chunks,
+            max_chars=args.max_chars,
+            on_answer_delta=on_delta if stream else None,
+        )
+        outcomes.append(outcome)
+        if not args.json:
+            if printed[0]:
+                console.write_line("")
+            elif outcome.early_abstain:
+                console.write_line(
+                    console.paint("  未调用模型：检索判 no_answer，直接拒答", "muted")
+                )
+            elif outcome.errors:
+                console.write_line(console.paint("  生成失败", "error"))
+            latency = (
+                "n/a"
+                if outcome.latency_ms is None
+                else f"{outcome.latency_ms / 1000:.1f}s"
+            )
+            mark = "abstain" if outcome.abstained else outcome.state
+            console.write_line(
+                f"  {console.paint(mark, 'muted')} "
+                f"faith={_format_metric(outcome.faithfulness)} "
+                f"correct={_format_metric(outcome.answer_correctness)} "
+                f"complete={_format_metric(outcome.completeness)} "
+                f"ctx={_format_metric(outcome.context_recall)}"
+                f"/{_format_metric(outcome.context_precision)} "
+                f"cites={len(outcome.citations)} {latency}"
+                + (
+                    console.paint(f"  errors={len(outcome.errors)}", "warn")
+                    if outcome.errors
+                    else ""
+                ),
+                flush=True,
+            )
+            for error in outcome.errors:
+                console.write_line(
+                    console.paint(f"    ! {error}", "warn"), flush=True
+                )
+        if args.sleep > 0 and position < len(queries):
+            time.sleep(args.sleep)
+
+    report = {
+        "config": {
+            "model": config.model,
+            "embedding_model": str(args.embedding_model),
+            "base_url": config.base_url,
+            "effort": args.effort or config.reasoning_effort,
+            "queries": str(args.queries),
+            "index_dir": str(args.index_dir),
+            "manifest": str(args.manifest),
+            "metrics": list(metrics),
+            "k": args.k,
+            "cache": None if cache is None else str(cache.directory),
+            "elapsed_s": round(time.monotonic() - started, 1),
+            "judge_calls": judge.calls,
+            "judge_failures": judge.failures,
+            "cache_stats": None if cache is None else cache.stats(),
+        },
+        "aggregate": aggregate_generation(outcomes),
+        "queries": [outcome.to_dict() for outcome in outcomes],
+    }
+
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    if args.json:
+        console.write_line(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        _print_summary(report, console)
+        if args.out:
+            console.write_line("")
+            console.write_line(
+                console.paint(f"报告已写入 {args.out}", "muted")
+            )
+    return 0

@@ -1,0 +1,596 @@
+"""OpenAI Responses API 的最小客户端。
+
+只用标准库 ``urllib``，不引入 openai SDK：评测是离线可跑的附加能力，不应该把
+HTTP 客户端变成流水线的硬依赖。请求体按 Responses 规范组装（``input`` 消息数组 +
+``reasoning.effort``），响应从 ``output[]`` 的 ``output_text`` 片段拼接。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
+
+DEFAULT_BASE_URL = "https://a6api666.top/v1"
+DEFAULT_MODEL = "gpt-6.2-sol"
+DEFAULT_EFFORT = "high"
+API_KEY_ENV = "API_KEY"
+
+# 上游失败响应里值得重试的错误码；不在表里的（如 content_filter）重试也没用。
+_RETRYABLE_FAILURE_CODES = frozenset(
+    {
+        "server_error",
+        "internal_error",
+        "rate_limit_exceeded",
+        "rate_limit_error",
+        "overloaded",
+        "service_unavailable",
+        "timeout",
+    }
+)
+
+# 传输层签名：url、headers、body、timeout -> 解析后的 JSON dict。
+Transport = Callable[[str, Mapping[str, str], Mapping[str, Any], float], dict[str, Any]]
+# 流式传输层：同样四参，返回逐个 SSE 事件 dict 的迭代器。
+StreamTransport = Callable[
+    [str, Mapping[str, str], Mapping[str, Any], float],
+    Iterator[Mapping[str, Any]],
+]
+
+
+class LlmError(RuntimeError):
+    """LLM 调用的统一错误；``code`` 供 CLI 与测试分支。"""
+
+    code = "llm_error"
+
+    def __init__(self, message: str, *, code: str | None = None) -> None:
+        super().__init__(message)
+        if code:
+            self.code = code
+
+
+class LlmConfigError(LlmError):
+    """配置缺失或不合法（例如没有 API_KEY）。"""
+
+    code = "llm_config"
+
+
+class LlmRequestError(LlmError):
+    """请求失败：超时、鉴权、限流、响应结构异常。"""
+
+    code = "llm_request"
+
+    def __init__(self, message: str, *, retryable: bool = False) -> None:
+        super().__init__(message)
+        self.retryable = retryable
+
+
+@dataclass(frozen=True)
+class LlmConfig:
+    """一次评测用到的端点与模型参数。"""
+
+    base_url: str = DEFAULT_BASE_URL
+    model: str = DEFAULT_MODEL
+    api_key: str = ""
+    reasoning_effort: str = DEFAULT_EFFORT
+    timeout: float = 120.0
+    max_output_tokens: int = 2048
+
+    @classmethod
+    def from_env(cls) -> "LlmConfig":
+        """密钥固定读 ``API_KEY``；端点与推理强度可由 ``CTFRAG_LLM_*`` 覆盖。
+
+        模型名不读环境变量：它只由命令行 ``--model`` 指定，避免同一次评测里
+        模型来源不唯一、缓存键与报告对不上。
+        """
+
+        return cls(
+            base_url=os.environ.get("CTFRAG_LLM_BASE_URL", DEFAULT_BASE_URL),
+            model=DEFAULT_MODEL,
+            api_key=os.environ.get(API_KEY_ENV, ""),
+            reasoning_effort=os.environ.get("CTFRAG_LLM_EFFORT", DEFAULT_EFFORT),
+        )
+
+    def validate(self) -> None:
+        if not self.api_key:
+            raise LlmConfigError(
+                f"缺少环境变量 {API_KEY_ENV}；先设置 "
+                '$env:API_KEY="<key>" 再运行生成层评测'
+            )
+        if not self.base_url.startswith(("http://", "https://")):
+            raise LlmConfigError(f"base_url 不合法: {self.base_url}")
+        if not self.model:
+            raise LlmConfigError("model 不能为空")
+
+    @property
+    def endpoint(self) -> str:
+        return self.base_url.rstrip("/") + "/responses"
+
+
+@dataclass(frozen=True)
+class LlmResponse:
+    """一次调用的文本、用量与耗时。"""
+
+    text: str
+    model: str
+    usage: dict[str, int] = field(default_factory=dict)
+    latency_ms: int = 0
+    cached: bool = False
+
+
+def _http_post(
+    url: str,
+    headers: Mapping[str, str],
+    body: Mapping[str, Any],
+    timeout: float,
+) -> dict[str, Any]:
+    """真正发请求；把 HTTP 状态映射成可区分的错误。"""
+
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers=dict(headers),
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        retryable = exc.code in (408, 429) or exc.code >= 500
+        raise LlmRequestError(
+            f"HTTP {exc.code}: {detail}", retryable=retryable
+        ) from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise LlmRequestError(f"请求失败: {exc}", retryable=True) from exc
+
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise LlmRequestError(f"响应不是 JSON: {raw[:200]}") from exc
+    if not isinstance(payload, dict):
+        raise LlmRequestError(f"响应顶层不是对象: {type(payload).__name__}")
+    return payload
+
+
+def parse_sse(lines: Iterable[bytes | str]) -> Iterator[Mapping[str, Any]]:
+    """把 SSE 行流解析成事件 dict；坏行跳过，``[DONE]`` 表示结束。
+
+    一个事件由若干 ``data:`` 行组成、以空行分隔；``event:``、注释行与心跳都
+    与服务端协议有关，这里只关心载荷。
+    """
+
+    data: list[str] = []
+    for raw in lines:
+        line = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
+        line = line.rstrip("\r\n")
+        if not line:
+            if not data:
+                continue
+            payload = "\n".join(data)
+            data.clear()
+            if payload.strip() == "[DONE]":
+                return
+            try:
+                event = json.loads(payload)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(event, Mapping):
+                yield event
+            continue
+        if line.startswith(":") or line.startswith("event:"):
+            continue
+        if line.startswith("data:"):
+            data.append(line[5:].lstrip())
+
+    if data:
+        payload = "\n".join(data).strip()
+        data.clear()
+        if payload and payload != "[DONE]":
+            try:
+                event = json.loads(payload)
+            except json.JSONDecodeError:
+                event = None
+            if isinstance(event, Mapping):
+                yield event
+
+
+def _http_post_stream(
+    url: str,
+    headers: Mapping[str, str],
+    body: Mapping[str, Any],
+    timeout: float,
+) -> Iterator[Mapping[str, Any]]:
+    """真正发流式请求；网关忽略 ``stream`` 时回退成整包 JSON 的单个事件。"""
+
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers=dict(headers),
+        method="POST",
+    )
+    try:
+        response = urllib.request.urlopen(request, timeout=timeout)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        retryable = exc.code in (408, 429) or exc.code >= 500
+        raise LlmRequestError(
+            f"HTTP {exc.code}: {detail}", retryable=retryable
+        ) from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise LlmRequestError(f"请求失败: {exc}", retryable=True) from exc
+
+    try:
+        content_type = str(response.headers.get("Content-Type", "")).lower()
+        if "text/event-stream" not in content_type:
+            raw = response.read().decode("utf-8", errors="replace")
+            try:
+                payload = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                raise LlmRequestError(f"响应不是 JSON: {raw[:200]}", retryable=False) from exc
+            if not isinstance(payload, Mapping):
+                raise LlmRequestError(
+                    f"响应顶层不是对象: {type(payload).__name__}", retryable=False
+                )
+            yield {"type": "response.completed", "response": payload}
+            return
+        yield from parse_sse(response)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise LlmRequestError(f"读取流失败: {exc}", retryable=True) from exc
+    finally:
+        response.close()
+
+
+def extract_text(payload: Mapping[str, Any]) -> str:
+    """从 Responses 响应里取正文；兼容聚合字段与 ``output[]`` 两种形态。"""
+
+    aggregated = payload.get("output_text")
+    if isinstance(aggregated, str) and aggregated.strip():
+        return aggregated.strip()
+
+    parts: list[str] = []
+    for item in payload.get("output") or []:
+        if not isinstance(item, Mapping) or item.get("type") != "message":
+            continue
+        for content in item.get("content") or []:
+            if not isinstance(content, Mapping):
+                continue
+            if content.get("type") not in ("output_text", "text"):
+                continue
+            text = content.get("text")
+            if isinstance(text, str):
+                parts.append(text)
+    text = "".join(parts).strip()
+    if not text:
+        raise LlmRequestError(f"响应里没有文本: {json.dumps(payload)[:300]}")
+    return text
+
+
+def extract_usage(payload: Mapping[str, Any]) -> dict[str, int]:
+    usage = payload.get("usage") or {}
+    if not isinstance(usage, Mapping):
+        return {}
+    return {
+        str(key): int(value)
+        for key, value in usage.items()
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+    }
+
+
+def parse_json(text: str) -> Any:
+    """解析模型返回的 JSON：容忍 ``` 围栏和前后解释文字。
+
+    从最早的 ``{`` 或 ``[`` 开始尝试解码，因此 ``{"matched": ["x"]}`` 不会退化成
+    只取出内层数组。
+    """
+
+    stripped = text.strip()
+    if stripped.startswith("```"):
+        stripped = stripped.split("\n", 1)[1] if "\n" in stripped else stripped
+        if stripped.endswith("```"):
+            stripped = stripped[:-3]
+        stripped = stripped.strip()
+    try:
+        return json.loads(stripped)
+    except json.JSONDecodeError:
+        pass
+
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"[\[{]", stripped):
+        try:
+            value, _ = decoder.raw_decode(stripped, match.start())
+        except json.JSONDecodeError:
+            continue
+        return value
+    raise LlmRequestError(f"无法解析为 JSON: {text[:200]}")
+
+
+def _error_fields(obj: Mapping[str, Any]) -> tuple[str, str]:
+    """从响应或事件里取 ``(code, message)``；兼容 ``error`` 是对象或字符串。"""
+
+    error = obj.get("error")
+    if isinstance(error, Mapping):
+        return str(error.get("code") or ""), str(error.get("message") or "")
+    if isinstance(error, str):
+        return "", error
+    return "", str(obj.get("message") or "")
+
+
+def _failure_from_payload(
+    payload: Mapping[str, Any], *, prefix: str
+) -> LlmRequestError | None:
+    """把 ``status=failed`` 或带 ``error`` 的响应转成请求错误；成功响应返回 None。"""
+
+    error = payload.get("error")
+    if payload.get("status") != "failed" and not error:
+        return None
+    code, message = _error_fields(payload)
+    if not message:
+        message = json.dumps(error if error else payload, ensure_ascii=False)[:300]
+    # 未知错误码多半也是上游抖动，一并重试；明确不可重试的码（如 content_filter）跳过。
+    retryable = code in _RETRYABLE_FAILURE_CODES or not code
+    return LlmRequestError(f"{prefix}: {message}", retryable=retryable)
+
+
+def _failure_from_event(event: Mapping[str, Any]) -> LlmRequestError:
+    """把流式 ``response.failed`` / ``error`` 事件转成请求错误。"""
+
+    response = event.get("response")
+    if isinstance(response, Mapping):
+        nested = _failure_from_payload(response, prefix="流式响应失败")
+        if nested is not None:
+            return nested
+    code, message = _error_fields(event)
+    if not message:
+        message = json.dumps(event, ensure_ascii=False)[:300]
+    retryable = code in _RETRYABLE_FAILURE_CODES or not code
+    return LlmRequestError(f"流式响应失败: {message}", retryable=retryable)
+
+
+class ResponsesClient:
+    """Responses API 客户端；``transport`` / ``stream_transport`` 可注入，测试不需要网络。
+
+    上游 429/5xx、超时、连接中断与 ``status=failed`` 响应默认重试 5 次，间隔依次
+    为 1、2、4、8、16 秒；流式响应在已经输出增量后不再重试，避免重复打印。
+    """
+
+    def __init__(
+        self,
+        config: LlmConfig | None = None,
+        *,
+        transport: Transport | None = None,
+        stream_transport: StreamTransport | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+        max_retries: int = 5,
+    ) -> None:
+        self.config = config or LlmConfig.from_env()
+        if transport is None and stream_transport is None:
+            self.config.validate()
+        if max_retries < 0:
+            raise ValueError("max_retries must be non-negative")
+        self._transport = transport or _http_post
+        self._stream_transport = stream_transport or _http_post_stream
+        self._sleep = sleep
+        self.max_retries = max_retries
+
+    def _request_body(
+        self,
+        messages: Sequence[Mapping[str, str]],
+        effort: str | None,
+        *,
+        stream: bool = False,
+    ) -> dict[str, Any]:
+        """按 Responses 规范组装请求体；流式只多一个 ``stream`` 开关。"""
+
+        body: dict[str, Any] = {
+            "model": self.config.model,
+            "input": [
+                {
+                    "role": message["role"],
+                    "content": [{"type": "input_text", "text": message["content"]}],
+                }
+                for message in messages
+            ],
+            "reasoning": {"effort": effort or self.config.reasoning_effort},
+            "max_output_tokens": self.config.max_output_tokens,
+            "store": False,
+        }
+        if stream:
+            body["stream"] = True
+        return body
+
+    @property
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.config.api_key}",
+        }
+
+    def complete(
+        self,
+        messages: Sequence[Mapping[str, str]],
+        *,
+        effort: str | None = None,
+    ) -> LlmResponse:
+        """把消息数组发出去，返回文本与用量。"""
+
+        if not messages:
+            raise ValueError("messages 不能为空")
+
+        body = self._request_body(messages, effort)
+        headers = self._headers
+
+        retry = 0
+        while True:
+            started = time.monotonic()
+            try:
+                payload = self._transport(
+                    self.config.endpoint, headers, body, self.config.timeout
+                )
+                failure = _failure_from_payload(payload, prefix="上游返回失败")
+                if failure is not None:
+                    raise failure
+            except LlmRequestError as exc:
+                if exc.retryable and retry < self.max_retries:
+                    # 退避 1、2、4、8、16 秒；上游抖动通常几秒内恢复。
+                    self._sleep(2**retry)
+                    retry += 1
+                    continue
+                raise
+            latency_ms = int((time.monotonic() - started) * 1000)
+            return LlmResponse(
+                text=extract_text(payload),
+                model=str(payload.get("model") or self.config.model),
+                usage=extract_usage(payload),
+                latency_ms=latency_ms,
+            )
+
+    def complete_cached(
+        self,
+        messages: Sequence[Mapping[str, str]],
+        *,
+        cache: Any | None = None,
+        effort: str | None = None,
+    ) -> LlmResponse:
+        """带磁盘缓存的调用；同样的模型+消息只真正请求一次。"""
+
+        if cache is None:
+            return self.complete(messages, effort=effort)
+
+        effective_effort = effort or self.config.reasoning_effort
+        key = cache.key(self.config.model, effective_effort, list(messages))
+        hit = cache.get(key)
+        if hit is not None:
+            return LlmResponse(
+                text=hit["text"],
+                model=hit.get("model", self.config.model),
+                usage=hit.get("usage", {}),
+                latency_ms=0,
+                cached=True,
+            )
+
+        response = self.complete(messages, effort=effort)
+        cache.put(
+            key,
+            {
+                "text": response.text,
+                "model": response.model,
+                "usage": response.usage,
+            },
+        )
+        return response
+
+
+    def stream(
+        self,
+        messages: Sequence[Mapping[str, str]],
+        *,
+        effort: str | None = None,
+        cache: Any | None = None,
+        on_delta: Callable[[str], None] | None = None,
+    ) -> LlmResponse:
+        """流式调用：每个增量文本立刻交给 ``on_delta``，返回值与 ``complete`` 等价。
+
+        缓存命中时把整段文本一次性回调，终端表现为瞬间出现；只有真正发请求才
+        逐片到达。重试只在还没有输出任何增量时进行，避免重复打印。
+        """
+
+        if not messages:
+            raise ValueError("messages 不能为空")
+
+        effective_effort = effort or self.config.reasoning_effort
+        key: str | None = None
+        if cache is not None:
+            key = cache.key(self.config.model, effective_effort, list(messages))
+            hit = cache.get(key)
+            if hit is not None:
+                if on_delta is not None:
+                    on_delta(hit["text"])
+                return LlmResponse(
+                    text=hit["text"],
+                    model=hit.get("model", self.config.model),
+                    usage=hit.get("usage", {}),
+                    latency_ms=0,
+                    cached=True,
+                )
+
+        body = self._request_body(messages, effort, stream=True)
+        headers = self._headers
+
+        retry = 0
+        parts: list[str] = []
+        model = self.config.model
+        usage: dict[str, int] = {}
+        started = time.monotonic()
+        while True:
+            try:
+                for event in self._stream_transport(
+                    self.config.endpoint, headers, body, self.config.timeout
+                ):
+                    kind = event.get("type")
+                    if kind == "response.output_text.delta":
+                        delta = event.get("delta")
+                        if isinstance(delta, str) and delta:
+                            parts.append(delta)
+                            if on_delta is not None:
+                                on_delta(delta)
+                    elif kind == "response.completed":
+                        payload = event.get("response")
+                        if isinstance(payload, Mapping):
+                            model = str(payload.get("model") or model)
+                            usage = extract_usage(payload)
+                    elif kind in ("response.failed", "error"):
+                        raise _failure_from_event(event)
+                break
+            except LlmRequestError as exc:
+                # 已经吐过增量就不再重试，否则终端会出现重复答案。
+                if exc.retryable and retry < self.max_retries and not parts:
+                    self._sleep(2**retry)
+                    retry += 1
+                    continue
+                raise
+
+        text = "".join(parts).strip()
+        if not text:
+            raise LlmRequestError("流式响应里没有文本", retryable=False)
+        response = LlmResponse(
+            text=text,
+            model=model,
+            usage=usage,
+            latency_ms=int((time.monotonic() - started) * 1000),
+        )
+        if cache is not None and key is not None:
+            cache.put(
+                key,
+                {
+                    "text": response.text,
+                    "model": response.model,
+                    "usage": response.usage,
+                },
+            )
+        return response
+
+
+__all__ = [
+    "API_KEY_ENV",
+    "DEFAULT_BASE_URL",
+    "DEFAULT_EFFORT",
+    "DEFAULT_MODEL",
+    "LlmConfig",
+    "LlmConfigError",
+    "LlmError",
+    "LlmRequestError",
+    "LlmResponse",
+    "ResponsesClient",
+    "StreamTransport",
+    "Transport",
+    "extract_text",
+    "extract_usage",
+    "parse_json",
+    "parse_sse",
+]

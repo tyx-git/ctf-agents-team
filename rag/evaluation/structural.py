@@ -25,7 +25,7 @@ from sources.knowledge import load_knowledge_docs
 
 logger = get_logger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_EXP_DIR = REPO_ROOT / "exp"
 DEFAULT_KNOWLEDGE_DIR = REPO_ROOT / "knowledge"
 

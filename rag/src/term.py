@@ -126,6 +126,11 @@ class Console:
 
         print(text, file=self._stream, flush=flush)
 
+    def write(self, text: str, *, flush: bool = False) -> None:
+        """写一段不带换行的文本；流式输出用它逐片追加并立即刷新。"""
+
+        print(text, end="", file=self._stream, flush=flush)
+
     def paint(self, text: str, *tokens: str) -> str:
         if not self._enabled or not text:
             return text

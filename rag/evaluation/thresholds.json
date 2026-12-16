@@ -1,0 +1,184 @@
+{
+  "created_at": "2026-12-15T17:15:47.850367+00:00",
+  "query_count": 92,
+  "answerable": 62,
+  "no_answer": 30,
+  "overlap": {
+    "answerable_min": 0.5549567937850952,
+    "no_answer_max": 0.6771799325942993,
+    "width": 0.122223,
+    "separable": false
+  },
+  "current": {
+    "answer": 0.6374,
+    "weak": 0.5874,
+    "balanced_accuracy": 0.877957,
+    "no_answer_recall": 0.933333,
+    "answerable_recall": 0.822581,
+    "false_positives": [
+      "no-answer-wireguard",
+      "no-answer-iscsi"
+    ],
+    "false_negatives": [
+      "cross-source-ret2libc",
+      "knowledge-ros2-dds",
+      "new-rsa-small-e",
+      "new-seccomp-sendfile",
+      "new-heap-offbynull",
+      "new-heap-show-uaf",
+      "new-sqlite-utf16",
+      "new-manifest-run-as",
+      "new-api-version-downgrade",
+      "new-nonglibc-go",
+      "negative-ret2dlresolve"
+    ]
+  },
+  "best": {
+    "answer": 0.627957,
+    "weak": 0.577957,
+    "balanced_accuracy": 0.886022,
+    "no_answer_recall": 0.933333,
+    "answerable_recall": 0.83871,
+    "false_positives": [
+      "no-answer-wireguard",
+      "no-answer-iscsi"
+    ],
+    "false_negatives": [
+      "cross-source-ret2libc",
+      "knowledge-ros2-dds",
+      "new-rsa-small-e",
+      "new-heap-offbynull",
+      "new-heap-show-uaf",
+      "new-sqlite-utf16",
+      "new-manifest-run-as",
+      "new-api-version-downgrade",
+      "new-nonglibc-go",
+      "negative-ret2dlresolve"
+    ]
+  },
+  "candidates": [
+    {
+      "answer": 0.627957,
+      "weak": 0.577957,
+      "balanced_accuracy": 0.886022,
+      "no_answer_recall": 0.933333,
+      "answerable_recall": 0.83871,
+      "false_positives": [
+        "no-answer-wireguard",
+        "no-answer-iscsi"
+      ],
+      "false_negatives": [
+        "cross-source-ret2libc",
+        "knowledge-ros2-dds",
+        "new-rsa-small-e",
+        "new-heap-offbynull",
+        "new-heap-show-uaf",
+        "new-sqlite-utf16",
+        "new-manifest-run-as",
+        "new-api-version-downgrade",
+        "new-nonglibc-go",
+        "negative-ret2dlresolve"
+      ]
+    },
+    {
+      "answer": 0.628957,
+      "weak": 0.578957,
+      "balanced_accuracy": 0.886022,
+      "no_answer_recall": 0.933333,
+      "answerable_recall": 0.83871,
+      "false_positives": [
+        "no-answer-wireguard",
+        "no-answer-iscsi"
+      ],
+      "false_negatives": [
+        "cross-source-ret2libc",
+        "knowledge-ros2-dds",
+        "new-rsa-small-e",
+        "new-heap-offbynull",
+        "new-heap-show-uaf",
+        "new-sqlite-utf16",
+        "new-manifest-run-as",
+        "new-api-version-downgrade",
+        "new-nonglibc-go",
+        "negative-ret2dlresolve"
+      ]
+    },
+    {
+      "answer": 0.629957,
+      "weak": 0.579957,
+      "balanced_accuracy": 0.886022,
+      "no_answer_recall": 0.933333,
+      "answerable_recall": 0.83871,
+      "false_positives": [
+        "no-answer-wireguard",
+        "no-answer-iscsi"
+      ],
+      "false_negatives": [
+        "cross-source-ret2libc",
+        "knowledge-ros2-dds",
+        "new-rsa-small-e",
+        "new-heap-offbynull",
+        "new-heap-show-uaf",
+        "new-sqlite-utf16",
+        "new-manifest-run-as",
+        "new-api-version-downgrade",
+        "new-nonglibc-go",
+        "negative-ret2dlresolve"
+      ]
+    },
+    {
+      "answer": 0.630957,
+      "weak": 0.580957,
+      "balanced_accuracy": 0.886022,
+      "no_answer_recall": 0.933333,
+      "answerable_recall": 0.83871,
+      "false_positives": [
+        "no-answer-wireguard",
+        "no-answer-iscsi"
+      ],
+      "false_negatives": [
+        "cross-source-ret2libc",
+        "knowledge-ros2-dds",
+        "new-rsa-small-e",
+        "new-heap-offbynull",
+        "new-heap-show-uaf",
+        "new-sqlite-utf16",
+        "new-manifest-run-as",
+        "new-api-version-downgrade",
+        "new-nonglibc-go",
+        "negative-ret2dlresolve"
+      ]
+    },
+    {
+      "answer": 0.644957,
+      "weak": 0.594957,
+      "balanced_accuracy": 0.878495,
+      "no_answer_recall": 0.966667,
+      "answerable_recall": 0.790323,
+      "false_positives": [
+        "no-answer-wireguard"
+      ],
+      "false_negatives": [
+        "cross-source-ret2libc",
+        "knowledge-ros2-dds",
+        "knowledge-scim",
+        "new-rsa-small-e",
+        "new-seccomp-sendfile",
+        "new-heap-house-of-force",
+        "new-heap-offbynull",
+        "new-heap-show-uaf",
+        "new-sqlite-utf16",
+        "new-manifest-run-as",
+        "new-api-version-downgrade",
+        "new-nonglibc-go",
+        "negative-ret2dlresolve"
+      ]
+    }
+  ],
+  "provenance": {
+    "index_hash": "2cf27ba4a68ebe3bbcc6021d466cd923102f61a7cbb57c17a37d5e910372d695",
+    "queries_sha256": "caae4ac5530e01aa4034616838535da354a53ef4baf2d455336f56fd76fad82b",
+    "k": 10,
+    "candidate_limit": 50
+  }
+}
