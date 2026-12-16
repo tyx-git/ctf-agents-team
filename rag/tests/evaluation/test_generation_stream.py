@@ -429,7 +429,8 @@ def test_evaluate_generation_query_records_generate_failure(tmp_path: Path) -> N
         on_answer_delta=lambda _: None,
     )
 
-    assert failed.abstained is True
+    assert failed.abstained is False
+    assert failed.generation_failed is True
     assert failed.early_abstain is False
     assert failed.answer == ""
     assert failed.errors == ("generate: boom",)

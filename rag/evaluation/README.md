@@ -377,6 +377,10 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 
 - no-answer 态**先拒答再调模型**（`early_abstain`），不浪费调用；拒答项不打 judge，
   `citation_validity` 记 `null` 而不是 0，避免把“没答”算成“引用错误”。
+- 生成失败（网络/协议错误）记 `errors` 与 `generation_failed_*`，既不算拒答也不算回答：
+  **不进入**拒答/误拒率的分母与 `abstained` 计数，也不计入 `judge_failures`；
+  拒答率的 Wilson 区间同样只按“可判定的题”计算。整批都失败时拒答率返回 `null`
+  （无法判定），摘要会另行显示失败条数。
 - 单个指标解析失败只记 `errors`，不中断整轮；`judge_failures` 单独计数。
 - 同一 (`model`, `effort`, `messages`) 命中缓存 `data/gen-cache/`，重跑不再花钱；
   prompt 改了自然 miss。

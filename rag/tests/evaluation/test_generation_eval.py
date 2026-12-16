@@ -453,3 +453,86 @@ def test_judge_prompts_receive_plain_answer_text(tmp_path: Path) -> None:
         assert "**" not in content
         assert "`" not in content
     assert "one_gadget" in by_system[prompts.CLAIM_SYSTEM]
+
+
+class _FailingClient:
+    """生成阶段直接抛错，用来验证“失败”不被当成拒答。"""
+
+    def stream(self, messages, *, cache=None, effort=None, on_delta=None):
+        from evaluation.generation.llm import LlmRequestError
+
+        raise LlmRequestError("boom", retryable=False)
+
+    def complete_cached(self, messages, *, cache=None, effort=None):
+        from evaluation.generation.llm import LlmRequestError
+
+        raise LlmRequestError("boom", retryable=False)
+
+    def complete(self, messages, *, effort=None):
+        from evaluation.generation.llm import LlmRequestError
+
+        raise LlmRequestError("boom", retryable=False)
+
+
+def test_generation_failure_is_excluded_from_refusal_rates(tmp_path: Path) -> None:
+    """一条失败 + 一条真拒答 + 一条正常作答：失败题不进分母，也不算 judge 失败。"""
+
+    abstaining = _retriever(
+        tmp_path / "abstain", thresholds=Thresholds(answer=1.2, weak=1.1)
+    )
+    grounded = _retriever(tmp_path / "grounded")
+
+    outcomes = [
+        evaluate_generation_query(
+            _row("q-fail"),
+            grounded,
+            _FailingClient(),
+            metrics=(),
+            max_records=1,
+            max_chunks=1,
+        ),
+        evaluate_generation_query(
+            _row("q-refuse", requires_no_answer=True),
+            abstaining,
+            AnsweringClient(),
+            metrics=(),
+        ),
+        evaluate_generation_query(
+            _row("q-ok"),
+            grounded,
+            AnsweringClient(),
+            metrics=(),
+            max_records=1,
+            max_chunks=1,
+        ),
+    ]
+    summary = aggregate_generation(outcomes)
+
+    assert summary["generation_failed_count"] == 1
+    assert summary["generation_failed_queries"] == ["q-fail"]
+    # no-answer 只有 1 条可判定，且它确实拒答 → 1.0；失败题被剔除。
+    assert summary["refusal_recall"] == 1.0
+    assert summary["false_abstention_rate"] == 0.0
+    assert summary["judge_failures"] == 0
+    assert summary["failed_queries"] == ["q-fail"]
+
+
+def test_failure_only_batch_reports_undefined_refusal_rate(tmp_path: Path) -> None:
+    retriever = _retriever(tmp_path)
+
+    outcomes = [
+        evaluate_generation_query(
+            _row("q-1"), retriever, _FailingClient(), metrics=(),
+            max_records=1, max_chunks=1,
+        ),
+        evaluate_generation_query(
+            _row("q-2", requires_no_answer=True), retriever, _FailingClient(),
+            metrics=(),
+        ),
+    ]
+    summary = aggregate_generation(outcomes)
+
+    assert summary["generation_failed_count"] == 2
+    assert summary["refusal_recall"] is None
+    assert summary["false_abstention_rate"] is None
+    assert summary["abstained"] == 0

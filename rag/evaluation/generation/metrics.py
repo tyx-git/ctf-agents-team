@@ -166,6 +166,7 @@ class GenerationOutcome:
     faithfulness_repeat: float | None = None
     faithfulness_gap: float | None = None
     truncated: bool = False
+    generation_failed: bool = False
     errors: tuple[str, ...] = field(default_factory=tuple)
 
     def to_dict(self) -> dict[str, Any]:
@@ -199,6 +200,7 @@ class GenerationOutcome:
             "faithfulness_repeat": self.faithfulness_repeat,
             "faithfulness_gap": self.faithfulness_gap,
             "truncated": self.truncated,
+            "generation_failed": self.generation_failed,
             "errors": list(self.errors),
         }
         return data
@@ -527,7 +529,8 @@ def evaluate_generation_query(
             difficulty=dict(row.get("difficulty") or {}),
             requires_no_answer=requires_no_answer,
             state=state,
-            abstained=True,
+            # 生成失败既不是拒答也不是回答：单独标记，避免污染拒答类指标。
+            abstained=False,
             early_abstain=False,
             answer="",
             citations=(),
@@ -547,9 +550,9 @@ def evaluate_generation_query(
                 else str(row["reference_answer"])
             ),
             latency_ms=None,
+            generation_failed=True,
             errors=(f"generate: {exc}",),
         )
-
     bundle = generated.context
     evidence_count = len(bundle.evidence)
     citations = tuple(generated.citations)
@@ -707,8 +710,17 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
         for item in answerable
         if not item.abstained and item.faithfulness is not None
     ]
-    refusal_hits = sum(1 for item in no_answer if item.abstained)
-    false_hits = sum(1 for item in answerable if item.abstained)
+    # 生成失败是“无法判定”，既不算拒答也不算回答：从拒答率分母里剔除。
+    refusal_base = [
+        item for item in no_answer if not item.generation_failed
+    ]
+    answerable_base = [
+        item for item in answerable if not item.generation_failed
+    ]
+    refusal_hits = sum(
+        1 for item in refusal_base if item.abstained
+    )
+    false_hits = sum(1 for item in answerable_base if item.abstained)
     claims = sum(item.claim_count for item in judged)
     supported = sum(item.supported_claims for item in judged)
     partial = sum(item.partial_claims for item in judged)
@@ -730,13 +742,13 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
         "abstained": sum(1 for item in outcomes if item.abstained),
         "early_abstain": sum(1 for item in outcomes if item.early_abstain),
         "refusal_recall": (
-            refusal_hits / len(no_answer) if no_answer else None
+            refusal_hits / len(refusal_base) if refusal_base else None
         ),
-        "refusal_recall_ci": _wilson(refusal_hits, len(no_answer)),
+        "refusal_recall_ci": _wilson(refusal_hits, len(refusal_base)),
         "false_abstention_rate": (
-            false_hits / len(answerable) if answerable else None
+            false_hits / len(answerable_base) if answerable_base else None
         ),
-        "false_abstention_rate_ci": _wilson(false_hits, len(answerable)),
+        "false_abstention_rate_ci": _wilson(false_hits, len(answerable_base)),
         "grounded_rate": (
             sum(1 for item in answerable if item.state == "grounded" and not item.abstained)
             / len(answerable)
@@ -776,7 +788,17 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
             if [item for item in answerable if not item.abstained]
             else None
         ),
-        "judge_failures": sum(len(item.errors) for item in outcomes),
+        "judge_failures": sum(
+            len([error for error in item.errors if not error.startswith("generate:")])
+            for item in outcomes
+        ),
+        # 生成失败单独计数：既不算 judge 失败，也不进拒答率分母。
+        "generation_failed_count": sum(
+            1 for item in outcomes if item.generation_failed
+        ),
+        "generation_failed_queries": [
+            item.query_id for item in outcomes if item.generation_failed
+        ],
         # 截断不算 judge/generate 失败：答案已参与判分，只是不完整，单独计数。
         "truncated_queries": [
             item.query_id for item in outcomes if item.truncated
@@ -943,6 +965,12 @@ def _print_summary(report: Mapping[str, Any], console: Any) -> None:
         line(
             "judge 失败项",
             str(summary["judge_failures"]),
+            token="error",
+        )
+    if summary.get("generation_failed_count"):
+        line(
+            "生成失败",
+            f"{summary['generation_failed_count']} 条（已从拒答率分母剔除）",
             token="error",
         )
     if summary.get("truncated_count"):
@@ -1134,7 +1162,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if outcome.latency_ms is None
                 else f"{outcome.latency_ms / 1000:.1f}s"
             )
-            mark = "abstain" if outcome.abstained else outcome.state
+            mark = (
+                "generate-failed"
+                if outcome.generation_failed
+                else ("abstain" if outcome.abstained else outcome.state)
+            )
             console.write_line(
                 f"  {console.paint(mark, 'muted')} "
                 f"faith={_format_metric(outcome.faithfulness)} "
