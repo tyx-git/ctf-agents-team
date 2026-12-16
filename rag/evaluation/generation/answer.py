@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from .context import ContextBundle, build_context, parse_citations
+from .context import ContextBundle, build_context, parse_citations, plain_text
 from .prompts import ABSTAIN_TOKEN, answer_messages
 
 _ABSTAIN_PREFIX = re.compile(
@@ -41,9 +41,11 @@ def is_abstention(text: str) -> bool:
     只认三种情况：剥掉首尾标点后恰好是 ``NO_ANSWER``；很短的纯拒答句；
     或以拒答短语开头且不含引用编号/条件词的短句。长度阈值与条件词/引用检查
     一起用来避免把“证据不足时先确认 libc 版本 [1]”这类正常回答误判成拒答。
+    Markdown 标记（加粗、反引号、标题、列表符号）先由 :func:`plain_text` 折叠，
+    因此 ``**NO_ANSWER**`` 与 ```` ```NO_ANSWER``` ```` 也能识别。
     """
 
-    stripped = (text or "").strip(_TRIM_CHARS)
+    stripped = plain_text(text or "").strip(_TRIM_CHARS)
     if not stripped:
         return False
     if stripped.upper() == ABSTAIN_TOKEN:

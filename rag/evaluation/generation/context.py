@@ -7,6 +7,21 @@ from dataclasses import dataclass
 from typing import Any
 
 _CITATION_PATTERN = re.compile(r"\[(\d+)\]")
+# 围栏行本身（``` 或 ~~~，允许语言标注），围栏内的正文要原样保留。
+_FENCE_PATTERN = re.compile(r"^\s{0,3}(?:```|~~~)")
+_HEADING_PATTERN = re.compile(r"^\s{0,3}#{1,6}\s+")
+_QUOTE_PATTERN = re.compile(r"^\s{0,3}>\s?")
+_LIST_PATTERN = re.compile(r"^\s{0,3}[-*+]\s+")
+_ORDERED_LIST_PATTERN = re.compile(r"^\s{0,3}\d+[.)]\s+")
+# 只删表格分隔行；“p*q==n” 这类单个 *、位运算里的 | 都不能碰。
+_TABLE_SEPARATOR = re.compile(r"^\s*\|?[\s:|-]+\|?\s*$")
+_INLINE_CODE = re.compile(r"`([^`\n]+)`")
+_BOLD_ITALIC_STAR = re.compile(r"\*\*\*([^*\n]+)\*\*\*")
+_BOLD_STAR = re.compile(r"\*\*(.+?)\*\*")
+_BOLD_UNDER = re.compile(r"__(.+?)__")
+_IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
+_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_HTML_TAG = re.compile(r"</?[A-Za-z][^>\n]*>")
 
 
 @dataclass(frozen=True)
@@ -43,11 +58,70 @@ class ContextBundle:
     text: str
 
 
+def _strip_code(text: str) -> str:
+    """屏蔽围栏代码块与行内代码，只给引用解析用。
+
+    代码里的 ``buf[8]``、``arr[3]`` 是数组下标，不是证据引用；替换成空格而不是
+    删除，避免前后文粘连后拼出新的 ``[n]``。
+    """
+
+    lines: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if _FENCE_PATTERN.match(line):
+            in_fence = not in_fence
+            lines.append("")
+            continue
+        lines.append("" if in_fence else _INLINE_CODE.sub(" ", line))
+    return "\n".join(lines)
+
+
+def plain_text(text: str) -> str:
+    """把答案里的 Markdown 标记折叠成纯文本，供 judge 与拒答判断使用。
+
+    只去标记、不减内容：围栏内的正文（注释、列表、``buf[8]``）原样保留，
+    代码块外才去掉标题/引用/列表符号、表格分隔行、行内代码反引号、加粗与链接外壳。
+    单个 ``*``、单个 ``_`` 与 ``|`` 一律不动，避免破坏 ``p*q==n``、``pop_rdi``、
+    ``(flags7 & 0xF0) | (flags6 >> 4)`` 这类技术写法。
+    """
+
+    if not text:
+        return ""
+
+    lines: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if _FENCE_PATTERN.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            lines.append(line)
+            continue
+        if "|" in line and _TABLE_SEPARATOR.match(line):
+            continue
+        line = _HEADING_PATTERN.sub("", line)
+        line = _QUOTE_PATTERN.sub("", line)
+        line = _LIST_PATTERN.sub("", line)
+        line = _ORDERED_LIST_PATTERN.sub("", line)
+        line = _IMAGE.sub(r"\1", line)
+        line = _LINK.sub(r"\1", line)
+        line = _BOLD_ITALIC_STAR.sub(r"\1", line)
+        line = _BOLD_STAR.sub(r"\1", line)
+        line = _BOLD_UNDER.sub(r"\1", line)
+        line = _INLINE_CODE.sub(r"\1", line)
+        line = _HTML_TAG.sub("", line)
+        lines.append(line)
+    return "\n".join(lines).strip()
+
+
 def parse_citations(text: str) -> list[int]:
-    """提取答案里的 ``[n]`` 编号，去重且保持首次出现顺序。"""
+    """提取答案里的 ``[n]`` 编号，去重且保持首次出现顺序。
+
+    先屏蔽围栏代码块与行内代码：C 代码里的 ``buf[8]`` 不算引用。
+    """
 
     seen: list[int] = []
-    for match in _CITATION_PATTERN.finditer(text):
+    for match in _CITATION_PATTERN.finditer(_strip_code(text)):
         number = int(match.group(1))
         if number not in seen:
             seen.append(number)
@@ -111,4 +185,4 @@ def build_context(
     )
 
 
-__all__ = ["ContextBundle", "Evidence", "build_context", "parse_citations"]
+__all__ = ["ContextBundle", "Evidence", "build_context", "parse_citations", "plain_text"]

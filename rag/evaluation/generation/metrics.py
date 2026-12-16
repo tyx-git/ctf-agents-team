@@ -47,7 +47,7 @@ from term import make_console, reconfigure_utf8
 from . import prompts
 from .answer import GeneratedAnswer, generate_answer
 from .cache import ResponseCache
-from .context import ContextBundle
+from .context import ContextBundle, plain_text
 from .llm import (
     DEFAULT_MODEL as DEFAULT_LLM_MODEL,
     LlmConfig,
@@ -350,7 +350,13 @@ def judge_answer_relevance(judge: Judge, query: str, answer: str) -> float | Non
 
 
 def _fact_key(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip().lower().rstrip("。．.!！?？,，;；")
+    """事实去重键：judge 输出仍带 Markdown 时先剥格式，再压空白与尾标点。"""
+
+    cleaned = re.sub(r"`([^`]*)`", r"\1", text)
+    cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned)
+    cleaned = re.sub(r"__(.+?)__", r"\1", cleaned)
+    cleaned = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip().lower().rstrip("。．.!！?？,，;；")
 
 
 def judge_answer_correctness(
@@ -570,6 +576,9 @@ def evaluate_generation_query(
     if judge is not None and not requires_no_answer and generated.abstained is False:
         key_points = [str(point) for point in (row.get("key_points") or [])]
         reference = row.get("reference_answer")
+        # judge 统一看折叠掉 Markdown 的答案：证据引用与语义不变，只去掉格式，
+        # 避免反引号/加粗让 matched 与 missing 的同一事实无法去重。
+        answer_plain = plain_text(generated.answer)
 
         def _attempt(name: str, func: Callable[[], Any]) -> Any:
             try:
@@ -581,7 +590,7 @@ def evaluate_generation_query(
         if "faithfulness" in metrics:
             judged_faith = _attempt(
                 "faithfulness",
-                lambda: judge_faithfulness(judge, generated.answer, bundle.text),
+                lambda: judge_faithfulness(judge, answer_plain, bundle.text),
             )
             if judged_faith is not None:
                 faithfulness = judged_faith.score
@@ -609,13 +618,13 @@ def evaluate_generation_query(
         if "relevance" in metrics:
             relevance = _attempt(
                 "relevance",
-                lambda: judge_answer_relevance(judge, query, generated.answer),
+                lambda: judge_answer_relevance(judge, query, answer_plain),
             )
         if "correctness" in metrics and reference:
             correctness = _attempt(
                 "correctness",
                 lambda: judge_answer_correctness(
-                    judge, query, str(reference), generated.answer
+                    judge, query, plain_text(str(reference)), answer_plain
                 ),
             )
         if "completeness" in metrics and key_points:
@@ -623,7 +632,7 @@ def evaluate_generation_query(
                 "completeness",
                 _attempt(
                     "completeness",
-                    lambda: judge_completeness(judge, key_points, generated.answer),
+                    lambda: judge_completeness(judge, key_points, answer_plain),
                 ),
             )
         if "context_recall" in metrics and key_points:

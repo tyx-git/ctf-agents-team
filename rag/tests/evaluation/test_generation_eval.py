@@ -53,10 +53,12 @@ class AnsweringClient:
             base.update(overrides)
         self.responses = base
         self.sent: list[str] = []
+        self.payloads: list[list[dict[str, str]]] = []
 
     def _reply(self, messages: list[dict[str, str]]) -> SimpleNamespace:
         system = messages[0]["content"]
         self.sent.append(system)
+        self.payloads.append([dict(message) for message in messages])
         if system not in self.responses:
             raise AssertionError(f"未预期的 system 提示词: {system[:40]}")
         return SimpleNamespace(
@@ -326,3 +328,32 @@ def test_aggregate_generation_reports_refusal_and_slices(tmp_path: Path) -> None
     assert summary["by_evidence_span"]["single_chunk"]["queries"] == 1
     assert summary["by_evidence_span"]["none"]["queries"] == 1
     assert DEFAULT_METRICS[0] == "faithfulness"
+
+
+def test_judge_prompts_receive_plain_answer_text(tmp_path: Path) -> None:
+    retriever = _retriever(tmp_path)
+    markdown_answer = "**canary** 先泄露 [1]，再用 `one_gadget` 收紧 [2]。"
+    client = AnsweringClient({prompts.ANSWER_SYSTEM: markdown_answer})
+
+    outcome = evaluate_generation_query(
+        _row(),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    assert outcome.answer == markdown_answer
+    by_system = {
+        messages[0]["content"]: messages[-1]["content"] for messages in client.payloads
+    }
+    for system in (
+        prompts.CLAIM_SYSTEM,
+        prompts.CORRECTNESS_SYSTEM,
+        prompts.COMPLETENESS_SYSTEM,
+    ):
+        content = by_system[system]
+        assert "**" not in content
+        assert "`" not in content
+    assert "one_gadget" in by_system[prompts.CLAIM_SYSTEM]

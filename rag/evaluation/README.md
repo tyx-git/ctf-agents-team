@@ -347,7 +347,7 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 | false_abstention_rate | 62 条 answerable 中拒答的比例（附 Wilson 95% 区间） | 0–1 |
 | hallucination_rate | `1 − faithfulness` | 0–1 |
 | contradiction_rate | `contradicted` 陈述 / 总陈述数 | 0–1 |
-| citation_validity | 答案里的 `[n]` 是否都指向真实证据 | 0–1 |
+| citation_validity | 答案里的 `[n]` 是否都指向真实证据；围栏/行内代码里的 `buf[8]` 不计 | 0–1 |
 
 判定口径：
 
@@ -358,6 +358,10 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 - **拒答识别收紧**：只有文本以“无法回答 / 无法确定 / 证据不足 / 没有足够证据 /
   未找到相关”开头、长度不超过 40 字、且不含条件词（时/如果/若/当/则/先/…）与
   `[n]` 引用时才判拒答，避免把“证据不足时先确认 libc 版本 [1]”这类正常回答清空。
+- **Markdown 归一化**：判 judge 前先把答案折叠成纯文本（去标题/列表/加粗/反引号/
+  链接外壳），围栏代码块正文原样保留；拒答识别同样先归一化，所以 `**NO_ANSWER**`、
+  反引号包裹的 `NO_ANSWER`、`- 证据不足` 都能识别。引用解析先屏蔽围栏与行内代码，
+  `buf[8]` 不会被当成第 8 条引用。报告里的 `answer` 仍是模型原文，便于回看。
 - **context_precision 是排序敏感 AP**：同样 2 条有用证据，排在第 1、2 位与第 9、10
   位得分不同（旧口径的 `useful / 证据数` 对位置不敏感）。
 - **重复一致性**：按 `sha1(query_id)` 确定性抽取 10% 的可回答题，对 faithfulness 用
@@ -424,6 +428,8 @@ python -m evaluation.generation --limit 3 --no-stream
   Recall 是两个视角，结论通常一致，不一致时先查证据块粒度。
 - 参考答案由我按文档人工撰写，仍是单标注者，没有交叉标注与一致性系数（Cohen's κ）;
   拒答率已附 Wilson 95% 区间，但区间只反映抽样误差，不反映标注偏差。
+- Markdown 归一化只改**判分输入**，不改报告里的原文；它解决格式差异导致的误判，
+  但无法纠正模型用代码/表格表达事实时的语义歧义，也未量化格式对分数的影响。
 
 ## 成熟框架对照
 

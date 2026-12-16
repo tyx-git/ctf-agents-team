@@ -10,7 +10,7 @@ from __future__ import annotations
 from . import prompts
 from .answer import GeneratedAnswer, generate_answer, is_abstention
 from .cache import ResponseCache, cache_key
-from .context import ContextBundle, Evidence, build_context, parse_citations
+from .context import ContextBundle, Evidence, build_context, parse_citations, plain_text
 from .llm import (
     API_KEY_ENV,
     DEFAULT_BASE_URL,
@@ -78,5 +78,6 @@ __all__ = [
     "judge_faithfulness",
     "parse_citations",
     "parse_json",
+    "plain_text",
     "prompts",
 ]
