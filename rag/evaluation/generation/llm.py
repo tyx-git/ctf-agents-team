@@ -1,8 +1,18 @@
-"""OpenAI Responses API 的最小客户端。
+"""OpenAI 兼容 API 的最小客户端。
 
 只用标准库 ``urllib``，不引入 openai SDK：评测是离线可跑的附加能力，不应该把
-HTTP 客户端变成流水线的硬依赖。请求体按 Responses 规范组装（``input`` 消息数组 +
-``reasoning.effort``），响应从 ``output[]`` 的 ``output_text`` 片段拼接。
+HTTP 客户端变成流水线的硬依赖。
+
+支持两种线协议，由 ``LlmConfig.wire_api`` 选择：
+
+- ``chat``：OpenAI Chat Completions（``POST /chat/completions``），DeepSeek 官方
+  主推的格式。请求体用 ``messages`` + ``max_tokens``，思考模式通过
+  ``thinking.type=enabled`` 与顶层 ``reasoning_effort`` 打开，流式以
+  ``data: [DONE]`` 结束。
+- ``responses``：OpenAI Responses（``POST /responses``），请求体用 ``input`` 消息
+  数组 + ``reasoning.effort``，响应从 ``output[]`` 的 ``output_text`` 片段拼接。
+
+``auto``（默认）按模型名选择：``deepseek`` 前缀走 ``chat``，其余走 ``responses``。
 """
 
 from __future__ import annotations
@@ -17,9 +27,11 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 DEFAULT_BASE_URL = "https://a6api666.top/v1"
-DEFAULT_MODEL = "gpt-6.2-sol"
+DEFAULT_MODEL = "deepseek-v4.1-flash-1214"
 DEFAULT_EFFORT = "high"
+DEFAULT_WIRE_API = "auto"
 API_KEY_ENV = "API_KEY"
+WIRE_API_CHOICES = ("auto", "chat", "responses")
 
 # 上游失败响应里值得重试的错误码；不在表里的（如 content_filter）重试也没用。
 _RETRYABLE_FAILURE_CODES = frozenset(
@@ -41,6 +53,20 @@ StreamTransport = Callable[
     [str, Mapping[str, str], Mapping[str, Any], float],
     Iterator[Mapping[str, Any]],
 ]
+
+
+def resolve_wire_api(model: str, requested: str = DEFAULT_WIRE_API) -> str:
+    """把 ``auto`` 解析成具体线协议；显式值原样返回。"""
+
+    if requested not in WIRE_API_CHOICES:
+        raise LlmConfigError(
+            f"wire_api 只能是 {'/'.join(WIRE_API_CHOICES)}，收到 {requested!r}"
+        )
+    if requested != "auto":
+        return requested
+    # DeepSeek 官方的 Responses 兼容层较新，中转站通常只在 Chat Completions 上
+    # 完整实现思考模式，所以 DeepSeek 模型默认走 chat。
+    return "chat" if model.strip().lower().startswith("deepseek") else "responses"
 
 
 class LlmError(RuntimeError):
@@ -80,6 +106,7 @@ class LlmConfig:
     reasoning_effort: str = DEFAULT_EFFORT
     timeout: float = 120.0
     max_output_tokens: int = 2048
+    wire_api: str = DEFAULT_WIRE_API
 
     @classmethod
     def from_env(cls) -> "LlmConfig":
@@ -106,10 +133,18 @@ class LlmConfig:
             raise LlmConfigError(f"base_url 不合法: {self.base_url}")
         if not self.model:
             raise LlmConfigError("model 不能为空")
+        resolve_wire_api(self.model, self.wire_api)
+
+    @property
+    def resolved_wire_api(self) -> str:
+        """``auto`` 解析后的实际线协议。"""
+
+        return resolve_wire_api(self.model, self.wire_api)
 
     @property
     def endpoint(self) -> str:
-        return self.base_url.rstrip("/") + "/responses"
+        path = "/chat/completions" if self.resolved_wire_api == "chat" else "/responses"
+        return self.base_url.rstrip("/") + path
 
 
 @dataclass(frozen=True)
@@ -271,6 +306,29 @@ def extract_text(payload: Mapping[str, Any]) -> str:
     return text
 
 
+def extract_chat_text(payload: Mapping[str, Any]) -> str:
+    """从 Chat Completions 响应里取正文；忽略 ``reasoning_content``。"""
+
+    choices = payload.get("choices")
+    if isinstance(choices, list) and choices:
+        message = choices[0].get("message") if isinstance(choices[0], Mapping) else None
+        content = message.get("content") if isinstance(message, Mapping) else None
+        if isinstance(content, str) and content.strip():
+            return content.strip()
+        if isinstance(content, list):
+            parts = [
+                part["text"]
+                for part in content
+                if isinstance(part, Mapping)
+                and part.get("type") in ("text", "output_text")
+                and isinstance(part.get("text"), str)
+            ]
+            joined = "".join(parts).strip()
+            if joined:
+                return joined
+    raise LlmRequestError(f"响应里没有文本: {json.dumps(payload, ensure_ascii=False)[:300]}")
+
+
 def extract_usage(payload: Mapping[str, Any]) -> dict[str, int]:
     usage = payload.get("usage") or {}
     if not isinstance(usage, Mapping):
@@ -353,7 +411,7 @@ def _failure_from_event(event: Mapping[str, Any]) -> LlmRequestError:
 
 
 class ResponsesClient:
-    """Responses API 客户端；``transport`` / ``stream_transport`` 可注入，测试不需要网络。
+    """OpenAI 兼容客户端；``transport`` / ``stream_transport`` 可注入，测试不需要网络。
 
     上游 429/5xx、超时、连接中断与 ``status=failed`` 响应默认重试 5 次，间隔依次
     为 1、2、4、8、16 秒；流式响应在已经输出增量后不再重试，避免重复打印。
@@ -385,9 +443,31 @@ class ResponsesClient:
         *,
         stream: bool = False,
     ) -> dict[str, Any]:
-        """按 Responses 规范组装请求体；流式只多一个 ``stream`` 开关。"""
+        """按当前线协议组装请求体；流式只多 ``stream`` 与用量开关。"""
 
-        body: dict[str, Any] = {
+        effective_effort = effort or self.config.reasoning_effort
+        if self.config.resolved_wire_api == "chat":
+            body: dict[str, Any] = {
+                "model": self.config.model,
+                "messages": [
+                    {"role": message["role"], "content": message["content"]}
+                    for message in messages
+                ],
+                "max_tokens": self.config.max_output_tokens,
+                "reasoning_effort": effective_effort,
+            }
+            # 思考模式显式打开；effort=none 时不能同时传 thinking，否则会覆盖关闭语义。
+            if (
+                self.config.model.strip().lower().startswith("deepseek")
+                and effective_effort != "none"
+            ):
+                body["thinking"] = {"type": "enabled"}
+            if stream:
+                body["stream"] = True
+                body["stream_options"] = {"include_usage": True}
+            return body
+
+        body = {
             "model": self.config.model,
             "input": [
                 {
@@ -396,7 +476,7 @@ class ResponsesClient:
                 }
                 for message in messages
             ],
-            "reasoning": {"effort": effort or self.config.reasoning_effort},
+            "reasoning": {"effort": effective_effort},
             "max_output_tokens": self.config.max_output_tokens,
             "store": False,
         }
@@ -424,6 +504,7 @@ class ResponsesClient:
 
         body = self._request_body(messages, effort)
         headers = self._headers
+        wire = self.config.resolved_wire_api
 
         retry = 0
         while True:
@@ -443,8 +524,13 @@ class ResponsesClient:
                     continue
                 raise
             latency_ms = int((time.monotonic() - started) * 1000)
+            text = (
+                extract_chat_text(payload)
+                if wire == "chat"
+                else extract_text(payload)
+            )
             return LlmResponse(
-                text=extract_text(payload),
+                text=text,
                 model=str(payload.get("model") or self.config.model),
                 usage=extract_usage(payload),
                 latency_ms=latency_ms,
@@ -526,12 +612,47 @@ class ResponsesClient:
         parts: list[str] = []
         model = self.config.model
         usage: dict[str, int] = {}
+        wire = self.config.resolved_wire_api
         started = time.monotonic()
         while True:
             try:
                 for event in self._stream_transport(
                     self.config.endpoint, headers, body, self.config.timeout
                 ):
+                    if wire == "chat":
+                        if "error" in event:
+                            raise _failure_from_event(event)
+                        # 网关忽略 stream 时回退成整包 JSON，事件里是完整 chat 响应。
+                        if event.get("type") == "response.completed":
+                            payload = event.get("response")
+                            if isinstance(payload, Mapping):
+                                failure = _failure_from_payload(
+                                    payload, prefix="上游返回失败"
+                                )
+                                if failure is not None:
+                                    raise failure
+                                model = str(payload.get("model") or model)
+                                usage = extract_usage(payload)
+                                if not parts:
+                                    piece = extract_chat_text(payload)
+                                    parts.append(piece)
+                                    if on_delta is not None:
+                                        on_delta(piece)
+                            continue
+                        for choice in event.get("choices") or []:
+                            if not isinstance(choice, Mapping):
+                                continue
+                            delta = choice.get("delta")
+                            piece = delta.get("content") if isinstance(delta, Mapping) else None
+                            if isinstance(piece, str) and piece:
+                                parts.append(piece)
+                                if on_delta is not None:
+                                    on_delta(piece)
+                        model = str(event.get("model") or model)
+                        if isinstance(event.get("usage"), Mapping):
+                            usage = extract_usage(event)
+                        continue
+
                     kind = event.get("type")
                     if kind == "response.output_text.delta":
                         delta = event.get("delta")
@@ -581,6 +702,7 @@ __all__ = [
     "DEFAULT_BASE_URL",
     "DEFAULT_EFFORT",
     "DEFAULT_MODEL",
+    "DEFAULT_WIRE_API",
     "LlmConfig",
     "LlmConfigError",
     "LlmError",
@@ -589,8 +711,11 @@ __all__ = [
     "ResponsesClient",
     "StreamTransport",
     "Transport",
+    "WIRE_API_CHOICES",
+    "extract_chat_text",
     "extract_text",
     "extract_usage",
     "parse_json",
     "parse_sse",
+    "resolve_wire_api",
 ]

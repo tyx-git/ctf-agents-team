@@ -50,6 +50,7 @@ from .cache import ResponseCache
 from .context import ContextBundle, plain_text
 from .llm import (
     DEFAULT_MODEL as DEFAULT_LLM_MODEL,
+    WIRE_API_CHOICES,
     LlmConfig,
     LlmError,
     LlmRequestError,
@@ -825,6 +826,25 @@ def _format_ci(
     return f"{value:.3f} [{low:.2f}, {high:.2f}]"
 
 
+# 度量色阶：>=0.8 好、<0.6 差、中间注意。越低越好的度量先取 1-value 再套同一套阈值，
+# 因此 幻觉率 = 1 - 忠实度 的颜色与忠实度严格镜像。
+_METRIC_GOOD = 0.8
+_METRIC_BAD = 0.6
+
+
+def _metric_token(value: float | None, *, lower_is_better: bool = False) -> str:
+    """按数值与方向挑语义色；``None``（n/a 或未判）走背景色。"""
+
+    if value is None:
+        return "muted"
+    score = 1.0 - value if lower_is_better else value
+    if score >= _METRIC_GOOD:
+        return "ok"
+    if score < _METRIC_BAD:
+        return "error"
+    return "warn"
+
+
 def _print_summary(report: Mapping[str, Any], console: Any) -> None:
     summary = report["aggregate"]
     config = report["config"]
@@ -842,30 +862,31 @@ def _print_summary(report: Mapping[str, Any], console: Any) -> None:
     line(
         "拒答召回",
         _format_ci(summary["refusal_recall"], summary["refusal_recall_ci"]),
-        token="ok",
+        token=_metric_token(summary["refusal_recall"]),
     )
     line(
         "误拒率",
         _format_ci(
             summary["false_abstention_rate"], summary["false_abstention_rate_ci"]
         ),
-        token="warn",
+        token=_metric_token(summary["false_abstention_rate"], lower_is_better=True),
     )
     console.write_line("")
-    for label, value in (
-        ("忠实度 faithfulness", summary["faithfulness"]),
-        ("幻觉率", summary["hallucination_rate"]),
-        ("答案相关性", summary["answer_relevance"]),
-        ("答案正确性 F0.5", summary["answer_correctness"]),
-        ("完整性", summary["completeness"]),
-        ("上下文召回", summary["context_recall"]),
-        ("上下文精度 AP", summary["context_precision"]),
-        ("引用有效性", summary["citation_validity"]),
+    for label, value, lower_is_better in (
+        ("忠实度 faithfulness", summary["faithfulness"], False),
+        ("幻觉率", summary["hallucination_rate"], True),
+        ("答案相关性", summary["answer_relevance"], False),
+        ("答案正确性 F0.5", summary["answer_correctness"], False),
+        ("完整性", summary["completeness"], False),
+        ("上下文召回", summary["context_recall"], False),
+        ("上下文精度 AP", summary["context_precision"], False),
+        ("引用有效性", summary["citation_validity"], False),
     ):
-        token = "ok" if value is not None and value >= 0.8 else "warn"
-        if value is not None and value < 0.6:
-            token = "error"
-        line(label, _format_metric(value), token=token)
+        line(
+            label,
+            _format_metric(value),
+            token=_metric_token(value, lower_is_better=lower_is_better),
+        )
     contradiction = summary["contradiction_rate"]
     if contradiction is not None:
         token = "ok" if contradiction == 0 else "warn"
@@ -944,6 +965,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="LLM 模型名（生成与 judge 共用）",
     )
     parser.add_argument(
+        "--wire-api",
+        choices=WIRE_API_CHOICES,
+        default="auto",
+        help="线协议；auto 让 deepseek* 走 chat，其余走 responses",
+    )
+    parser.add_argument(
         "--embedding-model",
         default=str(DEFAULT_EMBEDDING_MODEL),
         help="本地 bge-m3 模型目录",
@@ -1003,7 +1030,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     # 先建 client：缺 API_KEY 时立刻失败，不必先加载 4G 模型。
     try:
-        config = replace(LlmConfig.from_env(), model=args.model)
+        config = replace(
+            LlmConfig.from_env(), model=args.model, wire_api=args.wire_api
+        )
         config.validate()
         client = ResponsesClient(config)
     except LlmError as exc:
@@ -1102,6 +1131,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     report = {
         "config": {
             "model": config.model,
+            "wire_api": config.resolved_wire_api,
             "embedding_model": str(args.embedding_model),
             "base_url": config.base_url,
             "effort": args.effort or config.reasoning_effort,

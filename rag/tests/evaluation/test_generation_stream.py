@@ -171,7 +171,7 @@ def test_http_stream_falls_back_to_json_body(monkeypatch: pytest.MonkeyPatch) ->
 def test_stream_emits_deltas_and_reads_usage() -> None:
     transport, state = _stream_transport(["你", "好"])
     client = ResponsesClient(
-        LlmConfig(api_key="k", model=DEFAULT_MODEL), stream_transport=transport
+        LlmConfig(api_key="k", model=DEFAULT_MODEL, wire_api="responses"), stream_transport=transport
     )
     seen: list[str] = []
 
@@ -189,7 +189,7 @@ def test_stream_emits_deltas_and_reads_usage() -> None:
 def test_stream_without_callback_still_returns_text() -> None:
     transport, _ = _stream_transport(["完整", "答案"])
     client = ResponsesClient(
-        LlmConfig(api_key="k", model=DEFAULT_MODEL), stream_transport=transport
+        LlmConfig(api_key="k", model=DEFAULT_MODEL, wire_api="responses"), stream_transport=transport
     )
 
     response = client.stream([{"role": "user", "content": "q"}])
@@ -201,7 +201,7 @@ def test_stream_cache_hit_replays_full_text_once(tmp_path: Path) -> None:
     transport, state = _stream_transport(["缓", "存"])
     cache = ResponseCache(tmp_path / "cache")
     client = ResponsesClient(
-        LlmConfig(api_key="k", model=DEFAULT_MODEL),
+        LlmConfig(api_key="k", model=DEFAULT_MODEL, wire_api="responses"),
         stream_transport=transport,
     )
     messages = [{"role": "user", "content": "q"}]
@@ -353,7 +353,8 @@ def test_evaluate_generation_query_records_generate_failure(tmp_path: Path) -> N
 def test_parser_defaults_point_at_llm_and_embedding_models() -> None:
     args = _build_parser().parse_args([])
 
-    assert args.model == DEFAULT_MODEL == "gpt-6.2-sol"
+    assert args.model == DEFAULT_MODEL == "deepseek-v4.1-flash-1214"
+    assert args.wire_api == "auto"
     assert str(args.embedding_model).endswith("bge-m3")
     assert args.no_stream is False
 
@@ -362,4 +363,5 @@ def test_model_env_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CTFRAG_LLM_MODEL", "other-model")
     monkeypatch.setenv("API_KEY", "k")
 
-    assert LlmConfig.from_env().model == "gpt-6.2-sol"
+    assert LlmConfig.from_env().model == "deepseek-v4.1-flash-1214"
+

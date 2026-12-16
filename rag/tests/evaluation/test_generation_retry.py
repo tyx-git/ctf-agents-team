@@ -20,7 +20,7 @@ MESSAGES = [{"role": "user", "content": "q"}]
 
 
 def _config() -> LlmConfig:
-    return LlmConfig(api_key="k", model=DEFAULT_MODEL)
+    return LlmConfig(api_key="k", model=DEFAULT_MODEL, wire_api="responses")
 
 
 class _Delays:

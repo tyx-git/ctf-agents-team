@@ -27,7 +27,7 @@ evaluation/
   generation/
     __main__.py      python -m evaluation.generation 入口
     metrics.py       judge 指标、单题评测、聚合与 CLI
-    llm.py           OpenAI 兼容 responses 客户端（重试/解析/用量）
+    llm.py           OpenAI 兼容 chat/responses 客户端（重试/解析/用量）
     cache.py         响应缓存（键 = model + effort + messages）
     prompts.py       作答与各类 judge 模板
     context.py       证据渲染与引用解析
@@ -400,14 +400,23 @@ python -m evaluation.generation --only knowledge-ccsds,exp-rsa-exact
 python -m evaluation.generation --effort max --out data/generation-max.json
 python -m evaluation.generation --model other-model --limit 3
 
+# 强制线协议（默认 auto：deepseek* 走 chat，其余走 responses）
+python -m evaluation.generation --wire-api responses --limit 3
+
 # 关闭逐 token 流式（CI/重定向用；--json 自动关闭）
 python -m evaluation.generation --limit 3 --no-stream
 ```
 
-- `--model` 是 **LLM 模型名**（默认 `gpt-6.2-sol`），不再从环境变量读取；
+- `--model` 是 **LLM 模型名**（默认 `deepseek-v4.1-flash-1214`），不再从环境变量读取；
   `--embedding-model` 是**嵌入模型目录**（默认 `rag/bge-m3`），两者不要混用。
-- 请求走 `POST {base_url}/responses`，响应式 API（`input`/`output`/`reasoning.effort`，
-  `stream: true` 时读 SSE），用 stdlib `urllib`，不引入 `openai` 依赖。
+- `--wire-api` 选线协议（默认 `auto`）：`deepseek*` 走 Chat Completions
+  （`POST {base_url}/chat/completions`，`messages`/`max_tokens`/顶层 `reasoning_effort`，
+  DeepSeek 再带 `thinking.type=enabled`，流式加 `stream_options.include_usage`）；
+  其他模型走 Responses（`input`/`reasoning.effort`/`max_output_tokens`）。可用
+  `--wire-api chat|responses` 强制。之所以按模型名而非探测选择：没有 key 时网关
+  对所有端点都回 401，探测无法区分。
+- 两种协议都用 stdlib `urllib`，不引入 `openai` 依赖；Chat 只读
+  `choices[].message.content`，`reasoning_content` 不参与判分。
 - 默认逐条流式：先打印 `[i/N] query_id`，答案逐 token 实时输出，最后打印指标行；
   终端/管道都能看到进度。`--json` 或 `--no-stream` 关闭流式。
 - 网关若忽略 `stream` 直接回整包 JSON，客户端会把它合成一个 `response.completed`
