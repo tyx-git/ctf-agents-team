@@ -132,77 +132,77 @@ def _iter_stores() -> list[Path]:
 
 # ── 校验 ─────────────────────────────────────────────────────────────────
 
-def _validate(entry: dict, source: str = "<stdin>") -> None:
+def _validate(entry: dict) -> None:
     allowed = REQUIRED_FIELDS | OPTIONAL_FIELDS
     extra = set(entry.keys()) - allowed
     if extra:
-        error_exit(f"多余字段: {extra}  ({source})")
+        error_exit(f"多余字段: {extra}")
 
     missing = REQUIRED_FIELDS - set(entry.keys())
     if missing:
-        error_exit(f"缺少必填字段: {missing}  ({source})")
+        error_exit(f"缺少必填字段: {missing}")
 
     ch = entry.get("challenge")
     if ch not in VALID_CHALLENGES:
-        error_exit(f"challenge 无效: '{ch}' ({sorted(VALID_CHALLENGES)})  ({source})")
+        error_exit(f"challenge 无效: '{ch}' ({sorted(VALID_CHALLENGES)})")
 
     st = entry.get("status")
     if st not in VALID_STATUS:
-        error_exit(f"status 无效: '{st}' (solved/partial)  ({source})")
+        error_exit(f"status 无效: '{st}' (solved/partial)")
     if st == "solved":
         speculative = _contains_speculative_terms(entry)
         if speculative:
             path, term = speculative
-            error_exit(f"solved 条目包含未验证推测: {path} 命中 '{term}'  ({source})")
+            error_exit(f"solved 条目包含未验证推测: {path} 命中 '{term}'")
 
     name = entry.get("name", "")
     if not isinstance(name, str) or not (1 <= len(name) <= 60):
-        error_exit(f"name 长度不符 ({len(name)})  ({source})")
+        error_exit(f"name 长度不符 ({len(name)})")
 
     tech = entry.get("technique", "")
     if not isinstance(tech, str) or not (1 <= len(tech) <= 120):
-        error_exit(f"technique 长度不符 ({len(tech)})  ({source})")
+        error_exit(f"technique 长度不符 ({len(tech)})")
 
     exp_list = entry.get("experience", [])
     if not isinstance(exp_list, list) or not (3 <= len(exp_list) <= 8):
-        error_exit(f"experience 应为 3-8 条 ({len(exp_list)})  ({source})")
+        error_exit(f"experience 应为 3-8 条 ({len(exp_list)})")
     for j, item in enumerate(exp_list):
         if not isinstance(item, str) or not (15 <= len(item) <= 150):
-            error_exit(f"experience[{j}] 长度 {len(item)} (应 15-150)  ({source})")
+            error_exit(f"experience[{j}] 长度 {len(item)} (应 15-150)")
 
     # failed_attempts
     fa = entry.get("failed_attempts")
     if fa is not None:
         if not isinstance(fa, list) or not (1 <= len(fa) <= 5):
-            error_exit(f"failed_attempts 应为 1-5 条 ({len(fa)})  ({source})")
+            error_exit(f"failed_attempts 应为 1-5 条 ({len(fa)})")
         fa_fields = {"approach", "why_failed", "lesson"}
         for j, item in enumerate(fa):
             if not isinstance(item, dict):
-                error_exit(f"failed_attempts[{j}] 应为 object  ({source})")
+                error_exit(f"failed_attempts[{j}] 应为 object")
             missing_sub = fa_fields - set(item.keys())
             extra_sub = set(item.keys()) - fa_fields
             if missing_sub:
-                error_exit(f"failed_attempts[{j}] 缺少: {missing_sub}  ({source})")
+                error_exit(f"failed_attempts[{j}] 缺少: {missing_sub}")
             if extra_sub:
-                error_exit(f"failed_attempts[{j}] 多余: {extra_sub}  ({source})")
+                error_exit(f"failed_attempts[{j}] 多余: {extra_sub}")
             for field in fa_fields:
                 val = item.get(field, "")
                 if not isinstance(val, str) or not (15 <= len(val) <= 150):
-                    error_exit(f"failed_attempts[{j}].{field} 长度 {len(val)} (应 15-150)  ({source})")
+                    error_exit(f"failed_attempts[{j}].{field} 长度 {len(val)} (应 15-150)")
 
     # artifacts
     arts = entry.get("artifacts")
     if arts is not None:
         if not isinstance(arts, dict):
-            error_exit(f"artifacts 应为 object, 实际 {type(arts).__name__}  ({source})")
+            error_exit(f"artifacts 应为 object, 实际 {type(arts).__name__}")
         for k, v in arts.items():
             if not isinstance(v, (str, int, float)):
-                error_exit(f"artifacts.{k} 值只能为 string/number  ({source})")
+                error_exit(f"artifacts.{k} 值只能为 string/number")
 
     forbidden = _find_forbidden_json_content(entry)
     if forbidden:
         path, detail = forbidden
-        error_exit(f"含禁止内容: {path} — {detail}  ({source})")
+        error_exit(f"含禁止内容: {path} — {detail}")
 
 
 # ── 去重 ─────────────────────────────────────────────────────────────────

@@ -24,8 +24,6 @@ ChunkKind = Literal["record", "access", "fail", "section"]
 EvidenceRole = Literal["summary", "positive", "negative", "reference"]
 # 记录状态：solved 表示已验证完成，partial 表示部分进展/未完全验证。
 ExpStatus = Literal["solved", "partial"]
-# CTF 分类；re 目录同时容纳 Re 和 Mobile。
-Challenge = Literal["Web", "Pwn", "Re", "Mobile", "Misc", "Crypto", "Forensics"]
 
 
 @dataclass(frozen=True)

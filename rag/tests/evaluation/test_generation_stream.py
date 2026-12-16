@@ -378,19 +378,6 @@ def test_generate_answer_streams_tokens(tmp_path: Path) -> None:
     assert generated.citations == (1,)
 
 
-def test_generate_answer_early_abstain_skips_streaming() -> None:
-    client = _StreamingClient(["不应出现"])
-    result = SimpleNamespace(query="q", state="no_answer", records=[])
-    seen: list[str] = []
-
-    generated = generate_answer("q", result, client, on_delta=seen.append)
-
-    assert client.calls == 0
-    assert seen == []
-    assert generated.abstained is True
-    assert generated.early_abstain is True
-
-
 def test_evaluate_generation_query_forwards_deltas(tmp_path: Path) -> None:
     retriever = _retriever(tmp_path)
     client = _StreamingClient(["答案 ", "正文 [1]"])
@@ -431,7 +418,6 @@ def test_evaluate_generation_query_records_generate_failure(tmp_path: Path) -> N
 
     assert failed.abstained is False
     assert failed.generation_failed is True
-    assert failed.early_abstain is False
     assert failed.answer == ""
     assert failed.errors == ("generate: boom",)
     assert recovered.errors == ()

@@ -25,8 +25,6 @@ class FtsRetriever:
     ) -> None:
         self.index_dir = Path(index_dir)
         self.manifest = load_manifest(manifest_path)
-        self.table_name = table_name
-        self.index_name = index_name
 
         if self.manifest.table != table_name:
             raise IndexMismatchError(

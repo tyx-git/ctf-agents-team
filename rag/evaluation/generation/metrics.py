@@ -44,7 +44,7 @@ from term import make_console, reconfigure_utf8
 from . import prompts
 from .answer import GeneratedAnswer, generate_answer
 from .cache import ResponseCache
-from .context import ContextBundle, judge_text, strip_citations
+from .context import ContextBundle, judge_text
 from .llm import (
     DEFAULT_MODEL as DEFAULT_LLM_MODEL,
     WIRE_API_CHOICES,
@@ -65,7 +65,6 @@ DEFAULT_METRICS: tuple[str, ...] = (
     "context_recall",
     "context_precision",
 )
-METRIC_CHOICES: tuple[str, ...] = DEFAULT_METRICS
 
 
 class JudgeParseError(RuntimeError):
@@ -141,7 +140,6 @@ class GenerationOutcome:
     requires_no_answer: bool
     state: str
     abstained: bool
-    early_abstain: bool
     answer: str
     citations: tuple[int, ...]
     evidence_count: int
@@ -175,7 +173,6 @@ class GenerationOutcome:
             "requires_no_answer": self.requires_no_answer,
             "state": self.state,
             "abstained": self.abstained,
-            "early_abstain": self.early_abstain,
             "answer": self.answer,
             "citations": list(self.citations),
             "evidence_count": self.evidence_count,
@@ -352,18 +349,10 @@ def judge_answer_relevance(judge: Judge, query: str, answer: str) -> float | Non
 
 
 def _fact_key(text: str) -> str:
-    """事实去重键：先展开 Markdown 外壳，再剥引用编号，最后压空白与尾标点。
+    """事实去重键：judge_text 归一化后压空白、小写、去尾标点。"""
 
-    顺序很重要：链接 ``[1](url)`` 要先展开成文本，否则引用编号正则会把它
-    误当成 ``[1]`` 删掉、留下孤立的 ``(url)``。
-    """
-
-    cleaned = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
-    cleaned = re.sub(r"`([^`]*)`", r"\1", cleaned)
-    cleaned = re.sub(r"\*\*(.+?)\*\*", r"\1", cleaned)
-    cleaned = re.sub(r"__(.+?)__", r"\1", cleaned)
-    cleaned = strip_citations(cleaned)
-    return re.sub(r"\s+", " ", cleaned).strip().lower().rstrip("。．.!！?？,，;；")
+    cleaned = re.sub(r"\s+", " ", judge_text(text))
+    return cleaned.strip().lower().rstrip("。．.!！?？,，;；")
 
 
 def judge_answer_correctness(
@@ -501,9 +490,9 @@ def evaluate_generation_query(
 ) -> GenerationOutcome:
     """跑一条 query：检索 → 生成 → 逐项打 judge，单个度量失败只记错误不中断。
 
-    生成阶段**总是**调用模型（``force=True``）：检索闸门属于 L2，这里要测的是
-    生成层本身——有没有证据都让模型作答，才能量出“会不会编”“会不会说不知道”
-    这类工程指标。检索判 no_answer 时证据为空，提示词里给“（无可用证据）”。
+    生成阶段总是调用模型：检索闸门属于 L2，这里要测的是生成层本身——有没有证据
+    都让模型作答，才能量出“会不会编”“会不会说不知道”这类工程指标。检索判
+    no_answer 时证据为空，提示词里给“（无可用证据）”。
 
     ``on_answer_delta`` 非空时答案边生成边回调（终端流式显示）；生成阶段的
     网络/协议错误只记到 ``errors``，不让一条失败毁掉整批评测。
@@ -525,7 +514,6 @@ def evaluate_generation_query(
             max_chunks=max_chunks,
             max_chars=max_chars,
             effort=effort,
-            force=True,
             on_delta=on_answer_delta,
         )
     except LlmError as exc:
@@ -538,7 +526,6 @@ def evaluate_generation_query(
             state=state,
             # 生成失败既不是拒答也不是回答：单独标记，避免污染拒答类指标。
             abstained=False,
-            early_abstain=False,
             answer="",
             citations=(),
             evidence_count=0,
@@ -673,7 +660,6 @@ def evaluate_generation_query(
         requires_no_answer=requires_no_answer,
         state=state,
         abstained=generated.abstained,
-        early_abstain=generated.early_abstain,
         answer=generated.answer,
         citations=citations,
         evidence_count=evidence_count,
@@ -746,7 +732,6 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
         "answerable": len(answerable),
         "no_answer": len(no_answer),
         "abstained": sum(1 for item in outcomes if item.abstained),
-        "early_abstain": sum(1 for item in outcomes if item.early_abstain),
         "refusal_recall": (
             refusal_hits / len(refusal_base) if refusal_base else None
         ),
@@ -1089,7 +1074,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--metrics",
         default=",".join(DEFAULT_METRICS),
-        help=f"逗号分隔，可选 {', '.join(METRIC_CHOICES)}",
+        help=f"逗号分隔，可选 {', '.join(DEFAULT_METRICS)}",
     )
     parser.add_argument("--limit", type=int, default=0, help="只跑前 N 条（0 表示全跑）")
     parser.add_argument("--only", default="", help="逗号分隔的 query_id，只跑这些")
@@ -1124,7 +1109,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     metrics = tuple(
         item.strip() for item in args.metrics.split(",") if item.strip()
     )
-    unknown = [item for item in metrics if item not in METRIC_CHOICES]
+    unknown = [item for item in metrics if item not in DEFAULT_METRICS]
     if unknown:
         console.write_line(
             console.paint(f"未知度量: {', '.join(unknown)}", "error")
@@ -1211,10 +1196,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.json:
             if printed[0]:
                 console.write_line("")
-            elif outcome.early_abstain:
-                console.write_line(
-                    console.paint("  未调用模型：检索判 no_answer，直接拒答", "muted")
-                )
             elif outcome.errors:
                 console.write_line(console.paint("  生成失败", "error"))
             latency = (

@@ -15,10 +15,9 @@ import yaml
 from contracts import KnowledgeDoc
 from ids import knowledge_record_id
 
-REQUIRED_KEYS = frozenset(
+KNOWN_KEYS = frozenset(
     {"title", "categories", "topics", "signals", "load_when"}
 )
-KNOWN_KEYS = REQUIRED_KEYS
 
 # 标题扫描先跳过 fenced code，避免把示例里的 # 当成真正标题。
 _FENCE_RE = re.compile(r"^(```+|~~~+)")

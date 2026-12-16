@@ -27,14 +27,13 @@ _TRIM_CHARS = " \t\r\n。．.!！?？,，;；:："
 
 @dataclass(frozen=True)
 class GeneratedAnswer:
-    """一次生成的产物；``early_abstain`` 表示检索层已判无答案，未调用模型。"""
+    """一次生成的产物。"""
 
     query: str
     answer: str
     citations: tuple[int, ...]
     state: str
     abstained: bool
-    early_abstain: bool
     context: ContextBundle
     usage: dict[str, int]
     latency_ms: int
@@ -77,47 +76,18 @@ def generate_answer(
     max_chunks: int = 2,
     max_chars: int = 6000,
     effort: str | None = None,
-    force: bool = False,
     on_delta: Callable[[str], None] | None = None,
 ) -> GeneratedAnswer:
     """生成一条答案。
 
-    默认在检索判 ``no_answer`` 时直接拒答、不花 token；``force=True`` 会无视检索
-    闸门、总是让模型带着证据（或"（无可用证据）"）作答。评测层固定用 ``force=True``：
-    检索闸门属于 L2，L3 只测生成层会不会编、会不会说不知道。
-    ``on_delta`` 非空时走流式请求，模型每产生一段文本就回调一次。
+    总是调用模型：检索判 ``no_answer`` 时证据为空，提示词里写"（无可用证据）"，
+    由模型自己决定是否拒答。``on_delta`` 非空时走流式请求，每产生一段文本就回调一次。
     """
 
     context = build_context(
         result, max_records=max_records, max_chunks=max_chunks, max_chars=max_chars
     )
     state = context.state
-
-    if state == "no_answer" and not force:
-        return GeneratedAnswer(
-            query=query,
-            answer="",
-            citations=(),
-            state=state,
-            abstained=True,
-            early_abstain=True,
-            context=context,
-            usage={},
-            latency_ms=0,
-        )
-
-    if not context.evidence and not force:
-        return GeneratedAnswer(
-            query=query,
-            answer="",
-            citations=(),
-            state=state,
-            abstained=True,
-            early_abstain=True,
-            context=context,
-            usage={},
-            latency_ms=0,
-        )
 
     messages = answer_messages(query, context.text or "（无可用证据）")
     if on_delta is not None:
@@ -134,7 +104,6 @@ def generate_answer(
         citations=() if abstained else tuple(parse_citations(text)),
         state=state,
         abstained=abstained,
-        early_abstain=False,
         context=context,
         usage=dict(response.usage),
         latency_ms=response.latency_ms,

@@ -71,7 +71,7 @@ def scan_jsonl_for_tokens(filepath: Path) -> list[str]:
                 record = None
 
             if record is not None:
-                for path, key, value in iter_json_items(record):
+                for path, _key, value in iter_json_items(record):
                     path_keys = [seg.split("[", 1)[0].lower() for seg in path.split(".") if seg]
                     if any(part in SENSITIVE_KEYS for part in path_keys) and value not in (None, ""):
                         warnings.append(f"  {filepath}:{i} — 敏感字段: '{path}'")

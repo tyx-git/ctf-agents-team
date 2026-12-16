@@ -130,7 +130,6 @@ def test_evaluate_generation_query_scores_every_metric(tmp_path: Path) -> None:
 
     assert outcome.state == "grounded"
     assert outcome.abstained is False
-    assert outcome.early_abstain is False
     assert outcome.evidence_count == 1
     assert outcome.citations == (1, 2)
     assert outcome.citation_validity == 0.5
@@ -355,8 +354,6 @@ def test_evaluate_generation_query_always_calls_model(tmp_path: Path) -> None:
 
     assert outcome.state == "no_answer"
     assert outcome.abstained is True
-    # 模型自己拒答，不是检索层早拒。
-    assert outcome.early_abstain is False
     assert outcome.answer == ""
     assert outcome.faithfulness is None
     assert outcome.citation_validity is None
@@ -624,7 +621,6 @@ def _outcome(
         requires_no_answer=requires_no_answer,
         state=state,
         abstained=abstained,
-        early_abstain=False,
         answer="" if abstained else "a",
         citations=(),
         evidence_count=0,

@@ -36,7 +36,6 @@ EXP_OPTIONAL_FIELDS = {"artifacts", "failed_attempts"}
 EXP_VALID_CHALLENGES = {"Web", "Pwn", "Re", "Mobile", "Misc", "Crypto", "Forensics"}
 EXP_VALID_STATUS = {"solved", "partial"}
 FLAG_LOG_PATTERN = re.compile(r"^\[(\w+)\]\[(.+?)\]\s+(.+)$")
-FLAG_FOUND_PATTERN = re.compile(r"\b[A-Za-z]+\{[^}]+\}")
 TIMESTAMP_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 
 # 可脚本化品类（必须写 exploit.py）
@@ -277,11 +276,6 @@ def check_key_file_naming(challenge_dir: Path, report: Report) -> None:
     for f in challenge_dir.iterdir():
         if f.is_file() and f.name.startswith(("wp：", "wp:")):
             report.error("文件命名", f"WP 文件使用了禁止的前缀: {f.name}（应为 '{name}.md'）", str(f))
-
-    # 检查 wp.process 命名
-    wp = challenge_dir / "wp.process"
-    if wp.is_file() and wp.suffix:
-        pass  # wp.process 无后缀是正常的
 
     # 检查 exploit.py 非标准命名
     for f in challenge_dir.iterdir():

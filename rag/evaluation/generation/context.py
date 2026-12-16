@@ -21,8 +21,6 @@ _BOLD_STAR = re.compile(r"\*\*(.+?)\*\*")
 _BOLD_UNDER = re.compile(r"__(.+?)__")
 _IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
 _LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
-# 引用解析用：链接先折成文本，避免 [1](url) 被当成第 1 条引用。
-_LINK_TEXT = _LINK
 # 只折叠成对的格式标签（<b>x</b>、<code>x</code>），其他尖括号一律保留：
 # List<String>、if (a<b>c)、<flag>、<pkg>、<img src=x onerror=...> 都是技术内容，
 # 按“HTML 标签”删掉会让参考答案与答案掉词，直接污染 correctness/faithfulness。
@@ -40,16 +38,13 @@ class Evidence:
     """一条进入提示词的证据；``index`` 是 1 起的引用编号。"""
 
     index: int
-    chunk_id: str
     record_id: str
-    source_type: str
     source_path: str
     source_line: int
     kind: str
     evidence_role: str
     name: str
     content: str
-    score: float = 0.0
 
     def render(self) -> str:
         return (
@@ -63,7 +58,6 @@ class Evidence:
 class ContextBundle:
     """一次生成所需的全部输入：证据列表与拼好的文本。"""
 
-    query: str
     state: str
     evidence: tuple[Evidence, ...]
     text: str
@@ -85,7 +79,7 @@ def _strip_code(text: str) -> str:
             lines.append("")
             continue
         lines.append(
-            "" if in_fence else _INLINE_CODE.sub(" ", _LINK_TEXT.sub(r"\1", line))
+            "" if in_fence else _INLINE_CODE.sub(" ", _LINK.sub(r"\1", line))
         )
     return "\n".join(lines)
 
@@ -218,16 +212,13 @@ def build_context(
             evidence.append(
                 Evidence(
                     index=len(evidence) + 1,
-                    chunk_id=chunk.chunk_id,
                     record_id=chunk.record_id,
-                    source_type=chunk.source_type,
                     source_path=chunk.source_path,
                     source_line=chunk.source_line,
                     kind=chunk.kind,
                     evidence_role=chunk.evidence_role,
                     name=chunk.name,
                     content=content,
-                    score=float(fused.score),
                 )
             )
             remaining -= len(content)
@@ -236,7 +227,6 @@ def build_context(
 
     text = "\n\n".join(item.render() for item in evidence)
     return ContextBundle(
-        query=result.query,
         state=str(getattr(result.state, "value", result.state)),
         evidence=tuple(evidence),
         text=text,

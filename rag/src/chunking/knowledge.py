@@ -171,7 +171,7 @@ def _split_paragraphs(text: str, start_line: int) -> list[tuple[str, int]]:
         chunks.append(_join_units(current))
 
     if len(chunks) > 1:
-        last_content, last_line, last_tokens = chunks[-1]
+        last_content, _, last_tokens = chunks[-1]
         prev_content, prev_line, prev_tokens = chunks[-2]
         if last_tokens < TAIL_MERGE_TOKENS and prev_tokens + last_tokens <= MAX_TOKENS:
             chunks[-2] = (
@@ -199,8 +199,6 @@ def _unitize(text: str, start_line: int) -> list[tuple[str, int, int]]:
         fence_match = _FENCE_RE.match(stripped)
 
         if fence is not None:
-            if buffer_start == 0 and buffer == []:
-                buffer_start = index
             buffer.append(line)
             if (
                 fence_match

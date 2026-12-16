@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from chunking.exp import chunk_exp_records, chunk_record, embed_text
+from chunking.common import embed_text
+from chunking.exp import chunk_exp_records, chunk_record
 from contracts import Chunk, ExpRecord
 from sources.exp import load_exp_records
 from tagging import TAG_TAXONOMY_VERSION, technique_tags

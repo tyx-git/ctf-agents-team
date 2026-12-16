@@ -147,8 +147,6 @@ def build_plan(competition_dir: Path, exp_dir: Path | None) -> dict[str, Any]:
 
         for idx in range(0, len(discovered), 5):
             batch = discovered[idx:idx + 5]
-            if not batch:
-                continue
             dispatch_agents.append({
                 "agent_name": f"{category}-agent-{idx // 5 + 1}",
                 "category": category,

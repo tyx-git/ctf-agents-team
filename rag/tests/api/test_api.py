@@ -49,9 +49,9 @@ def tiny(tmp_path, monkeypatch):
     )
     # search/update 会走 _provider；单测里换成 stub，避免加载 2GB ONNX 模型。
     monkeypatch.setattr(api_module, "_provider", lambda config: provider)
-    api_module._invalidate(close=True)
+    api_module._invalidate()
     yield SimpleNamespace(api=api_module, config=config, root=tmp_path, provider=provider)
-    api_module._invalidate(close=True)
+    api_module._invalidate()
 
 
 def test_status_reports_index_and_freshness(tiny) -> None:
@@ -311,7 +311,7 @@ def test_table_name_mismatch_is_reported(tiny) -> None:
 
 
 def test_search_reports_missing_model(tmp_path) -> None:
-    api_module._invalidate(close=True)
+    api_module._invalidate()
     index_dir, manifest_path, _provider = build_tiny_index(tmp_path)
     config = api_module.ApiConfig(
         index_dir=index_dir,

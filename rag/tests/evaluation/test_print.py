@@ -119,7 +119,6 @@ _GENERATION_REPORT = {
         "answerable": 3,
         "no_answer": 0,
         "abstained": 0,
-        "early_abstain": 0,
         "refusal_recall": None,
         "refusal_recall_ci": None,
         "false_abstention_rate": 0.0,

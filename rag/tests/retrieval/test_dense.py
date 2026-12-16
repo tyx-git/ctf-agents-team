@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from chunking.common import build_chunk
-from indexing.build import build_index
 from indexing.manifest import write_manifest, build_manifest
 from retrieval.dense import DenseRetriever, IndexMismatchError, build_where
 from support import StubEmbeddingProvider

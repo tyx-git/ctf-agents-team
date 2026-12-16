@@ -259,13 +259,12 @@ def _retriever(config: ApiConfig) -> HybridRetriever:
         return retriever
 
 
-def _invalidate(*, close: bool = False) -> None:
-    """丢弃 manifest/meta 缓存；``close`` 为真时同时释放读连接。"""
+def _invalidate() -> None:
+    """丢弃 manifest/meta 缓存并释放读连接。"""
 
     global _MANIFEST_CACHE, _META_CACHE
     with _LOCK:
-        if close:
-            _close_retriever()
+        _close_retriever()
         _MANIFEST_CACHE = None
         _META_CACHE = None
 
@@ -1027,7 +1026,7 @@ def update(*, config: ApiConfig | None = None) -> dict[str, Any]:
 
     provider = _provider(config)
     # 先释放读连接：update 成功时会 os.replace 索引目录，Windows 下句柄会挡住替换。
-    _invalidate(close=True)
+    _invalidate()
     try:
         result = update_index(
             exp_dir=config.exp_dir,
@@ -1044,7 +1043,7 @@ def update(*, config: ApiConfig | None = None) -> dict[str, Any]:
         raise RagApiError("update_failed", str(exc)) from exc
 
     if result.changed:
-        _invalidate(close=True)
+        _invalidate()
 
     return {
         "ok": True,
@@ -1079,7 +1078,7 @@ def _build(*, config: ApiConfig | None = None) -> dict[str, Any]:
 
     config = config or default_config()
     provider = _provider(config)
-    _invalidate(close=True)
+    _invalidate()
     try:
         result = build_index(
             exp_dir=config.exp_dir,
@@ -1094,7 +1093,7 @@ def _build(*, config: ApiConfig | None = None) -> dict[str, Any]:
     except ValueError as exc:
         raise RagApiError("build_failed", str(exc)) from exc
 
-    _invalidate(close=True)
+    _invalidate()
     return {
         "ok": True,
         "record_count": result.record_count,

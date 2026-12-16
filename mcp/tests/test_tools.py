@@ -23,9 +23,9 @@ def tiny(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     _use_env(monkeypatch, tmp_path, index_dir=index_dir, manifest_path=manifest_path)
     api_module = importlib.import_module("api.api")
     monkeypatch.setattr(api_module, "_provider", lambda config: provider)
-    api_module._invalidate(close=True)
+    api_module._invalidate()
     yield tmp_path
-    api_module._invalidate(close=True)
+    api_module._invalidate()
 
 
 def _use_env(

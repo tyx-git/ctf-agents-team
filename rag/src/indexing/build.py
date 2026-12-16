@@ -12,7 +12,6 @@ from time import perf_counter
 from typing import Sequence
 
 from chunking import chunk_records, embed_text
-from contracts import Chunk
 from embeddings.base import EmbeddingProvider
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
 from indexing.manifest import FtsInfo, build_manifest, write_manifest

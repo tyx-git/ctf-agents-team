@@ -89,26 +89,6 @@ def _judge(**responses: str | list[str]) -> tuple[Judge, ScriptedClient]:
     return Judge(client=client), client
 
 
-def _assert_faithfulness(
-    judged: object,
-    *,
-    score: float | None,
-    claims: int,
-    supported: int = 0,
-    partial: int = 0,
-    contradicted: int = 0,
-    missing: int = 0,
-) -> None:
-    assert judged.score == pytest.approx(score) if score is not None else judged.score is None
-    assert (
-        judged.claims,
-        judged.supported,
-        judged.partial,
-        judged.contradicted,
-        judged.missing,
-    ) == (claims, supported, partial, contradicted, missing)
-
-
 def test_faithfulness_is_weighted_supported_claim_ratio() -> None:
     judge, client = _judge(
         claims='["栈溢出会覆盖返回地址", "canary 默认开启"]',
@@ -289,21 +269,17 @@ def _bundle(count: int) -> ContextBundle:
     evidence = tuple(
         Evidence(
             index=index + 1,
-            chunk_id=f"c{index}",
             record_id=f"r{index}",
-            source_type="exp",
             source_path="exp/pwn/pwn.jsonl",
             source_line=index + 1,
             kind="access",
             evidence_role="positive",
             name="示例",
             content="正文",
-            score=0.5,
         )
         for index in range(count)
     )
     return ContextBundle(
-        query="问题",
         state="grounded",
         evidence=evidence,
         text="\n\n".join(item.render() for item in evidence),

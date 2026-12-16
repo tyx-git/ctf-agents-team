@@ -45,7 +45,6 @@ class BgeM3EmbeddingProvider:
     ) -> None:
         self.model_dir = Path(model_dir)
         self.max_length = max_length
-        self.threads = threads
 
         tokenizer_path = self.model_dir / "tokenizer.json"
         onnx_path = self.model_dir / "onnx" / "model.onnx"

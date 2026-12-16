@@ -99,7 +99,6 @@ class DenseRetriever:
         self.index_dir = Path(index_dir)
         self.manifest = load_manifest(manifest_path)
         self.provider = provider
-        self.table_name = table_name
 
         if self.manifest.embedding.dim != provider.dim:
             raise IndexMismatchError(

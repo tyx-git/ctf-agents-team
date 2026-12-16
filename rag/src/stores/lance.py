@@ -79,10 +79,6 @@ class LanceChunkStore:
         # LanceDB 0.42 的 table_exists 接收标识符列表，不是裸字符串。
         return self._db.table_exists([table_name])
 
-    def drop_table(self, table_name: str) -> None:
-        if self.table_exists(table_name):
-            self._db.drop_table(table_name)
-
     def create_fts_index(
         self,
         table_name: str,
