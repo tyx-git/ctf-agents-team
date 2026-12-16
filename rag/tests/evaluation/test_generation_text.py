@@ -66,6 +66,35 @@ def test_markdown_answer_with_conditions_is_not_abstention(text: str) -> None:
     assert is_abstention(text) is False
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "无法确定 libc 版本，建议改用 ret2dlresolve。",
+        "证据不足，建议检查 /proc/self/maps。",
+        "没有足够信息判断 flag，但可以尝试爆破。",
+    ],
+)
+def test_refusal_with_actionable_advice_is_not_abstention(text: str) -> None:
+    assert is_abstention(text) is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "证据不足",
+        "证据不足，无法回答。",
+        "无法确定，需要更多信息。",
+        "没有足够证据，无法确定 libc 版本。",
+    ],
+)
+def test_pure_refusal_without_advice_stays_abstention(text: str) -> None:
+    assert is_abstention(text) is True
+
+
+def test_advice_detection_ignores_markdown() -> None:
+    assert is_abstention("**证据不足，建议检查 /proc/self/maps。**") is False
+
+
 def test_parse_citations_ignores_fenced_code() -> None:
     text = "先看 [1]，然后\n```c\nbuf[8] = 0; // arr[3]\n```\n再验 [2]"
 

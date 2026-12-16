@@ -264,6 +264,30 @@ def test_conditional_abstain_wording_is_not_treated_as_refusal(tmp_path: Path) -
     assert outcome.answer == "证据不足时先确认 libc 版本 [1]。"
 
 
+def test_refusal_with_advice_is_scored_as_answer(tmp_path: Path) -> None:
+    """带可执行建议的负向回答不应计入误拒，也不该被清空。"""
+
+    retriever = _retriever(tmp_path)
+    client = AnsweringClient(
+        {prompts.ANSWER_SYSTEM: "证据不足，建议检查 /proc/self/maps。"}
+    )
+
+    outcome = evaluate_generation_query(
+        _row(),
+        retriever,
+        client,
+        judge=Judge(client=client),
+        metrics=(),
+        max_records=1,
+        max_chunks=1,
+    )
+
+    assert outcome.abstained is False
+    assert outcome.answer == "证据不足，建议检查 /proc/self/maps。"
+    summary = aggregate_generation([outcome])
+    assert summary["false_abstention_rate"] == 0.0
+
+
 def test_evaluate_generation_query_records_judge_failure(tmp_path: Path) -> None:
     retriever = _retriever(tmp_path)
     client = AnsweringClient({prompts.COMPLETENESS_SYSTEM: "抱歉，无法判断"})

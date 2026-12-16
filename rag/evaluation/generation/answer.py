@@ -15,6 +15,12 @@ _ABSTAIN_PREFIX = re.compile(
 # 带条件词或引用编号的短句通常是在“继续作答”，不是拒答。
 # 例如“证据不足时先确认 libc 版本 [1]”是有效回答，不能当成 NO_ANSWER 清空。
 _CONDITIONAL_MARKER = re.compile(r"时|如果|若|当|则|先|的话")
+# 拒答开头 + 可执行建议（建议改用/可以尝试/应先检查…）属于有信息量的负向回答，
+# 不是 NO_ANSWER：清空会把有效建议从判分里丢掉，并抬高误拒率。
+_ADVICE_MARKER = re.compile(
+    r"建议|推荐|应该|应当|可以(?:尝试|先|改用|检查|参考|用|换)|尝试|改用|换成|换个|"
+    r"请(?:先)?(?:检查|确认|提供|补充)"
+)
 _CITATION_MARKER = re.compile(r"\[\d+\]")
 _TRIM_CHARS = " \t\r\n。．.!！?？,，;；:："
 
@@ -39,9 +45,10 @@ class GeneratedAnswer:
 def is_abstention(text: str) -> bool:
     """判断模型输出是否为拒答。
 
-    只认三种情况：剥掉首尾标点后恰好是 ``NO_ANSWER``；很短的纯拒答句；
-    或以拒答短语开头且不含引用编号/条件词的短句。长度阈值与条件词/引用检查
-    一起用来避免把“证据不足时先确认 libc 版本 [1]”这类正常回答误判成拒答。
+    只认四种情况：剥掉首尾标点后恰好是 ``NO_ANSWER``；很短的纯拒答句；
+    或以拒答短语开头、且不含引用编号/条件词/可执行建议的短句。
+    长度阈值与条件词/建议检查一起用来避免把“证据不足时先确认 libc 版本 [1]”
+    “证据不足，建议检查 /proc/self/maps”这类有信息量的负向回答误判成拒答。
     Markdown 标记（加粗、反引号、标题、列表符号）先由 :func:`plain_text` 折叠，
     因此 ``**NO_ANSWER**`` 与 ```` ```NO_ANSWER``` ```` 也能识别。
     """
@@ -53,7 +60,9 @@ def is_abstention(text: str) -> bool:
         return True
     if len(stripped) > 40:
         return False
-    if _CITATION_MARKER.search(stripped) or _CONDITIONAL_MARKER.search(stripped):
+    if _CITATION_MARKER.search(stripped):
+        return False
+    if _CONDITIONAL_MARKER.search(stripped) or _ADVICE_MARKER.search(stripped):
         return False
     return bool(_ABSTAIN_PREFIX.match(stripped))
 
