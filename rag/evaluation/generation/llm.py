@@ -29,6 +29,7 @@ from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 DEFAULT_BASE_URL = "https://a6api666.top/v1"
 DEFAULT_MODEL = "deepseek-v4.1-flash-1017"
 DEFAULT_EFFORT = "high"
+DEFAULT_TIMEOUT = 600.0
 DEFAULT_WIRE_API = "auto"
 API_KEY_ENV = "API_KEY"
 WIRE_API_CHOICES = ("auto", "chat", "responses")
@@ -104,7 +105,7 @@ class LlmConfig:
     model: str = DEFAULT_MODEL
     api_key: str = ""
     reasoning_effort: str = DEFAULT_EFFORT
-    timeout: float = 120.0
+    timeout: float = DEFAULT_TIMEOUT
     max_output_tokens: int = 2048
     wire_api: str = DEFAULT_WIRE_API
 
@@ -750,6 +751,7 @@ __all__ = [
     "DEFAULT_BASE_URL",
     "DEFAULT_EFFORT",
     "DEFAULT_MODEL",
+    "DEFAULT_TIMEOUT",
     "DEFAULT_WIRE_API",
     "LlmConfig",
     "LlmConfigError",

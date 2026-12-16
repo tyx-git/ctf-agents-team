@@ -444,6 +444,9 @@ python -m evaluation.generation --answer-threshold 0.62 --weak-threshold 0.57 --
 
 # 换 judge 强度或换模型（模型名只能由 --model 指定）
 python -m evaluation.generation --effort max --out data/generation-max.json
+
+# 调单次请求超时（默认 600 秒；max 思考下单次 judge 可能超过 2 分钟）
+python -m evaluation.generation --effort max --timeout 900 --limit 3
 python -m evaluation.generation --model other-model --limit 3
 
 # 强制线协议（默认 auto：deepseek* 走 chat，其余走 responses）
@@ -481,6 +484,9 @@ python -m evaluation.generation --max-output-tokens 4096 --limit 3
 - 上游错误自动重试 5 次，间隔依次为 1、2、4、8、16 秒（HTTP 408/429/5xx、超时、
   连接中断、`status=failed` 响应）；流式响应一旦已经输出增量就不再重试，避免重复打印。
   重试耗尽后只记该条 `errors`，整轮继续。
+- 单次请求超时由 `--timeout` 控制（默认 600 秒）。judge 是非流式调用，要等完整响应；
+  `max` 思考经常超过 2 分钟，旧默认 120 秒会让每次 judge 超时后静默退避重试，
+  整条 query 看起来像卡死。
 - 报告写 `data/generation.json`（`--out ""` 可关）；JSON 含 `config/aggregate/queries[]`，
   文本摘要带 `state` 与分切片。
 - 本仓库不保存任何 key，`API_KEY` 缺失时命令直接返回 2，不会加载 4G 模型。

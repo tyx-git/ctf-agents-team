@@ -47,6 +47,7 @@ from .cache import ResponseCache
 from .context import ContextBundle, judge_text
 from .llm import (
     DEFAULT_MODEL as DEFAULT_LLM_MODEL,
+    DEFAULT_TIMEOUT,
     WIRE_API_CHOICES,
     LlmConfig,
     LlmError,
@@ -1081,6 +1082,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cache", default=DEFAULT_CACHE_DIR)
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--effort", default=None, help="覆盖 reasoning effort，如 high/max")
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_TIMEOUT,
+        help="单次请求超时秒数；非流式 judge 等完整响应，默认 600",
+    )
     parser.add_argument("--max-records", type=int, default=5)
     parser.add_argument("--max-chunks", type=int, default=2)
     parser.add_argument("--max-chars", type=int, default=6000)
@@ -1133,6 +1140,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             model=args.model,
             wire_api=args.wire_api,
             max_output_tokens=args.max_output_tokens,
+            timeout=args.timeout,
         )
         config.validate()
         client = ResponsesClient(config)
@@ -1248,6 +1256,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "metrics": list(metrics),
             "k": args.k,
             "max_output_tokens": config.max_output_tokens,
+            "timeout": config.timeout,
             "thresholds": {
                 "answer": thresholds.answer,
                 "weak": thresholds.weak,

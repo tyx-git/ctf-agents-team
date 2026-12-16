@@ -17,6 +17,8 @@ from evaluation.generation.llm import (
 )
 
 MESSAGES = [{"role": "user", "content": "q"}]
+# 显式钉住走 chat 的模型：DEFAULT_MODEL 会随评测目标调整，协议测试不该跟着变。
+CHAT_MODEL = "deepseek-v4-pro"
 
 
 def _chat_payload(text: str = "你好") -> dict[str, Any]:
@@ -58,7 +60,7 @@ def test_resolve_wire_api_rejects_unknown_mode() -> None:
 
 
 def test_endpoint_follows_resolved_wire_api() -> None:
-    chat = LlmConfig(api_key="k", base_url="https://relay.test/v1/")
+    chat = LlmConfig(api_key="k", base_url="https://relay.test/v1/", model=CHAT_MODEL)
     responses = LlmConfig(api_key="k", base_url="https://relay.test/v1/", model="gpt-6.1-sol")
 
     assert chat.endpoint == "https://relay.test/v1/chat/completions"
@@ -77,7 +79,7 @@ def test_chat_complete_body_matches_deepseek_contract() -> None:
         calls.append({"url": url, "headers": headers, "body": body})
         return _chat_payload("hi")
 
-    response = ResponsesClient(LlmConfig(api_key="k"), transport=transport).complete(MESSAGES)
+    response = ResponsesClient(LlmConfig(api_key="k", model=CHAT_MODEL), transport=transport).complete(MESSAGES)
 
     assert calls[0]["url"].endswith("/chat/completions")
     body = calls[0]["body"]
@@ -97,7 +99,7 @@ def test_chat_complete_effort_none_disables_thinking() -> None:
         calls.append(body)
         return _chat_payload()
 
-    ResponsesClient(LlmConfig(api_key="k"), transport=transport).complete(
+    ResponsesClient(LlmConfig(api_key="k", model=CHAT_MODEL), transport=transport).complete(
         MESSAGES, effort="none"
     )
 
@@ -111,7 +113,7 @@ def test_chat_complete_requires_content() -> None:
 
     with pytest.raises(LlmRequestError, match="没有文本"):
         ResponsesClient(
-            LlmConfig(api_key="k"), transport=lambda *a: empty
+            LlmConfig(api_key="k", model=CHAT_MODEL), transport=lambda *a: empty
         ).complete(MESSAGES)
 
 
@@ -175,7 +177,7 @@ def test_complete_flags_chat_finish_reason_length() -> None:
     }
 
     response = ResponsesClient(
-        LlmConfig(api_key="k"), transport=lambda *a: payload
+        LlmConfig(api_key="k", model=CHAT_MODEL), transport=lambda *a: payload
     ).complete(MESSAGES)
 
     assert response.text == "半截"
@@ -184,7 +186,7 @@ def test_complete_flags_chat_finish_reason_length() -> None:
 
 def test_complete_marks_normal_answers_as_not_truncated() -> None:
     response = ResponsesClient(
-        LlmConfig(api_key="k"), transport=lambda *a: _chat_payload("完整")
+        LlmConfig(api_key="k", model=CHAT_MODEL), transport=lambda *a: _chat_payload("完整")
     ).complete(MESSAGES)
 
     assert response.truncated is False
@@ -220,7 +222,7 @@ def test_stream_flags_chat_finish_reason_length() -> None:
     transport, _ = _collect_stream(events)
 
     response = ResponsesClient(
-        LlmConfig(api_key="k"), stream_transport=transport
+        LlmConfig(api_key="k", model=CHAT_MODEL), stream_transport=transport
     ).stream(MESSAGES)
 
     assert response.text == "半截"
@@ -267,7 +269,7 @@ def test_chat_stream_reads_delta_content_and_usage() -> None:
     seen: list[str] = []
 
     response = ResponsesClient(
-        LlmConfig(api_key="k"), stream_transport=transport
+        LlmConfig(api_key="k", model=CHAT_MODEL), stream_transport=transport
     ).stream(MESSAGES, on_delta=seen.append)
 
     assert seen == ["你", "好"]
@@ -283,7 +285,7 @@ def test_chat_stream_accepts_gateway_json_fallback() -> None:
     seen: list[str] = []
 
     response = ResponsesClient(
-        LlmConfig(api_key="k"), stream_transport=transport
+        LlmConfig(api_key="k", model=CHAT_MODEL), stream_transport=transport
     ).stream(MESSAGES, on_delta=seen.append)
 
     assert seen == ["整包"]
@@ -304,7 +306,7 @@ def test_chat_stream_retries_before_first_delta() -> None:
         return iter([{"choices": [{"delta": {"content": "ok"}}]}])
 
     response = ResponsesClient(
-        LlmConfig(api_key="k"), stream_transport=transport, sleep=delays.append
+        LlmConfig(api_key="k", model=CHAT_MODEL), stream_transport=transport, sleep=delays.append
     ).stream(MESSAGES)
 
     assert response.text == "ok"
@@ -328,7 +330,7 @@ def test_chat_stream_does_not_retry_after_delta() -> None:
 
     with pytest.raises(LlmRequestError):
         ResponsesClient(
-            LlmConfig(api_key="k"), stream_transport=transport, sleep=lambda _: None
+            LlmConfig(api_key="k", model=CHAT_MODEL), stream_transport=transport, sleep=lambda _: None
         ).stream(MESSAGES)
 
     assert len(calls) == 1
