@@ -313,3 +313,55 @@ def test_http_status_policy_marks_transient_codes_retryable(
     assert invoke(429) is True
     assert invoke(503) is True
     assert invoke(400) is False
+
+
+def test_incomplete_read_is_wrapped_as_retryable_request_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """http.client.IncompleteRead 不是 OSError：原先直接穿透成未捕获异常，整批评测崩溃。"""
+
+    import http.client
+
+    class _BrokenResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            raise http.client.IncompleteRead(b"partial", 2677)
+
+    monkeypatch.setattr(
+        "urllib.request.urlopen", lambda *args, **kwargs: _BrokenResponse()
+    )
+
+    with pytest.raises(LlmRequestError, match="IncompleteRead") as caught:
+        _http_post("http://x/responses", {}, {}, 1.0)
+
+    assert caught.value.retryable is True
+    assert caught.value.timeout is False
+
+
+def test_incomplete_read_in_stream_is_wrapped_as_retryable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import http.client
+
+    class _BrokenResponse:
+        headers = {"Content-Type": "application/json"}
+
+        def read(self):
+            raise http.client.IncompleteRead(b"partial", 100)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        "urllib.request.urlopen", lambda *args, **kwargs: _BrokenResponse()
+    )
+
+    from evaluation.generation.llm import _http_post_stream
+
+    with pytest.raises(LlmRequestError, match="读取流失败"):
+        list(_http_post_stream("http://x/responses", {}, {}, 1.0))

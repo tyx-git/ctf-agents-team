@@ -23,12 +23,13 @@ import re
 import time
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 DEFAULT_BASE_URL = "https://a6api666.top/v1"
-DEFAULT_MODEL = "step-5-preview"
-DEFAULT_EFFORT = "low"
+DEFAULT_MODEL = "hy4-flash"
+DEFAULT_EFFORT = "high"
 DEFAULT_TIMEOUT = 600.0
 DEFAULT_REASONING_MAX_OUTPUT_TOKENS = 65536
 DEFAULT_WIRE_API = "auto"
@@ -208,6 +209,9 @@ def _http_post(
         raise LlmRequestError(
             f"请求失败: {exc}", retryable=True, timeout=_is_timeout(exc)
         ) from exc
+    except HTTPException as exc:
+        # IncompleteRead / RemoteDisconnected 等：上游中途断开，重试可能恢复。
+        raise LlmRequestError(f"请求失败: {exc}", retryable=True) from exc
 
     try:
         payload = json.loads(raw)
@@ -286,6 +290,9 @@ def _http_post_stream(
         raise LlmRequestError(
             f"请求失败: {exc}", retryable=True, timeout=_is_timeout(exc)
         ) from exc
+    except HTTPException as exc:
+        # 连接在收到响应头前被断开（RemoteDisconnected）等。
+        raise LlmRequestError(f"请求失败: {exc}", retryable=True) from exc
 
     try:
         content_type = str(response.headers.get("Content-Type", "")).lower()
@@ -306,6 +313,9 @@ def _http_post_stream(
         raise LlmRequestError(
             f"读取流失败: {exc}", retryable=True, timeout=_is_timeout(exc)
         ) from exc
+    except HTTPException as exc:
+        # 读 SSE 中途连接被断开（IncompleteRead / RemoteDisconnected）。
+        raise LlmRequestError(f"读取流失败: {exc}", retryable=True) from exc
     finally:
         response.close()
 
