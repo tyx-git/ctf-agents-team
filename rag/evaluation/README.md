@@ -361,7 +361,7 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 | 指标 | 判定方式 | 取值 |
 |---|---|---|
 | faithfulness | 答案拆成原子陈述，逐条判 `supported` / `partial` / `unsupported` / `contradicted`，按 1 / 0.5 / 0 / 0 加权，除以陈述数 | 0–1 |
-| answer_relevance | 由答案反推 3 个问题，与用户问题语义相同比例（RAGAS 反向生成法） | 0–1 |
+| answer_relevance | 由答案反推 3 个问题，与原问题同主题/同问题的比例（RAGAS 反向生成法；粒度不同也算 same） | 0–1 |
 | answer_correctness | 与 `reference_answer` 的事实集合比对（去重、冲突归 incorrect），用 F0.5 而非 F1 | 0–1 |
 | completeness | `key_points` 是否都被答案覆盖（只提关键词算未覆盖） | covered / points |
 | context_recall | `key_points` 是否能由检索上下文支持（衡量检索层） | 0–1 |
@@ -374,6 +374,10 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 
 判定口径：
 
+- **answer_relevance 的 `same` 判“同主题”**：候选问题与原问题在问同一主题/对象/知识点
+  即算 same，即使侧重不同侧面或粒度更细/更粗；主题不同（换技术、换对象、换场景）才算
+  false。只判“是否逐字在问同一件事”会把复合题（如“A 和 B 怎么利用”）的侧面问题全判
+  false，使该指标变成问题粒度检测而非答案相关性。
 - **严格布尔/标签解析**：`same`、`covered` 只接受 `true/false`（含字符串形式），
   `"maybe"` 这类值直接抛 `JudgeParseError`；未知 `verdict` 标签同样抛错，不再静默按
   0 分。缺失或越界的 `index` 计入 `missing`，在报告的 `missing_judgements` /

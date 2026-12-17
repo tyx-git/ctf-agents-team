@@ -343,16 +343,11 @@ def judge_answer_relevance(judge: Judge, query: str, answer: str) -> float | Non
     if not questions:
         return None
     verdicts = judge.ask_json(prompts.question_match_messages(query, questions))
-    if not isinstance(verdicts, (list, tuple)):
-        raise JudgeParseError(f"期望判定数组，实际是 {type(verdicts).__name__}")
-    flags = [False] * len(questions)
-    for item in verdicts:
-        if not isinstance(item, Mapping):
-            raise JudgeParseError(f"判定项必须是对象，实际是 {type(item).__name__}")
-        index = _index_of(item)
-        if index is None or not 0 <= index < len(questions):
-            continue
-        flags[index] = _as_bool(item.get("same"), field_name="same")
+    flags, missing = _verdict_flags(verdicts, len(questions), key="same")
+    if missing:
+        raise JudgeParseError(
+            f"same 判定缺失 {missing} / {len(questions)} 项，无法给出可靠比例"
+        )
     return sum(flags) / len(questions)
 
 

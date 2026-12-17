@@ -203,6 +203,26 @@ def test_answer_relevance_ignores_extra_questions_beyond_three() -> None:
     assert judge_answer_relevance(judge, "原问题", "答案") == pytest.approx(1 / 3)
 
 
+def test_answer_relevance_rejects_missing_same_judgement() -> None:
+    judge, _ = _judge(
+        questions='["A", "B"]',
+        matches='[{"index": 0, "same": true}]',
+    )
+
+    with pytest.raises(JudgeParseError, match="same 判定缺失"):
+        judge_answer_relevance(judge, "原问题", "答案")
+
+
+def test_question_match_prompt_counts_same_topic() -> None:
+    """same 判“同主题/同问题”：同主题不同侧面也应算 same，prompt 里必须写清楚。"""
+
+    from evaluation.generation import prompts
+
+    assert "同一主题" in prompts.QUESTION_MATCH_SYSTEM
+    assert "同主题或同问题都算 same" in prompts.QUESTION_MATCH_SYSTEM
+    assert "粒度更细或更粗" in prompts.QUESTION_MATCH_SYSTEM
+
+
 def test_answer_correctness_is_f05_over_deduplicated_facts() -> None:
     judge, _ = _judge(
         correctness=(
