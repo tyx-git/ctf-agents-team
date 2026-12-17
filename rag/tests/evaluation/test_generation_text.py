@@ -152,6 +152,28 @@ def test_parse_citations_ignores_markdown_link() -> None:
     assert parse_citations("[1](https://example.com) 的结论") == []
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        # 紧贴标识符 / 闭括号的 [n] 是数组下标或函数结果索引，不是引用
+        ("struct bin bins[64]，每个 bin 是双向链", []),
+        ("hex(struct.unpack_from('<I',d,0x7c)[0]))", []),
+        ("free(chunks[2]) 泄露 puts@got", []),
+        ("代码里的 arr[3]、header[4] 不算", []),
+        ("先看 [1][2][3]，再说", [1, 2, 3]),
+        ("结论，[1] 然后", [1]),
+        ("（见 [1]）说明", [1]),
+        ("结论。[1] 见上", [1]),
+        ("[1] 开头的行", [1]),
+        ("先看 [1]，再 [2]。", [1, 2]),
+    ],
+)
+def test_parse_citations_ignores_array_subscripts(text: str, expected: list[int]) -> None:
+    """``bins[64]``、``unpack_from(...)[0]`` 是代码下标，与 ``buf[8]`` 同一规则。"""
+
+    assert parse_citations(text) == expected
+
+
 def test_fact_key_ignores_markdown_formatting() -> None:
     assert _fact_key("**canary** 默认开启。") == _fact_key("canary 默认开启")
     assert _fact_key("`sendline()` 自动追加 `\\n`") == _fact_key(

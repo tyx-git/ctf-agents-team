@@ -7,6 +7,10 @@ from dataclasses import dataclass
 from typing import Any
 
 _CITATION_PATTERN = re.compile(r"\[(\d+)\]")
+# 引用编号：独立出现的 [n] 或连续串 [1][2]；紧贴标识符的 buf[8]、chunks[0]、
+# header[4] 是数组下标，不能剥——用后顾断言保护。parse_citations 与
+# strip_citations 共用这一条规则，避免一个当成引用、另一个不当成引用。
+_CITATION_RUN = re.compile(r"(?<![\w`\]\)])(?:\[\d+\])+")
 # 围栏行本身（``` 或 ~~~，允许语言标注），围栏内的正文要原样保留。
 _FENCE_PATTERN = re.compile(r"^\s{0,3}(?:```|~~~)")
 _HEADING_PATTERN = re.compile(r"^\s{0,3}#{1,6}\s+")
@@ -137,20 +141,19 @@ def plain_text(text: str) -> str:
 def parse_citations(text: str) -> list[int]:
     """提取答案里的 ``[n]`` 编号，去重且保持首次出现顺序。
 
-    先屏蔽围栏代码块与行内代码：C 代码里的 ``buf[8]`` 不算引用。
+    先屏蔽围栏代码块与行内代码，再按 ``_CITATION_RUN`` 的边界规则识别：紧贴
+    ASCII 标识符、``)``、``]``、反引号的 ``[n]`` 是数组下标或函数结果索引
+    （``bins[64]``、``unpack_from(...)[0]``），不算引用；连续串 ``[1][2]`` 整体
+    识别，逐个取出编号。
     """
 
     seen: list[int] = []
-    for match in _CITATION_PATTERN.finditer(_strip_code(text)):
-        number = int(match.group(1))
-        if number not in seen:
-            seen.append(number)
+    for run in _CITATION_RUN.finditer(_strip_code(text)):
+        for match in _CITATION_PATTERN.finditer(run.group(0)):
+            number = int(match.group(1))
+            if number not in seen:
+                seen.append(number)
     return seen
-
-
-# 引用编号：独立出现的 [n] 或连续串 [1][2]；紧贴标识符的 buf[8]、chunks[0]、
-# header[4] 是数组下标，不能剥——用后顾断言保护。
-_CITATION_RUN = re.compile(r"(?<![\w`\]\)])(?:\[\d+\])+")
 
 
 def strip_citations(text: str) -> str:
