@@ -437,7 +437,7 @@ def test_parser_defaults_point_at_llm_and_embedding_models() -> None:
     assert args.wire_api == "auto"
     assert str(args.embedding_model).endswith("bge-m3")
     assert args.no_stream is False
-    assert args.concurrency == 5
+    assert args.concurrency == 10
 
 
 def test_run_concurrent_keeps_input_order() -> None:

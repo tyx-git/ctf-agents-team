@@ -85,7 +85,7 @@ def test_chat_complete_body_matches_deepseek_contract() -> None:
     body = calls[0]["body"]
     assert body["messages"] == [{"role": "user", "content": "q"}]
     assert body["max_tokens"] == 65536
-    assert body["reasoning_effort"] == "high"
+    assert body["reasoning_effort"] == "low"
     assert body["thinking"] == {"type": "enabled"}
     assert "input" not in body and "reasoning" not in body
     assert response.text == "hi"
@@ -206,7 +206,7 @@ def test_responses_wire_keeps_input_shape() -> None:
     )
 
     assert isinstance(calls[0]["input"], list)
-    assert calls[0]["reasoning"] == {"effort": "high"}
+    assert calls[0]["reasoning"] == {"effort": "low"}
     assert "messages" not in calls[0]
 
 

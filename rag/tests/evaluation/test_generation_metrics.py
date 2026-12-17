@@ -82,7 +82,7 @@ def _judge(**responses: str | list[str]) -> tuple[Judge, ScriptedClient]:
             prompts.COMPLETENESS_SYSTEM: responses.get("completeness", "[]"),
             prompts.COVERAGE_SYSTEM: responses.get("coverage", "[]"),
             prompts.EVIDENCE_USEFULNESS_SYSTEM: responses.get(
-                "usefulness", '{"useful": true}'
+                "usefulness", '[]'
             ),
         }
     )
@@ -288,7 +288,10 @@ def _bundle(count: int) -> ContextBundle:
 
 def test_context_precision_is_rank_aware_average_precision() -> None:
     judge, client = _judge(
-        usefulness=['{"useful": true}', '{"useful": false}', '{"useful": true}'],
+        usefulness=(
+            '[{"index": 0, "useful": true}, {"index": 1, "useful": false}, '
+            '{"index": 2, "useful": true}]'
+        ),
     )
 
     coverage = judge_context_precision(judge, "问题", _bundle(3))
@@ -296,12 +299,17 @@ def test_context_precision_is_rank_aware_average_precision() -> None:
     # 有用证据在第 1、3 位：AP = (1/1 + 2/3) / 2
     assert coverage.score == pytest.approx((1 + 2 / 3) / 2)
     assert coverage.total == 3
-    assert len(client.sent) == 3
+    assert coverage.missing == 0
+    # 全部证据判定合并成一次批量调用
+    assert len(client.sent) == 1
 
 
 def test_context_precision_penalises_useful_evidence_late_in_the_list() -> None:
     judge, _ = _judge(
-        usefulness=['{"useful": false}', '{"useful": true}', '{"useful": true}'],
+        usefulness=(
+            '[{"index": 0, "useful": false}, {"index": 1, "useful": true}, '
+            '{"index": 2, "useful": true}]'
+        ),
     )
 
     coverage = judge_context_precision(judge, "问题", _bundle(3))
@@ -310,9 +318,20 @@ def test_context_precision_penalises_useful_evidence_late_in_the_list() -> None:
 
 
 def test_context_precision_without_useful_evidence_is_zero() -> None:
-    judge, _ = _judge(usefulness=["{\"useful\": false}"] * 2)
+    judge, _ = _judge(
+        usefulness='[{"index": 0, "useful": false}, {"index": 1, "useful": false}]'
+    )
 
     assert judge_context_precision(judge, "问题", _bundle(2)).score == 0.0
+
+
+def test_context_precision_counts_missing_usefulness_verdict() -> None:
+    judge, _ = _judge(usefulness='[{"index": 0, "useful": true}]')
+
+    coverage = judge_context_precision(judge, "问题", _bundle(2))
+
+    assert coverage.score == pytest.approx(1.0)
+    assert coverage.missing == 1
 
 
 def test_context_precision_without_evidence_is_not_applicable() -> None:

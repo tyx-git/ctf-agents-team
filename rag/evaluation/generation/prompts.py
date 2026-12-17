@@ -61,8 +61,8 @@ COMPLETENESS_SYSTEM = """你是答案完整性检查员。给定【要点】和�
 - 不要用你自己的背景知识补全答案。
 只输出 JSON 数组，元素形如 {"index": 0, "covered": true}。"""
 
-EVIDENCE_USEFULNESS_SYSTEM = """你是检索质量审计员。给定【问题】和一条【证据】，判断这条证据是否包含回答问题所需或部分有用的信息。
-只输出 JSON 对象，形如 {"useful": true} 或 {"useful": false}。"""
+EVIDENCE_USEFULNESS_SYSTEM = """你是检索质量审计员。给定【问题】和若干条编号【证据】，逐条判断该证据是否包含回答问题所需或部分有用的信息。
+只输出 JSON 数组，元素形如 {"index": 0, "useful": true}，index 对应证据编号（从 0 起），每条证据都要给出判定。"""
 
 
 def answer_messages(query: str, context_text: str) -> list[dict[str, str]]:
@@ -138,13 +138,16 @@ def coverage_messages(key_points: Sequence[str], context_text: str) -> list[dict
 
 
 def evidence_usefulness_messages(
-    question: str, evidence_text: str
+    question: str, evidence_texts: Sequence[str]
 ) -> list[dict[str, str]]:
+    numbered = "\n\n".join(
+        f"证据 {index}：\n{text}" for index, text in enumerate(evidence_texts)
+    )
     return [
         {"role": "system", "content": EVIDENCE_USEFULNESS_SYSTEM},
         {
             "role": "user",
-            "content": f"【问题】\n{question}\n\n【证据】\n{evidence_text}",
+            "content": f"【问题】\n{question}\n\n【证据】\n{numbered}",
         },
     ]
 

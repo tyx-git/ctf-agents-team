@@ -365,7 +365,7 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
 | answer_correctness | 与 `reference_answer` 的事实集合比对（去重、冲突归 incorrect），用 F0.5 而非 F1 | 0–1 |
 | completeness | `key_points` 是否都被答案覆盖（只提关键词算未覆盖） | covered / points |
 | context_recall | `key_points` 是否能由检索上下文支持（衡量检索层） | 0–1 |
-| context_precision | 逐条证据判“对回答有用”，按排序算 AP：`Σ(命中位的 precision@k) / 有用证据数` | 0–1 |
+| context_precision | 一次批量判定全部证据是否“对回答有用”，按排序算 AP：`Σ(命中位的 precision@k) / 有用证据数` | 0–1 |
 | refusal_recall | 30 条 no-answer 中由模型明确拒答的比例（附 Wilson 95% 区间）；检索层判 insufficient 但模型仍作答的不算拒答 | 0–1 |
 | false_abstention_rate | 62 条 answerable 中拒答的比例（附 Wilson 95% 区间） | 0–1 |
 | hallucination_rate | `1 − faithfulness` | 0–1 |
@@ -400,7 +400,9 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
   围栏与行内代码，`buf[8]` 不会被当成第 8 条引用。报告里的 `answer` 仍是模型原文，
   便于回看。
 - **context_precision 是排序敏感 AP**：同样 2 条有用证据，排在第 1、2 位与第 9、10
-  位得分不同（旧口径的 `useful / 证据数` 对位置不敏感）。
+  位得分不同（旧口径的 `useful / 证据数` 对位置不敏感）。证据判定合并成一次批量
+  调用（prompt 里按 0 起的 `index` 编号全部证据），缺失的 index 计入
+  `missing_judgements` 并按 false 处理。
 - **重复一致性**：按 `sha1(query_id)` 确定性抽取 10% 的可回答题，对 faithfulness 用
   `use_cache=False` 再判一次，报告 `faithfulness_gap_mean/max`；两次判定使用同一份
   `judge_text` 归一化输入（Markdown 折叠 + 去引用编号），gap 只反映 judge 抖动，
@@ -415,6 +417,8 @@ python -m evaluation.thresholds --from-report data/eval92.json --write    # 写 
   “引用错误”。
 - 生成失败（网络/协议错误）记 `errors` 与 `generation_failed_*`，既不算拒答也不算回答：
   **不进入**拒答/误拒率的分母与 `abstained` 计数，也不计入 `judge_failures`；
+  `grounded_rate`、`answered_with_citation`、`citation_validity` 的分母同样剔除失败题
+  （失败题没有答案与引用，留在分母里会拉低比例，留在分子里又会把“没答”算成 grounded）；
   拒答率的 Wilson 区间同样只按“可判定的题”计算。整批都失败时拒答率返回 `null`
   （无法判定），摘要会另行显示失败条数。
 - 单个指标解析失败只记 `errors`，不中断整轮；`judge_failures` 单独计数。
@@ -432,8 +436,8 @@ $env:CTFRAG_LLM_BASE_URL="https://a6api666.top/v1"   # 可选，默认就是它
 # 先小样本验证连通性与解析（3 条，约 20–30 次调用）
 python -m evaluation.generation --limit 3
 
-# 全量：92 条 × (1 次作答 + 约 8 次 judge) ≈ 800 次调用；默认并发 5
-python -m evaluation.generation --effort high --concurrency 8
+# 全量：92 条 × (1 次作答 + 约 6 次 judge) ≈ 650 次调用；默认并发 10、effort low
+python -m evaluation.generation
 
 # 只跑某几条
 python -m evaluation.generation --only knowledge-ccsds,exp-rsa-exact
@@ -443,6 +447,7 @@ python -m evaluation.generation --thresholds evaluation/thresholds.json --limit 
 python -m evaluation.generation --answer-threshold 0.62 --weak-threshold 0.57 --limit 3
 
 # 换 judge 强度或换模型（模型名只能由 --model 指定）
+python -m evaluation.generation --effort high --concurrency 8
 python -m evaluation.generation --effort max --limit 3 --out data/generation-max.json
 
 # 调单次请求超时（默认 600 秒；max 思考下单次 judge 可能超过 2 分钟）
@@ -474,10 +479,18 @@ python -m evaluation.generation --max-output-tokens 4096 --limit 3
   `code=truncated` 的「响应被输出上限截断且没有正文」，不再只回一段原始 JSON。
 - 两种协议都用 stdlib `urllib`，不引入 `openai` 依赖；Chat 只读
   `choices[].message.content`，`reasoning_content` 不参与判分。
-- **并发**：`--concurrency N`（默认 5）按 query 并发调用 LLM；并发时关闭逐 token
+- **并发**：`--concurrency N`（默认 10）按 query 并发调用 LLM；并发时关闭逐 token
   流式，每条完成由主线程打印 `[done/N] query_id` 与指标行，结果仍按输入顺序聚合。
   `--concurrency 1` 恢复逐条流式与 `--sleep`。检索调用用锁串行化（约 1s/条）；
   `--threads` 只控制 bge-m3 的 ONNX 线程数，与 LLM 并发无关。
+- **单条 query 内也并发**：faithfulness / relevance / correctness / completeness /
+  context_recall / context_precision 互不依赖，用线程池同时发出，墙钟时间 ≈ 最慢
+  的那个指标（而不是各指标耗时之和）；10% 重复抽样在 faithfulness 线程内顺序执行。
+- **context_precision 一次批量判定**：全部证据合并进一个 prompt（返回带 `index` 的
+  `{"useful": bool}` 数组），8–10 条证据只花 1 次调用；缺失的 index 计入
+  `missing_judgements` 并按 false 处理。
+- **默认思考强度**：`effort` 默认 `low`（judge 自评打分不需要深思考）；可用
+  `--effort high|max` 提高，缓存键含 effort，不同强度不会混用。
 - 默认（`--concurrency 1`）逐条流式：先打印 `[i/N] query_id`，答案逐 token 实时输出，
   最后打印指标行；终端/管道都能看到进度。`--json` 或 `--no-stream` 关闭流式。
 - 网关若忽略 `stream` 直接回整包 JSON，客户端会把它合成一个 `response.completed`

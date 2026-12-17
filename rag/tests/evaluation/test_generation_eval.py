@@ -50,7 +50,7 @@ class AnsweringClient:
             prompts.COVERAGE_SYSTEM: (
                 '[{"index": 0, "covered": true}, {"index": 1, "covered": true}]'
             ),
-            prompts.EVIDENCE_USEFULNESS_SYSTEM: '{"useful": true}',
+            prompts.EVIDENCE_USEFULNESS_SYSTEM: '[{"index": 0, "useful": true}]',
         }
         if overrides:
             base.update(overrides)
@@ -583,6 +583,31 @@ def test_generation_failure_is_excluded_from_refusal_rates(tmp_path: Path) -> No
     assert summary["false_abstention_rate"] == 0.0
     assert summary["judge_failures"] == 0
     assert summary["failed_queries"] == ["q-fail"]
+
+
+def test_generation_failure_is_excluded_from_grounded_and_citation_rates() -> None:
+    """失败题既不算 grounded，也不进 answered_with_citation 的分母。"""
+
+    from dataclasses import replace
+
+    ok = replace(
+        _outcome("q-ok", requires_no_answer=False, state="insufficient_evidence"),
+        citations=(1,),
+    )
+    failed = replace(
+        _outcome("q-fail", requires_no_answer=False, state="grounded"),
+        generation_failed=True,
+        answer="",
+        latency_ms=None,
+        errors=("generate: boom",),
+    )
+
+    summary = aggregate_generation([ok, failed])
+
+    assert summary["generation_failed_count"] == 1
+    # 失败题的检索状态是 grounded，但没答过，不能算 grounded；q-ok 是 insufficient。
+    assert summary["grounded_rate"] == 0.0
+    assert summary["answered_with_citation"] == 1.0
 
 
 def test_failure_only_batch_reports_undefined_refusal_rate(tmp_path: Path) -> None:

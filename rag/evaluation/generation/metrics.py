@@ -425,30 +425,30 @@ def judge_context_recall(
 def judge_context_precision(
     judge: Judge, query: str, bundle: ContextBundle
 ) -> Coverage:
-    """逐条证据判定是否有用，再算 rank-aware AP；无证据时返回 ``None``。
+    """一次批量调用判定全部证据是否有用，再算 rank-aware AP；无证据时返回 ``None``。
 
     口径与 RAGAS ``context_precision`` 对齐：有用证据越靠前得分越高，
     ``useful_total == 0`` 记 0 分，避免“检索全错但 AP 无定义”被当成通过。
+    证据判定合并成一次 prompt（返回带 index 的数组），8–10 条证据只花 1 次调用；
+    缺失的 index 计入 ``missing`` 并按 false 处理。
     """
 
     if not bundle.evidence:
         return Coverage(None, 0, 0)
-    useful: list[bool] = []
-    for evidence in bundle.evidence:
-        verdict = judge.ask_json(
-            prompts.evidence_usefulness_messages(query, evidence.render())
+    verdicts = judge.ask_json(
+        prompts.evidence_usefulness_messages(
+            query, [evidence.render() for evidence in bundle.evidence]
         )
-        if not isinstance(verdict, Mapping):
-            raise JudgeParseError("单条证据判定必须是 JSON 对象")
-        useful.append(_as_bool(verdict.get("useful"), field_name="useful"))
+    )
+    useful, missing = _verdict_flags(verdicts, len(bundle.evidence), key="useful")
     hits = sum(useful)
     if hits == 0:
-        return Coverage(0.0, len(useful), 0)
+        return Coverage(0.0, len(useful), missing)
     total = 0.0
     for k, flag in enumerate(useful, start=1):
         if flag:
             total += sum(useful[:k]) / k
-    return Coverage(total / hits, len(useful), 0)
+    return Coverage(total / hits, len(useful), missing)
 
 
 def _citation_validity(citations: Sequence[int], evidence_count: int) -> float | None:
@@ -574,13 +574,6 @@ def evaluate_generation_query(
     context_recall: float | None = None
     context_precision: float | None = None
 
-    def _record(name: str, coverage: Coverage | None) -> float | None:
-        if coverage is None:
-            return None
-        if coverage.missing:
-            missing_judgements[name] = coverage.missing
-        return coverage.score
-
     if judge is not None and not requires_no_answer and generated.abstained is False:
         key_points = [str(point) for point in (row.get("key_points") or [])]
         reference = row.get("reference_answer")
@@ -588,76 +581,116 @@ def evaluate_generation_query(
         # 无关，但 buf[8]、chunks[0] 这类数组下标要保留。
         answer_plain = judge_text(generated.answer)
 
-        def _attempt(name: str, func: Callable[[], Any]) -> Any:
-            try:
-                return func()
-            except (JudgeParseError, LlmError) as exc:
-                errors.append(f"{name}: {exc}")
-                return None
-
-        if "faithfulness" in metrics:
-            judged_faith = _attempt(
-                "faithfulness",
-                lambda: judge_faithfulness(judge, answer_plain, bundle.text),
-            )
-            if judged_faith is not None:
-                faithfulness = judged_faith.score
-                claim_count = judged_faith.claims
-                supported_claims = judged_faith.supported
-                partial_claims = judged_faith.partial
-                contradicted_claims = judged_faith.contradicted
-                missing_verdicts = judged_faith.missing
-                if missing_verdicts:
-                    missing_judgements["faithfulness"] = missing_verdicts
-                # 10% 子集二次采样：绕过缓存，测量 judge 自身的稳定性。
-                if _repeat_target(str(row["query_id"])) and faithfulness is not None:
-                    repeated = _attempt(
-                        "faithfulness-repeat",
-                        lambda: judge_faithfulness(
-                            judge,
-                            answer_plain,
-                            bundle.text,
-                            use_cache=False,
-                        ),
+        def _faith_task() -> tuple[Faithfulness, Faithfulness | None, str | None]:
+            primary = judge_faithfulness(judge, answer_plain, bundle.text)
+            repeated = None
+            repeat_error = None
+            # 10% 子集二次采样：绕过缓存，测量 judge 自身的稳定性。
+            if _repeat_target(str(row["query_id"])) and primary.score is not None:
+                try:
+                    repeated = judge_faithfulness(
+                        judge, answer_plain, bundle.text, use_cache=False
                     )
-                    if repeated is not None and repeated.score is not None:
-                        faithfulness_repeat = repeated.score
-                        faithfulness_gap = abs(faithfulness - repeated.score)
+                except (JudgeParseError, LlmError) as exc:
+                    repeat_error = str(exc)
+            return primary, repeated, repeat_error
+
+        # 各指标互不依赖：并发执行，单条 query 的 judge 墙钟时间 ≈ 最慢的那一个指标。
+        tasks: list[tuple[str, Callable[[], Any]]] = []
+        if "faithfulness" in metrics:
+            tasks.append(("faithfulness", _faith_task))
         if "relevance" in metrics:
-            relevance = _attempt(
-                "relevance",
-                lambda: judge_answer_relevance(judge, query, answer_plain),
+            tasks.append(
+                (
+                    "relevance",
+                    lambda: judge_answer_relevance(judge, query, answer_plain),
+                )
             )
         if "correctness" in metrics and reference:
-            correctness = _attempt(
-                "correctness",
-                lambda: judge_answer_correctness(
-                    judge, query, judge_text(str(reference)), answer_plain
-                ),
+            tasks.append(
+                (
+                    "correctness",
+                    lambda: judge_answer_correctness(
+                        judge, query, judge_text(str(reference)), answer_plain
+                    ),
+                )
             )
         if "completeness" in metrics and key_points:
-            completeness = _record(
-                "completeness",
-                _attempt(
+            tasks.append(
+                (
                     "completeness",
                     lambda: judge_completeness(judge, key_points, answer_plain),
-                ),
+                )
             )
         if "context_recall" in metrics and key_points:
-            context_recall = _record(
-                "context_recall",
-                _attempt(
+            tasks.append(
+                (
                     "context_recall",
                     lambda: judge_context_recall(judge, key_points, bundle.text),
-                ),
+                )
             )
         if "context_precision" in metrics:
-            context_precision = _record(
-                "context_precision",
-                _attempt(
+            tasks.append(
+                (
                     "context_precision",
                     lambda: judge_context_precision(judge, query, bundle),
-                ),
+                )
+            )
+
+        results: dict[str, Any] = {}
+        task_errors: dict[str, str] = {}
+        if len(tasks) <= 1:
+            for name, func in tasks:
+                try:
+                    results[name] = func()
+                except (JudgeParseError, LlmError) as exc:
+                    task_errors[name] = str(exc)
+        else:
+            with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+                futures = {pool.submit(func): name for name, func in tasks}
+                for future in as_completed(futures):
+                    name = futures[future]
+                    try:
+                        results[name] = future.result()
+                    except (JudgeParseError, LlmError) as exc:
+                        task_errors[name] = str(exc)
+        for name, _ in tasks:
+            if name in task_errors:
+                errors.append(f"{name}: {task_errors[name]}")
+
+        def _record(name: str, coverage: Coverage | None) -> float | None:
+            if coverage is None:
+                return None
+            if coverage.missing:
+                missing_judgements[name] = coverage.missing
+            return coverage.score
+
+        if "faithfulness" in results:
+            judged_faith, repeated, repeat_error = results["faithfulness"]
+            faithfulness = judged_faith.score
+            claim_count = judged_faith.claims
+            supported_claims = judged_faith.supported
+            partial_claims = judged_faith.partial
+            contradicted_claims = judged_faith.contradicted
+            missing_verdicts = judged_faith.missing
+            if missing_verdicts:
+                missing_judgements["faithfulness"] = missing_verdicts
+            if repeat_error is not None:
+                errors.append(f"faithfulness-repeat: {repeat_error}")
+            elif repeated is not None and repeated.score is not None:
+                faithfulness_repeat = repeated.score
+                faithfulness_gap = abs(faithfulness - repeated.score)
+        if "relevance" in results:
+            relevance = results["relevance"]
+        if "correctness" in results:
+            correctness = results["correctness"]
+        if "completeness" in results:
+            completeness = _record("completeness", results["completeness"])
+        if "context_recall" in results:
+            context_recall = _record("context_recall", results["context_recall"])
+        if "context_precision" in results:
+            context_precision = _record(
+                "context_precision", results["context_precision"]
             )
 
     return GenerationOutcome(
@@ -721,6 +754,11 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
     # 只认模型明确拒答；insufficient_evidence 是检索层灰区，不是生成行为。
     refusal_hits = sum(1 for item in refusal_base if item.abstained)
     false_hits = sum(1 for item in answerable_base if item.abstained)
+    # grounded_rate / answered_with_citation 的分母同样要剔除生成失败：失败题没有
+    # 答案与引用，留在分母里会拉低比例，留在分子里又会把“没答”算成 grounded。
+    answered_base = [
+        item for item in answerable_base if not item.abstained
+    ]
     claims = sum(item.claim_count for item in judged)
     supported = sum(item.supported_claims for item in judged)
     partial = sum(item.partial_claims for item in judged)
@@ -749,9 +787,9 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
         ),
         "false_abstention_rate_ci": _wilson(false_hits, len(answerable_base)),
         "grounded_rate": (
-            sum(1 for item in answerable if item.state == "grounded" and not item.abstained)
-            / len(answerable)
-            if answerable
+            sum(1 for item in answered_base if item.state == "grounded")
+            / len(answered_base)
+            if answered_base
             else None
         ),
         "faithfulness": _mean([item.faithfulness for item in outcomes]),
@@ -775,16 +813,12 @@ def _summary(outcomes: Sequence[GenerationOutcome]) -> dict[str, Any]:
         "context_recall": _mean([item.context_recall for item in outcomes]),
         "context_precision": _mean([item.context_precision for item in outcomes]),
         "citation_validity": _mean(
-            [item.citation_validity for item in answerable if not item.abstained]
+            [item.citation_validity for item in answered_base]
         ),
         "answered_with_citation": (
-            sum(
-                1
-                for item in answerable
-                if not item.abstained and item.citations
-            )
-            / len([item for item in answerable if not item.abstained])
-            if [item for item in answerable if not item.abstained]
+            sum(1 for item in answered_base if item.citations)
+            / len(answered_base)
+            if answered_base
             else None
         ),
         "judge_failures": sum(
@@ -1101,8 +1135,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--concurrency",
         type=int,
-        default=5,
-        help="并发的 query 数（默认 5）；>1 时关闭逐 token 流式，每条完成即打印",
+        default=10,
+        help="并发的 query 数（默认 10）；>1 时关闭逐 token 流式，每条完成即打印",
     )
     parser.add_argument("--sleep", type=float, default=0.0, help="每条 query 之间的间隔秒数（仅 --concurrency 1 生效）")
     parser.add_argument(

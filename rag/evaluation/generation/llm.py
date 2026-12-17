@@ -28,7 +28,7 @@ from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 DEFAULT_BASE_URL = "https://a6api666.top/v1"
 DEFAULT_MODEL = "step-5-preview"
-DEFAULT_EFFORT = "high"
+DEFAULT_EFFORT = "low"
 DEFAULT_TIMEOUT = 600.0
 DEFAULT_REASONING_MAX_OUTPUT_TOKENS = 65536
 DEFAULT_WIRE_API = "auto"
