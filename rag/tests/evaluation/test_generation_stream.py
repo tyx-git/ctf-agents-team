@@ -438,6 +438,7 @@ def test_parser_defaults_point_at_llm_and_embedding_models() -> None:
     assert str(args.embedding_model).endswith("bge-m3")
     assert args.no_stream is False
     assert args.concurrency == 10
+    assert (args.max_records, args.max_chunks, args.max_chars) == (5, 2, 12000)
 
 
 def test_run_concurrent_keeps_input_order() -> None:

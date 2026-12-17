@@ -35,6 +35,9 @@ _HTML_PAIR = re.compile(
 )
 # 证据正文截断时追加的标记；它也算进 max_chars 预算。
 _TRUNCATION_SUFFIX = "\n…（已截断）"
+# 上下文预算：12000 字符时 55 条可判定题里只有 3 条还会截断证据（6000 时 37 条），
+# 证据条数从平均 7.85 涨到 9.40；16000 与 12000 等效（受 max_records×max_chunks 上限约束）。
+DEFAULT_MAX_CHARS = 12000
 
 
 @dataclass(frozen=True)
@@ -182,7 +185,7 @@ def build_context(
     *,
     max_records: int = 5,
     max_chunks: int = 2,
-    max_chars: int = 6000,
+    max_chars: int = DEFAULT_MAX_CHARS,
 ) -> ContextBundle:
     """把检索结果裁成编号证据；证据按 record 顺序排列，超预算时截断正文。"""
 
@@ -238,6 +241,7 @@ def build_context(
 
 __all__ = [
     "ContextBundle",
+    "DEFAULT_MAX_CHARS",
     "Evidence",
     "build_context",
     "judge_text",

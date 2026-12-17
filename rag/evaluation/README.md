@@ -495,6 +495,12 @@ python -m evaluation.generation --max-output-tokens 4096 --limit 3
 - **context_precision 一次批量判定**：全部证据合并进一个 prompt（返回带 `index` 的
   `{"useful": bool}` 数组），8–10 条证据只花 1 次调用；缺失的 index 计入
   `missing_judgements` 并按 false 处理。
+- **上下文预算**：`--max-chars` 默认 12000（`DEFAULT_MAX_CHARS`），配合
+  `--max-records 5`、`--max-chunks 2` 时平均证据 9.4 条、上下文约 7.8K 字符
+  （≈4.9K token）。6000 时 55 条可判定题里 67% 会截断证据、key_point 代理覆盖率
+  0.435；12000 时截断降到 3 条、覆盖率 0.497；16000 与 12000 等效（受
+  `max_records × max_chunks` 上限约束）。预算会同时进入作答与 verdict/coverage/
+  context_recall 三个 judge prompt，报告 `config` 记录这三个值。
 - **默认思考强度**：`effort` 默认 `low`（judge 自评打分不需要深思考）；可用
   `--effort high|max` 提高，缓存键含 effort，不同强度不会混用。
 - 默认（`--concurrency 1`）逐条流式：先打印 `[i/N] query_id`，答案逐 token 实时输出，

@@ -6,7 +6,13 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from .context import ContextBundle, build_context, parse_citations, plain_text
+from .context import (
+    ContextBundle,
+    DEFAULT_MAX_CHARS,
+    build_context,
+    parse_citations,
+    plain_text,
+)
 from .prompts import ABSTAIN_TOKEN, answer_messages
 
 _ABSTAIN_PREFIX = re.compile(
@@ -74,7 +80,7 @@ def generate_answer(
     cache: Any | None = None,
     max_records: int = 5,
     max_chunks: int = 2,
-    max_chars: int = 6000,
+    max_chars: int = DEFAULT_MAX_CHARS,
     effort: str | None = None,
     on_delta: Callable[[str], None] | None = None,
 ) -> GeneratedAnswer:

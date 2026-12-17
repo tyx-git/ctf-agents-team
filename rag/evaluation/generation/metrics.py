@@ -46,7 +46,7 @@ from term import make_console, reconfigure_utf8
 from . import prompts
 from .answer import GeneratedAnswer, generate_answer
 from .cache import ResponseCache
-from .context import ContextBundle, judge_text
+from .context import ContextBundle, DEFAULT_MAX_CHARS, judge_text
 from .llm import (
     DEFAULT_MODEL as DEFAULT_LLM_MODEL,
     DEFAULT_REASONING_MAX_OUTPUT_TOKENS,
@@ -488,7 +488,7 @@ def evaluate_generation_query(
     effort: str | None = None,
     max_records: int = 5,
     max_chunks: int = 2,
-    max_chars: int = 6000,
+    max_chars: int = DEFAULT_MAX_CHARS,
     on_answer_delta: Callable[[str], None] | None = None,
 ) -> GenerationOutcome:
     """跑一条 query：检索 → 生成 → 逐项打 judge，单个度量失败只记错误不中断。
@@ -1126,7 +1126,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--max-records", type=int, default=5)
     parser.add_argument("--max-chunks", type=int, default=2)
-    parser.add_argument("--max-chars", type=int, default=6000)
+    parser.add_argument(
+        "--max-chars",
+        type=int,
+        default=DEFAULT_MAX_CHARS,
+        help="上下文字符预算（默认 12000）；6000 时 67%% 的题会截断证据",
+    )
     parser.add_argument(
         "--concurrency",
         type=int,
@@ -1377,6 +1382,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             "metrics": list(metrics),
             "k": args.k,
             "concurrency": args.concurrency,
+            "max_records": args.max_records,
+            "max_chunks": args.max_chunks,
+            "max_chars": args.max_chars,
             "max_output_tokens": config.max_output_tokens,
             "reasoning_max_output_tokens": config.reasoning_max_output_tokens,
             "timeout": config.timeout,

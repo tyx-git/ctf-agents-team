@@ -12,6 +12,7 @@ from .answer import GeneratedAnswer, generate_answer, is_abstention
 from .cache import ResponseCache, cache_key
 from .context import (
     ContextBundle,
+    DEFAULT_MAX_CHARS,
     Evidence,
     build_context,
     judge_text,
@@ -55,6 +56,7 @@ __all__ = [
     "DEFAULT_BASE_URL",
     "DEFAULT_CACHE_DIR",
     "DEFAULT_EFFORT",
+    "DEFAULT_MAX_CHARS",
     "DEFAULT_METRICS",
     "DEFAULT_MODEL",
     "DEFAULT_OUT",

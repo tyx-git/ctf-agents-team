@@ -248,3 +248,45 @@ def test_build_context_respects_max_chars() -> None:
 
     assert sum(len(item.content) for item in bundle.evidence) <= 20
     assert "已截断" in bundle.evidence[0].content
+
+
+def test_default_context_budget_is_12000_chars() -> None:
+    """默认预算 12000：6000 时 67% 的题会截断证据，12000 只截 3 条。"""
+
+    from types import SimpleNamespace
+
+    from evaluation.generation.context import DEFAULT_MAX_CHARS, build_context
+
+    assert DEFAULT_MAX_CHARS == 12000
+
+    def chunk(index: int, size: int) -> SimpleNamespace:
+        return SimpleNamespace(
+            chunk_id=f"c{index}",
+            record_id=f"r{index}",
+            source_type="exp",
+            source_path="exp/x",
+            source_line=index,
+            kind="record",
+            evidence_role="positive",
+            name="n",
+            content="x" * size,
+        )
+
+    records = tuple(
+        SimpleNamespace(
+            record_id=f"r{index}",
+            chunks=(SimpleNamespace(chunk=chunk(index, 1000), score=1.0),),
+        )
+        for index in range(5)
+    )
+    result = SimpleNamespace(
+        query="q", records=records, chunks=(), state="grounded"
+    )
+
+    default_bundle = build_context(result)
+    # 5 条 1000 字证据在默认预算下全部完整保留，不被截断
+    assert len(default_bundle.evidence) == 5
+    assert all("已截断" not in item.content for item in default_bundle.evidence)
+    # 显式给 6000 才会截断（预算 6000 < 5*1000 + 分隔开销）
+    tight = build_context(result, max_chars=4500)
+    assert "已截断" in tight.evidence[-1].content
