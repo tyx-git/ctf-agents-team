@@ -11,7 +11,8 @@ import pytest
 
 pytest.importorskip("mcp.server")
 
-from src import server
+from src import server  # noqa: E402
+
 
 EXPECTED_TOOLS = [
     "status",
@@ -26,7 +27,7 @@ EXPECTED_TOOLS = [
 def _schema(tool) -> dict:
     """兼容 MCP SDK 1.x（inputSchema）与 2.x（input_schema）。"""
 
-    return getattr(tool, "inputSchema", None) or tool.input_schema
+    return getattr(tool, "inputSchema", None) or getattr(tool, "input_schema")
 
 
 def _properties(schema: dict) -> dict:

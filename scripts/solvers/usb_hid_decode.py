@@ -7,8 +7,7 @@ Usage:
 
 Requires: tshark (for pcap mode)
 """
-import subprocess
-import sys
+import sys, subprocess
 
 # USB HID Keyboard scancode → character mapping
 KEYMAP = {

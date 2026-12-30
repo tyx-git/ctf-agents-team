@@ -31,7 +31,7 @@ INDEX_PATH = KNOWLEDGE / "index.json"
 RAG_SRC = ROOT / "rag" / "src"
 sys.path.insert(0, str(RAG_SRC))
 
-from sources.knowledge import KnowledgeLoadError, _parse_doc
+from sources.knowledge import KnowledgeLoadError, _parse_doc  # noqa: E402
 
 KEYS = ("file", "title", "categories", "topics", "signals", "load_when")
 LIST_KEYS = ("categories", "topics", "signals")

@@ -9,7 +9,6 @@ Central Directory Headers, allowing extraction without a password.
 """
 import sys
 
-
 def fix_zip_pseudo_encryption(input_path, output_path=None):
     with open(input_path, 'rb') as f:
         data = bytearray(f.read())
