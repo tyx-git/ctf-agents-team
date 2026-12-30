@@ -15,6 +15,7 @@ Example:
 """
 import sys
 
+
 def extract_lsb(image_path, n_bits=1, channels='RGB', order='row'):
     try:
         from PIL import Image
@@ -82,7 +83,7 @@ if __name__ == "__main__":
     # Print summary
     printable = bytes(b for b in data[:500] if 32 <= b < 127 or b in (10, 13))
     print(f"[*] Extracted {len(data)} bytes ({n_bits}-bit LSB, channels={channels}, order={order})")
-    print(f"[*] First 200 printable chars:")
+    print("[*] First 200 printable chars:")
     print(printable[:200].decode('ascii', errors='replace'))
 
     # Check for common patterns

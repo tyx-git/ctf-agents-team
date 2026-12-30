@@ -10,7 +10,6 @@ import importlib
 from pathlib import Path
 
 import pytest
-
 from src import tools
 from support import build_tiny_index
 

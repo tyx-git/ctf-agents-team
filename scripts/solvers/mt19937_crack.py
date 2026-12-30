@@ -7,7 +7,9 @@ Usage:
 
 Each number should be a 32-bit integer from random.getrandbits(32).
 """
-import sys, random
+import random
+import sys
+
 
 def untemper(y):
     """Reverse the MT19937 tempering transform."""

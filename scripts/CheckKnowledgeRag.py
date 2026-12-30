@@ -32,10 +32,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAG_SRC = ROOT / "rag" / "src"
 sys.path.insert(0, str(RAG_SRC))
 
-from sources.knowledge import KnowledgeLoadError, _parse_doc  # noqa: E402
+from sources.knowledge import KnowledgeLoadError, _parse_doc
 
 KNOWN_KEYS = ["title", "categories", "topics", "signals", "load_when"]
-KEY_RE = re.compile(r"^([A-Za-z_][\w-]*):", re.M)
+KEY_RE = re.compile(r"^([A-Za-z_][\w-]*):", re.MULTILINE)
 STEM_CATEGORY = re.compile(r"^([a-z]+)-")
 FENCE_RE = re.compile(r"^\s*(```+|~~~+)")
 H1_RE = re.compile(r"^#\s+")

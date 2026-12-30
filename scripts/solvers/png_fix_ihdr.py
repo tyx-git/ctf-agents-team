@@ -6,7 +6,10 @@ Usage:
 
 Brute-forces the correct width and height by matching the IHDR CRC.
 """
-import struct, zlib, sys
+import struct
+import sys
+import zlib
+
 
 def fix_png_dimensions(input_path, output_path=None):
     with open(input_path, 'rb') as f:
@@ -27,7 +30,7 @@ def fix_png_dimensions(input_path, output_path=None):
 
     print(f"[*] Current: width={orig_w}, height={orig_h}")
     print(f"[*] Target CRC: {hex(target_crc)}")
-    print(f"[*] Brute-forcing correct dimensions...")
+    print("[*] Brute-forcing correct dimensions...")
 
     # Brute-force width and height
     ihdr_data = data[12:29]  # 'IHDR' + 13 bytes
