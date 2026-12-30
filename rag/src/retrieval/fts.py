@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Mapping, Sequence
 
 import lancedb
-
 from indexing.manifest import load_manifest
+
 from retrieval.dense import IndexMismatchError, RetrievedChunk, build_where
 
 

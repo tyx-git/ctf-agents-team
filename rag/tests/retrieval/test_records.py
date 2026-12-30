@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from retrieval.dense import RetrievedChunk
 from retrieval.fusion import FusedChunk
 from retrieval.records import aggregate_records

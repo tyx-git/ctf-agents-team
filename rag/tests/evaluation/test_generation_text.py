@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import pytest
-
-from evaluation.generation import is_abstention, parse_citations, plain_text
-from evaluation.generation import judge_text, strip_citations
+from evaluation.generation import (
+    is_abstention,
+    judge_text,
+    parse_citations,
+    plain_text,
+    strip_citations,
+)
 from evaluation.generation.metrics import _fact_key
 
 

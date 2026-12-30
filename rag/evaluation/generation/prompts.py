@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 ABSTAIN_TOKEN = "NO_ANSWER"
 
@@ -175,8 +175,8 @@ __all__ = [
     "completeness_messages",
     "correctness_messages",
     "coverage_messages",
+    "evidence_usefulness_messages",
     "question_match_messages",
     "relevance_messages",
-    "evidence_usefulness_messages",
     "verdict_messages",
 ]

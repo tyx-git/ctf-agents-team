@@ -7,7 +7,6 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-
 from chunking.common import embed_text
 from chunking.exp import chunk_exp_records, chunk_record
 from contracts import Chunk, ExpRecord
@@ -169,7 +168,7 @@ def test_hashes_are_deterministic_and_bound_to_content(records: list[ExpRecord])
                 f"{chunk.kind}:{chunk.item_index}:{chunk.part_index}:"
                 f"{chunk.chunker_version}:{TAG_TAXONOMY_VERSION}:"
                 f"{','.join(chunk.tags)}"
-            ).encode("utf-8")
+            ).encode()
         ).hexdigest()
         assert chunk.chunk_hash == expected
 
@@ -185,7 +184,7 @@ def test_chunk_hash_changes_when_header_changes(records: list[ExpRecord]):
             f"{changed.kind}:{changed.item_index}:{changed.part_index}:"
             f"{changed.chunker_version}:{TAG_TAXONOMY_VERSION}:"
             f"{','.join(changed.tags)}"
-        ).encode("utf-8")
+        ).encode()
     ).hexdigest()
 
     assert changed.chunk_id == chunk.chunk_id

@@ -6,7 +6,6 @@ import json
 from types import SimpleNamespace
 
 import pytest
-
 from api import api as api_module
 from indexing.manifest import load_manifest
 from support import build_tiny_index

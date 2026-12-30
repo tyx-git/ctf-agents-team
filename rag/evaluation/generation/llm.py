@@ -23,9 +23,10 @@ import re
 import time
 import urllib.error
 import urllib.request
-from http.client import HTTPException
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
+from http.client import HTTPException
+from typing import Any
 
 DEFAULT_BASE_URL = "https://a6api666.top/v1"
 DEFAULT_MODEL = "hy4-flash"
@@ -132,7 +133,7 @@ class LlmConfig:
     wire_api: str = DEFAULT_WIRE_API
 
     @classmethod
-    def from_env(cls) -> "LlmConfig":
+    def from_env(cls) -> LlmConfig:
         """密钥固定读 ``API_KEY``；端点与推理强度可由 ``CTFRAG_LLM_*`` 覆盖。
 
         模型名不读环境变量：它只由命令行 ``--model`` 指定，避免同一次评测里
@@ -405,8 +406,7 @@ def parse_json(text: str) -> Any:
     stripped = text.strip()
     if stripped.startswith("```"):
         stripped = stripped.split("\n", 1)[1] if "\n" in stripped else stripped
-        if stripped.endswith("```"):
-            stripped = stripped[:-3]
+        stripped = stripped.removesuffix("```")
         stripped = stripped.strip()
     try:
         return json.loads(stripped)
@@ -830,6 +830,7 @@ __all__ = [
     "DEFAULT_REASONING_MAX_OUTPUT_TOKENS",
     "DEFAULT_TIMEOUT",
     "DEFAULT_WIRE_API",
+    "WIRE_API_CHOICES",
     "LlmConfig",
     "LlmConfigError",
     "LlmError",
@@ -838,7 +839,6 @@ __all__ = [
     "ResponsesClient",
     "StreamTransport",
     "Transport",
-    "WIRE_API_CHOICES",
     "extract_chat_text",
     "extract_text",
     "extract_usage",

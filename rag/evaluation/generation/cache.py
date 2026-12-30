@@ -10,9 +10,10 @@ import hashlib
 import json
 import os
 import threading
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 
 def cache_key(model: str, effort: str, messages: Sequence[Mapping[str, str]]) -> str:

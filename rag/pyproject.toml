@@ -15,3 +15,5 @@ dependencies = [
 # "." 让 evaluation 解析到 rag/evaluation（评测包不在 src 下）；src 仍供内部包使用
 pythonpath = ["src", ".", "tests"]
 testpaths = ["tests"]
+[tool.ruff.lint]
+ignore = ["I001"]

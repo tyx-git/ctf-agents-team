@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 from .context import (
-    ContextBundle,
     DEFAULT_MAX_CHARS,
+    ContextBundle,
     build_context,
     parse_citations,
     plain_text,

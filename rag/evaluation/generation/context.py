@@ -240,8 +240,8 @@ def build_context(
 
 
 __all__ = [
-    "ContextBundle",
     "DEFAULT_MAX_CHARS",
+    "ContextBundle",
     "Evidence",
     "build_context",
     "judge_text",

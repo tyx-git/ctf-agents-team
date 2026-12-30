@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
+
 # 索引布局或字段语义变化时递增；manifest 用它判断是否需要全量重建。
 CHUNK_SCHEMA_VERSION = 1
 # 切块规则变化时递增；chunk_hash 会绑定这个值，避免新旧块混用。
@@ -89,7 +90,9 @@ class Chunk:
     name: str  # exp 题目名；knowledge 取 title
     technique: str  # exp 技术链；knowledge 为空字符串
     status: str  # exp 的 solved/partial；knowledge 为空字符串
-    categories: list[str]  # 分类标签；exp 为 challenge.lower()，knowledge 取 frontmatter
+    categories: list[
+        str
+    ]  # 分类标签；exp 为 challenge.lower()，knowledge 取 frontmatter
     tags: list[str]  # exp 为受控分面 ID；knowledge 为 topic:/signal: 前缀标签
 
     # 块类型与证据角色：summary 只做概览，positive/negative 承担具体证据。
@@ -112,7 +115,9 @@ class Chunk:
     # 哈希与版本：content_hash 校验正文，chunk_hash 绑定“向量化文本 + 切块身份”。
     token_count: int  # embedding 文本的正则估算 token 数，不是模型 tokenizer 精确计数
     content_hash: str  # content 的 sha256
-    chunk_hash: str  # 向量化文本 + 标签 + kind/item_index/part_index + 版本；不含 chunk_id
+    chunk_hash: (
+        str  # 向量化文本 + 标签 + kind/item_index/part_index + 版本；不含 chunk_id
+    )
     record_hash: str  # 所属记录的 record_hash
     chunker_version: str  # 生成该块的切块规则版本
     schema_version: int  # 索引 schema 版本

@@ -5,13 +5,12 @@ from __future__ import annotations
 import io
 import logging
 import re
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
-
-import pytest
 
 import log as log_module
+import pytest
 from indexing.fts import add_fts_index
 from log import configure_logging, get_logger, log_operation
 from support import build_tiny_index

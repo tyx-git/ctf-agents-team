@@ -6,9 +6,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-
 from chunking.common import build_chunk
-from indexing.manifest import write_manifest, build_manifest
+from indexing.manifest import build_manifest, write_manifest
 from retrieval.dense import DenseRetriever, IndexMismatchError, build_where
 from support import StubEmbeddingProvider
 
@@ -55,8 +54,8 @@ def _make_index(tmp_path: Path) -> tuple[Path, Path]:
         _chunk("docker escape", "knowledge:demo:section-b"),
     ]
     index_dir = tmp_path / "lancedb"
-    from stores.lance import LanceChunkStore
     from indexing.schema import chunk_schema, chunk_to_row
+    from stores.lance import LanceChunkStore
 
     store = LanceChunkStore(index_dir)
     rows = [

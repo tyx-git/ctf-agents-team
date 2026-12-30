@@ -10,17 +10,19 @@ import json
 import math
 import statistics
 import sys
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from typing import Any
 
 import term
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
-from evaluation.thresholds import DEFAULT_REPORT as DEFAULT_THRESHOLDS
-from evaluation.thresholds import load_threshold_report, queries_sha256
 from log import configure_logging, get_logger, log_operation
 from retrieval.dense import DenseRetriever, RetrievedChunk
 from retrieval.hybrid import HybridRetriever, Thresholds
+
+from evaluation.thresholds import DEFAULT_REPORT as DEFAULT_THRESHOLDS
+from evaluation.thresholds import load_threshold_report, queries_sha256
 
 logger = get_logger(__name__)
 
@@ -164,7 +166,7 @@ def _retriever_manifest(retriever: object) -> object:
     return getattr(getattr(retriever, "dense", None), "manifest", None)
 
 
-def _slice_metrics(outcomes: Sequence["QueryOutcome"]) -> dict[str, float | None]:
+def _slice_metrics(outcomes: Sequence[QueryOutcome]) -> dict[str, float | None]:
     """一组 query 的聚合指标；总体与分层切片共用同一套口径。"""
 
     answerable = [outcome for outcome in outcomes if not outcome.requires_no_answer]
@@ -213,8 +215,8 @@ def _hops_key(difficulty: object) -> str | None:
 
 
 def _group_metrics(
-    outcomes: Sequence["QueryOutcome"],
-    key_of: Callable[["QueryOutcome"], object],
+    outcomes: Sequence[QueryOutcome],
+    key_of: Callable[[QueryOutcome], object],
 ) -> dict[str, dict[str, Any]]:
     """按某个维度分组后各自算指标；未知维度归到 ``unknown``。"""
 

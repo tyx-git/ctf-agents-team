@@ -14,11 +14,14 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 import term
+from log import configure_logging
+
 from api import (
     ApiConfig,
     RagApiError,
@@ -31,7 +34,6 @@ from api import (
     update,
 )
 from api.api import _build
-from log import configure_logging
 
 
 def _add_common(parser: argparse.ArgumentParser) -> None:

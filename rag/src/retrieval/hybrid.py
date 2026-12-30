@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from embeddings.base import EmbeddingProvider
+
 from retrieval.dense import DenseRetriever
 from retrieval.fts import FtsRetriever
 from retrieval.fusion import FusedChunk, rrf_fuse

@@ -6,7 +6,6 @@ import io
 import json
 
 import pytest
-
 import term
 from api import __main__ as cli
 

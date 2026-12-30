@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
+from evaluation.retrieval import evaluate_query
 from retrieval.dense import RetrievedChunk
 from retrieval.fusion import FusedChunk
 from retrieval.hybrid import (
@@ -15,7 +15,6 @@ from retrieval.hybrid import (
     classify_state,
 )
 from retrieval.records import RecordHit
-from evaluation.retrieval import evaluate_query
 from support import build_tiny_index
 
 

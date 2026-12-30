@@ -4,7 +4,6 @@ import hashlib
 from pathlib import Path
 
 import pytest
-
 from sources.knowledge import KnowledgeLoadError, load_knowledge_docs
 
 REPO_ROOT = Path(__file__).resolve().parents[3]

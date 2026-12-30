@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 import pyarrow as pa
-
 from contracts import Chunk
 
 # 表字段顺序固定，便于测试和后续按列读取；vector 追加在最后。

@@ -11,8 +11,8 @@ from . import prompts
 from .answer import GeneratedAnswer, generate_answer, is_abstention
 from .cache import ResponseCache, cache_key
 from .context import (
-    ContextBundle,
     DEFAULT_MAX_CHARS,
+    ContextBundle,
     Evidence,
     build_context,
     judge_text,
@@ -52,7 +52,6 @@ from .metrics import (
 
 __all__ = [
     "API_KEY_ENV",
-    "ContextBundle",
     "DEFAULT_BASE_URL",
     "DEFAULT_CACHE_DIR",
     "DEFAULT_EFFORT",
@@ -60,6 +59,7 @@ __all__ = [
     "DEFAULT_METRICS",
     "DEFAULT_MODEL",
     "DEFAULT_OUT",
+    "ContextBundle",
     "Evidence",
     "GeneratedAnswer",
     "GenerationOutcome",

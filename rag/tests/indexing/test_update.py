@@ -6,7 +6,6 @@ from pathlib import Path
 
 import lancedb
 import pytest
-
 from indexing.manifest import load_manifest
 from indexing.update import IndexStateError, check_index, update_index
 from retrieval.fts import FtsRetriever

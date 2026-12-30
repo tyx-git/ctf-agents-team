@@ -26,29 +26,31 @@ import re
 import sys
 import threading
 import time
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any
 
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
+from retrieval.hybrid import HybridRetriever, Thresholds
+from term import make_console, reconfigure_utf8
+
 from evaluation.retrieval import (
     DEFAULT_INDEX_DIR,
     DEFAULT_MANIFEST,
-    DEFAULT_MODEL as DEFAULT_EMBEDDING_MODEL,
     DEFAULT_QUERIES,
     load_queries,
 )
+from evaluation.retrieval import DEFAULT_MODEL as DEFAULT_EMBEDDING_MODEL
 from evaluation.thresholds import load_threshold_report
-from retrieval.hybrid import HybridRetriever, Thresholds
-from term import make_console, reconfigure_utf8
 
 from . import prompts
 from .answer import GeneratedAnswer, generate_answer
 from .cache import ResponseCache
-from .context import ContextBundle, DEFAULT_MAX_CHARS, judge_text
+from .context import DEFAULT_MAX_CHARS, ContextBundle, judge_text
+from .llm import DEFAULT_MODEL as DEFAULT_LLM_MODEL
 from .llm import (
-    DEFAULT_MODEL as DEFAULT_LLM_MODEL,
     DEFAULT_REASONING_MAX_OUTPUT_TOKENS,
     DEFAULT_TIMEOUT,
     WIRE_API_CHOICES,

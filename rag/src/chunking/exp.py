@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 
-from chunking.common import build_chunk
 from contracts import Chunk, ExpRecord
 from ids import exp_chunk_id
 from tagging import technique_tags
+
+from chunking.common import build_chunk
 
 
 def _context_header(record: ExpRecord) -> str:

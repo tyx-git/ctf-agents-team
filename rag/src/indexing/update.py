@@ -12,16 +12,22 @@ import argparse
 import gc
 import json
 import os
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
-from typing import Any, Sequence
+from typing import Any
 
 from chunking import chunk_records, embed_text
 from contracts import Chunk
-from embeddings.bge_m3 import BgeM3EmbeddingProvider
 from embeddings.base import EmbeddingProvider
+from embeddings.bge_m3 import BgeM3EmbeddingProvider
+from log import configure_logging, get_logger, log_operation
+from sources.exp import load_exp_records
+from sources.knowledge import load_knowledge_docs
+from stores.lance import LanceChunkStore
+
 from indexing.build import _validate_vectors
 from indexing.manifest import (
     EmbeddingInfo,
@@ -32,10 +38,6 @@ from indexing.manifest import (
     write_manifest,
 )
 from indexing.schema import CHUNK_COLUMNS, chunk_metadata, chunk_schema, chunk_to_row
-from log import configure_logging, get_logger, log_operation
-from sources.exp import load_exp_records
-from sources.knowledge import load_knowledge_docs
-from stores.lance import LanceChunkStore
 
 logger = get_logger(__name__)
 

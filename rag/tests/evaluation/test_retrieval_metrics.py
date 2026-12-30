@@ -5,8 +5,8 @@ from __future__ import annotations
 import math
 
 from evaluation.retrieval import (
-    evaluate_query,
     evaluate_queries,
+    evaluate_query,
     ndcg_at_k,
     precision_at_k,
     recall_at_k,

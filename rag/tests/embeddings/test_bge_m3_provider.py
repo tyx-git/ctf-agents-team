@@ -9,7 +9,6 @@ import math
 from pathlib import Path
 
 import pytest
-
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
 
 MODEL_DIR = Path(__file__).resolve().parents[2] / "bge-m3"

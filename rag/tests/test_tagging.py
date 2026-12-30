@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from sources.exp import load_exp_records
 from tagging import FACETS, TAG_TAXONOMY_VERSION, extract_technique, technique_tags
 

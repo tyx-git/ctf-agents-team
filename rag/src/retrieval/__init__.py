@@ -1,9 +1,19 @@
 """检索层。"""
 
-from retrieval.dense import DenseRetriever, IndexMismatchError, RetrievedChunk, build_where
+from retrieval.dense import (
+    DenseRetriever,
+    IndexMismatchError,
+    RetrievedChunk,
+    build_where,
+)
 from retrieval.fts import FtsRetriever
 from retrieval.fusion import FusedChunk, rrf_fuse
-from retrieval.hybrid import HybridRetriever, RetrievalResult, RetrievalState, Thresholds
+from retrieval.hybrid import (
+    HybridRetriever,
+    RetrievalResult,
+    RetrievalState,
+    Thresholds,
+)
 from retrieval.metadata import MetadataBonus, MetadataWeights, metadata_bonus
 from retrieval.records import RecordHit, aggregate_records
 

@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from evaluation.generation import (
     Judge,
     JudgeParseError,
@@ -16,8 +15,8 @@ from evaluation.generation import (
     judge_context_precision,
     judge_context_recall,
     judge_faithfulness,
+    prompts,
 )
-from evaluation.generation import prompts
 from evaluation.generation.cache import ResponseCache
 from evaluation.generation.context import ContextBundle, Evidence
 from evaluation.generation.llm import LlmConfig, ResponsesClient

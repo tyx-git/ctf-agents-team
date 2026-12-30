@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from retrieval.dense import IndexMismatchError
 from retrieval.fts import FtsRetriever
 from support import build_tiny_index

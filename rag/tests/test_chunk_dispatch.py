@@ -3,7 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from chunking import chunk_records
 from contracts import ExpRecord, KnowledgeDoc
 from sources.exp import load_exp_records

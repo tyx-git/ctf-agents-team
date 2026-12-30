@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
+
+from contracts import Chunk, ExpRecord, KnowledgeDoc
 
 from chunking.common import embed_text
 from chunking.exp import chunk_record
 from chunking.knowledge import chunk_knowledge_doc
-from contracts import Chunk, ExpRecord, KnowledgeDoc
 
 
 def chunk_records(

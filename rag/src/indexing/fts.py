@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Sequence
+
+from log import configure_logging, get_logger, log_operation
+from stores.lance import LanceChunkStore
 
 from indexing.manifest import (
-    FtsInfo,
     MANIFEST_SCHEMA_VERSION,
+    FtsInfo,
     load_manifest,
     write_manifest,
 )
-from log import configure_logging, get_logger, log_operation
-from stores.lance import LanceChunkStore
 
 logger = get_logger(__name__)
 

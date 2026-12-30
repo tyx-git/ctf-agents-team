@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import io
 import urllib.error
-from typing import Any, Iterator, Mapping
+from collections.abc import Iterator, Mapping
+from typing import Any
 
 import pytest
-
 from evaluation.generation.llm import (
     DEFAULT_MODEL,
     LlmConfig,

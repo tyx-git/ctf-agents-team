@@ -2,22 +2,20 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import json
-
 import pytest
-
 from evaluation.generation import (
     DEFAULT_METRICS,
     GenerationOutcome,
     Judge,
     aggregate_generation,
     evaluate_generation_query,
+    prompts,
 )
-from evaluation.generation import prompts
 from evaluation.generation import metrics as metrics_module
 from retrieval.hybrid import HybridRetriever, Thresholds
 from support import build_tiny_index
@@ -684,6 +682,7 @@ def test_resolve_thresholds_prefers_cli_then_calibration(
     tmp_path: Path,
 ) -> None:
     from argparse import Namespace
+
     from evaluation.generation.metrics import _resolve_thresholds
 
     calibrated_path = tmp_path / "thresholds.json"

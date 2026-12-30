@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from contracts import ExpRecord
 from sources.exp import ExpLoadError, load_exp_records
 

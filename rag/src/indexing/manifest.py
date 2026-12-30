@@ -6,10 +6,11 @@ import hashlib
 import json
 import os
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from contracts import CHUNK_SCHEMA_VERSION, CHUNKER_VERSION, Chunk
 from embeddings.base import EmbeddingProvider

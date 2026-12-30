@@ -17,13 +17,13 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import pyarrow.compute as pc
-
 from embeddings.base import EmbeddingProvider
 from embeddings.bge_m3 import BgeM3EmbeddingProvider
 from indexing.build import build_index
@@ -516,14 +516,15 @@ def _stale_warning(config: ApiConfig, manifest: IndexManifest) -> str | None:
     freshness = _freshness(config, manifest)
     if not freshness["stale"]:
         return None
-    return "索引可能已过期：" + "；".join(freshness["reasons"]) + "；运行 update 增量更新"
+    return (
+        "索引可能已过期：" + "；".join(freshness["reasons"]) + "；运行 update 增量更新"
+    )
 
 
 def _model_ready(model_dir: Path) -> bool:
-    return (
-        (model_dir / "tokenizer.json").is_file()
-        and (model_dir / "onnx" / "model.onnx").is_file()
-    )
+    return (model_dir / "tokenizer.json").is_file() and (
+        model_dir / "onnx" / "model.onnx"
+    ).is_file()
 
 
 # ---------------------------------------------------------------------------
@@ -649,7 +650,9 @@ def facets(*, config: ApiConfig | None = None) -> dict[str, Any]:
         challenge_counts[challenge] = challenge_counts.get(challenge, 0) + 1
         challenge_sources.setdefault(challenge, set()).add(info["source_type"])
         status_counts[info["status"]] = status_counts.get(info["status"], 0) + 1
-        source_counts[info["source_type"]] = source_counts.get(info["source_type"], 0) + 1
+        source_counts[info["source_type"]] = (
+            source_counts.get(info["source_type"], 0) + 1
+        )
 
     def ranked(counts: Mapping[str, int]) -> list[dict[str, Any]]:
         ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
@@ -730,7 +733,9 @@ def search(
         warnings.append(stale)
     state = result.state.value
     if state == "no_answer":
-        warnings.append("证据不足：没有足够可信的命中，可换关键词或改用 failures 查负证据")
+        warnings.append(
+            "证据不足：没有足够可信的命中，可换关键词或改用 failures 查负证据"
+        )
     elif state == "insufficient_evidence":
         warnings.append("证据偏弱：只达到 insufficient_evidence 档，引用前请核对原文")
     if not records:

@@ -5,7 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from chunking.common import build_chunk
-from indexing.manifest import build_manifest, load_manifest, manifest_to_dict, write_manifest
+from indexing.manifest import (
+    build_manifest,
+    load_manifest,
+    manifest_to_dict,
+    write_manifest,
+)
 from support import StubEmbeddingProvider
 
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pyarrow as pa
-
 from chunking.common import build_chunk
 from indexing.schema import CHUNK_COLUMNS, chunk_schema, chunk_to_row
 

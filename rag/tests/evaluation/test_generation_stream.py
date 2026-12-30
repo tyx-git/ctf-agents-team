@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
 from evaluation.generation import evaluate_generation_query
 from evaluation.generation.answer import generate_answer
 from evaluation.generation.cache import ResponseCache

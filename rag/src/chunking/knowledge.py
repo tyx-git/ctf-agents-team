@@ -9,9 +9,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from chunking.common import build_chunk, count_tokens
 from contracts import Chunk, KnowledgeDoc
 from ids import knowledge_chunk_id, slugify
+
+from chunking.common import build_chunk, count_tokens
 
 MAX_TOKENS = 800
 TAIL_MERGE_TOKENS = 120

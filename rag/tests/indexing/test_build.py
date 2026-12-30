@@ -5,10 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import lancedb
-
-from support import StubEmbeddingProvider
 from indexing.build import build_index
 from indexing.manifest import load_manifest
+from support import StubEmbeddingProvider
 
 EXP_JSONL = (
     '{"challenge":"Pwn","name":"Demo ROP",'
