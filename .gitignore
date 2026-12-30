@@ -5,7 +5,7 @@ Thumbs.db
 # Editor
 *.swp
 *.swo
-.dsh/
+.dsh
 *~
 .vscode/
 .idea/
@@ -42,6 +42,7 @@ CLAUDE.md
 .env
 .env.*
 .tmp*/
+.templates/
 
 # Intermediate files (sub-agent outputs, cleaned by clearexp.py)
 exp_candidate.jsonl
